@@ -839,6 +839,23 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .d-ops-act dd{margin:0;font-weight:600}
 #p-dash.ops-only .d-kpis,#p-dash.ops-only .d-grid>.d-card:not(#d-ops-card){display:none}
 @media (max-width:640px){.ops-row{grid-template-columns:1fr 1fr}.ops-row label:last-child{grid-column:1/-1}#d-ops-items .d-bar{grid-template-columns:minmax(0,1fr) auto}}
+
+/* ---------- operation items table ---------- */
+.ops-foot{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.ops-foot .linkbtn{font-size:.8rem;padding:0}
+.ox-tools{grid-template-columns:minmax(0,1.1fr) minmax(0,.6fr) minmax(0,1.6fr) auto auto}
+@media (max-width:760px){.ox-tools{grid-template-columns:minmax(0,1fr)}}
+.bq-table tr.ox-sec td{background:var(--thead)!important;color:var(--thead-ink);font-weight:700}
+.bq-table tr.ox-sec .num{color:inherit}
+.ox-table tr.bq-dep.off td{opacity:.55}
+.ox-table input[type=number]{width:7em}
+.ox-table.inv input[data-f="a"]{border-color:var(--brass-line)}
+@media print{
+  body.print-boq #p-ops .bq-actions,body.print-boq #p-ops .bq-tools,body.print-boq #p-ops td:last-child,body.print-boq #p-ops th:last-child{display:none!important}
+  #p-ops .bq-table input{border:0;background:none;box-shadow:none;padding:0;width:auto;appearance:none;-webkit-appearance:none}
+  #p-ops .bq-was{display:none}
+  #p-ops tr{break-inside:avoid}
+}
 </style>
 <style id="fit-one-screen">
 /* ===== calculator on one screen (desktop): the inputs panel fills the column height, results stack beside it; fitCalc scales only if needed ===== */
@@ -1003,6 +1020,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     <button class="tab" role="tab" id="t-calc" data-tab="calc" aria-selected="true">الحاسبة</button>
     <button class="tab" role="tab" id="t-dash" data-tab="dash" aria-selected="false">لوحة المؤشرات</button>
     <button class="tab" role="tab" id="t-boq" data-tab="boq" aria-selected="false">جدول الكميات</button>
+    <button class="tab" role="tab" id="t-ops" data-tab="ops" aria-selected="false">جدول التشغيل</button>
     <button class="tab" role="tab" id="t-ref" data-tab="ref" aria-selected="false">جدول سعر السرير</button>
     <button class="tab" role="tab" id="t-brk" data-tab="brk" aria-selected="false">تفصيل التكلفة</button>
     <button class="tab" role="tab" id="t-as" data-tab="as" aria-selected="false">الافتراضات</button>
@@ -1040,7 +1058,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
                 <label class="field"><span>تعديل التكلفة (%)</span><input id="in-ops-adj" type="number" min="-90" max="300" step="1" placeholder="0"></label>
                 <label class="field"><span>سبب الزيادة أو النقص</span><input id="in-ops-why" type="text" maxlength="200" autocomplete="off" placeholder="مثال: مركز قلب إضافي، موقع ناءٍ"></label>
               </div>
-              <label class="ops-chk"><input type="checkbox" id="in-ops-only"> تشغيل فقط، دون إنشاء أو تجهيز</label>
+              <div class="ops-foot"><label class="ops-chk"><input type="checkbox" id="in-ops-only"> تشغيل فقط، دون إنشاء أو تجهيز</label><button type="button" class="linkbtn" id="ops-to-table">جدول بنود التشغيل</button></div>
             </div>
           </fieldset>
           <details id="addons-box">
@@ -1219,6 +1237,40 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
         <span class="hint" id="bq-count"></span>
       </div>
       <div class="card bq-card" id="bq-card"><div class="tablewrap"><table class="bq-table" id="bq-table"></table></div></div>
+    </section>
+
+    <!-- ================= OPERATION ITEMS TABLE ================= -->
+    <section id="p-ops" role="tabpanel" aria-labelledby="t-ops" hidden>
+      <div class="page-head">
+        <div>
+          <h2>جدول بنود التشغيل</h2>
+          <p id="ox-desc"></p>
+        </div>
+        <div class="bq-actions">
+          <button type="button" class="btn ghost" id="ox-to-calc">العودة إلى الحاسبة</button>
+          <button type="button" class="btn ghost" id="ox-reset">استعادة الجدول القياسي</button>
+          <button type="button" class="btn ghost" id="ox-print">طباعة الجدول</button>
+          <button type="button" class="btn" id="ox-export">تصدير إلى Excel</button>
+        </div>
+      </div>
+      <div class="card bq-none" id="ox-none" hidden>
+        <h2>جدول التشغيل غير متاح لهذا الاختيار: <span id="ox-none-type"></span></h2>
+        <p class="hint">جدول بنود التشغيل متاح حالياً للمستشفيات والمراكز التي وحدتها السرير في اليمن.</p>
+      </div>
+      <div class="card bq-tools ox-tools" id="ox-tools">
+        <label class="field"><span>مستوى التشغيل</span><select id="ox-level"><option value="0">بدون تشغيل</option><option value="1">الوضع الحالي</option><option value="2">متوسط</option><option value="3">كامل</option></select></label>
+        <label class="field"><span>المدة (سنة)</span><input id="ox-years" type="number" min="1" max="30" step="1" inputmode="numeric"></label>
+        <label class="field"><span>بحث في البنود</span><input type="text" id="ox-search" placeholder="مثال: ممرض" autocomplete="off"></label>
+        <label class="bq-chk"><input type="checkbox" id="ox-inv"> وضع المستخلص الشهري</label>
+        <span class="hint" id="ox-count"></span>
+      </div>
+      <div class="card bq-none" id="ox-off" hidden>
+        <h2>اختر مستوى التشغيل</h2>
+        <p class="hint">اختر مستوى التشغيل من القائمة أعلاه ليظهر جدول البنود.</p>
+      </div>
+      <div class="d-kpis bq-kpis" id="ox-kpis"></div>
+      <p class="bq-basis" id="ox-basis"></p>
+      <div class="card bq-card" id="ox-card"><div class="tablewrap"><table class="bq-table ox-table" id="ox-table"></table></div></div>
     </section>
 
     <!-- ================= REFERENCE TABLE ================= -->
@@ -2063,8 +2115,9 @@ const numSpan = v => `<span class="num">${fmt(v)}</span>`;
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
 function showTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-  ["calc", "dash", "boq", "ref", "brk", "as", "meth", "users"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
+  ["calc", "dash", "boq", "ops", "ref", "brk", "as", "meth", "users"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
   if (name === "boq") { renderBoq(); window.scrollTo({ top: 0 }); }
+  if (name === "ops") { renderOpx(); window.scrollTo({ top: 0 }); }
   if (name === "dash") { renderDash(); window.scrollTo({ top: 0 }); }
   try { localStorage.setItem("hcp-yemen-tab", name); } catch (e) {}
 }
@@ -2170,10 +2223,13 @@ function opsOf(inp, A, C, t, n, escF) {
   const lv = Math.min(3, Math.max(0, Math.round(Number(inp.ops) || 0)));
   const years = Math.min(30, Math.max(1, Math.round(Number(inp.opsYears) || O.years || 3)));
   const adj = Math.min(3, Math.max(-0.9, (Number(inp.opsAdj) || 0) / 100));
+  const ov = inp.opx && typeof inp.opx === "object" ? inp.opx : null;
   const level = j => {
-    const items = O.items.map(it => { const f = Number(it.f[j - 1]) || 0; return { k: it.k, ar: it.ar, f, m: n * it.u * f }; });
+    const tb = opxBuild(O, n, j, j === lv ? ov : null);      // items table (quantity x unit price); the project's edits apply to the selected level
+    const items = O.items.map(it => { const f = Number(it.f[j - 1]) || 0; return { k: it.k, ar: it.ar, f, m: tb ? (tb.sum[it.k] || 0) : n * it.u * f }; });
+    if (tb && tb.sum.other) items.push({ k: "other", ar: "بنود مضافة", f: 1, m: tb.sum.other });
     const m = items.reduce((s, x) => s + x.m, 0), baseY = m * 12, adjV = baseY * adj, escV = (baseY + adjV) * (escF - 1), annual = baseY + adjV + escV;
-    return { items, m, baseY, adjV, escV, annual, total: annual * years, perBed: n > 0 ? annual / n : 0 };
+    return { items, m, baseY, adjV, escV, annual, total: annual * years, perBed: n > 0 ? annual / n : 0, tb };
   };
   const lvls = [null, level(1), level(2), level(3)];
   return { lv, on: lv > 0, only: lv > 0 && !!inp.opsOnly, years, adj, why: String(inp.opsWhy || "").trim(), lvls, cur: lv ? lvls[lv] : null, act: O.act || null };
@@ -2218,6 +2274,214 @@ function renderOpsCard(R, col) {
     .map(([l, v, u]) => `<div><dt>${esc(l)}</dt><dd><span class="num">${fmt(v * n / 100)}</span> ${esc(u)}</dd></div>`).join("") : "";
   $("d-ops-tv").innerHTML = opsTable(O);
 }
+/* ---------------- operation items table (جدول بنود التشغيل) ----------------
+   Same idea as the equipment bill of quantities, for operation: every line is quantity x unit price per month.
+   Workforce lines come from the staffing plan (job title, head count, monthly pay); the other items use the contract's
+   own measurement units (meals, maintenance orders, cleaning rounds, ...). A monthly payment certificate pays each line
+   in proportion to actual / planned quantity, never more than the line value. */
+const _opx = new Map();
+function opxBase(O, n, j) {
+  if (!O || !Array.isArray(O.staff) || !O.plan) return null;
+  const key = n + "|" + j + "|" + O.items.map(it => it.u + ":" + it.f[j - 1]).join(",");
+  if (_opx.has(key)) return _opx.get(key);
+  const beds = O.beds || 270, lines = [], groups = [];
+  const sIt = O.items.find(it => it.k === "staff"), fS = sIt ? Number(sIt.f[j - 1]) || 0 : 0, s = n / beds * fS, target = sIt ? n * sIt.u * fS : 0;
+  // workforce: head counts scaled to the beds and level, rounded so the total stays on the per-bed benchmark
+  const st = [];
+  O.staff.forEach((d, di) => { groups.push({ id: "s" + di, ar: d.d, staff: 1, c: d.c ? 1 : 0 });
+    d.l.forEach((l, li) => { const r = l[1] * s, q = Math.floor(r + 1e-9); st.push({ key: `s${di}.${li}`, grp: "s" + di, k: "staff", ar: l[0], unit: "موظف", p0: l[2], q0: q, rem: r - q, li, di }); }); });
+  let deficit = target - st.reduce((a, x) => a + x.q0 * x.p0, 0);
+  st.slice().sort((a, b) => b.rem - a.rem || a.li - b.li || a.di - b.di).forEach(x => { if (x.rem > 1e-9 && x.p0 < 2 * deficit) { x.q0 += 1; deficit -= x.p0; } });
+  st.forEach(x => { delete x.rem; lines.push(x); });
+  // other items: one line each, measured in the contract's unit
+  groups.push({ id: "items", ar: "بنود التشغيل الأخرى", staff: 0 });
+  O.items.forEach(it => { if (it.k === "staff") return;
+    const f = Number(it.f[j - 1]) || 0, v = n * it.u * f, pl = O.plan[it.k];
+    const q = !pl ? 1 : (pl.m === "r" ? pl.q : Math.max(v > 0 ? 1 : 0, Math.round(pl.q * n / beds * f)));
+    lines.push({ key: "i." + it.k, grp: "items", k: it.k, ar: it.ar, unit: pl ? pl.un : "شهر", q0: v > 0 ? q : 0, p0: q > 0 ? v / q : 0 }); });
+  const out = { lines, groups };
+  if (_opx.size > 60) _opx.clear();
+  _opx.set(key, out); return out;
+}
+// applies the project's edits; ov = {q, p, off, offD, add, a}
+function opxBuild(O, n, j, ov) {
+  const base = opxBase(O, n, j); if (!base) return null;
+  ov = ov || {};
+  const lines = base.lines.map(l => Object.assign({}, l));
+  (ov.add || []).forEach((a, i) => { if (!a) return; const g = base.groups.find(x => x.id === a.g) || base.groups[base.groups.length - 1];
+    lines.push({ key: "add." + i, grp: g.id, k: g.staff ? "staff" : "other", ar: a.ar || "", unit: g.staff ? "موظف" : "شهر", q0: 0, p0: 0, added: 1, q: Number(a.q) || 0, p: Number(a.p) || 0 }); });
+  const offD = ov.offD || [], sum = {}; let m = 0, due = 0, heads = 0;
+  lines.forEach(l => {
+    if (!l.added) { l.q = ov.q && ov.q[l.key] != null ? Number(ov.q[l.key]) : l.q0; l.p = ov.p && ov.p[l.key] != null ? Number(ov.p[l.key]) : l.p0; }
+    l.dOff = offD.includes(l.grp); l.off = l.dOff || !!(ov.off && ov.off.includes(l.key));
+    l.edited = !l.added && (l.q !== l.q0 || l.p !== l.p0);
+    l.tot = l.off ? 0 : l.q * l.p;
+    l.act = ov.a && ov.a[l.key] != null ? Number(ov.a[l.key]) : null;
+    l.rate = l.off || !(l.q > 0) ? 0 : (l.act == null ? 1 : Math.min(1, Math.max(0, l.act / l.q)));   // actual / planned, capped at the line value
+    l.due = l.tot * l.rate;
+    sum[l.k] = (sum[l.k] || 0) + l.tot; m += l.tot; due += l.due;
+    if (l.k === "staff" && !l.off) heads += l.q;
+  });
+  const gi = id => base.groups.findIndex(g => g.id === id);
+  lines.sort((x, y) => gi(x.grp) - gi(y.grp) || (x.added || 0) - (y.added || 0));
+  return { lines, groups: base.groups, sum, m, due, heads };
+}
+function opxOv() {
+  if (!inp.opx || typeof inp.opx !== "object") inp.opx = {};
+  const o = inp.opx;
+  ["q", "p", "a"].forEach(k => { if (!o[k] || typeof o[k] !== "object") o[k] = {}; });
+  ["off", "offD", "add"].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; });
+  return o;
+}
+function opxEdited() { const o = inp.opx; if (!o) return 0;
+  return Object.keys(o.q || {}).length + Object.keys(o.p || {}).length + (o.off || []).length + (o.offD || []).length + (o.add || []).length; }
+let oxInv = false, oxFilter = "";
+
+function renderOpx() {
+  const po = $("p-ops"); if (!po || po.hidden) return;
+  const ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.k ? [ae.dataset.k, ae.dataset.f] : null;
+  const R = computeProject(inp, A), O = R.ops, t = R.t, on = !!(O && O.on), tb = on ? O.cur.tb : null;
+  $("ox-desc").textContent = `${t.ar} — ${fmt(R.n)} ${t.unit} — ${R.C.name}` + (on ? ` — ${OPS_LVN[O.lv]} لمدة ${yrsTxt(O.years)}` : "");
+  $("ox-none").hidden = !!O; $("ox-none-type").textContent = `${t.ar} — ${R.C.name}`;
+  $("ox-tools").hidden = !O; $("ox-off").hidden = !(O && !tb);
+  ["ox-kpis", "ox-basis", "ox-card"].forEach(id => { $(id).hidden = !tb; });
+  ["ox-reset", "ox-print", "ox-export"].forEach(id => { $(id).disabled = !tb; });
+  if (O) { $("ox-level").value = O.lv; if (document.activeElement !== $("ox-years")) $("ox-years").value = O.years; $("ox-inv").checked = oxInv; }
+  if (!tb) return;
+  const L = O.cur, inv = oxInv, staffM = tb.sum.staff || 0, otherM = tb.m - staffM, n = R.n;
+  const active = tb.lines.filter(l => !l.off && l.q > 0).length;
+  const tile = (lab, v, sub, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${fmt(v)}</span><small>ر.س</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+  $("ox-kpis").innerHTML =
+    tile("القيمة الشهرية لبنود التشغيل", tb.m, `${numSpan(active)} بنداً — ${numSpan(n > 0 ? tb.m / n : 0)} ر.س للسرير شهرياً`, "hero") +
+    tile("القوى العاملة شهرياً", staffM, `${numSpan(tb.heads)} موظفاً — ${pct(tb.m ? staffM / tb.m : 0)} من القيمة الشهرية`) +
+    tile("البنود الأخرى شهرياً", otherM, `${pct(tb.m ? otherM / tb.m : 0)} من القيمة الشهرية`) +
+    tile("تكلفة التشغيل السنوية", L.annual, `${numSpan(L.perBed)} ر.س للسرير سنوياً` + (O.adj ? ` — بعد تعديل التكلفة ${adjTxt(O.adj)}` : "")) +
+    (inv ? tile("المستحق عن الشهر", tb.due, `الحسم ${numSpan(tb.m - tb.due)} ر.س — نسبة الإنجاز ${tb.m ? (tb.due / tb.m * 100).toFixed(1) : "0"}%`)
+         : tile("لمدة " + yrsTxt(O.years), L.total, R.ops.only ? "تشغيل فقط" : `الإجمالي شامل التشغيل ${numSpan(R.cols[inp.scope].grand)} ر.س`));
+  $("ox-basis").textContent = "كل بند يُحسب بالكمية المخططة شهرياً × سعر الوحدة، كما في جداول العقد. أعداد القوى العاملة مقيسة بعدد الأسرّة ومستوى التشغيل، وبقية البنود بوحدات قياسها التعاقدية. " +
+    "في وضع المستخلص يُصرف لكل بند بنسبة الكمية الفعلية إلى المخططة، ولا يتجاوز المستحق قيمة البند. عدّل أي كمية أو سعر، واحذف أو أضف بنوداً، فيتغير تقدير التشغيل في الحاسبة مباشرة.";
+
+  const needle = oxFilter.trim().toLowerCase(), span = inv ? 10 : 7;
+  let h = `<thead><tr><th class="n">م</th><th>البند</th><th>وحدة القياس</th><th class="n">الكمية المخططة شهرياً</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">القيمة الشهرية (ر.س)</th>` +
+    (inv ? `<th class="n">الكمية الفعلية</th><th class="n">نسبة الإنجاز</th><th class="n">المستحق (ر.س)</th>` : "") + `<th></th></tr></thead><tbody>`;
+  let no = 0, shown = 0, sec = "";
+  tb.groups.forEach(g => {
+    const rows = tb.lines.filter(l => l.grp === g.id), vis = rows.filter(l => !needle || l.ar.toLowerCase().includes(needle));
+    if (!vis.length && needle) { no += rows.length; return; }
+    const secName = g.staff ? "القوى العاملة" : "بنود التشغيل الأخرى";
+    if (g.staff && sec !== secName) { sec = secName; h += `<tr class="ox-sec"><td colspan="${span}">${esc(secName)} — ${numSpan(tb.heads)} موظفاً — ${numSpan(staffM)} ر.س شهرياً</td></tr>`; }
+    const dOff = (inp.opx && inp.opx.offD || []).includes(g.id), gt = rows.reduce((a, l) => a + l.tot, 0), gd = rows.reduce((a, l) => a + l.due, 0), gh = rows.reduce((a, l) => a + (l.off ? 0 : l.q), 0);
+    h += `<tr class="bq-dep ${dOff ? "off" : ""}"><td colspan="5"><b>${esc(g.ar)}</b> <span class="hint">${g.staff ? `${numSpan(gh)} موظفاً` : `${numSpan(rows.filter(l => !l.off).length)} بنداً`}</span></td>
+      <td class="n"><b>${fmt(gt)}</b></td>${inv ? `<td></td><td class="n">${gt ? pct(gd / gt) : ""}</td><td class="n"><b>${fmt(gd)}</b></td>` : ""}
+      <td><button type="button" class="linkbtn" data-act="add" data-g="${g.id}">+ إضافة بند</button>${g.staff ? ` <button type="button" class="linkbtn ${dOff ? "" : "danger"}" data-act="${dOff ? "don" : "doff"}" data-g="${g.id}">${dOff ? "استعادة القسم" : "استبعاد القسم"}</button>` : ""}</td></tr>`;
+    rows.forEach(l => {
+      no++;
+      if (needle && !l.ar.toLowerCase().includes(needle)) return;
+      shown++;
+      const cls = (l.off ? "off " : "") + (l.edited ? "ed " : "") + (l.added ? "added" : ""), dis = l.off ? "disabled" : "";
+      const invCells = inv ? `<td class="n"><input type="number" min="0" step="any" value="${l.act == null ? "" : l.act}" placeholder="${Math.round(l.q * 100) / 100}" data-k="${l.key}" data-f="a" aria-label="الكمية الفعلية" ${dis}></td>
+          <td class="n">${l.off ? "" : (l.rate * 100).toFixed(l.rate === 1 || l.rate === 0 ? 0 : 1) + "%"}</td><td class="n">${fmt(l.due)}</td>` : "";
+      if (l.added) {
+        const i = +l.key.split(".")[1];
+        h += `<tr class="${cls}"><td class="n">${no}</td><td><input type="text" class="bq-name" value="${esc(l.ar)}" placeholder="${esc(g.staff ? "المسمى الوظيفي" : "اسم البند")}" data-k="${l.key}" data-f="aar" aria-label="اسم البند"></td>
+          <td>${esc(l.unit)}</td><td class="n"><input type="number" min="0" step="any" value="${l.q}" data-k="${l.key}" data-f="aq" aria-label="الكمية"></td>
+          <td class="n"><input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.key}" data-f="ap" aria-label="سعر الوحدة"></td>
+          <td class="n">${fmt(l.tot)}</td>${invCells}<td><button type="button" class="linkbtn danger" data-act="adel" data-i="${i}">حذف</button></td></tr>`;
+      } else {
+        h += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(l.ar)}</td><td>${esc(l.unit)}</td>
+          <td class="n"><input type="number" min="0" step="any" value="${l.q}" data-k="${l.key}" data-f="q" aria-label="الكمية" ${dis}>${l.q !== l.q0 ? `<small class="bq-was">${fmt(l.q0)}</small>` : ""}</td>
+          <td class="n"><input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.key}" data-f="p" aria-label="سعر الوحدة" ${dis}>${l.p !== l.p0 ? `<small class="bq-was">${fmt(l.p0)}</small>` : ""}</td>
+          <td class="n">${fmt(l.tot)}</td>${invCells}
+          <td>${l.dOff ? "" : (l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.key}">استعادة</button>`
+            : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.key}">حذف</button>`) + (l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.key}" title="القيمة القياسية">↺</button>` : "")}</td></tr>`;
+      }
+    });
+  });
+  const foot = (lab, v, d, cls) => `<tr class="${cls || ""}"><td></td><td colspan="4">${esc(lab)}</td><td class="n">${fmt(v)}</td>${inv ? `<td></td><td class="n">${d == null || !v ? "" : (d / v * 100).toFixed(1) + "%"}</td><td class="n">${d == null ? "" : fmt(d)}</td>` : ""}<td></td></tr>`;
+  h += `</tbody><tfoot>` + foot("إجمالي القيمة الشهرية (ر.س)", tb.m, tb.due, "total") +
+    (O.adj ? foot(`تعديل التكلفة ${adjTxt(O.adj)}` + (O.why ? ` — ${O.why}` : "") + " (شهرياً)", L.adjV / 12, null) : "") +
+    (L.escV > 0.5 ? foot("التصعيد حتى سنة بدء التشغيل (شهرياً)", L.escV / 12, null) : "") +
+    foot("تكلفة التشغيل السنوية (ر.س)", L.annual, null, "total") + foot(`تكلفة التشغيل لمدة ${yrsTxt(O.years)} (ر.س)`, L.total, null, "total") + `</tfoot>`;
+  $("ox-table").innerHTML = h;
+  $("ox-table").classList.toggle("inv", inv);
+  $("ox-count").textContent = `${shown} / ${tb.lines.length} بنداً` + (opxEdited() ? ` — ${opxEdited()} تعديلاً` : "");
+  $("ox-reset").disabled = !opxEdited() && !Object.keys((inp.opx && inp.opx.a) || {}).length;
+  if (keep) { const el = po.querySelector(`[data-k="${CSS.escape(keep[0])}"][data-f="${keep[1]}"]`); if (el) { el.focus(); if (el.type === "number") try { el.select(); } catch (e) {} } }
+}
+
+(() => {
+  const po = $("p-ops"); if (!po) return;
+  po.addEventListener("change", ev => {
+    const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
+    const o = opxOv(), R = computeProject(inp, A), tb = R.ops && R.ops.on ? R.ops.cur.tb : null, line = tb && tb.lines.find(l => l.key === k);
+    const v = el.type === "number" ? Math.max(0, Number(el.value) || 0) : el.value;
+    if (fld === "q" && line) { if (v === line.q0) delete o.q[k]; else o.q[k] = v; }
+    else if (fld === "p" && line) { if (Math.round(line.p0 * 100) === Math.round(v * 100)) delete o.p[k]; else o.p[k] = v; }
+    else if (fld === "a") { if (el.value === "") delete o.a[k]; else o.a[k] = v; }
+    else if (fld[0] === "a") { const a = o.add[+k.split(".")[1]]; if (!a) return;
+      if (fld === "aar") a.ar = String(v).slice(0, 160); if (fld === "aq") a.q = v; if (fld === "ap") a.p = v; }
+    changed();
+  });
+  po.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !po.contains(b)) return;
+    const o = opxOv(), key = b.dataset.key, g = b.dataset.g;
+    switch (b.dataset.act) {
+      case "off": if (!o.off.includes(key)) o.off.push(key); break;
+      case "on": o.off = o.off.filter(x => x !== key); break;
+      case "undo": delete o.q[key]; delete o.p[key]; break;
+      case "doff": if (!o.offD.includes(g)) o.offD.push(g); break;
+      case "don": o.offD = o.offD.filter(x => x !== g); break;
+      case "add": o.add.push({ g, ar: "", q: 1, p: 0 }); changed();
+        { const el = po.querySelector(`[data-k="add.${o.add.length - 1}"][data-f="aar"]`); if (el) el.focus(); } return;
+      case "adel": { const i = +b.dataset.i; o.add.splice(i, 1);     // added lines are keyed by position: shift their actual quantities too
+        const a2 = {}; Object.keys(o.a).forEach(k => { if (!k.startsWith("add.")) { a2[k] = o.a[k]; return; } const j = +k.split(".")[1]; if (j < i) a2[k] = o.a[k]; else if (j > i) a2["add." + (j - 1)] = o.a[k]; }); o.a = a2; break; }
+      default: return;
+    }
+    changed();
+  });
+  $("ox-level").addEventListener("change", e => { inp.ops = +e.target.value; syncInputs(); changed(); });
+  $("ox-years").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 30) { inp.opsYears = v; syncInputs(); changed(); } });
+  $("ox-inv").addEventListener("change", e => { oxInv = e.target.checked; renderOpx(); });
+  $("ox-search").addEventListener("input", e => { oxFilter = e.target.value; renderOpx(); });
+  $("ox-reset").addEventListener("click", () => { inp.opx = null; changed(); });
+  $("ox-print").addEventListener("click", () => { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); });
+  $("ox-export").addEventListener("click", () => $("btn-export").click());
+  $("ox-to-calc").addEventListener("click", () => showTab("calc"));
+  $("ops-to-table").addEventListener("click", () => showTab("ops"));
+})();
+
+// Excel: the operation items table
+function opxSheet(R) {
+  const O = R.ops && R.ops.on ? R.ops : null, tb = O && O.cur.tb; if (!tb) return null;
+  const hasAct = tb.lines.some(l => l.act != null && !l.off), r = Math.round;
+  const sh = sheetBuilder("جدول التشغيل", hasAct ? [6, 44, 16, 14, 16, 18, 18, 14, 18] : [6, 44, 16, 14, 16, 18, 18]);
+  const pad = (cells, st) => hasAct ? cells.concat([[null, st], [null, st]]) : cells;
+  sh.full(`جدول بنود التشغيل — ${R.t.ar} — ${fmt(R.n)} ${R.t.unit}`, "title", 28);
+  sh.full(`${R.C.full} — ${OPS_LVN[O.lv]} لمدة ${yrsTxt(O.years)} — كل بند = الكمية المخططة شهرياً × سعر الوحدة — المبالغ بالريال السعودي`, "subtitle", 30);
+  sh.blank();
+  sh.add([["م", "hdr"], ["البند", "hdr"], ["وحدة القياس", "hdr"], ["الكمية شهرياً", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["القيمة الشهرية (ر.س)", "hdr"], ["القيمة السنوية (ر.س)", "hdr"]]
+    .concat(hasAct ? [["الكمية الفعلية", "hdr"], ["المستحق عن الشهر (ر.س)", "hdr"]] : []), 28);
+  let no = 0;
+  tb.groups.forEach(g => {
+    const rows = tb.lines.filter(l => l.grp === g.id && !l.off && l.q > 0); if (!rows.length) return;
+    sh.full(g.ar, "cat", 22);
+    rows.forEach(l => sh.add([[++no, "int"], [l.ar || "", "lbl"], [l.unit, "txt_c"], [r(l.q * 100) / 100, "num"], [r(l.p * 100) / 100, "num"], [r(l.tot), "num"], [r(l.tot * 12), "num"]]
+      .concat(hasAct ? [[l.act == null ? r(l.q * 100) / 100 : l.act, "num"], [r(l.due), "num"]] : [])));
+    const gt = rows.reduce((a, l) => a + l.tot, 0), gd = rows.reduce((a, l) => a + l.due, 0);
+    sh.add([[null, "lbl_b"], ["إجمالي القسم", "lbl_b"], [null, "lbl_b"], [g.staff ? rows.reduce((a, l) => a + l.q, 0) : null, "num_b"], [null, "num_b"], [r(gt), "num_b"], [r(gt * 12), "num_b"]]
+      .concat(hasAct ? [[null, "num_b"], [r(gd), "num_b"]] : []));
+  });
+  sh.blank();
+  const L = O.cur, tot = (lab, m, d) => sh.add([[null, "lbl_tot"], [lab, "lbl_tot"], [null, "lbl_tot"], [null, "num_tot"], [null, "num_tot"], [r(m), "num_tot"], [r(m * 12), "num_tot"]].concat(hasAct ? [[null, "num_tot"], [d == null ? null : r(d), "num_tot"]] : []), 22);
+  tot("إجمالي القيمة الشهرية (ر.س)", tb.m, tb.due);
+  if (O.adj) sh.add(pad([[null, "lbl"], ["تعديل التكلفة" + (O.why ? ` — ${O.why}` : ""), "lbl"], [null, "lbl"], [null, "num"], [O.adj, "pct"], [r(L.adjV / 12), "num"], [r(L.adjV), "num"]], "num"));
+  if (L.escV > 0.5) sh.add(pad([[null, "lbl"], ["التصعيد حتى سنة بدء التشغيل", "lbl"], [null, "lbl"], [null, "num"], [null, "num"], [r(L.escV / 12), "num"], [r(L.escV), "num"]], "num"));
+  tot("تكلفة التشغيل (ر.س)", L.annual / 12, null);
+  sh.blank();
+  sh.full("في المستخلص الشهري يُصرف لكل بند بنسبة الكمية الفعلية إلى الكمية المخططة، ولا يتجاوز المستحق قيمة البند. الكميات والأسعار قابلة للتعديل، وتُراجع مع خطة التشغيل المعتمدة.", "note", 34);
+  return sh;
+}
+
 // Excel: the operation cost sheet
 function opsSheet(R) {
   const O = R.ops && R.ops.on ? R.ops : null; if (!O) return null;
@@ -2356,6 +2620,7 @@ function renderCalc() {
   $("copy-status").textContent = "";
   renderDash();
   renderBoq();
+  renderOpx();
 }
 
 /* ---------------- bill of quantities (جدول الكميات) ---------------- */
@@ -3331,7 +3596,7 @@ function buildReport() {
   return {
     filename: `تقدير ${R.t.ar} - ${C.name} - ${R.n} ${unit} - ${scopeNames(R.pk)[k]} - ${date}.xlsx`,
     title: `تقدير ${R.t.ar} — ${scopeNames(R.pk)[k]}`,
-    sheets: [s1, opsSheet(R), (O && O.only) ? null : boqSheet(R), s2, s3].filter(Boolean)
+    sheets: [s1, opsSheet(R), opxSheet(R), (O && O.only) ? null : boqSheet(R), s2, s3].filter(Boolean)
   };
 }
 
@@ -3495,7 +3760,7 @@ const LET = "ؠ-ٟٮ-ۓۺ-ۿ";           // Arabic letters (word boundaries)
 const HAS_AR = /[؀-ۿ]/;
 const PUNCT = { "،": ",", "؛": ";", "؟": "?", "«": "“", "»": "”", "←": "→" };
 const ATTRS = ["placeholder", "title", "aria-label", "label"];
-const UI2 = {"تشغيل المستشفى": "Hospital operation", "بدون تشغيل": "No operation", "الوضع الحالي": "Current status", "متوسط": "Medium", "كامل": "Full", "تشغيل بالوضع الحالي": "Operation at current status", "تشغيل متوسط": "Medium operation", "تشغيل كامل": "Full operation", "المدة (سنة)": "Duration (years)", "تعديل التكلفة (%)": "Cost adjustment (%)", "سبب الزيادة أو النقص": "Reason for the increase or decrease", "مثال: مركز قلب إضافي، موقع ناءٍ": "e.g. extra cardiac centre, remote site", "تشغيل فقط، دون إنشاء أو تجهيز": "Operation only, no construction or equipment", "استمرار الخدمة بمستواها القائم: الكادر الأساسي والأدوية الأساسية والصيانة الضرورية": "Keeps the service at its existing level: core staff, essential medicines and necessary maintenance", "تشغيل الأقسام الرئيسية بكادر ومخزون متوسطين": "Main departments run with medium staffing and stock", "تشغيل شامل لكل الأقسام: القوى العاملة والأدوية والمستلزمات والصيانة والإعاشة وتقنية المعلومات": "All departments fully run: workforce, medicines, supplies, maintenance, catering and IT", "إجمالي تكلفة التشغيل": "Total operation cost", "الإجمالي شامل التشغيل": "Total including operation", "تكلفة التشغيل السنوية": "Annual operation cost", "منها الإنشاء والتجهيز": "Of which construction and equipment", "والتشغيل": "and operation", "تشغيل السرير الواحد": "Operation per bed", "سنوياً": "per year", "شهرياً": "per month", "بعد تعديل التكلفة": "after a cost adjustment of", "اكتب سبب تعديل تكلفة التشغيل": "Enter the reason for the operation cost adjustment", "إجمالي الإنشاء والتجهيز": "Total construction and equipment", "إجمالي الإنشاء والتجهيز (ر.س)": "Total construction and equipment (SAR)", "تكلفة التشغيل السنوية (ر.س)": "Annual operation cost (SAR)", "تكلفة التشغيل لمدة": "Operation cost for", "الإجمالي شامل التشغيل (ر.س)": "Total including operation (SAR)", "تفصيل تكلفة التشغيل": "Operation cost breakdown", "نسبة المستوى": "Level share", "شهرياً (ر.س)": "Monthly (SAR)", "سنوياً (ر.س)": "Annual (SAR)", "لمدة": "for", "سنة واحدة": "one year", "سنتين": "two years", "سنوات": "years", "الإجمالي قبل التعديل": "Total before adjustment", "تعديل التكلفة": "Cost adjustment", "التصعيد حتى سنة بدء التشغيل": "Escalation to the operation start year", "تكلفة التشغيل (ر.س)": "Operation cost (SAR)", "تكلفة تشغيل السرير الواحد (ر.س)": "Operation cost per bed (SAR)", "تكلفة تشغيل المستشفى": "Hospital operation cost", "للسرير سنوياً": "Per bed per year", "للسرير شهرياً": "Per bed per month", "بنود التشغيل السنوية": "Annual operation items", "حسب مستوى التشغيل (سنوياً)": "By operation level (annual)", "النشاط المتوقع عند التشغيل الكامل لهذا العدد من الأسرّة": "Expected activity at full operation for this number of beds", "إذا اختلف نشاط المستشفى المطلوب كثيراً عن هذه المؤشرات فاستخدم نسبة تعديل التكلفة في الحاسبة مع ذكر السبب": "If the hospital's activity differs much from these indicators, use the cost adjustment in the calculator and state the reason", "من تكلفة التشغيل": "of operation cost", "من التشغيل الكامل": "of full operation", "القوى العاملة": "Workforce", "المنومون يومياً": "Inpatients per day", "مراجعو العيادات يومياً": "Clinic visits per day", "العمليات الجراحية يومياً": "Surgeries per day", "الوجبات يومياً": "Meals per day", "الوصفات المصروفة يومياً": "Prescriptions per day", "موظفاً": "staff", "مريضاً": "patients", "مراجعاً": "visits", "عملية": "operations", "وجبة": "meals", "وصفة": "prescriptions", "الأدوية والمحاليل المخبرية": "Medicines and laboratory reagents", "المستلزمات الطبية": "Medical supplies", "الملبوسات والمفروشات": "Uniforms and linen", "النظافة والخدمات": "Cleaning and services", "النماذج الطبية والورقيات": "Medical forms and stationery", "الصيانة العامة وقطع الغيار": "General maintenance and spare parts", "صيانة الأجهزة الطبية وقطع الغيار": "Medical equipment maintenance and spare parts", "خدمات الإعاشة": "Catering", "خدمات تقنية المعلومات": "IT services", "مستوى التشغيل": "Operation level", "مدة التشغيل": "Operation duration", "تكلفة تشغيل السرير شهرياً (ر.س)": "Operation cost per bed per month (SAR)", "تعديل تكلفة التشغيل": "Operation cost adjustment", "تكلفة التشغيل": "Operation cost", "المقارنة بين مستويات التشغيل": "Comparison of operation levels", "المستوى": "Level", "النسبة من التشغيل الكامل": "Share of full operation", "تكلفة تشغيل المستشفيات — اليمن": "Hospital operation cost — Yemen", "التشغيل الكامل للسرير شهرياً (ر.س)": "Full operation per bed per month (SAR)", "تكلفة التشغيل لكامل المدة": "Operation cost for the whole period", "تقدير تكلفة تشغيل مستشفى": "Hospital operation cost estimate", "جدول الكميات": "Bill of quantities", "جدول كميات التجهيزات": "Equipment bill of quantities", "استعادة الجدول القياسي": "Restore standard table", "طباعة الجدول": "Print table", "لا يوجد جدول كميات لنوع": "No bill of quantities for", "إجمالي التجهيزات": "Total equipment and furniture", "الأجهزة الطبية": "Medical equipment", "الأثاث الطبي": "Medical furniture", "الأثاث العام وتقنية المعلومات": "General furniture and IT", "طريقة سعر الوحدة السابقة": "Previous unit-rate method", "من التجهيزات": "of equipment", "جدول الكميات أعلى بنسبة": "The bill of quantities is higher by", "جدول الكميات أقل بنسبة": "The bill of quantities is lower by", "بنداً": "items", "مرجع الكميات": "Quantities follow", "مدخلات التخطيط (أعداد الأقسام والغرف التي تُبنى عليها الكميات)": "Planning inputs (departments and rooms the quantities are based on)", "محسوبة من عدد الوحدات بنسب وزارة الصحة السعودية وFGI. عدّل أي رقم ليتغير الجدول كله تلقائياً": "Calculated from the number of units with Saudi MOH and FGI ratios. Change any number and the whole table updates", "بحث في البنود": "Search items", "مثال: جهاز تنفس": "e.g. ventilator", "كل الفئات": "All categories", "البنود المعدلة فقط": "Edited items only", "إضافة بند": "Add item", "اسم البند": "Item name", "حذف": "Remove", "استعادة": "Restore", "إجمالي التجهيزات (ر.س)": "Total equipment and furniture (SAR)", "إجمالي القسم": "Department total", "الملخص حسب الفئة": "Summary by category", "تعديلاً": "edits", "تكلفة التجهيز من جدول الكميات (ر.س)": "Equipment cost from the bill of quantities (SAR)", "عدد بنود جدول الكميات": "Bill of quantities items", "أساس تسعير التجهيز": "Equipment pricing basis", "سعر الوحدة": "Unit rate", "سعر الوحدة (ر.س)": "Unit price (SAR)", "الإجمالي (ر.س)": "Total (SAR)", "الفئة": "Category", "الكمية": "Quantity", "البند": "Item", "الأداء": "Performance", "وضع خفيف (أسرع)": "Light mode (faster)", "وضع كامل (تأثيرات أكثر)": "Full effects mode", "الثيم النيون الزجاجي": "Neon glass theme", "نيون زجاجي": "Neon glass", "فاتح": "Light", "داكن": "Dark", "بحث وأوامر": "Search & commands", "اكتب للبحث: دولة، نوع منشأة، سنة، أو صفحة…": "Type to search: country, facility type, year or page…", "↑ ↓ للتنقل": "↑ ↓ to move", "Enter للتنفيذ": "Enter to run", "Esc للإغلاق": "Esc to close", "ما لقيت نتيجة": "No results", "الحالي": "Current", "انتقال": "Go to", "السنة التالية (+1)": "Next year (+1)", "السنة السابقة (−1)": "Previous year (−1)", "تبديل الوضع الليلي والنهاري": "Toggle dark / light mode", "المظهر": "Appearance", "سعر البناء بالمتر المربع": "Building cost per m²", "سعر البناء للمتر المربع": "Building cost per m²", "شامل التشطيبات والأنظمة الكهروميكانيكية": "Including finishes and MEP systems", "التكلفة الشاملة للمتر المربع": "All-in cost per m²", "من سعر البناء إلى التكلفة الشاملة للمتر المربع": "From building cost to all-in cost per m²", "حسب مستوى التسعير": "By pricing level", "حسب الدولة (المدن الرئيسية)": "By country (main cities)", "أعمال المبنى شاملة التشطيبات": "Building works incl. finishes", "إنشائي ومعماري وتشطيبات وكهروميكانيكي وغازات طبية": "Structure, architecture, finishes, MEP and medical gases", "أعمال الموقع والبنية التحتية": "Site works and infrastructure", "من أعمال المبنى": "of building works", "من الأعمال": "of works", "من أعمال البناء": "of construction works", "تكلفة البناء الكاملة للمتر المربع": "Full construction cost per m²", "دون الأجهزة والتأثيث": "Excluding equipment and furniture", "الأجهزة الطبية والتأثيث": "Medical equipment and furniture", "مع احتياطيها": "with their contingency", "كل البنود": "All items", "سعر البناء المرجعي": "Reference building rate", "معامل نطاق العمل": "scope factor", "بأسعار سنة الأساس": "At base-year prices", "ويعادل": "equal to", "في سنة التنفيذ": "in execution year", "النطاق المختار لا يشمل البناء، فالسعر هنا مرجعي لمبنى جديد": "The selected scope excludes construction, so this is the reference rate for a new building", "بناء جديد": "New build", "سعر البناء الجديد لنفس المنشأة": "New-build rate for the same facility", "لوحة المؤشرات": "Dashboard", "مؤشرات التقدير الحالي ورسومه البيانية. أي تغيير هنا ينعكس على الحاسبة، واضغط على أي عمود أو نقطة لاعتمادها": "Indicators and charts for the current estimate. Any change here applies to the calculator; tap any bar or point to select it", "العودة إلى الحاسبة": "Back to calculator", "مكونات التكلفة": "Cost composition", "مقسّمة حسب مكونات التكلفة. اضغط على أي شريط لاعتماده": "Split by cost component. Tap any bar to select it", "عرض الجدول": "Show table", "التكلفة حسب الدولة": "Cost by country", "نفس المشروع في كل دولة، في المدن الرئيسية. اضغط على أي دولة لاعتمادها": "The same project in each country, in the main cities. Tap a country to select it", "أثر سنة التنفيذ": "Effect of execution year", "حساسية التقدير": "Estimate sensitivity", "الإجمالي عند تغيير عامل واحد مع تثبيت بقية المدخلات. اضغط على أي شريط لاعتماده": "Total when one factor changes and all other inputs stay fixed. Tap any bar to select it", "المبنى والموقع": "Building and site", "الاحتياطي والتصعيد": "Contingency and escalation", "تكلفة المتر المربع": "Cost per m²", "المساحة المعتمدة": "Area used", "حصة الأجهزة والتأثيث": "Equipment and furniture share", "من الإجمالي التقديري": "of the estimated total", "على مساحة": "over", "التصعيد السنوي": "Annual escalation", "من سنة الأساس": "from base year", "اضغط على أي سنة لاعتمادها": "Tap any year to select it", "عن التقدير الحالي": "vs. current estimate", "عن سنة": "vs.", "مقارنة مع": "vs.", "مليار": "bn", "مليون": "M", "ألف": "k"};
+const UI2 = {"جدول التشغيل": "Operation table", "جدول بنود التشغيل": "Operation items table", "جدول التشغيل غير متاح لهذا الاختيار:": "The operation table is not available for this selection:", "جدول بنود التشغيل متاح حالياً للمستشفيات والمراكز التي وحدتها السرير في اليمن": "The operation items table is currently available for bed-based hospitals and centres in Yemen", "مثال: ممرض": "e.g. nurse", "وضع المستخلص الشهري": "Monthly payment certificate mode", "اختر مستوى التشغيل": "Choose the operation level", "اختر مستوى التشغيل من القائمة أعلاه ليظهر جدول البنود": "Choose the operation level from the list above to show the items table", "القيمة الشهرية لبنود التشغيل": "Monthly value of operation items", "للسرير شهرياً": "per bed per month", "القوى العاملة شهرياً": "Workforce per month", "من القيمة الشهرية": "of the monthly value", "البنود الأخرى شهرياً": "Other items per month", "المستحق عن الشهر": "Due for the month", "الحسم": "Deduction", "نسبة الإنجاز": "Achievement", "تشغيل فقط": "Operation only", "كل بند يُحسب بالكمية المخططة شهرياً × سعر الوحدة، كما في جداول العقد. أعداد القوى العاملة مقيسة بعدد الأسرّة ومستوى التشغيل، وبقية البنود بوحدات قياسها التعاقدية": "Each item is the planned monthly quantity × unit price, as in the contract schedules. Head counts follow the number of beds and the operation level; the other items use their contractual units", "في وضع المستخلص يُصرف لكل بند بنسبة الكمية الفعلية إلى المخططة، ولا يتجاوز المستحق قيمة البند. عدّل أي كمية أو سعر، واحذف أو أضف بنوداً، فيتغير تقدير التشغيل في الحاسبة مباشرة": "In certificate mode each item is paid in proportion to actual over planned quantity, never above the item value. Edit any quantity or price, remove or add items, and the operation estimate in the calculator updates at once", "وحدة القياس": "Unit", "الكمية المخططة شهرياً": "Planned monthly quantity", "القيمة الشهرية (ر.س)": "Monthly value (SAR)", "الكمية الفعلية": "Actual quantity", "المستحق (ر.س)": "Due (SAR)", "بنود التشغيل الأخرى": "Other operation items", "استبعاد القسم": "Exclude department", "استعادة القسم": "Restore department", "المسمى الوظيفي": "Job title", "إجمالي القيمة الشهرية (ر.س)": "Total monthly value (SAR)", "(شهرياً)": "(monthly)", "بنود مضافة": "Added items", "موظف": "staff", "صنف": "item", "قطعة": "piece", "جولة نظافة": "cleaning round", "نموذج": "form", "أمر صيانة": "work order", "شهر": "month", "الكمية شهرياً": "Monthly quantity", "القيمة السنوية (ر.س)": "Annual value (SAR)", "المستحق عن الشهر (ر.س)": "Due for the month (SAR)", "تشغيل المستشفى": "Hospital operation", "بدون تشغيل": "No operation", "الوضع الحالي": "Current status", "متوسط": "Medium", "كامل": "Full", "تشغيل بالوضع الحالي": "Operation at current status", "تشغيل متوسط": "Medium operation", "تشغيل كامل": "Full operation", "المدة (سنة)": "Duration (years)", "تعديل التكلفة (%)": "Cost adjustment (%)", "سبب الزيادة أو النقص": "Reason for the increase or decrease", "مثال: مركز قلب إضافي، موقع ناءٍ": "e.g. extra cardiac centre, remote site", "تشغيل فقط، دون إنشاء أو تجهيز": "Operation only, no construction or equipment", "استمرار الخدمة بمستواها القائم: الكادر الأساسي والأدوية الأساسية والصيانة الضرورية": "Keeps the service at its existing level: core staff, essential medicines and necessary maintenance", "تشغيل الأقسام الرئيسية بكادر ومخزون متوسطين": "Main departments run with medium staffing and stock", "تشغيل شامل لكل الأقسام: القوى العاملة والأدوية والمستلزمات والصيانة والإعاشة وتقنية المعلومات": "All departments fully run: workforce, medicines, supplies, maintenance, catering and IT", "إجمالي تكلفة التشغيل": "Total operation cost", "الإجمالي شامل التشغيل": "Total including operation", "تكلفة التشغيل السنوية": "Annual operation cost", "منها الإنشاء والتجهيز": "Of which construction and equipment", "والتشغيل": "and operation", "تشغيل السرير الواحد": "Operation per bed", "سنوياً": "per year", "شهرياً": "per month", "بعد تعديل التكلفة": "after a cost adjustment of", "اكتب سبب تعديل تكلفة التشغيل": "Enter the reason for the operation cost adjustment", "إجمالي الإنشاء والتجهيز": "Total construction and equipment", "إجمالي الإنشاء والتجهيز (ر.س)": "Total construction and equipment (SAR)", "تكلفة التشغيل السنوية (ر.س)": "Annual operation cost (SAR)", "تكلفة التشغيل لمدة": "Operation cost for", "الإجمالي شامل التشغيل (ر.س)": "Total including operation (SAR)", "تفصيل تكلفة التشغيل": "Operation cost breakdown", "نسبة المستوى": "Level share", "شهرياً (ر.س)": "Monthly (SAR)", "سنوياً (ر.س)": "Annual (SAR)", "لمدة": "for", "سنة واحدة": "one year", "سنتين": "two years", "سنوات": "years", "الإجمالي قبل التعديل": "Total before adjustment", "تعديل التكلفة": "Cost adjustment", "التصعيد حتى سنة بدء التشغيل": "Escalation to the operation start year", "تكلفة التشغيل (ر.س)": "Operation cost (SAR)", "تكلفة تشغيل السرير الواحد (ر.س)": "Operation cost per bed (SAR)", "تكلفة تشغيل المستشفى": "Hospital operation cost", "للسرير سنوياً": "Per bed per year", "للسرير شهرياً": "Per bed per month", "بنود التشغيل السنوية": "Annual operation items", "حسب مستوى التشغيل (سنوياً)": "By operation level (annual)", "النشاط المتوقع عند التشغيل الكامل لهذا العدد من الأسرّة": "Expected activity at full operation for this number of beds", "إذا اختلف نشاط المستشفى المطلوب كثيراً عن هذه المؤشرات فاستخدم نسبة تعديل التكلفة في الحاسبة مع ذكر السبب": "If the hospital's activity differs much from these indicators, use the cost adjustment in the calculator and state the reason", "من تكلفة التشغيل": "of operation cost", "من التشغيل الكامل": "of full operation", "القوى العاملة": "Workforce", "المنومون يومياً": "Inpatients per day", "مراجعو العيادات يومياً": "Clinic visits per day", "العمليات الجراحية يومياً": "Surgeries per day", "الوجبات يومياً": "Meals per day", "الوصفات المصروفة يومياً": "Prescriptions per day", "موظفاً": "staff", "مريضاً": "patients", "مراجعاً": "visits", "عملية": "operations", "وجبة": "meals", "وصفة": "prescriptions", "الأدوية والمحاليل المخبرية": "Medicines and laboratory reagents", "المستلزمات الطبية": "Medical supplies", "الملبوسات والمفروشات": "Uniforms and linen", "النظافة والخدمات": "Cleaning and services", "النماذج الطبية والورقيات": "Medical forms and stationery", "الصيانة العامة وقطع الغيار": "General maintenance and spare parts", "صيانة الأجهزة الطبية وقطع الغيار": "Medical equipment maintenance and spare parts", "خدمات الإعاشة": "Catering", "خدمات تقنية المعلومات": "IT services", "مستوى التشغيل": "Operation level", "مدة التشغيل": "Operation duration", "تكلفة تشغيل السرير شهرياً (ر.س)": "Operation cost per bed per month (SAR)", "تعديل تكلفة التشغيل": "Operation cost adjustment", "تكلفة التشغيل": "Operation cost", "المقارنة بين مستويات التشغيل": "Comparison of operation levels", "المستوى": "Level", "النسبة من التشغيل الكامل": "Share of full operation", "تكلفة تشغيل المستشفيات — اليمن": "Hospital operation cost — Yemen", "التشغيل الكامل للسرير شهرياً (ر.س)": "Full operation per bed per month (SAR)", "تكلفة التشغيل لكامل المدة": "Operation cost for the whole period", "تقدير تكلفة تشغيل مستشفى": "Hospital operation cost estimate", "جدول الكميات": "Bill of quantities", "جدول كميات التجهيزات": "Equipment bill of quantities", "استعادة الجدول القياسي": "Restore standard table", "طباعة الجدول": "Print table", "لا يوجد جدول كميات لنوع": "No bill of quantities for", "إجمالي التجهيزات": "Total equipment and furniture", "الأجهزة الطبية": "Medical equipment", "الأثاث الطبي": "Medical furniture", "الأثاث العام وتقنية المعلومات": "General furniture and IT", "طريقة سعر الوحدة السابقة": "Previous unit-rate method", "من التجهيزات": "of equipment", "جدول الكميات أعلى بنسبة": "The bill of quantities is higher by", "جدول الكميات أقل بنسبة": "The bill of quantities is lower by", "بنداً": "items", "مرجع الكميات": "Quantities follow", "مدخلات التخطيط (أعداد الأقسام والغرف التي تُبنى عليها الكميات)": "Planning inputs (departments and rooms the quantities are based on)", "محسوبة من عدد الوحدات بنسب وزارة الصحة السعودية وFGI. عدّل أي رقم ليتغير الجدول كله تلقائياً": "Calculated from the number of units with Saudi MOH and FGI ratios. Change any number and the whole table updates", "بحث في البنود": "Search items", "مثال: جهاز تنفس": "e.g. ventilator", "كل الفئات": "All categories", "البنود المعدلة فقط": "Edited items only", "إضافة بند": "Add item", "اسم البند": "Item name", "حذف": "Remove", "استعادة": "Restore", "إجمالي التجهيزات (ر.س)": "Total equipment and furniture (SAR)", "إجمالي القسم": "Department total", "الملخص حسب الفئة": "Summary by category", "تعديلاً": "edits", "تكلفة التجهيز من جدول الكميات (ر.س)": "Equipment cost from the bill of quantities (SAR)", "عدد بنود جدول الكميات": "Bill of quantities items", "أساس تسعير التجهيز": "Equipment pricing basis", "سعر الوحدة": "Unit rate", "سعر الوحدة (ر.س)": "Unit price (SAR)", "الإجمالي (ر.س)": "Total (SAR)", "الفئة": "Category", "الكمية": "Quantity", "البند": "Item", "الأداء": "Performance", "وضع خفيف (أسرع)": "Light mode (faster)", "وضع كامل (تأثيرات أكثر)": "Full effects mode", "الثيم النيون الزجاجي": "Neon glass theme", "نيون زجاجي": "Neon glass", "فاتح": "Light", "داكن": "Dark", "بحث وأوامر": "Search & commands", "اكتب للبحث: دولة، نوع منشأة، سنة، أو صفحة…": "Type to search: country, facility type, year or page…", "↑ ↓ للتنقل": "↑ ↓ to move", "Enter للتنفيذ": "Enter to run", "Esc للإغلاق": "Esc to close", "ما لقيت نتيجة": "No results", "الحالي": "Current", "انتقال": "Go to", "السنة التالية (+1)": "Next year (+1)", "السنة السابقة (−1)": "Previous year (−1)", "تبديل الوضع الليلي والنهاري": "Toggle dark / light mode", "المظهر": "Appearance", "سعر البناء بالمتر المربع": "Building cost per m²", "سعر البناء للمتر المربع": "Building cost per m²", "شامل التشطيبات والأنظمة الكهروميكانيكية": "Including finishes and MEP systems", "التكلفة الشاملة للمتر المربع": "All-in cost per m²", "من سعر البناء إلى التكلفة الشاملة للمتر المربع": "From building cost to all-in cost per m²", "حسب مستوى التسعير": "By pricing level", "حسب الدولة (المدن الرئيسية)": "By country (main cities)", "أعمال المبنى شاملة التشطيبات": "Building works incl. finishes", "إنشائي ومعماري وتشطيبات وكهروميكانيكي وغازات طبية": "Structure, architecture, finishes, MEP and medical gases", "أعمال الموقع والبنية التحتية": "Site works and infrastructure", "من أعمال المبنى": "of building works", "من الأعمال": "of works", "من أعمال البناء": "of construction works", "تكلفة البناء الكاملة للمتر المربع": "Full construction cost per m²", "دون الأجهزة والتأثيث": "Excluding equipment and furniture", "الأجهزة الطبية والتأثيث": "Medical equipment and furniture", "مع احتياطيها": "with their contingency", "كل البنود": "All items", "سعر البناء المرجعي": "Reference building rate", "معامل نطاق العمل": "scope factor", "بأسعار سنة الأساس": "At base-year prices", "ويعادل": "equal to", "في سنة التنفيذ": "in execution year", "النطاق المختار لا يشمل البناء، فالسعر هنا مرجعي لمبنى جديد": "The selected scope excludes construction, so this is the reference rate for a new building", "بناء جديد": "New build", "سعر البناء الجديد لنفس المنشأة": "New-build rate for the same facility", "لوحة المؤشرات": "Dashboard", "مؤشرات التقدير الحالي ورسومه البيانية. أي تغيير هنا ينعكس على الحاسبة، واضغط على أي عمود أو نقطة لاعتمادها": "Indicators and charts for the current estimate. Any change here applies to the calculator; tap any bar or point to select it", "العودة إلى الحاسبة": "Back to calculator", "مكونات التكلفة": "Cost composition", "مقسّمة حسب مكونات التكلفة. اضغط على أي شريط لاعتماده": "Split by cost component. Tap any bar to select it", "عرض الجدول": "Show table", "التكلفة حسب الدولة": "Cost by country", "نفس المشروع في كل دولة، في المدن الرئيسية. اضغط على أي دولة لاعتمادها": "The same project in each country, in the main cities. Tap a country to select it", "أثر سنة التنفيذ": "Effect of execution year", "حساسية التقدير": "Estimate sensitivity", "الإجمالي عند تغيير عامل واحد مع تثبيت بقية المدخلات. اضغط على أي شريط لاعتماده": "Total when one factor changes and all other inputs stay fixed. Tap any bar to select it", "المبنى والموقع": "Building and site", "الاحتياطي والتصعيد": "Contingency and escalation", "تكلفة المتر المربع": "Cost per m²", "المساحة المعتمدة": "Area used", "حصة الأجهزة والتأثيث": "Equipment and furniture share", "من الإجمالي التقديري": "of the estimated total", "على مساحة": "over", "التصعيد السنوي": "Annual escalation", "من سنة الأساس": "from base year", "اضغط على أي سنة لاعتمادها": "Tap any year to select it", "عن التقدير الحالي": "vs. current estimate", "عن سنة": "vs.", "مقارنة مع": "vs.", "مليار": "bn", "مليون": "M", "ألف": "k"};
 let DICT = Object.assign({}, UI, UI2), RX = null;
 // unit names are plural after a number ("100 beds") and singular after "per", "—" or "(" ("per bed")
 const SG = { "beds": "bed", "emergency beds": "emergency bed", "day beds": "day bed", "clinics": "clinic", "mobile clinics": "mobile clinic",
@@ -3976,7 +4241,7 @@ boot();
         el.style.setProperty("--dl", Math.min(n++, 8) * 70 + "ms"); el.classList.add("d-in");
         setTimeout(() => { el.classList.remove("d-pre", "d-in"); el.style.removeProperty("--dl"); }, 1100); });
     }, { threshold: 0.06 });
-    scope.querySelectorAll(".card").forEach(el => { if (el.offsetHeight > innerHeight * 1.5) return; el.classList.add("d-pre"); io.observe(el); });   // very tall cards (long tables) never reach the threshold
+    scope.querySelectorAll(".card").forEach(el => { if (!el.offsetHeight || el.offsetHeight > innerHeight * 1.5) return; el.classList.add("d-pre"); io.observe(el); });   // very tall cards (long tables) never reach the threshold
     ioT = setTimeout(() => { if (io) io.disconnect(); scope.querySelectorAll(".d-pre").forEach(el => el.classList.remove("d-pre", "d-in")); }, 6000);
   }
   function paneIn(p) {
