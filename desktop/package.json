@@ -1,0 +1,34 @@
+{
+  "name": "hfce-desktop",
+  "version": "1.0.0",
+  "description": "HFCE Healthcare Facility Cost Estimator",
+  "main": "main.js",
+  "author": "WALAA",
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "sa.walaa.hfce",
+    "productName": "HFCE",
+    "copyright": "WALAA",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "icon.png", "offline.html"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png",
+      "artifactName": "HFCE-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "مسعر المنشآت الصحية",
+      "uninstallDisplayName": "مسعر المنشآت الصحية HFCE"
+    }
+  }
+}
