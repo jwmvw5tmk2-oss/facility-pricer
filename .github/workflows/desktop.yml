@@ -24,8 +24,10 @@ jobs:
           name: HFCE-Setup
           path: desktop/dist/*.exe
       - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/*.exe --title "HFCE desktop ${GITHUB_REF_NAME#desktop-v}" --notes "Windows installer for HFCE (مسعر المنشآت الصحية)."
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release delete "desktop-v$V" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "desktop-v$V" dist/*.exe --target "${GITHUB_SHA}" --title "HFCE desktop $V" --notes "Windows installer for HFCE (مسعر المنشآت الصحية)."
