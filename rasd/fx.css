@@ -145,3 +145,7 @@ body.light .about .corp-d,body:not(.light) .about .corp-l{display:none}
   #printArea .pc-dn table{font-size:9.5pt;border-collapse:collapse}#printArea .pc-dn td{padding:2.5pt 6pt;border-bottom:1pt solid #eee}
   #printArea .pc-dn td+td{text-align:center;font-weight:600}
 }
+
+/* invitation codes for waiting members (admin only) */
+.inv{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--muted);flex-wrap:nowrap}.inv span,.inv b{white-space:nowrap}
+.inv b{font-family:Consolas,"Courier New",monospace;letter-spacing:1px;color:var(--neon);font-size:13px}

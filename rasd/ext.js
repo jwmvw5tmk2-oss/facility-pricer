@@ -60,8 +60,65 @@
       m.querySelector('[data-close]').onclick = close;
     });
   };
+
+  // Sign up is by invitation: the admin gives each member a one-time code.
+  Object.assign(RASD_EN.dict, {
+    'رمز الدعوة': 'Invitation code', 'الرمز اللي أعطاك إياه مسؤول التطبيق': 'The code the app admin gave you',
+    'هذا الإيميل ما عنده دعوة أو رمز الدعوة غلط. اطلب الرمز من مسؤول التطبيق.': 'This email has no invitation or the code is wrong. Ask the app admin for your code.',
+    'رمز الدعوة لهذا العضو': 'Invitation code for this member', 'نسخ': 'Copy', 'تم نسخ الرمز': 'Code copied',
+    'أعط العضو الإيميل ورمز الدعوة، ويسجل فيهم من التطبيق. الرمز يستخدم مرة وحدة.': 'Give the member the email and invitation code to sign up in the app. The code works once.',
+  });
+  const baseAuth = window.renderAuth;
+  window.renderAuth = function (mode) {
+    baseAuth.apply(this, arguments);
+    const pass = document.getElementById('aPass');
+    if (pass) pass.minLength = 8;
+    if (mode === 'signup') {
+      const mail = document.getElementById('aEmail');
+      if (mail && !document.getElementById('aInvite')) {
+        mail.closest('.field').insertAdjacentHTML('afterend', '<div class="field"><label>رمز الدعوة</label><input class="inp" id="aInvite" dir="ltr" autocomplete="off" placeholder="XXXXX-XXXXX" required><small class="hint">الرمز اللي أعطاك إياه مسؤول التطبيق</small></div>');
+        translateTree(document.getElementById('aInvite').closest('.field'));
+      }
+    }
+  };
+  const baseRaw = window.sbRaw;
+  window.sbRaw = function (path, opts) {
+    if (path === '/auth/v1/signup' && opts && opts.body) {
+      const inv = document.getElementById('aInvite');
+      opts.body.data = Object.assign({}, opts.body.data, { invite_code: inv ? inv.value.trim() : '' });
+    }
+    return baseRaw.apply(this, arguments);
+  };
+  const baseErr = window.errText;
+  window.errText = function (j) {
+    const m = j && (j.msg || j.message || j.error_description || j.error || '') || '';
+    if (/Database error saving new user|invite_required/i.test(m)) return 'هذا الإيميل ما عنده دعوة أو رمز الدعوة غلط. اطلب الرمز من مسؤول التطبيق.';
+    const pw = /Password should be at least (\d+)/i.exec(m);
+    if (pw) return `كلمة المرور لازم تكون ${pw[1]} حروف أو أكثر`;
+    return baseErr.apply(this, arguments);
+  };
+  RASD_EN.pats.unshift(['كلمة المرور لازم تكون (\\d+) حروف أو أكثر', 'The password must be at least $1 characters']);
+  try { I18N_P = null; } catch (e) { }
+
+  // The admin sees each waiting member's invitation code next to their email.
+  async function showInvites() {
+    if (!S.isAdmin || !document.querySelector('[data-mail]')) return;
+    let rows = [];
+    try { rows = await sb('/rest/v1/invites?select=email,code'); } catch (e) { return; }
+    const byMail = Object.fromEntries(rows.map(r => [r.email, r.code]));
+    for (const inp of document.querySelectorAll('[data-mail]')) {
+      const code = byMail[(inp.value || '').trim().toLowerCase()];
+      const host = inp.closest('td'); if (!host || host.querySelector('.inv')) continue;
+      if (!code) continue;
+      host.insertAdjacentHTML('beforeend', `<div class="inv" title="${esc(T('رمز الدعوة لهذا العضو'))}"><span>${esc(T('رمز الدعوة'))}</span><b dir="ltr">${esc(code)}</b><button class="btn sm ghost" type="button">${esc(T('نسخ'))}</button></div>`);
+      const b = host.querySelector('.inv button');
+      b.onclick = () => { try { navigator.clipboard.writeText(code); toast('تم نسخ الرمز'); } catch (e) { } };
+    }
+    const card = document.querySelector('[data-mail]').closest('.card');
+    if (card && !card.querySelector('.inv-hint')) card.insertAdjacentHTML('beforeend', `<p class="hint inv-hint">${esc(T('أعط العضو الإيميل ورمز الدعوة، ويسجل فيهم من التطبيق. الرمز يستخدم مرة وحدة.'))}</p>`);
+  }
   const basePage = window.pageWeights, baseRender = window.render;
-  window.pageWeights = function () { return isManager() ? basePage.apply(this, arguments) : weightsView(); };
+  window.pageWeights = function () { if (!isManager()) return weightsView(); const r = basePage.apply(this, arguments); showInvites(); return r; };
   window.render = function () {
     if (w) w[1] = S.me && !isManager() ? 'الأوزان' : 'الأوزان والفريق';
     return baseRender.apply(this, arguments);
