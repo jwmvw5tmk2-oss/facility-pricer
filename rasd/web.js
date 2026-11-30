@@ -1,6 +1,8 @@
 // Rasd on phones and browsers. Stands in for the Windows app's local service, then loads the
 // interface: the newest version published to the team from the database, or the files next to this one.
 (async () => {
+  // never run inside another site's frame
+  if (window.top !== window.self) { try { window.top.location = window.location.href; } catch (e) { document.documentElement.innerHTML = ''; } return; }
   const BASE = '1.8.0';
   const SB = 'https://bllbimiwwwudlhmhcjqp.supabase.co';
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJsbGJpbWl3d3d1ZGxobWhjanFwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDU2MzUsImV4cCI6MjExMTYyMTYzNX0.dGaEsGJkq_tH_0DTsLVZDPTH0EEbx5PVQWAviB_cNPk';
@@ -115,8 +117,8 @@
   }
   for (const f of js) {
     const s = document.createElement('script');
-    if (files[f]) { s.textContent = files[f] + '\n//# sourceURL=' + f; document.body.appendChild(s); continue; }
-    await new Promise(res => { s.src = f + '?' + stamp; s.onload = s.onerror = res; document.body.appendChild(s); });
+    const src = files[f] ? URL.createObjectURL(new Blob([files[f]], { type: 'text/javascript' })) : f + '?' + stamp;
+    await new Promise(res => { s.src = src; s.onload = s.onerror = res; document.body.appendChild(s); });
   }
 
   // ---------- phone adjustments ----------
