@@ -240,3 +240,35 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
     return r;
   };
 })();
+
+// desktop app 1.8.8 and later: Windows notifications come from the app itself, so no browser permission is needed
+(() => {
+  if (CFG.web) return;
+  local('/api/notify', { probe: true }).then(r => {
+    if (!r || !r.ok) return;
+    class AppNote {
+      constructor(title, opts) { this.onclick = null; local('/api/notify', { title: String(title || ''), body: String((opts && opts.body) || '') }).catch(() => { }); }
+      close() { }
+      static get permission() { return 'granted'; }
+      static requestPermission() { return Promise.resolve('granted'); }
+    }
+    try { window.Notification = AppNote; } catch (e) { return; }
+    S.appNotes = true;
+    const tr = s => { try { return T(s); } catch (e) { return s; } };
+    try { Object.assign(RASD_EN.dict, { 'تنبيه تجربة': 'Test notification', 'لو ظهر ليك التنبيه دا، تنبيهات رصد شغالة': 'If you can see this, Rasd notifications are working', 'تم إرسال تنبيه التجربة': 'Test notification sent' }); I18N_P = null; } catch (e) { }
+    const basePS = window.pageSettings;
+    if (typeof basePS === 'function') window.pageSettings = function () {
+      const r = basePS.apply(this, arguments);
+      const row = [...document.querySelectorAll('#page .row')].find(x => /تنبيهات ويندوز|Windows notifications/.test(x.textContent));
+      if (row && !row.querySelector('#nTest')) {
+        row.insertAdjacentHTML('beforeend', `<button class="btn sm" id="nTest">${tr('تنبيه تجربة')}</button>`);
+        row.querySelector('#nTest').onclick = async () => {
+          try { const j = await local('/api/notify', { title: 'رصد', body: tr('لو ظهر ليك التنبيه دا، تنبيهات رصد شغالة') }); if (j && j.ok) toast(tr('تم إرسال تنبيه التجربة')); else toast((j && j.error) || 'تعذر إظهار تنبيه ويندوز', 1); }
+          catch (e) { toast(e.message, 1); }
+        };
+      }
+      return r;
+    };
+    try { const p = document.getElementById('npanel'); if (p) { closeBell(); toggleBell(); } if (S.page === 'settings') pageSettings(); } catch (e) { }
+  }).catch(() => { });
+})();
