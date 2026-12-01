@@ -88,7 +88,7 @@
       if (Date.now() - lastProfiles > 5 * 60000) {
         lastProfiles = Date.now();
         const pr = await rest.get('profiles?select=*&order=full_name.asc');
-        if (JSON.stringify(pr) !== JSON.stringify(S.profiles)) { S.profiles = pr; changed = true; }
+        const team = pr.filter(x => x.role !== 'viewer'); if (JSON.stringify(team) !== JSON.stringify(S.profiles)) { S.profiles = team; S.viewerProfiles = pr.filter(x => x.role === 'viewer'); changed = true; }
       }
       if (!changed) return;
       S.tasks = fresh; computeAll();
@@ -122,4 +122,76 @@
   }
   setInterval(checkUI, 90000);
   setTimeout(checkUI, 20000);
+})();
+
+// Read-only supervisors: they see the indicators, the tasks and the print, and the app offers them nothing to edit.
+(() => {
+  const tr = s => { try { return T(s); } catch (e) { return s; } };
+  try {
+    Object.assign(RASD_EN.dict, {
+      'المشرفون (مشاهدة وطباعة فقط)': 'Supervisors (view and print only)', 'إضافة مشرف': 'Add supervisor', 'الاسم (اختياري)': 'Name (optional)',
+      'إيميل المشرف': 'Supervisor email', 'سجل': 'Joined', 'بانتظار التسجيل': 'Waiting to join', 'حذف': 'Remove', 'تمت إضافة المشرف': 'Supervisor added',
+      'تم حذف المشرف': 'Supervisor removed', 'مشرف': 'Supervisor', 'رمز الدعوة': 'Invitation code', 'نسخ': 'Copy', 'تم نسخ الرمز': 'Code copied',
+      'المشرف يسجل من التطبيق أو رابط المتصفح بنفس الإيميل ورمز الدعوة، ويصير حسابه مشاهدة وطباعة فقط تلقائيا. ما يطلع في جداول الفريق ولا في ورقة التوقيع.': 'The supervisor signs up in the app or the web link with this email and invitation code, and the account becomes view and print only automatically. Supervisors do not appear in team tables or on the signature page.',
+    });
+    I18N_P = null;
+  } catch (e) { }
+  const css = document.createElement('style');
+  css.textContent = `body.viewer #addBtn,body.viewer #imBtn,body.viewer #mailSyncBtn,body.viewer .acts,body.viewer #tDel,body.viewer #tSave,
+body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer .nav[data-go="weights"]{display:none!important}
+.vw-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.vw-row:last-child{border-bottom:0}
+.vw-row b{min-width:180px}.vw-row .hint{flex:1}.vw-code{font-family:Consolas,"Courier New",monospace;letter-spacing:1px;color:var(--neon)}`;
+  document.head.appendChild(css);
+
+  // keep supervisors out of every team list, and give them the whole team's view
+  function apply() {
+    if (!S.me) return;
+    if (S.me.role === 'viewer') { S.viewer = true; S.me.role = 'manager'; }
+    if (S.viewer) {
+      document.body.classList.add('viewer');
+      if (['today', 'email', 'weights'].includes(S.page)) S.page = 'dash';
+    }
+    const v = S.profiles.filter(p => p.role === 'viewer');
+    if (v.length) { S.viewerProfiles = v; S.profiles = S.profiles.filter(p => p.role !== 'viewer'); }
+  }
+  const baseLoad = window.loadAll;
+  if (typeof baseLoad === 'function') window.loadAll = async function () { const r = await baseLoad.apply(this, arguments); apply(); return r; };
+  const baseRender = window.render;
+  if (typeof baseRender === 'function') window.render = function () { apply(); return baseRender.apply(this, arguments); };
+  const baseOpenTask = window.openTask;
+  if (typeof baseOpenTask === 'function') window.openTask = function (t) { if (S.viewer && !t) return; return baseOpenTask.apply(this, arguments); };
+  if (S.me) { apply(); try { render(); } catch (e) { } }
+
+  // the admin keeps the supervisors' emails on the team page
+  async function viewersCard() {
+    if (!S.isAdmin || S.page !== 'weights' || document.getElementById('vwCard')) return;
+    const page = document.getElementById('page'); if (!page) return;
+    let rows = [], codes = {};
+    try { rows = await sb('/rest/v1/viewer_emails?select=email,full_name&order=created_at.asc'); } catch (e) { return; }
+    try { (await sb('/rest/v1/invites?select=email,code')).forEach(i => { codes[i.email] = i.code; }); } catch (e) { }
+    if (document.getElementById('vwCard') || S.page !== 'weights') return;
+    const joined = e => (S.viewerProfiles || []).some(p => (p.email || '').toLowerCase() === e);
+    page.insertAdjacentHTML('beforeend', `<div class="card" id="vwCard" style="margin-top:16px"><h3>${tr('المشرفون (مشاهدة وطباعة فقط)')}</h3>
+      <div>${rows.map(r => `<div class="vw-row"><b dir="ltr">${esc(r.email)}</b><span class="hint">${esc(r.full_name || '')}</span>
+        ${joined(r.email) ? `<span class="pill">${tr('سجل')}</span>` : codes[r.email] ? `<span class="hint">${tr('رمز الدعوة')}</span><span class="vw-code" dir="ltr">${esc(codes[r.email])}</span><button class="btn sm ghost" data-vcopy="${esc(codes[r.email])}">${tr('نسخ')}</button>` : `<span class="hint">${tr('بانتظار التسجيل')}</span>`}
+        <button class="btn sm ghost" data-vdel="${esc(r.email)}">${tr('حذف')}</button></div>`).join('')}</div>
+      <div class="row" style="margin-top:12px"><input class="inp" id="vwMail" dir="ltr" style="max-width:280px" placeholder="${tr('إيميل المشرف')}"><input class="inp" id="vwName" style="max-width:240px" placeholder="${tr('الاسم (اختياري)')}"><button class="btn primary" id="vwAdd">${ICON.plus}${tr('إضافة مشرف')}</button></div>
+      <p class="hint" style="margin:10px 0 0">${tr('المشرف يسجل من التطبيق أو رابط المتصفح بنفس الإيميل ورمز الدعوة، ويصير حسابه مشاهدة وطباعة فقط تلقائيا. ما يطلع في جداول الفريق ولا في ورقة التوقيع.')}</p></div>`);
+    const card = document.getElementById('vwCard');
+    card.querySelectorAll('[data-vcopy]').forEach(b => b.onclick = () => { try { navigator.clipboard.writeText(b.dataset.vcopy); toast(tr('تم نسخ الرمز')); } catch (e) { } });
+    card.querySelectorAll('[data-vdel]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await sb('/rest/v1/viewer_emails?email=eq.' + encodeURIComponent(b.dataset.vdel), { method: 'DELETE' }); toast(tr('تم حذف المشرف')); card.remove(); viewersCard(); }
+      catch (e) { b.disabled = false; toast(e.message, 1); }
+    });
+    document.getElementById('vwAdd').onclick = async e => {
+      const mail = (document.getElementById('vwMail').value || '').trim().toLowerCase(), name = (document.getElementById('vwName').value || '').trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast(tr('إيميل المشرف'), 1); return; }
+      e.currentTarget.disabled = true;
+      try { await sb('/rest/v1/viewer_emails', { method: 'POST', body: { email: mail, full_name: name }, headers: { Prefer: 'return=minimal' } }); toast(tr('تمت إضافة المشرف')); card.remove(); viewersCard(); }
+      catch (err) { e.currentTarget.disabled = false; toast(err.message, 1); }
+    };
+  }
+  const basePW = window.pageWeights;
+  if (typeof basePW === 'function') window.pageWeights = function () { apply(); const r = basePW.apply(this, arguments); viewersCard(); return r; };
 })();
