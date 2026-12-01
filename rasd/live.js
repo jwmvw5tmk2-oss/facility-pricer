@@ -219,3 +219,24 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
     try { if (b.id === 'nPerm') { closeBell(); toggleBell(); } else pageSettings(); } catch (err) { }
   }, true);
 })();
+
+// when Windows notifications are blocked, keep the bell telling the user why instead of dropping the line
+(() => {
+  const tr = s => { try { return T(s); } catch (e) { return s; } };
+  try {
+    Object.assign(RASD_EN.dict, {
+      'تنبيهات ويندوز مقفولة حاليا': 'Windows notifications are blocked for now',
+      'حدث البرنامج لآخر إصدار من الإعدادات ثم التحديثات، وبعدها تشتغل براها': 'Update the app to the latest version from Settings, Updates, and they will turn on by themselves',
+    });
+    I18N_P = null;
+  } catch (e) { }
+  const base = window.toggleBell;
+  if (typeof base !== 'function') return;
+  window.toggleBell = function () {
+    const r = base.apply(this, arguments);
+    const p = document.getElementById('npanel');
+    if (p && !p.querySelector('.nf') && 'Notification' in window && Notification.permission === 'denied')
+      p.insertAdjacentHTML('beforeend', `<div class="nf"><b>${tr('تنبيهات ويندوز مقفولة حاليا')}</b><span class="hint">${tr('حدث البرنامج لآخر إصدار من الإعدادات ثم التحديثات، وبعدها تشتغل براها')}</span></div>`);
+    return r;
+  };
+})();
