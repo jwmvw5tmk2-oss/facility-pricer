@@ -104,8 +104,8 @@
   let css = ['app.css', 'fx.css'], js = ['i18n_en.js', 'app.js', 'ext.js', 'xl.js', 'fx.js'];
   if (files['index.html']) {
     const h = files['index.html'];
-    css = [...h.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map(m => m[1]);
-    js = [...h.matchAll(/<script[^>]+src="([^"]+\.js)"/g)].map(m => m[1]);
+    css = [...h.matchAll(/<link[^>]+href="([^"?]+\.css)(\?[^"]*)?"/g)].map(m => m[1]);
+    js = [...h.matchAll(/<script[^>]+src="([^"?]+\.js)(\?[^"]*)?"/g)].map(m => m[1]);
   }
   css.push('mobile.css');
   const stamp = 'v=' + (ver || BASE);
