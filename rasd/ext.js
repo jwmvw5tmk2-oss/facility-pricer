@@ -125,3 +125,62 @@
   };
   if (S.me) render();
 })();
+
+// Print report: new title, centered between the logos (styles in fx.css).
+(function () {
+  const TITLE = 'مؤشرات الأعمال والمهام لفريق الدعم الفني';
+  const TITLE_EN = 'Technical Support Team Work and Task Indicators';
+  const base = window.doPrint;
+  if (typeof base !== 'function') return;
+  window.doPrint = function () {
+    const r = base.apply(this, arguments);
+    const area = document.getElementById('printArea');
+    const h = area && area.querySelector('.ph-t h1');
+    if (h) {
+      const t = curLang() === 'en' ? TITLE_EN : TITLE;
+      h.textContent = t;
+      const old = document.title; document.title = t;
+      window.addEventListener('afterprint', function back() { document.title = old; window.removeEventListener('afterprint', back); });
+    }
+    return r;
+  };
+})();
+
+// Dashboard bars: names on two short lines (first name, family name) so they never overlap.
+(function () {
+  if (typeof stackedBars !== 'function') return;
+  const TITLES = /^(م|د|أ|ا|دكتور|دكتورة|مهندس|مهندسة)\.?$/;
+  const JOIN = /^(عبد|أبو|ابو|بن|آل|ال)$/;
+  function twoLines(name) {
+    const w = String(name || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    while (w.length > 1 && TITLES.test(w[0])) w.shift();
+    if (w.length <= 1) return [w[0] || '', ''];
+    let last = w[w.length - 1];
+    if (w.length > 2 && JOIN.test(w[w.length - 2])) last = w[w.length - 2] + ' ' + last;
+    const cut = t => t.length > 11 ? t.slice(0, 10) + '..' : t;
+    return [cut(w[0]), cut(last)];
+  }
+  window.stackedBars = function (rows) {
+    const W = 760, H = 296, pl = 36, pb = 60, pt = 14;
+    const max = Math.max(1, ...rows.map(r => r.done + r.run + r.late + r.stop));
+    const step = Math.ceil(max / 4) || 1; const top = step * 4;
+    const n = Math.max(rows.length, 1);
+    const gap = (W - pl - 20) / n;
+    const bw = Math.min(54, gap * 0.55);
+    const fs = gap < 56 ? 10 : gap < 72 ? 11 : 12;
+    let g = '';
+    for (let i = 0; i <= 4; i++) { const y = pt + (H - pt - pb) * (1 - i / 4); g += `<line x1="${pl}" x2="${W - 10}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${pl - 8}" y="${y + 4}" text-anchor="end">${step * i}</text>`; }
+    rows.forEach((r, i) => {
+      const x = W - 10 - gap * (i + 0.5) - bw / 2; let y = H - pb;
+      for (const [k, lab, c] of SERIES) {
+        const h = (H - pt - pb) * r[k] / top; if (h <= 0) continue; y -= h;
+        g += `<rect class="bar" x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="var(${c})" style="filter:drop-shadow(0 0 6px var(${c}))" data-tip="${esc(r.name)}: ${lab} ${r1(r[k])}"/>`;
+      }
+      const [a, b] = twoLines(r.name); const cx = x + bw / 2;
+      g += `<text x="${cx}" y="${H - pb + 18}" text-anchor="middle" style="font-size:${fs}px"><title>${esc(r.name)}</title><tspan x="${cx}">${esc(a)}</tspan>${b ? `<tspan x="${cx}" dy="1.25em" style="opacity:.75">${esc(b)}</tspan>` : ''}</text>`;
+    });
+    return `<svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend">${SERIES.map(([k, l, c]) => `<span><i style="--c:var(${c})"></i>${l}</span>`).join('')}</div>`;
+  };
+  try { stackedBars = window.stackedBars; } catch (e) { }
+  if (S.me && S.page === 'dash') render();
+})();
