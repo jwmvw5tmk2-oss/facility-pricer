@@ -195,3 +195,27 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
   const basePW = window.pageWeights;
   if (typeof basePW === 'function') window.pageWeights = function () { apply(); const r = basePW.apply(this, arguments); viewersCard(); return r; };
 })();
+
+// Windows notifications: ask once, and say plainly what to do when the window cannot show them
+(() => {
+  const tr = s => { try { return T(s); } catch (e) { return s; } };
+  try {
+    Object.assign(RASD_EN.dict, {
+      'تم تفعيل تنبيهات ويندوز': 'Windows notifications are on',
+      'التنبيهات مقفولة. حدث البرنامج من الإعدادات لآخر إصدار، وتأكد إن تنبيهات Microsoft Edge شغالة من إعدادات ويندوز ثم الإشعارات.': 'Notifications are blocked. Update the app from Settings to the latest version, and make sure Microsoft Edge notifications are on in Windows Settings, Notifications.',
+    });
+    I18N_P = null;
+  } catch (e) { }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('#nPerm,#nPerm2');
+    if (!b || !('Notification' in window)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    let p = Notification.permission;
+    if (p === 'default') { try { p = await Notification.requestPermission(); } catch (err) { p = Notification.permission; } }
+    if (p === 'granted') {
+      toast(tr('تم تفعيل تنبيهات ويندوز'));
+      try { new Notification('رصد', { body: tr('تم تفعيل تنبيهات ويندوز'), icon: 'icon.png' }); } catch (err) { }
+    } else toast(tr('التنبيهات مقفولة. حدث البرنامج من الإعدادات لآخر إصدار، وتأكد إن تنبيهات Microsoft Edge شغالة من إعدادات ويندوز ثم الإشعارات.'), 1);
+    try { if (b.id === 'nPerm') { closeBell(); toggleBell(); } else pageSettings(); } catch (err) { }
+  }, true);
+})();
