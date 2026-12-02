@@ -279,7 +279,7 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
   const tr = s => { try { return T(s); } catch (e) { return s; } };
   try {
     Object.assign(RASD_EN.dict, {
-      'البيانات الناقصة': 'Missing data', 'استكمال البيانات الناقصة': 'Complete missing data',
+      'بيانات تحتاج استكمال': 'Data to complete',
       'المهام دي عدت موعدها وما فيها تاريخ إنجاز. حدد وضع كل وحدة عشان ما تنحسب عليك متأخرة.': 'These tasks passed their due date with no completion date. Set the status of each so they are not counted late.',
       'خلصت في تاريخ': 'Finished on', 'لسه شغال (المشروع مستمر)': 'Still working (ongoing project)', 'متوقفة لسبب خارجي': 'Stopped for an external reason',
       'اختار': 'Choose', 'سبب التوقف': 'Stop reason', 'حفظ': 'Save', 'بعدين': 'Later', 'ما في بيانات ناقصة عندك': 'No missing data',
@@ -307,7 +307,7 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
   function openMissing() {
     const list = missing(); const today = todayISO();
     if (!list.length) { toast(tr('ما في بيانات ناقصة عندك')); return; }
-    modal(`<h2>${ICON.alert}<span>${tr('استكمال البيانات الناقصة')}</span></h2>
+    modal(`<h2>${ICON.alert}<span>${tr('بيانات تحتاج استكمال')}</span></h2>
       <p class="hint">${tr('المهام دي عدت موعدها وما فيها تاريخ إنجاز. حدد وضع كل وحدة عشان ما تنحسب عليك متأخرة.')}</p>
       <div class="miss-list">${list.map(t => `<div class="miss-row" data-id="${esc(t.id)}">
         <b>${esc(t.project || '')}</b>
@@ -363,8 +363,8 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
       if (top && S.me && !S.viewer && !document.getElementById('missBtn')) {
         const n = missing().length;
         const b = document.createElement('button');
-        b.className = 'btn ghost missbtn'; b.id = 'missBtn'; b.title = tr('البيانات الناقصة');
-        b.innerHTML = `${ICON.alert}<span>${tr('البيانات الناقصة')}</span>${n ? `<span class="nbadge">${n}</span>` : ''}`;
+        b.className = 'btn ghost missbtn'; b.id = 'missBtn'; b.title = tr('بيانات تحتاج استكمال');
+        b.innerHTML = `${ICON.alert}<span>${tr('بيانات تحتاج استكمال')}</span>${n ? `<span class="nbadge">${n}</span>` : ''}`;
         b.onclick = openMissing;
         const bell = document.getElementById('bellBtn'); bell ? top.insertBefore(b, bell) : top.appendChild(b);
         // أول ما يدخل: نوريه القائمة مرة وحدة في الجلسة لو عنده بيانات ناقصة
