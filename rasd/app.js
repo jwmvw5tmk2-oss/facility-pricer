@@ -1272,10 +1272,12 @@ async function applyUpdate(rel) {
       const box = document.querySelector('.upd-run');
       if (box) {
         box.innerHTML = `<h2 style="justify-content:center">تم حفظ المثبت</h2>
-          <p class="hint">حفظت مثبت رصد ${esc(rel.version)} في مجلد التنزيلات باسم ${esc(rel.file_path)} بعد ما تأكدت من بصمته. التطبيق ما بيتحدث تلقائي: اقفل رصد وافتح الملف عشان تثبته.</p>
+          <p class="hint">حفظت مثبت رصد ${esc(rel.version)} في مجلد التنزيلات باسم ${esc(rel.file_path)} بعد ما تأكدت من بصمته.</p>
+          <p class="hint"><b>لو طلع لك تنبيه تنزيل فوق يسأل عن الملف، اختر احتفاظ (Keep) عشان يكمل الحفظ.</b></p>
+          <p class="hint">التطبيق ما بيتحدث تلقائي: بعدها اقفل رصد وافتح الملف من التنزيلات عشان تثبته.</p>
           <div class="row" style="justify-content:center"><button type="button" class="btn primary" id="updOk">تمام</button></div>`;
         const ok = document.getElementById('updOk'); if (ok) ok.onclick = close;
-      } else { close(); toast(`تم حفظ مثبت رصد ${rel.version} في مجلد التنزيلات. اقفل رصد وافتح الملف عشان تثبته`); }
+      } else { close(); toast(`تم حفظ مثبت رصد ${rel.version} في مجلد التنزيلات. لو طلع لك تنبيه تنزيل اختر احتفاظ، وبعدها اقفل رصد وافتح الملف عشان تثبته`); }
       return;
     }
     if (rel.storage_bucket === 'releases-private') {
