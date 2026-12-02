@@ -247,3 +247,46 @@
   };
 })();
 
+
+// حركة التنقل المستوحاة من فيديو لوحة التحكم: شريط القائمة يتمدد للصفحة الجديدة (الحافة الأمامية تسبق والخلفية تلحقها)،
+// المحتوى يطلع من ضباب، أرقام البطاقات تعد، وأعمدة الرسوم تطلع من تحت. تشتغل بس لما تتغير الصفحة، مو مع كل تحديث.
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const root = document.getElementById('root');
+  const out = t => 1 - Math.pow(1 - t, 3);
+  let page = '', prev = null;
+  const box = (side, el) => { const s = side.getBoundingClientRect(), r = el.getBoundingClientRect(); return { t: r.top - s.top, r: s.right - r.right, b: s.bottom - r.bottom, l: r.left - s.left }; };
+  function slidePill(side, from, to) {
+    const pill = document.createElement('div'); pill.className = 'fx-pill'; side.appendChild(pill); side.classList.add('fx-pilling');
+    const st = Object.assign({}, from), fwd = to.t > from.t, [lead, trail] = fwd ? ['b', 't'] : ['t', 'b'];
+    const paint = () => { pill.style.clipPath = `inset(${st.t}px ${st.r}px ${st.b}px ${st.l}px round 12px)`; };
+    const tween = (k, ms) => new Promise(ok => { const a = st[k], z = to[k], t0 = performance.now(); const f = now => { const p = Math.min(1, (now - t0) / ms); st[k] = a + (z - a) * out(p); paint(); p < 1 ? requestAnimationFrame(f) : ok(); }; requestAnimationFrame(f); });
+    st.l = to.l; st.r = to.r; paint();
+    Promise.all([tween(lead, 360), tween(trail, 550)]).then(() => { pill.remove(); if (!side.querySelector('.fx-pill')) side.classList.remove('fx-pilling'); });
+  }
+  function countUp(el) {
+    const m = /^\s*(\d+(?:\.\d+)?)(%?)\s*$/.exec(el.textContent); if (!m) return;
+    const end = +m[1], dec = (m[1].split('.')[1] || '').length, suf = m[2], t0 = performance.now();
+    if (!end) return;
+    const f = now => { if (!el.isConnected) return; const p = Math.min(1, (now - t0) / 800); el.textContent = (end * out(p)).toFixed(dec) + suf; if (p < 1) requestAnimationFrame(f); };
+    el.textContent = (0).toFixed(dec) + suf; requestAnimationFrame(f);
+  }
+  function step() {
+    const side = root.querySelector('.side'), on = side && side.querySelector('.nav.on'), pg = root.querySelector('.page');
+    if (!side || !on || !pg) { page = ''; prev = null; return; }
+    let k = ''; try { k = S.page; } catch (e) { }
+    const now = box(side, on);
+    if (k !== page) {
+      const first = page === ''; page = k;
+      if (!first && prev && Math.abs(prev.t - now.t) > 2) slidePill(side, prev, now);
+      if (!first) {
+        const h = root.querySelector('.top h1'); if (h) h.classList.add('fx-unblur');
+        pg.querySelectorAll('.kpi b').forEach(countUp);
+        pg.querySelectorAll('svg .bar').forEach((b, i) => b.style.setProperty('--b', Math.min(i, 24)));
+        pg.classList.add('fx-grow');
+      }
+    }
+    prev = now;
+  }
+  new MutationObserver(step).observe(root, { childList: true, subtree: true });
+})();
