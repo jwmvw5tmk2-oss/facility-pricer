@@ -112,7 +112,7 @@
   const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '-');
 
   // ---------- shared columns ----------
-  const TASK_HEAD = ['م', 'المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'الحالة', 'ملاحظات'];
+  const TASK_HEAD = ['م', 'الموظف', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'الحالة', 'ملاحظات'];
   const TASK_COLS = [5, 22, 24, 30, 34, 14, 8, 46, 13, 11, 8, 13, 13, 24, 18, 26];
   const typesSheet = () => ({
     name: 'جدول الأوزان', cols: [46, 10, 16, 10], freeze: 1,
@@ -121,7 +121,7 @@
   });
   const teamSheet = () => ({
     name: 'الفريق', cols: [30, 34, 26], freeze: 1,
-    rows: [['اسم المهندس', 'الإيميل', 'الوحدة أو المحفظة المتاحة'].map(v => ({ v, s: 3 })),
+    rows: [['اسم الموظف', 'الإيميل', 'الوحدة أو المحفظة المتاحة'].map(v => ({ v, s: 3 })),
       ...Array.from({ length: Math.max(S.profiles.length, S.units.length) }, (_, i) => [{ v: (S.profiles[i] || {}).full_name || '', s: 4 }, { v: (S.profiles[i] || {}).email || '', s: 4 }, { v: (S.units[i] || {}).name || '', s: 4 }])],
   });
 
@@ -145,8 +145,8 @@
     sum[5] = K.map(k => ({ v: k[1] === null ? '-' : k[1], s: k[1] === null ? 11 : k[2] })); sum[5].ht = 26;
     sum[6] = K.map(k => ({ v: k[3], s: 11 }));
     let r = 8;
-    sum[r++] = [{ v: 'المؤشرات حسب المهندس', s: 14 }];
-    const EH = ['المهندس', 'عدد المهام', 'الوزن المسند', 'المنجز', 'جارية ضمن المدة', 'متأخرة', 'متوقفة', 'نسبة الإنجاز', 'الالتزام بالمواعيد', 'ملاحظة'];
+    sum[r++] = [{ v: 'المؤشرات حسب الموظف', s: 14 }];
+    const EH = ['الموظف', 'عدد المهام', 'الوزن المسند', 'المنجز', 'جارية ضمن المدة', 'متأخرة', 'متوقفة', 'نسبة الإنجاز', 'الالتزام بالمواعيد', 'ملاحظة'];
     sum[r++] = EH.map(v => ({ v, s: 3 }));
     const e0 = r + 1;
     for (const x of rows) {
@@ -186,24 +186,21 @@
     saveBlob(await book(sheets), safeName(`منجزات ${p.label}.xlsx`));
     toast('تم تنزيل ملف Excel في مجلد التنزيلات');
   }
-  // نموذج التعبئة: نفس ملف نموذج منجزات رصد، ونوع العمل وتصنيف المراجعة إلزاميين
-  const FILL_HEAD = ['م', 'المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'تصنيف المراجعة', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'ملاحظات'];
-  const FILL_COLS = [5, 24, 26, 34, 40, 12, 22, 8, 48, 14, 12, 14, 26, 26];
+  // نموذج التعبئة البسيط: صف لكل مهمة، والقوائم جاهزة، ونوع العمل اختيار واحد من ثلاثة
+  const FILL_HEAD = ['م', 'الموظف', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'تاريخ الإنجاز'];
+  const FILL_COLS = [5, 24, 26, 34, 40, 16, 48, 14, 14];
   async function templateXlsx() {
-    const log = [[{ v: 'نموذج منجزات منصة رصد', s: 1 }], [{ v: 'عبي الخانات الصفراء، كل صف مهمة واحدة. نوع العمل إلزامي، ولو اخترت مراجعة لازم تحدد تصنيفها. بعدها ارفع الملف في رصد من صفحة رفع ملف المنجزات.', s: 2 }], null, FILL_HEAD.map(v => ({ v, s: 3 }))];
-    log[0].ht = 26; log[1].ht = 28; log[3].ht = 32;
-    const inS = [18, 15, 15, 15, 15, 15, 15, 15, 15, 16, 17, 16, 15, 15];
-    for (let i = 0; i < 300; i++) log.push(inS.map((s, c) => c === 0 ? { v: i + 1, s } : { v: null, s }));
-    const n = 304, types = S.types.length + 1, team = Math.max(S.profiles.length, S.units.length) + 1;
-    const ex = [[{ v: 'طريقة التعبئة', s: 1 }], null,
-      ...['1. نزل النموذج وافتحه في Excel.', '2. في شيت سجل المهام عبي صف لكل مهمة في الخانات الصفراء.', '3. احفظ الملف بصيغة xlsx.', '4. افتح رصد، ادخل صفحة رفع ملف المنجزات، واسحب الملف أو اختاره.', '5. رصد يضيف المهام الجاهزة مباشرة، ويوريك الصفوف اللي فيها ملاحظة عشان تعدلها وترفعها تاني. المهام المكررة ما بتنضاف مرتين.'].map(v => [{ v, s: 4 }]), null,
-      ['الخانة', 'المطلوب'].map(v => ({ v, s: 3 })),
-      ...[['المهندس', 'اختار اسمك من القائمة. لو تركته فاضي المهام تنضاف باسم الشخص اللي رفع الملف. مدير الفريق بس يقدر يرفع مهام باسم غيره.'], ['الوحدة أو المحفظة', 'من القائمة.'], ['المشروع', 'إلزامي.'], ['نوع المهمة', 'إلزامي، من القائمة، وهو اللي يحدد الوزن والمدة.'], ['نوع العمل', 'إلزامي: إعداد أو مراجعة.'], ['تصنيف المراجعة', 'إلزامي لو نوع العمل مراجعة: مراجعة لغوية يعني أخطاء إملائية ومشاكل تنسيق، ومراجعة فنية لباقي المراجعات. خليه فاضي لو العمل إعداد.'], ['عاجلة', 'نعم أو لا.'], ['وصف مختصر لما تم', 'اختياري.'], ['تاريخ الاستلام', 'إلزامي، بصيغة يوم/شهر/سنة.'], ['وزن يدوي (اختياري)', 'بس لو المهمة تختلف عن الوزن المعتاد لنوعها.'], ['تاريخ الإنجاز', 'لو المهمة خلصت.'], ['سبب التوقف (إن وجد)', 'لو المهمة واقفة لسبب خارجي.'], ['ملاحظات', 'اختياري.']].map(([a, b]) => [{ v: a, s: 4 }, { v: b, s: 4 }])];
+    const log = [[{ v: 'عبي صف لكل مهمة، وبعدها ارفع الملف في رصد من صفحة رفع ملف المنجزات.', s: 14 }], FILL_HEAD.map(v => ({ v, s: 3 }))];
+    log[0].ht = 24; log[1].ht = 28;
+    const inS = [18, 15, 15, 15, 15, 15, 15, 16, 16];
+    for (let i = 0; i < 200; i++) log.push(inS.map((s, c) => c === 0 ? { v: i + 1, s } : { v: null, s }));
+    const n = 202, kinds = ['إعداد', 'مراجعة لغوية', 'مراجعة فنية'];
+    const team = S.profiles.filter(p => p.role !== 'viewer').map(p => p.full_name || p.email);
+    const lists = Array.from({ length: Math.max(team.length, S.units.length, S.types.length, 3) }, (_, i) => [team[i], (S.units[i] || {}).name, (S.types[i] || {}).name, kinds[i]].map(v => ({ v: v || null, s: 4 })));
     const sheets = [
-      { name: 'سجل المهام', cols: FILL_COLS, rows: log, freeze: 4, merges: ['A1:N1', 'A2:N2'], dv: [
-        { ref: `B5:B${n}`, f: `'الفريق'!$A$2:$A$${team}` }, { ref: `C5:C${n}`, f: `'الفريق'!$C$2:$C$${team}` }, { ref: `E5:E${n}`, f: `'جدول الأوزان'!$A$2:$A$${types}` }, { ref: `F5:F${n}`, f: '"إعداد,مراجعة"' }, { ref: `G5:G${n}`, f: '"مراجعة لغوية,مراجعة فنية"' }, { ref: `H5:H${n}`, f: '"نعم,لا"' }] },
-      { name: 'طريقة التعبئة', cols: [26, 90], rows: ex, merges: ['A3:B3', 'A4:B4', 'A5:B5', 'A6:B6', 'A7:B7'] },
-      typesSheet(), teamSheet(),
+      { name: 'المهام', cols: FILL_COLS, rows: log, freeze: 2, merges: ['A1:I1'], dv: [
+        { ref: `B3:B${n}`, f: `'القوائم'!$A$1:$A$${Math.max(1, team.length)}` }, { ref: `C3:C${n}`, f: `'القوائم'!$B$1:$B$${Math.max(1, S.units.length)}` }, { ref: `E3:E${n}`, f: `'القوائم'!$C$1:$C$${Math.max(1, S.types.length)}` }, { ref: `F3:F${n}`, f: `'القوائم'!$D$1:$D$3` }] },
+      { name: 'القوائم', cols: [30, 34, 50, 16], rows: lists },
     ];
     sheets.title = 'نموذج منجزات رصد';
     saveBlob(await book(sheets), 'نموذج منجزات رصد.xlsx');
@@ -244,7 +241,7 @@
   const clean = s => digits(s).replace(/[‎‏‪-‮ـ]/g, '').replace(/\s+/g, ' ').trim();
   const normHead = s => clean(s).replace(/\(.*?\)/g, '').replace(/[ًٌٍَُِّْ]/g, '').trim();
   const normName = s => clean(s).replace(/^(م|د|أ|المهندس|الدكتور|المهندسة|الدكتورة)\s*\.?\s+/, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s/g, '').toLowerCase();
-  const FIELDS = { eng: ['المهندس', 'اسم المهندس', 'الموظف'], unit: ['الوحدة أو المحفظة', 'الوحدة', 'المحفظة'], project: ['المشروع', 'اسم المشروع'], type: ['نوع المهمة', 'المهمة'], urgent: ['عاجلة', 'عاجل'],
+  const FIELDS = { eng: ['الموظف', 'اسم الموظف', 'المهندس', 'اسم المهندس'], unit: ['الوحدة أو المحفظة', 'الوحدة', 'المحفظة'], project: ['المشروع', 'اسم المشروع'], type: ['نوع المهمة', 'المهمة'], urgent: ['عاجلة', 'عاجل'],
     kind: ['نوع العمل'], rev: ['تصنيف المراجعة', 'نوع المراجعة'], desc: ['وصف مختصر لما تم', 'الوصف', 'وصف المهمة', 'ما تم'], rec: ['تاريخ الاستلام', 'الاستلام'], mw: ['وزن يدوي'], w: ['الوزن'], done: ['تاريخ الإنجاز', 'الإنجاز'], stop: ['سبب التوقف'], notes: ['ملاحظات', 'الملاحظات'] };
   function toISO(v) {
     if (v === null || v === undefined || v === '') return '';
@@ -288,7 +285,7 @@
       let user = S.me;
       if (engIn) {
         const p = people.get(normName(engIn)) || people.get(engIn.toLowerCase());
-        if (!p) errs.push(`المهندس «${engIn}» مو موجود في الفريق`);
+        if (!p) errs.push(`الموظف ${engIn} مو موجود في الفريق`);
         else if (p.id !== S.me.id && !S.isAdmin) errs.push('ما تقدر تضيف مهام باسم غيرك');
         else user = p;
       }
@@ -351,7 +348,7 @@
       ${fail ? `<div class="im-err">${esc((ids.length ? `انضافت ${ids.length} مهمة وبعدها وقفت الإضافة: ` : 'ما قدرت أضيف المهام: ') + fail)}</div>` : ''}
       <p class="hint">من شيت ${esc(res.sheet)} في الملف ${esc(f.name)}</p>
       ${ids.length ? `<div class="row" style="margin-bottom:10px"><button class="btn sm ghost" id="upUndo">${ICON.trash}تراجع عن إضافة الملف دا</button></div>` : ''}
-      <div class="tblwrap im-tbl"><table class="tbl"><thead><tr><th>الصف</th><th>المهندس</th><th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الإنجاز</th><th>النتيجة</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>`;
+      <div class="tblwrap im-tbl"><table class="tbl"><thead><tr><th>الصف</th><th>الموظف</th><th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الإنجاز</th><th>النتيجة</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>`;
     translateTree(box);
     const u = box.querySelector('#upUndo');
     if (u) u.onclick = async () => {
@@ -368,7 +365,7 @@
     setTitle('رفع ملف المنجزات');
     $('#page').innerHTML = `<div class="card up-card">
       <h3>${UPI}<span>رفع ملف المنجزات</span></h3>
-      <ol class="up-steps"><li><b>نزل النموذج</b><span>ملف Excel فيه قوائم جاهزة للمهندسين والوحدات وأنواع المهام.</span></li><li><b>عبيه</b><span>صف لكل مهمة، ونوع العمل إلزامي: إعداد أو مراجعة لغوية أو مراجعة فنية.</span></li><li><b>ارفعه هنا</b><span>المهام الجاهزة تنزل في النظام تلقائيا، والمكررة ما بتنضاف مرتين.</span></li></ol>
+      <ol class="up-steps"><li><b>نزل النموذج</b><span>ملف Excel بسيط فيه قوائم جاهزة للموظفين والوحدات وأنواع المهام.</span></li><li><b>عبيه</b><span>صف لكل مهمة، ونوع العمل إلزامي: إعداد أو مراجعة لغوية أو مراجعة فنية.</span></li><li><b>ارفعه هنا</b><span>المهام الجاهزة تنزل في النظام تلقائيا، والمكررة ما بتنضاف مرتين.</span></li></ol>
       <div class="row" style="margin:4px 0 14px"><button class="btn" id="upTpl">${ICON.export}تنزيل النموذج</button></div>
       <label class="im-drop" id="upDrop"><input type="file" id="upFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         <b>اختار ملف Excel أو اسحبه هنا</b><span>ملفات xlsx، زي نموذج منجزات رصد أو ملف مصدر من التطبيق</span></label>
@@ -438,7 +435,7 @@
     const monthly = MONTHS.map((_, m) => scope.filter(t => t.done_date && parse(t.done_date).getFullYear() === year && parse(t.done_date).getMonth() === m).reduce((a, t) => a + t._w, 0));
     const us = Object.values(units).sort((a, b) => (b.done + b.run + b.late + b.stop) - (a.done + a.run + a.late + a.stop));
     return `<section class="pc"><h2>المؤشرات بالرسم</h2><div class="pc-g">
-      <div class="pc-c"><h4>${isManager() ? 'الوزن حسب المهندس والحالة' : 'وزن مهامك حسب الحالة'}</h4>${rows.length ? hbars(rows, rtl) + legend() : '<p class="muted">ما فيه مهام في الفترة</p>'}</div>
+      <div class="pc-c"><h4>${isManager() ? 'الوزن حسب الموظف والحالة' : 'وزن مهامك حسب الحالة'}</h4>${rows.length ? hbars(rows, rtl) + legend() : '<p class="muted">ما فيه مهام في الفترة</p>'}</div>
       <div class="pc-c"><h4>توزيع الوزن حسب الحالة</h4>${pdonut(all)}</div>
       <div class="pc-c"><h4>الوزن المنجز شهر بشهر لسنة ${year}</h4>${pmonths(monthly, rtl)}</div>
       <div class="pc-c"><h4>الوزن حسب الوحدة أو المحفظة</h4>${us.length ? hbars(us, rtl) + legend() : '<p class="muted">ما فيه مهام في الفترة</p>'}</div>
@@ -451,7 +448,7 @@
     'ملفات xlsx، مثل نموذج الاستيراد أو ملف مصدر من التطبيق أو ملف التقرير القديم': 'xlsx files: the import template, a file exported from the app, or the old report workbook',
     'ارفع ملف Excel فيه نفس خانات سجل المهام، والتطبيق يقراه ويعرض لك المعاينة قبل ما يضيف أي شي. المهام المكررة اللي موجودة أصلا ما تنضاف مرة ثانية.': 'Upload an Excel file with the same columns as the task log. The app reads it and shows a preview before adding anything. Tasks that already exist are not added again.',
     'مهمة جاهزة للإضافة': 'tasks ready to add', 'موجودة أصلا وبتنتخطى': 'already exist, will be skipped', 'فيها ملاحظات وما بتنضاف': 'have problems, will not be added', 'الصف': 'Row', 'النتيجة': 'Result', 'جاهزة': 'Ready', 'موجودة أصلا': 'Already exists',
-    'ملف ثاني': 'Another file', 'إعادة المحاولة': 'Try again', 'المؤشرات بالرسم': 'Indicators in charts', 'الوزن حسب المهندس والحالة': 'Weight by engineer and status', 'وزن مهامك حسب الحالة': 'Your weight by status',
+    'ملف ثاني': 'Another file', 'إعادة المحاولة': 'Try again', 'المؤشرات بالرسم': 'Indicators in charts', 'الوزن حسب الموظف والحالة': 'Weight by engineer and status', 'وزن مهامك حسب الحالة': 'Your weight by status',
     'توزيع الوزن حسب الحالة': 'Weight by status', 'الوزن حسب الوحدة أو المحفظة': 'Weight by unit or portfolio', 'الرسوم البيانية للمؤشرات': 'Indicator charts', 'المنجز': 'Done', 'متوقفة': 'Stopped',
     'تم تنزيل ملف Excel في مجلد التنزيلات': 'Excel file saved to Downloads', 'تم تنزيل النموذج في مجلد التنزيلات': 'Template saved to Downloads',
   });
