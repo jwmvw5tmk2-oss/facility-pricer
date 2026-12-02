@@ -112,8 +112,8 @@
   const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '-');
 
   // ---------- shared columns ----------
-  const TASK_HEAD = ['م', 'المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'الحالة', 'ملاحظات'];
-  const TASK_COLS = [5, 22, 24, 30, 34, 8, 46, 13, 11, 8, 13, 13, 24, 18, 26];
+  const TASK_HEAD = ['م', 'المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'الحالة', 'ملاحظات'];
+  const TASK_COLS = [5, 22, 24, 30, 34, 14, 8, 46, 13, 11, 8, 13, 13, 24, 18, 26];
   const typesSheet = () => ({
     name: 'جدول الأوزان', cols: [46, 10, 16, 10], freeze: 1,
     rows: [['نوع المهمة', 'الوزن', 'المدة المعتادة (أيام عمل)', 'مفعل'].map(v => ({ v, s: 3 })),
@@ -174,38 +174,39 @@
     const tasks = scope.filter(t => inPeriod(t, p.s, p.e)).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id), 'ar') || a.received_date.localeCompare(b.received_date));
     const log = [[{ v: 'سجل المهام', s: 1 }], [{ v: `${p.label}، تاريخ القياس ${fmt(cut)}. تقدر تعدل أو تضيف صفوف بنفس الخانات وترجع ترفع الملف من زر الاستيراد في التطبيق.`, s: 2 }], null, TASK_HEAD.map(v => ({ v, s: 3 }))];
     log[0].ht = 24; log[3].ht = 30;
-    tasks.forEach((t, i) => log.push([{ v: i + 1, s: 18 }, { v: nameOf(t.user_id), s: 4 }, { v: t.unit, s: 4 }, { v: t.project, s: 4 }, { v: t.type_name, s: 4 }, { v: t.urgent ? 'نعم' : 'لا', s: 4 }, { v: t.description, s: 4 },
+    tasks.forEach((t, i) => log.push([{ v: i + 1, s: 18 }, { v: nameOf(t.user_id), s: 4 }, { v: t.unit, s: 4 }, { v: t.project, s: 4 }, { v: t.type_name, s: 4 }, { v: kindOf(t) || 'غير محدد', s: 4 }, { v: t.urgent ? 'نعم' : 'لا', s: 4 }, { v: t.description, s: 4 },
       { v: serial(t.received_date), s: 5 }, { v: num(t.manual_weight) > 0 ? num(t.manual_weight) : null, s: 6 }, { v: R(t._w), s: 6 }, { v: serial(t._due), s: 5 }, { v: t.done_date ? serial(t.done_date) : null, s: 5 },
       { v: t.stop_reason || '', s: 4 }, { v: ST[visStatus(t, cut)].label, s: 4 }, { v: t.notes || '', s: 4 }]));
     const sheets = [
       { name: 'الملخص', cols: [30, 14, 14, 14, 16, 14, 14, 14, 16, 30], rows: sum, merges: ['A1:J1', 'A2:J2', 'A3:J3'] },
-      { name: 'سجل المهام', cols: TASK_COLS, rows: log, freeze: 4, filter: `A4:O${Math.max(5, tasks.length + 4)}`, merges: ['A1:O1', 'A2:O2'] },
+      { name: 'سجل المهام', cols: TASK_COLS, rows: log, freeze: 4, filter: `A4:P${Math.max(5, tasks.length + 4)}`, merges: ['A1:P1', 'A2:P2'] },
       typesSheet(),
     ];
     sheets.title = 'تقرير منجزات الفريق بالأوزان';
     saveBlob(await book(sheets), safeName(`منجزات ${p.label}.xlsx`));
     toast('تم تنزيل ملف Excel في مجلد التنزيلات');
   }
+  // نموذج التعبئة: نفس ملف نموذج منجزات رصد، ونوع العمل وتصنيف المراجعة إلزاميين
+  const FILL_HEAD = ['م', 'المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'تصنيف المراجعة', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'ملاحظات'];
+  const FILL_COLS = [5, 24, 26, 34, 40, 12, 22, 8, 48, 14, 12, 14, 26, 26];
   async function templateXlsx() {
-    const log = [[{ v: 'سجل المهام', s: 1 }], [{ v: 'الخانات الصفراء للتعبئة. كل صف مهمة، وأول صف فاضي يوقف القراءة. الوزن والاستحقاق والحالة يحسبها التطبيق بعد الاستيراد.', s: 2 }], null, TASK_HEAD.map(v => ({ v, s: 3 }))];
-    log[0].ht = 24; log[3].ht = 30;
-    const inS = [18, 15, 15, 15, 15, 15, 15, 16, 17, 6, 5, 16, 15, 4, 15];
+    const log = [[{ v: 'نموذج منجزات منصة رصد', s: 1 }], [{ v: 'عبي الخانات الصفراء، كل صف مهمة واحدة. نوع العمل إلزامي، ولو اخترت مراجعة لازم تحدد تصنيفها. بعدها ارفع الملف في رصد من صفحة رفع ملف المنجزات.', s: 2 }], null, FILL_HEAD.map(v => ({ v, s: 3 }))];
+    log[0].ht = 26; log[1].ht = 28; log[3].ht = 32;
+    const inS = [18, 15, 15, 15, 15, 15, 15, 15, 15, 16, 17, 16, 15, 15];
     for (let i = 0; i < 300; i++) log.push(inS.map((s, c) => c === 0 ? { v: i + 1, s } : { v: null, s }));
     const n = 304, types = S.types.length + 1, team = Math.max(S.profiles.length, S.units.length) + 1;
-    const ex = [[{ v: 'طريقة التعبئة', s: 1 }],
-      [{ v: 'عبي شيت سجل المهام صف لكل مهمة، ثم افتح التطبيق، المهام، استيراد من Excel، واختر الملف. التطبيق يعرض لك المعاينة قبل ما يضيف أي شي.', s: 2 }], null,
+    const ex = [[{ v: 'طريقة التعبئة', s: 1 }], null,
+      ...['1. نزل النموذج وافتحه في Excel.', '2. في شيت سجل المهام عبي صف لكل مهمة في الخانات الصفراء.', '3. احفظ الملف بصيغة xlsx.', '4. افتح رصد، ادخل صفحة رفع ملف المنجزات، واسحب الملف أو اختاره.', '5. رصد يضيف المهام الجاهزة مباشرة، ويوريك الصفوف اللي فيها ملاحظة عشان تعدلها وترفعها تاني. المهام المكررة ما بتنضاف مرتين.'].map(v => [{ v, s: 4 }]), null,
       ['الخانة', 'المطلوب'].map(v => ({ v, s: 3 })),
-      ...[['المهندس', S.isAdmin ? 'اسم المهندس زي ما هو في شيت الفريق. لو تركته فاضي تنضاف المهمة باسمك.' : 'اكتب اسمك أو اتركه فاضي، والمهام تنضاف باسمك.'], ['الوحدة أو المحفظة', 'من القائمة، ولو فاضية تاخذ آخر وحدة استخدمتها.'], ['المشروع', 'مطلوب.'], ['نوع المهمة', 'من القائمة، وهي نفس أنواع شيت جدول الأوزان.'], ['عاجلة', 'نعم أو لا.'], ['وصف مختصر لما تم', 'اختياري.'], ['تاريخ الاستلام', 'مطلوب، بصيغة يوم/شهر/سنة.'], ['وزن يدوي (اختياري)', 'اكتبه بس لو المهمة تختلف عن الوزن المعتاد لنوعها.'], ['تاريخ الإنجاز', 'لو خلصت المهمة.'], ['سبب التوقف (إن وجد)', 'لو المهمة واقفة لسبب خارجي.'], ['ملاحظات', 'اختياري.'], ['الوزن والاستحقاق والحالة', 'يحسبها التطبيق، ما يحتاج تعبيها.']].map(([a, b]) => [{ v: a, s: 4 }, { v: b, s: 4 }]),
-      null, [{ v: 'مثال على صف معبأ', s: 14 }], TASK_HEAD.map(v => ({ v, s: 3 })),
-      [{ v: 1, s: 18 }, { v: (S.me && S.me.full_name) || '', s: 4 }, { v: lastUnit(), s: 4 }, { v: 'مستشفى المخا', s: 4 }, { v: (S.types[0] || {}).name || '', s: 4 }, { v: 'لا', s: 4 }, { v: 'إعداد المسودة الأولى ورفعها للمراجعة', s: 4 }, { v: serial(todayISO()), s: 5 }, { v: null, s: 6 }, { v: num((S.types[0] || {}).weight), s: 6 }, { v: null, s: 5 }, { v: null, s: 5 }, { v: '', s: 4 }, { v: 'جارية ضمن المدة', s: 4 }, { v: '', s: 4 }]];
+      ...[['المهندس', 'اختار اسمك من القائمة. لو تركته فاضي المهام تنضاف باسم الشخص اللي رفع الملف. مدير الفريق بس يقدر يرفع مهام باسم غيره.'], ['الوحدة أو المحفظة', 'من القائمة.'], ['المشروع', 'إلزامي.'], ['نوع المهمة', 'إلزامي، من القائمة، وهو اللي يحدد الوزن والمدة.'], ['نوع العمل', 'إلزامي: إعداد أو مراجعة.'], ['تصنيف المراجعة', 'إلزامي لو نوع العمل مراجعة: مراجعة لغوية يعني أخطاء إملائية ومشاكل تنسيق، ومراجعة فنية لباقي المراجعات. خليه فاضي لو العمل إعداد.'], ['عاجلة', 'نعم أو لا.'], ['وصف مختصر لما تم', 'اختياري.'], ['تاريخ الاستلام', 'إلزامي، بصيغة يوم/شهر/سنة.'], ['وزن يدوي (اختياري)', 'بس لو المهمة تختلف عن الوزن المعتاد لنوعها.'], ['تاريخ الإنجاز', 'لو المهمة خلصت.'], ['سبب التوقف (إن وجد)', 'لو المهمة واقفة لسبب خارجي.'], ['ملاحظات', 'اختياري.']].map(([a, b]) => [{ v: a, s: 4 }, { v: b, s: 4 }])];
     const sheets = [
-      { name: 'سجل المهام', cols: TASK_COLS, rows: log, freeze: 4, merges: ['A1:O1', 'A2:O2'], dv: [
-        { ref: `B5:B${n}`, f: `'الفريق'!$A$2:$A$${team}` }, { ref: `C5:C${n}`, f: `'الفريق'!$C$2:$C$${team}` }, { ref: `E5:E${n}`, f: `'جدول الأوزان'!$A$2:$A$${types}` }, { ref: `F5:F${n}`, f: '"نعم,لا"' }] },
-      { name: 'طريقة التعبئة', cols: [26, 70, 24, 30, 34, 8, 40, 13, 11, 8, 13, 13, 20, 18, 20], rows: ex },
+      { name: 'سجل المهام', cols: FILL_COLS, rows: log, freeze: 4, merges: ['A1:N1', 'A2:N2'], dv: [
+        { ref: `B5:B${n}`, f: `'الفريق'!$A$2:$A$${team}` }, { ref: `C5:C${n}`, f: `'الفريق'!$C$2:$C$${team}` }, { ref: `E5:E${n}`, f: `'جدول الأوزان'!$A$2:$A$${types}` }, { ref: `F5:F${n}`, f: '"إعداد,مراجعة"' }, { ref: `G5:G${n}`, f: '"مراجعة لغوية,مراجعة فنية"' }, { ref: `H5:H${n}`, f: '"نعم,لا"' }] },
+      { name: 'طريقة التعبئة', cols: [26, 90], rows: ex, merges: ['A3:B3', 'A4:B4', 'A5:B5', 'A6:B6', 'A7:B7'] },
       typesSheet(), teamSheet(),
     ];
-    sheets.title = 'نموذج استيراد المهام';
-    saveBlob(await book(sheets), 'نموذج استيراد المهام إلى منصة رصد.xlsx');
+    sheets.title = 'نموذج منجزات رصد';
+    saveBlob(await book(sheets), 'نموذج منجزات رصد.xlsx');
     toast('تم تنزيل النموذج في مجلد التنزيلات');
   }
 
@@ -244,7 +245,7 @@
   const normHead = s => clean(s).replace(/\(.*?\)/g, '').replace(/[ًٌٍَُِّْ]/g, '').trim();
   const normName = s => clean(s).replace(/^(م|د|أ|المهندس|الدكتور|المهندسة|الدكتورة)\s*\.?\s+/, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s/g, '').toLowerCase();
   const FIELDS = { eng: ['المهندس', 'اسم المهندس', 'الموظف'], unit: ['الوحدة أو المحفظة', 'الوحدة', 'المحفظة'], project: ['المشروع', 'اسم المشروع'], type: ['نوع المهمة', 'المهمة'], urgent: ['عاجلة', 'عاجل'],
-    desc: ['وصف مختصر لما تم', 'الوصف', 'وصف المهمة', 'ما تم'], rec: ['تاريخ الاستلام', 'الاستلام'], mw: ['وزن يدوي'], w: ['الوزن'], done: ['تاريخ الإنجاز', 'الإنجاز'], stop: ['سبب التوقف'], notes: ['ملاحظات', 'الملاحظات'] };
+    kind: ['نوع العمل'], rev: ['تصنيف المراجعة', 'نوع المراجعة'], desc: ['وصف مختصر لما تم', 'الوصف', 'وصف المهمة', 'ما تم'], rec: ['تاريخ الاستلام', 'الاستلام'], mw: ['وزن يدوي'], w: ['الوزن'], done: ['تاريخ الإنجاز', 'الإنجاز'], stop: ['سبب التوقف'], notes: ['ملاحظات', 'الملاحظات'] };
   function toISO(v) {
     if (v === null || v === undefined || v === '') return '';
     if (typeof v === 'number') { if (v < 20000 || v > 80000) return null; const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
@@ -302,11 +303,20 @@
       if (!typeIn) errs.push('نوع المهمة فاضي');
       else if (!ty) { if (manual || w > 0) { manual = manual || w; warns.push('النوع مو في جدول الأوزان، وبينحسب بالوزن المكتوب'); } else errs.push(`نوع المهمة «${typeIn}» مو في جدول الأوزان`); }
       else if (!manual && map.mw === undefined && w > 0 && Math.abs(w - num(ty.weight)) > 0.001) manual = w;
+      // نوع العمل إلزامي، والمراجعة لازم تتحدد لغوية أو فنية
+      const kIn = clean(g(row, 'kind')), rIn = clean(g(row, 'rev'));
+      let wk = null;
+      if (/لغو/.test(kIn)) wk = 'مراجعة لغوية';
+      else if (/مراجع/.test(kIn) && /فني/.test(kIn)) wk = 'مراجعة فنية';
+      else if (/[اإ]عداد/.test(kIn)) wk = 'إعداد';
+      else if (/مراجع/.test(kIn)) { if (/لغو/.test(rIn)) wk = 'مراجعة لغوية'; else if (/فني/.test(rIn)) wk = 'مراجعة فنية'; else errs.push('اختار تصنيف المراجعة: لغوية أو فنية'); }
+      else if (!kIn) errs.push('نوع العمل فاضي: إعداد أو مراجعة');
+      else errs.push(`نوع العمل ${kIn} مو مفهوم، اكتب إعداد أو مراجعة`);
       let unit = clean(g(row, 'unit'));
       if (!unit) unit = lastUnit();
       else if (!unitSet.has(unit)) warns.push('الوحدة مو من القائمة');
       const data = { user_id: user.id, unit, project, type_name: ty ? ty.name : typeIn, urgent: yes(g(row, 'urgent')), description: clean(g(row, 'desc')), received_date: rec || null,
-        manual_weight: manual, done_date: done || null, stop_reason: clean(g(row, 'stop')) || null, notes: clean(g(row, 'notes')) || null, source: 'manual' };
+        manual_weight: manual, done_date: done || null, stop_reason: clean(g(row, 'stop')) || null, notes: clean(g(row, 'notes')) || null, work_kind: wk, source: 'manual' };
       const key = keyOf(data);
       const dup = !errs.length && seen.has(key);
       if (!errs.length && !dup) seen.add(key);
@@ -315,55 +325,72 @@
     return { sheet: sheet.name, items };
   }
 
-  function openImport() {
-    modal(`<h2>${UPI}<span>استيراد مهام من Excel</span></h2>
-      <div id="imBody"><p class="hint" style="margin-top:0">ارفع ملف Excel فيه نفس خانات سجل المهام، والتطبيق يقراه ويعرض لك المعاينة قبل ما يضيف أي شي. المهام المكررة اللي موجودة أصلا ما تنضاف مرة ثانية.</p>
-        <label class="im-drop" id="imDrop"><input type="file" id="imFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-          <b>اختر ملف Excel أو اسحبه هنا</b><span>ملفات xlsx، مثل نموذج الاستيراد أو ملف مصدر من التطبيق أو ملف التقرير القديم</span></label>
-        <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="imTpl">${ICON.export}تنزيل نموذج فاضي للتعبئة</button></div></div>
-      <div class="foot" id="imFoot"><span class="grow"></span><button class="btn ghost" id="imX">إغلاق</button></div>`, (bg, close) => {
-      bg.querySelector('.modal').classList.add('im-wide');
-      $('#imX', bg).onclick = close;
-      $('#imTpl', bg).onclick = () => templateXlsx().catch(e => toast(e.message, 1));
-      const take = async f => {
-        if (!f) return;
-        if (!/\.xlsx$/i.test(f.name)) { toast('الملف لازم يكون بصيغة xlsx. افتحه في Excel واحفظه باسم Excel Workbook', 1); return; }
-        $('#imBody', bg).innerHTML = '<div class="empty"><span class="spin"></span></div>';
-        let res;
-        try { res = analyse(await readBook(f)); } catch (e) { res = { error: 'ما قدرت أقرا الملف. تأكد إنه ملف Excel سليم ومو مقفول بكلمة مرور.' }; }
-        if (res.error) { $('#imBody', bg).innerHTML = `<div class="im-err">${esc(res.error)}</div>`; return; }
-        const ok = res.items.filter(i => !i.errs.length && !i.dup), bad = res.items.filter(i => i.errs.length), dup = res.items.filter(i => i.dup);
-        $('#imBody', bg).innerHTML = `<div class="im-sum"><div class="ok"><b>${ok.length}</b><span>مهمة جاهزة للإضافة</span></div><div class="dup"><b>${dup.length}</b><span>موجودة أصلا وبتنتخطى</span></div><div class="bad"><b>${bad.length}</b><span>فيها ملاحظات وما بتنضاف</span></div></div>
-          <p class="hint">من شيت ${esc(res.sheet)} في الملف ${esc(f.name)}</p>
-          <div class="tblwrap im-tbl"><table class="tbl"><thead><tr><th>الصف</th><th>المهندس</th><th>المشروع</th><th>نوع المهمة</th><th>الاستلام</th><th>الإنجاز</th><th>النتيجة</th></tr></thead><tbody>
-          ${res.items.slice(0, 400).map(i => `<tr class="${i.errs.length ? 'im-bad' : i.dup ? 'im-dup' : 'im-ok'}"><td class="num">${i.r}</td><td>${esc(i.who)}</td><td>${esc(i.data.project)}</td><td>${esc(i.data.type_name)}</td><td class="num">${i.data.received_date ? fmt(i.data.received_date) : ''}</td><td class="num">${i.data.done_date ? fmt(i.data.done_date) : ''}</td>
-            <td>${i.errs.length ? i.errs.map(esc).join('، ') : i.dup ? 'موجودة أصلا' : 'جاهزة'}${i.warns.length ? `<div class="hint">${i.warns.map(esc).join('، ')}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-        $('#imFoot', bg).innerHTML = `<button class="btn ghost" id="imAgain">ملف ثاني</button><span class="grow"></span><button class="btn ghost" id="imX2">إلغاء</button><button class="btn primary" id="imGo" ${ok.length ? '' : 'disabled'}>إضافة ${ok.length} مهمة</button>`;
-        $('#imX2', bg).onclick = close;
-        $('#imAgain', bg).onclick = () => { close(); openImport(); };
-        $('#imGo', bg).onclick = async () => {
-          const b = $('#imGo', bg); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
-          let added = 0;
-          try {
-            for (let i = 0; i < ok.length; i += 100) {
-              await sb('/rest/v1/tasks', { method: 'POST', body: ok.slice(i, i + 100).map(x => x.data), headers: { Prefer: 'return=minimal' } });
-              added += Math.min(100, ok.length - i);
-            }
-            await loadTasks(); close(); toast(`تمت إضافة ${added} مهمة من الملف`); render();
-          } catch (e) {
-            toast((added ? `انضافت ${added} مهمة وبعدها وقف: ` : '') + e.message, 1);
-            if (added) { await loadTasks(); render(); }
-            b.disabled = false; b.textContent = T('إعادة المحاولة');
-          }
-        };
-      };
-      $('#imFile', bg).onchange = e => take(e.target.files[0]);
-      const dz = $('#imDrop', bg);
-      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
-      dz.addEventListener('dragleave', () => dz.classList.remove('over'));
-      dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); take(e.dataTransfer.files[0]); });
-    });
+  // ---------- رفع ملف المنجزات ----------
+  // الملف ينقرا ويتضاف تلقائيا: الصفوف الجاهزة تنزل في النظام فورا، والمكررة تتخطى، واللي فيها ملاحظة تتعرض للتعديل، ومعاها زر تراجع
+  let lastUp = null;
+  async function runImport(f, box) {
+    if (!f) return;
+    if (!/\.xlsx$/i.test(f.name)) { toast('الملف لازم يكون بصيغة xlsx. افتحه في Excel واحفظه باسم Excel Workbook', 1); return; }
+    box.innerHTML = '<div class="empty"><span class="spin"></span><div class="hint" style="margin-top:8px">جاري قراءة الملف وإضافة المهام</div></div>';
+    let res;
+    try { res = analyse(await readBook(f)); } catch (e) { res = { error: 'ما قدرت أقرا الملف. تأكد إنه ملف Excel سليم ومو مقفول بكلمة مرور.' }; }
+    if (res.error) { box.innerHTML = `<div class="im-err">${esc(res.error)}</div>`; return; }
+    const ok = res.items.filter(i => !i.errs.length && !i.dup), bad = res.items.filter(i => i.errs.length), dup = res.items.filter(i => i.dup);
+    const ids = []; let fail = '';
+    try {
+      for (let i = 0; i < ok.length; i += 100) {
+        const r = await sb('/rest/v1/tasks?select=id', { method: 'POST', body: ok.slice(i, i + 100).map(x => x.data), headers: { Prefer: 'return=representation' } });
+        for (const x of r || []) ids.push(x.id);
+      }
+    } catch (e) { fail = e.message; }
+    if (ids.length) { try { await loadTasks(); } catch (e) { } }
+    lastUp = ids.length ? { ids, name: f.name } : null;
+    const row = i => `<tr class="${i.errs.length ? 'im-bad' : i.dup ? 'im-dup' : 'im-ok'}"><td class="num">${i.r}</td><td>${esc(i.who)}</td><td>${esc(i.data.project)}</td><td>${esc(i.data.type_name)}</td><td>${esc(i.data.work_kind || '')}</td><td class="num">${i.data.received_date ? fmt(i.data.received_date) : ''}</td><td class="num">${i.data.done_date ? fmt(i.data.done_date) : ''}</td><td>${i.errs.length ? i.errs.map(esc).join('، ') : i.dup ? 'موجودة أصلا' : 'انضافت'}${i.warns.length ? `<div class="hint">${i.warns.map(esc).join('، ')}</div>` : ''}</td></tr>`;
+    const shown = [...bad, ...ok, ...dup].slice(0, 400);
+    box.innerHTML = `<div class="im-sum"><div class="ok"><b>${ids.length}</b><span>مهمة انضافت للنظام</span></div><div class="dup"><b>${dup.length}</b><span>موجودة أصلا وما انضافت تاني</span></div><div class="bad"><b>${bad.length}</b><span>صف فيه ملاحظة، عدله وارفع الملف تاني</span></div></div>
+      ${fail ? `<div class="im-err">${esc((ids.length ? `انضافت ${ids.length} مهمة وبعدها وقفت الإضافة: ` : 'ما قدرت أضيف المهام: ') + fail)}</div>` : ''}
+      <p class="hint">من شيت ${esc(res.sheet)} في الملف ${esc(f.name)}</p>
+      ${ids.length ? `<div class="row" style="margin-bottom:10px"><button class="btn sm ghost" id="upUndo">${ICON.trash}تراجع عن إضافة الملف دا</button></div>` : ''}
+      <div class="tblwrap im-tbl"><table class="tbl"><thead><tr><th>الصف</th><th>المهندس</th><th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الإنجاز</th><th>النتيجة</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>`;
+    translateTree(box);
+    const u = box.querySelector('#upUndo');
+    if (u) u.onclick = async () => {
+      if (!confirmInline(u)) return;
+      u.disabled = true;
+      try {
+        for (let i = 0; i < ids.length; i += 100) await sb(`/rest/v1/tasks?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' });
+        lastUp = null; await loadTasks(); toast(`اتشالت ${ids.length} مهمة من الملف`); box.innerHTML = '<div class="hint">اتشالت مهام الملف. تقدر ترفع ملف تاني.</div>';
+      } catch (e) { toast(e.message, 1); u.disabled = false; }
+    };
+    if (ids.length) toast(`انضافت ${ids.length} مهمة من الملف`);
   }
+  function pageUpload() {
+    setTitle('رفع ملف المنجزات');
+    $('#page').innerHTML = `<div class="card up-card">
+      <h3>${UPI}<span>رفع ملف المنجزات</span></h3>
+      <ol class="up-steps"><li><b>نزل النموذج</b><span>ملف Excel فيه قوائم جاهزة للمهندسين والوحدات وأنواع المهام.</span></li><li><b>عبيه</b><span>صف لكل مهمة، ونوع العمل إلزامي: إعداد أو مراجعة لغوية أو مراجعة فنية.</span></li><li><b>ارفعه هنا</b><span>المهام الجاهزة تنزل في النظام تلقائيا، والمكررة ما بتنضاف مرتين.</span></li></ol>
+      <div class="row" style="margin:4px 0 14px"><button class="btn" id="upTpl">${ICON.export}تنزيل النموذج</button></div>
+      <label class="im-drop" id="upDrop"><input type="file" id="upFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <b>اختار ملف Excel أو اسحبه هنا</b><span>ملفات xlsx، زي نموذج منجزات رصد أو ملف مصدر من التطبيق</span></label>
+      <div id="upRes" style="margin-top:16px"></div></div>`;
+    const box = $('#upRes');
+    $('#upTpl').onclick = () => templateXlsx().catch(e => toast(e.message, 1));
+    $('#upFile').onchange = e => { runImport(e.target.files[0], box); e.target.value = ''; };
+    const dz = $('#upDrop');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); runImport(e.dataTransfer.files[0], box); });
+  }
+  window.pageUpload = pageUpload;
+  function openImport() { S.page = 'upload'; render(); }
+  window.openImport = openImport;
+  const upCss = document.createElement('style');
+  upCss.textContent = `.up-card h3{display:flex;align-items:center;gap:8px}.up-card h3 svg{width:20px;height:20px}
+.up-steps{list-style:none;padding:0;margin:6px 0 10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;counter-reset:st}
+.up-steps li{counter-increment:st;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.up-steps li b::before{content:counter(st) ". ";color:var(--neon)}.up-steps li span{font-size:12.5px;color:var(--muted)}
+@media (max-width:760px){.up-steps{grid-template-columns:1fr}}`;
+  document.head.appendChild(upCss);
 
   // ---------- printed charts ----------
   const PC = { done: '#1f9d6b', run: '#e8890c', late: '#d93a4f', stop: '#8467d8' };
@@ -455,7 +482,7 @@
   };
   const addImportBtn = (anchor, cls) => {
     if (!anchor || document.getElementById('imBtn')) return;
-    anchor.insertAdjacentHTML('afterend', `<button class="btn ${cls}" id="imBtn">${UPI}استيراد من Excel</button>`);
+    anchor.insertAdjacentHTML('afterend', `<button class="btn ${cls}" id="imBtn">${UPI}رفع ملف المنجزات</button>`);
     const b = document.getElementById('imBtn');
     b.onclick = openImport;
     translateTree(b);

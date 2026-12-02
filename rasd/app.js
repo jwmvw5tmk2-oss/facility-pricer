@@ -27,6 +27,7 @@ function toast(msg, err) {
 }
 
 const ICON = {
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 21h14"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>',
   mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>',
@@ -304,7 +305,7 @@ function monthBars(vals) {
 
 // ---------- rendering ----------
 const NAV = [
-  ['today', 'اليوم', 'home'], ['tasks', 'المهام', 'list'], ['email', 'مقترحات الإيميل', 'mail'],
+  ['today', 'اليوم', 'home'], ['tasks', 'المهام', 'list'], ['upload', 'رفع ملف المنجزات', 'upload'], ['email', 'مقترحات الإيميل', 'mail'],
   ['dash', 'المؤشرات', 'chart'], ['weights', 'الأوزان والفريق', 'scale', true], ['settings', 'الإعدادات', 'gear'],
 ];
 function render() {
@@ -319,7 +320,7 @@ function render() {
     <aside class="side">
       <div class="brand">${rasdMark()}<div><b>رصد</b><small>منصة ذكية لمتابعة أعمال الفريق</small></div></div>
       <div class="client"><img class="corp-l" src="sdrpy.png" alt="البرنامج السعودي لتنمية وإعمار اليمن"><img class="corp-d" src="sdrpy_dark.png" alt="البرنامج السعودي لتنمية وإعمار اليمن"></div>
-      ${NAV.filter(n => !n[3] || isManager()).map(([k, l, i]) => `<div class="nav ${S.page === k ? 'on' : ''}" data-go="${k}">${ICON[i]}<span>${l}</span>${k === 'email' && sugCount ? `<span class="badge">${sugCount}</span>` : ''}</div>`).join('')}
+      ${NAV.filter(n => (!n[3] || isManager()) && !(n[0] === 'upload' && S.viewer)).map(([k, l, i]) => `<div class="nav ${S.page === k ? 'on' : ''}" data-go="${k}">${ICON[i]}<span>${l}</span>${k === 'email' && sugCount ? `<span class="badge">${sugCount}</span>` : ''}</div>`).join('')}
       <div class="spacer"></div>
       <div class="me"><div class="avatar">${esc((S.me.full_name || S.me.email || '?').replace(/^(م|د)\.\s*/, '').trim().charAt(0))}</div><div><b>${esc(S.me.full_name || S.me.email)}</b><small>${S.isAdmin ? 'الأدمن' : isManager() ? 'مدير الفريق' : 'مهندس'}</small></div></div>
       <div class="maker"><img class="corp-l" src="amr.png" alt="مجموعة العمرو للاستشارات الهندسية"><img class="corp-d" src="amr_dark.png" alt="مجموعة العمرو للاستشارات الهندسية"></div>
@@ -339,7 +340,7 @@ function render() {
   $('#bellBtn').onclick = toggleBell;
   if ($('#mailSyncBtn')) $('#mailSyncBtn').onclick = () => autoSync(true);
   $('#themeBtn').onclick = () => { const i = THEMES.findIndex(t => t[0] === curTheme()); setTheme(THEMES[(i + 1) % THEMES.length][0]); };
-  const pages = { today: pageToday, tasks: pageTasks, email: pageEmail, dash: pageDash, weights: pageWeights, settings: pageSettings };
+  const pages = { today: pageToday, tasks: pageTasks, upload: window.pageUpload, email: pageEmail, dash: pageDash, weights: pageWeights, settings: pageSettings };
   (pages[S.page] || pageToday)();
   refreshNotes();
 }

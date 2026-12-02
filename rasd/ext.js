@@ -153,12 +153,14 @@
   const JOIN = /^(عبد|أبو|ابو|بن|آل|ال)$/;
   function twoLines(name) {
     const w = String(name || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    // لقب الدكتور يفضل قبل الاسم، زي د. سوسن
+    const dr = w.length > 1 && /^(د|دكتور|دكتورة)\.?$/.test(w[0]);
     while (w.length > 1 && TITLES.test(w[0])) w.shift();
     if (w.length <= 1) return [w[0] || '', ''];
     let last = w[w.length - 1];
     if (w.length > 2 && JOIN.test(w[w.length - 2])) last = w[w.length - 2] + ' ' + last;
     const cut = t => t.length > 11 ? t.slice(0, 10) + '..' : t;
-    return [cut(w[0]), cut(last)];
+    return [(dr ? 'د. ' : '') + cut(w[0]), cut(last)];
   }
   window.stackedBars = function (rows) {
     const W = 760, H = 296, pl = 36, pb = 60, pt = 14;
