@@ -343,7 +343,8 @@
     } catch (e) { fail = e.message; }
     if (ids.length) { try { await loadTasks(); } catch (e) { } }
     lastUp = ids.length ? { ids, name: f.name } : null;
-    const row = i => `<tr class="${i.errs.length ? 'im-bad' : i.dup ? 'im-dup' : 'im-ok'}"><td class="num">${i.r}</td><td>${esc(i.who)}</td><td>${esc(i.data.project)}</td><td>${esc(i.data.type_name)}</td><td>${esc(i.data.work_kind || '')}</td><td class="num">${i.data.received_date ? fmt(i.data.received_date) : ''}</td><td class="num">${i.data.done_date ? fmt(i.data.done_date) : ''}</td><td>${i.errs.length ? i.errs.map(esc).join('، ') : i.dup ? 'موجودة أصلا' : 'انضافت'}${i.warns.length ? `<div class="hint">${i.warns.map(esc).join('، ')}</div>` : ''}</td></tr>`;
+    const sep = curLang() === 'en' ? ', ' : '، ';
+    const row = i => `<tr class="${i.errs.length ? 'im-bad' : i.dup ? 'im-dup' : 'im-ok'}"><td class="num">${i.r}</td><td>${esc(i.who)}</td><td>${esc(i.data.project)}</td><td>${esc(i.data.type_name)}</td><td>${esc(i.data.work_kind || '')}</td><td class="num">${i.data.received_date ? fmt(i.data.received_date) : ''}</td><td class="num">${i.data.done_date ? fmt(i.data.done_date) : ''}</td><td>${i.errs.length ? i.errs.map(e => esc(T(e))).join(sep) : i.dup ? 'موجودة أصلا' : 'انضافت'}${i.warns.length ? `<div class="hint">${i.warns.map(e => esc(T(e))).join(sep)}</div>` : ''}</td></tr>`;
     const shown = [...bad, ...ok, ...dup].slice(0, 400);
     box.innerHTML = `<div class="im-sum"><div class="ok"><b>${ids.length}</b><span>مهمة انضافت للنظام</span></div><div class="dup"><b>${dup.length}</b><span>موجودة أصلا وما انضافت تاني</span></div><div class="bad"><b>${bad.length}</b><span>صف فيه ملاحظة، عدله وارفع الملف تاني</span></div></div>
       ${fail ? `<div class="im-err">${esc((ids.length ? `انضافت ${ids.length} مهمة وبعدها وقفت الإضافة: ` : 'ما قدرت أضيف المهام: ') + fail)}</div>` : ''}

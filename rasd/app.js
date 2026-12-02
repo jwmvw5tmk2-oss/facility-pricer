@@ -318,7 +318,7 @@ function render() {
   const today = new Date();
   root.innerHTML = `<div class="shell">
     <aside class="side">
-      <div class="brand">${rasdMark()}<div><b>رصد</b><small>منصة ذكية لمتابعة أعمال الفريق</small></div></div>
+      <div class="brand">${rasdMark()}<div><b>رصد</b><small>منصة ذكية لمتابعة أعمال الفريق</small>${CFG.uiVersion || CFG.version ? `<small class="ver" title="${esc(CFG.version ? 'البرنامج ' + CFG.version : '')}" style="display:block;opacity:.7;margin-top:2px;font-variant-numeric:tabular-nums">الإصدار ${esc(CFG.uiVersion || CFG.version)}</small>` : ''}</div></div>
       <div class="client"><img class="corp-l" src="sdrpy.png" alt="البرنامج السعودي لتنمية وإعمار اليمن"><img class="corp-d" src="sdrpy_dark.png" alt="البرنامج السعودي لتنمية وإعمار اليمن"></div>
       ${NAV.filter(n => (!n[3] || isManager()) && !(n[0] === 'upload' && S.viewer)).map(([k, l, i]) => `<div class="nav ${S.page === k ? 'on' : ''}" data-go="${k}">${ICON[i]}<span>${l}</span>${k === 'email' && sugCount ? `<span class="badge">${sugCount}</span>` : ''}</div>`).join('')}
       <div class="spacer"></div>
