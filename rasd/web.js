@@ -24,7 +24,8 @@
     return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   }
   async function fetchBundle(ver, token) {
-    const rows = await rest('ui_files?select=path,part,data&order=path.asc,part.asc&version=eq.' + encodeURIComponent(ver), token);
+    // الصور موجودة جنب الصفحة، فما تنزل مع الحزمة عشان التخزين ما يمتلي
+    const rows = await rest('ui_files?select=path,part,data&order=path.asc,part.asc&path=not.like.*.png&version=eq.' + encodeURIComponent(ver), token);
     const joined = {}; for (const r of rows) joined[r.path] = (joined[r.path] || '') + r.data.trim();
     const files = {}; for (const [p, d] of Object.entries(joined)) files[p] = await unpack(d);
     if (!Object.keys(files).length) throw new Error('empty');
