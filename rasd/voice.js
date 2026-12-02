@@ -243,6 +243,7 @@
       'باقي الموظفين: استخدم المذكر، إلا للأسماء المؤنثة الواضحة زي سوسن وفاطمة ومريم. الاسم اللي يصلح للاثنين (زي ولاء ونور وصباح) عامله مذكر.',
       'لا تتكلم إلا لما المستخدم يكلمك بكلام واضح موجه لك. لو وصلك صوت مو مفهوم، أو كلمة قصيرة لحالها (زي أوه، امم، آه، أوكي)، أو كلام مع شخص ثاني، لا ترد واسكت. بعد ما تخلص ردك لا تكمل ولا تعرض مساعدة زيادة.',
       'كل شي يطلبه المستخدم سويه بالأدوات. القراءة وفتح الصفحات والفلترة نفذها على طول. أي تعديل على البيانات (إضافة مهمة، تعديل، إنجاز، شغل اليوم، مستمرة، حذف، مقترح إيميل) استخدم أداة propose_ المناسبة، وقل للمستخدم إن البطاقة طلعت قدامه يأكدها بلمسة.',
+      'تشتغل بصلاحيات المستخدم هذا بس: يشوف ويعدل اللي يقدر عليه في التطبيق نفسه. لو أداة رجعت إنه ما عنده صلاحية، قله باختصار إن هذا يحتاج صلاحية من الأدمن، ولا تحاول بطريقة ثانية.',
       'لا تقول إن شي اتنفذ قبل ما توصلك ملاحظة النظام إن المستخدم أكد ونجح التنفيذ. لو ألغى أو فشل، قله كدا باختصار.',
       'لا تخترع أرقام ولا أسماء ولا مهام. كل رقم من الأدوات. لو الأداة رجعت أكثر من احتمال أو الطلب ناقص شي لازم، اسأل سؤال واحد قصير.',
       'لما تتكلم عن مهمة قبل التعديل، تأكد منها بالأدوات (list_tasks أو get_task) واستخدم task_id.',
@@ -504,7 +505,7 @@
     V.starting = 0;
   }
   async function connect(resume) {
-    const tk = await local('/api/voice/token', {});
+    const tk = await voiceToken();
     if (!tk || !tk.ok) throw new Error((tk && tk.error) || L('تعذر بدء المحادثة', 'Could not start the conversation'));
     if (!/^wss:\/\/generativelanguage\.googleapis\.com\/ws\//.test(tk.url)) throw new Error('رد غير صالح');
     V.model = tk.model;
@@ -936,7 +937,7 @@
     // المفتاح والصوت في الإعدادات، والمحادثة للكلام بس
     if (!st.configured) {
       V.mini = false; pnl.className = `vc-panel vc-horizon vc-skin-${skin()} vc-setting`; document.body.dataset.vcOpen = 'horizon';
-      pnl.innerHTML = `<div class="vc-in">${head.replace(btn('shrink', L('صغرها لأيقونة وكمل شغلك', 'Shrink to an icon'), SHRINK), '')}<p class="vc-need">${st.server ? L('مفتاح Gemini ما انحط في Supabase لسه. يضاف من لوحة Supabase: Edge Functions، ثم Secrets، باسم GEMINI_API_KEY.', 'The Gemini key is not in Supabase yet. Add it in the Supabase dashboard: Edge Functions, Secrets, GEMINI_API_KEY.') : L('المحادثة الصوتية تحتاج مفتاح Gemini. ضيفه مرة وحدة من الإعدادات، تبويب الصوت.', 'Voice needs a Gemini key. Add it once in Settings, Voice tab.')}</p>
+      pnl.innerHTML = `<div class="vc-in">${head.replace(btn('shrink', L('صغرها لأيقونة وكمل شغلك', 'Shrink to an icon'), SHRINK), '')}<p class="vc-need">${!S.isAdmin ? L('المحادثة الصوتية لسه ما اتفعلت للفريق. كلم الأدمن.', 'Voice is not set up for the team yet. Ask your admin.') : st.server ? L('مفتاح Gemini ما انحط في Supabase لسه. يضاف من لوحة Supabase: Edge Functions، ثم Secrets، باسم GEMINI_API_KEY.', 'The Gemini key is not in Supabase yet. Add it in the Supabase dashboard: Edge Functions, Secrets, GEMINI_API_KEY.') : L('المحادثة الصوتية تحتاج مفتاح Gemini. ضيفه مرة وحدة من الإعدادات، تبويب الصوت.', 'Voice needs a Gemini key. Add it once in Settings, Voice tab.')}</p>
         <div class="row"><button type="button" class="btn primary" data-v="goset">${ICON.gear}${L('افتح إعدادات الصوت', 'Open voice settings')}</button></div></div>`;
       return;
     }
@@ -974,8 +975,9 @@
     const head = `<h3>${MIC}<span>${L('مفتاح Gemini', 'Gemini key')}</span><span class="grow"></span><span class="pill ${on ? 'vc-ok' : ''}">${on ? L('محفوظ', 'Saved') : L('غير محفوظ', 'Not set')}</span></h3>`;
     // الجوال والمتصفح: المفتاح سر في Supabase مشترك لكل أجهزة الويب، ما يتحفظ في الجوال نفسه
     const server = `<div class="card vc-setcard">${head}
-        <p class="hint" style="margin:0">${L('في الجوال والمتصفح المفتاح محفوظ في Supabase، مو في الجوال نفسه، وما يطلع للصفحة أبدا. يتغير من لوحة Supabase: Edge Functions، ثم Secrets، باسم GEMINI_API_KEY.', 'On phones and browsers the key is kept in Supabase, not on the phone, and never reaches the page. Change it in the Supabase dashboard: Edge Functions, Secrets, GEMINI_API_KEY.')}</p></div>`;
-    return (st.server ? server : `<div class="card vc-setcard">${head}
+        <p class="hint" style="margin:0">${L('مفتاح الفريق محفوظ في Supabase ويستخدمه كل الفريق في الويندوز والجوال، وما يطلع للصفحة أبدا. كل موظف يتكلم مع رصد بصلاحياته هو بس. يتغير من لوحة Supabase: Edge Functions، ثم Secrets، باسم GEMINI_API_KEY.', 'The team key is kept in Supabase and used by the whole team on Windows and phones; it never reaches the page. Each person talks to Rasd with their own permissions only. Change it in the Supabase dashboard: Edge Functions, Secrets, GEMINI_API_KEY.')}</p></div>`;
+    // المفتاح يخص الأدمن بس، والموظف يشوف الصوت واللهجة والخصوصية
+    return (!S.isAdmin ? '' : st.server ? server : `<div class="card vc-setcard">${head}
         <p class="hint">${L('تضيفه مرة وحدة. يتحفظ في هذا الجهاز بس، مشفر لحساب ويندوز، وما يطلع للصفحة ولا ينعرض مرة ثانية. رصد يتأكد منه مع Google قبل ما يحفظه.', 'Add it once. It is stored on this computer only, encrypted for this Windows account, and never shown again. Rasd checks it with Google before saving.')}</p>
         <form id="vcSet" class="stack" style="gap:12px">
           <div class="field"><label for="vcKey">${L('مفتاح Gemini API', 'Gemini API key')}</label><input class="inp" id="vcKey" type="password" autocomplete="off" dir="ltr" placeholder="${on ? L('محفوظ. الصق مفتاح جديد لو تبغى تغيره', 'Saved. Paste a new key to replace it') : 'AIza...'}"></div>
@@ -989,7 +991,7 @@
           <div class="field"><label for="vcDia">${L('اللهجة', 'Dialect')}</label><select class="inp" id="vcDia">${DIALECTS.map(x => `<option value="${x[0]}" ${x[0] === p.dialect ? 'selected' : ''}>${esc(L(x[1], x[2]))}</option>`).join('')}</select></div>
           <div class="field"><label for="vcMe">${L('خاطبني بصيغة', 'Address me as')}</label><select class="inp" id="vcMe"><option value="m" ${p.me === 'm' ? 'selected' : ''}>${L('المذكر', 'Masculine')}</option><option value="f" ${p.me === 'f' ? 'selected' : ''}>${L('المؤنث', 'Feminine')}</option></select></div></div>
         <p class="hint" style="margin:12px 0 0">${L('نفس أصوات WALAA AI. يتطبق على المحادثة الجاية، ولو فيه محادثة شغالة يتغير بعد ثواني.', 'The same voices as WALAA AI. Applies to the next conversation, or within seconds if one is running.')}</p></div>
-      ${st.server ? '' : `<details class="card"><summary class="hint">${L('متقدم', 'Advanced')}</summary>
+      ${st.server || !S.isAdmin ? '' : `<details class="card"><summary class="hint">${L('متقدم', 'Advanced')}</summary>
         <div class="row" style="gap:8px;margin-top:10px;align-items:flex-end"><div class="field" style="flex:1"><label for="vcModel">${L('النموذج', 'Model')}</label><input class="inp" id="vcModel" dir="ltr" value="${esc(st.model || '')}"></div><button type="button" class="btn" id="vcModelSave">${L('حفظ', 'Save')}</button></div></details>`}
       <div class="card"><h3>${L('الخصوصية', 'Privacy')}</h3><p class="hint" style="margin:0">${L('أثناء الحديث يروح صوتك وبيانات رصد اللي يقراها المساعد إلى Gemini من Google. ما يروح شي وانت ما تتكلم، وأي تعديل على المهام ما ينفذ إلا لما تأكد البطاقة.', 'While you talk, your voice and the Rasd data the assistant reads go to Google (Gemini). Nothing is sent otherwise, and no task changes without your confirmation.')}</p></div>`;
   }
@@ -1083,18 +1085,36 @@
     }
     return p;
   }
+  // المفتاح لكل الفريق: الأدمن في ويندوز يقدر يحط مفتاح في جهازه، وغير كدا (باقي الفريق، والنسخ القديمة من البرنامج)
+  // الرمز المؤقت يجي من خدمة voice-token في Supabase بمفتاح الفريق، والخدمة تتأكد إن الشخص عضو في الفريق.
+  // في الجوال local نفسها تروح للخدمة (web.js)، فما نحتاج الرجوع.
+  async function cloud(action) {
+    if (!session) return { ok: false, error: L('سجل دخول أول', 'Sign in first') };
+    try { await refreshIfNeeded(); return await sbRaw('/functions/v1/voice-token', { method: 'POST', body: { action } }); }
+    catch (e) { return { ok: false, error: e.message }; }
+  }
+  async function vStatus() {
+    let r = null;
+    try { r = await local('/api/voice/status'); } catch (e) { }
+    if (r && r.ok && (r.configured || r.server)) { V.via = 'local'; return r; }
+    const c = await cloud('status');
+    if (c && c.ok) { V.via = 'cloud'; return c; }
+    if (r && r.ok) { V.via = 'local'; return r; }
+    return c || { ok: false };
+  }
+  const voiceToken = () => V.via === 'cloud' ? cloud('token') : local('/api/voice/token', {});
   async function openPanel() {
     const p = panel(); p.hidden = false;
-    try { const r = await local('/api/voice/status'); if (r && r.ok) V.status = r; } catch (e) { }
+    try { const r = await vStatus(); if (r && r.ok) V.status = r; } catch (e) { }
     if (!V.status) { V.status = { configured: false }; }
     paint();
     const f = p.querySelector('[data-v=start],[data-v=goset]'); if (f) f.focus();
   }
-  // هل الصوت متاح لهذا المستخدم؟ في ويندوز البرنامج يرد على طول، وفي الجوال الخدمة تحتاج تسجيل الدخول وتتأكد إنه أدمن
+  // هل الصوت متاح لهذا المستخدم؟ متاح لكل أعضاء الفريق، والخدمة تتأكد من العضوية. كل شخص يشتغل بصلاحياته هو
   function probe() {
     if (V.probing) return;
     V.probing = true; const who = session && session.user && session.user.id;
-    local('/api/voice/status').then(r => {
+    vStatus().then(r => {
       V.available = !!(r && r.ok === true && 'configured' in r); V.status = V.available ? r : null;
       if (who) V.probedFor = who;
       if (V.available) addSettingsTab();
@@ -1122,5 +1142,5 @@
   const baseRender = window.render;
   window.render = function () { const r = baseRender.apply(this, arguments); mount(); return r; };
   // للاختبارات فقط
-  window.RASD_VOICE = { farewell, hangUp, spoken, speakable, dropTitles, V, G, settingsCard, goSettings, addSettingsTab, modeOf, wordsHtml, runTool, propose, decide, tools, instruction, setupMsg, chunk, PERSONAS, DIALECTS, findTask, findPerson, findType, norm, mount, openPanel, paint, end };
+  window.RASD_VOICE = { farewell, hangUp, spoken, speakable, dropTitles, V, G, settingsCard, goSettings, addSettingsTab, modeOf, wordsHtml, runTool, propose, decide, tools, instruction, setupMsg, chunk, PERSONAS, DIALECTS, findTask, findPerson, findType, norm, mount, openPanel, paint, end, vStatus, voiceToken };
 })();
