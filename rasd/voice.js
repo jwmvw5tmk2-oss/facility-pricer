@@ -677,6 +677,8 @@
     if (ws && ws.readyState <= 1) { ws.onclose = null; try { ws.close(1000, why || 'end'); } catch (e) { } }
     stopAudio(true);
     phase('ended');
+    // لو كانت مصغرة لأيقونة: تختفي مع نهاية المحادثة ويرجع زر المايك العادي بس
+    if (V.mini) { const p = document.getElementById('vcPanel'); if (p) { p.hidden = true; p.classList.remove('vc-icon'); } V.mini = false; delete document.body.dataset.vcOpen; }
   }
   // ---------- الرسم: شكل المحادثة حسب الثيم ----------
   // النيون الداكن: الأفق (شاشة كاملة، ضوء يطلع من تحت مع الصوت). السلماني: المشربية (لوحة جانبية بمثلثات ذهبية).
@@ -1120,5 +1122,5 @@
   const baseRender = window.render;
   window.render = function () { const r = baseRender.apply(this, arguments); mount(); return r; };
   // للاختبارات فقط
-  window.RASD_VOICE = { farewell, hangUp, spoken, speakable, dropTitles, V, G, settingsCard, goSettings, addSettingsTab, modeOf, wordsHtml, runTool, propose, decide, tools, instruction, setupMsg, chunk, PERSONAS, DIALECTS, findTask, findPerson, findType, norm, mount, openPanel, paint };
+  window.RASD_VOICE = { farewell, hangUp, spoken, speakable, dropTitles, V, G, settingsCard, goSettings, addSettingsTab, modeOf, wordsHtml, runTool, propose, decide, tools, instruction, setupMsg, chunk, PERSONAS, DIALECTS, findTask, findPerson, findType, norm, mount, openPanel, paint, end };
 })();
