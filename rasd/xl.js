@@ -128,7 +128,7 @@
   // ---------- export ----------
   async function exportXlsx(scope, p) {
     const cut = cutoffISO(p.e);
-    const people = isManager() ? S.profiles : [S.me];
+    const people = typeof dashPeople === 'function' ? dashPeople() : (isManager() ? S.profiles : [S.me]);
     const all = stats(scope, p.s, p.e);
     const rows = people.map(pr => Object.assign(stats(scope.filter(t => t.user_id === pr.id), p.s, p.e), { name: pr.full_name || pr.email, id: pr.id }));
     const units = {};
@@ -441,14 +441,14 @@
   function chartsHTML(scope, p) {
     const cut = cutoffISO(p.e), rtl = curLang() !== 'en';
     const all = stats(scope, p.s, p.e);
-    const people = isManager() ? S.profiles : [S.me];
+    const people = typeof dashPeople === 'function' ? dashPeople() : (isManager() ? S.profiles : [S.me]);
     const rows = people.map(pr => Object.assign(stats(scope.filter(t => t.user_id === pr.id), p.s, p.e), { name: pr.full_name || pr.email })).filter(r => r.count).sort((a, b) => (b.done + b.run + b.late + b.stop) - (a.done + a.run + a.late + a.stop));
     const units = {}; for (const t of scope) { if (!inPeriod(t, p.s, p.e)) continue; const st = statusAt(t, cut); const u = units[t.unit] ||= { name: t.unit, done: 0, run: 0, late: 0, stop: 0 }; u[st] += t._w; }
     const year = parse(p.e).getFullYear();
     const monthly = MONTHS.map((_, m) => scope.filter(t => t.done_date && parse(t.done_date).getFullYear() === year && parse(t.done_date).getMonth() === m).reduce((a, t) => a + t._w, 0));
     const us = Object.values(units).sort((a, b) => (b.done + b.run + b.late + b.stop) - (a.done + a.run + a.late + a.stop));
     return `<section class="pc"><h2>المؤشرات بالرسم</h2><div class="pc-g">
-      <div class="pc-c"><h4>${isManager() ? 'الوزن حسب الموظف والحالة' : 'وزن مهامك حسب الحالة'}</h4>${rows.length ? hbars(rows, rtl) + legend() : '<p class="muted">ما فيه مهام في الفترة</p>'}</div>
+      <div class="pc-c"><h4>${(typeof canTeam === 'function' ? canTeam() : isManager()) ? 'الوزن حسب الموظف والحالة' : 'وزن مهامك حسب الحالة'}</h4>${rows.length ? hbars(rows, rtl) + legend() : '<p class="muted">ما فيه مهام في الفترة</p>'}</div>
       <div class="pc-c"><h4>توزيع الوزن حسب الحالة</h4>${pdonut(all)}</div>
       <div class="pc-c"><h4>الوزن المنجز شهر بشهر لسنة ${year}</h4>${pmonths(monthly, rtl)}</div>
       <div class="pc-c"><h4>الوزن حسب الوحدة أو المحفظة</h4>${us.length ? hbars(us, rtl) + legend() : '<p class="muted">ما فيه مهام في الفترة</p>'}</div>

@@ -143,6 +143,46 @@ async function loadTasks() {
   const q = isManager() ? 'tasks?select=*&order=received_date.desc' : `tasks?select=*&user_id=eq.${S.me.id}&order=received_date.desc`;
   S.tasks = await rest.get(q);
   computeAll();
+  await loadTeamTasks();
+}
+// صاحب صلاحية مؤشرات الفريق يشوف أرقام الكل في صفحة المؤشرات والطباعة بس، ومهامه في باقي الصفحات زي ما هي
+function canTeam() { return isManager() || !!(S.me && S.me.can_report_all); }
+function teamTasks() { return isManager() ? S.tasks : (S.teamTasks || S.tasks); }
+async function loadTeamTasks() {
+  if (isManager() || !(S.me && S.me.can_report_all)) { S.teamTasks = null; return; }
+  try { S.teamTasks = await rest.get('tasks?select=*&order=received_date.desc'); computeAll(S.teamTasks); } catch (e) { S.teamTasks = null; }
+}
+// فلتر الموظفين: الكل، أو موظف واحد، أو قائمة مختارة
+function inWho(uid) { const D = S.dash; return !D.who || (D.who === '__list' ? (D.list || []).includes(uid) : uid === D.who); }
+function whoLabel() {
+  const D = S.dash;
+  if (!D.who) return '';
+  if (D.who !== '__list') return nameOf(D.who);
+  const ns = (D.list || []).map(nameOf).filter(Boolean);
+  return ns.length <= 3 ? ns.join('، ') : `${ns.length} موظفين`;
+}
+function pickPeople() {
+  const D = S.dash, cur = new Set(D.who === '__list' ? D.list || [] : D.who ? [D.who] : []);
+  modal(`<h2>${ICON.team}<span>اختار الموظفين</span></h2>
+    <p class="hint" style="margin-top:0">المؤشرات والطباعة والتصدير تطلع للموظفين اللي تختارهم مع بعض.</p>
+    <div class="row" style="gap:8px;margin:6px 0 10px"><button type="button" class="btn sm ghost" id="ppAll">اختار الكل</button><button type="button" class="btn sm ghost" id="ppNone">شيل الكل</button></div>
+    <div class="stack pp-list" style="gap:8px;max-height:46vh;overflow:auto;padding:2px">${S.profiles.map(x => `<label class="check"><input type="checkbox" value="${x.id}" ${cur.has(x.id) ? 'checked' : ''}><span class="box"></span>${esc(x.full_name || x.email)}</label>`).join('')}</div>
+    <div class="foot"><span class="hint" id="ppN"></span><span class="grow"></span><button type="button" class="btn ghost" id="ppX">إلغاء</button><button type="button" class="btn primary" id="ppOk">عرض المؤشرات</button></div>`, (bg, close) => {
+    const boxes = () => [...bg.querySelectorAll('.pp-list input')];
+    const count = () => { $('#ppN', bg).textContent = `${boxes().filter(b => b.checked).length} من ${boxes().length}`; };
+    bg.querySelectorAll('.pp-list input').forEach(b => b.onchange = count); count();
+    $('#ppAll', bg).onclick = () => { boxes().forEach(b => b.checked = true); count(); };
+    $('#ppNone', bg).onclick = () => { boxes().forEach(b => b.checked = false); count(); };
+    $('#ppX', bg).onclick = () => { close(); pageDash(); };
+    $('#ppOk', bg).onclick = () => {
+      const ids = boxes().filter(b => b.checked).map(b => b.value);
+      if (!ids.length) { toast('اختار موظف واحد على الأقل', 1); return; }
+      if (ids.length === S.profiles.length) { D.who = ''; D.list = []; }
+      else if (ids.length === 1) { D.who = ids[0]; D.list = []; }
+      else { D.who = '__list'; D.list = ids; }
+      close(); pageDash();
+    };
+  });
 }
 
 // ---------- engine (same rules as the Excel file) ----------
@@ -183,10 +223,11 @@ function dueOf(t, mine) {
   const add = Math.max(Math.ceil(ext), pause);
   return { w, dur, ext, pause, add, due: addWorkdays(t.received_date, dur + add) };
 }
-function computeAll() {
+function computeAll(list) {
+  list = list || S.tasks;
   const byUser = {};
-  for (const t of S.tasks) (byUser[t.user_id] ||= []).push(t);
-  for (const t of S.tasks) {
+  for (const t of list) (byUser[t.user_id] ||= []).push(t);
+  for (const t of list) {
     const r = dueOf(t, byUser[t.user_id]);
     t._w = r.w; t._dur = r.dur; t._ext = r.ext; t._pause = r.pause; t._add = r.add; t._due = r.due;
   }
@@ -512,7 +553,8 @@ function pageDash() {
   setTitle('المؤشرات');
   const p = periodRange(S.period); const cut = cutoffISO(p.e);
   const D = S.dash;
-  if (D.who && !S.profiles.some(x => x.id === D.who)) D.who = '';
+  if (D.who === '__list') { D.list = (D.list || []).filter(id => S.profiles.some(x => x.id === id)); if (!D.list.length) D.who = ''; }
+  else if (D.who && !S.profiles.some(x => x.id === D.who)) D.who = '';
   const scope = dashScope();
   const all = stats(scope, p.s, p.e);
   const people = dashPeople();
@@ -528,9 +570,9 @@ function pageDash() {
       <span class="hint">تاريخ القياس ${fmt(cut)}</span><button class="btn sm" id="prt">${ICON.print}طباعة</button><button class="btn sm" id="exp">${ICON.export}تصدير Excel</button>
     </div>
     <div class="row dfilt" style="margin:-4px 0 16px">
-      ${isManager() ? `<select class="inp" id="dWho" style="max-width:240px"><option value="">كل الموظفين</option>${S.profiles.map(x => `<option value="${x.id}" ${D.who === x.id ? 'selected' : ''}>${esc(x.full_name || x.email)}</option>`).join('')}</select>` : ''}
+      ${canTeam() ? `<select class="inp" id="dWho" style="max-width:240px"><option value="">كل الموظفين</option>${S.profiles.map(x => `<option value="${x.id}" ${D.who === x.id ? 'selected' : ''}>${esc(x.full_name || x.email)}</option>`).join('')}<option value="__list" ${D.who === '__list' ? 'selected' : ''}>${D.who === '__list' ? esc('قائمة: ' + whoLabel()) : 'اختيار عدة موظفين'}</option></select>` : ''}
       ${kindSelect('dKind', D.kind, 'كل أنواع العمل')}
-      ${D.who || D.kind ? `<span class="pill">${esc([D.who ? nameOf(D.who) : '', D.kind].filter(Boolean).join('، '))}</span><button class="btn sm ghost" id="dClr">إلغاء الفلتر</button>` : ''}
+      ${D.who || D.kind ? `<span class="pill">${esc([whoLabel(), D.kind].filter(Boolean).join('، '))}</span><button class="btn sm ghost" id="dClr">إلغاء الفلتر</button>` : ''}
     </div>
     <div class="kpis">
       <div class="kpi"><small>الوزن المسند</small><b>${r1(all.assigned)}</b><span>${all.count} مهمة</span></div>
@@ -545,10 +587,10 @@ function pageDash() {
       <div class="kpi" style="--c:var(--neon2)"><small>الموظفين</small><b>${rows.filter(r => r.count).length}</b><span>عندهم مهام في الفترة</span></div>
     </div>
     <div class="cols">
-      <div class="card chart"><h3>الوزن حسب ${isManager() ? 'الموظف' : 'الحالة'} </h3>${stackedBars(rows.filter(r => r.count || isManager()))}</div>
+      <div class="card chart"><h3>الوزن حسب ${canTeam() ? 'الموظف' : 'الحالة'} </h3>${stackedBars(rows.filter(r => r.count || canTeam()))}</div>
       <div class="card chart"><h3>توزيع الوزن حسب الحالة</h3>${donut(all)}</div>
     </div>
-    <div class="card" style="margin-top:16px"><h3>${isManager() ? 'المؤشرات حسب الموظف' : 'مؤشراتك'}</h3>
+    <div class="card" style="margin-top:16px"><h3>${canTeam() ? 'المؤشرات حسب الموظف' : 'مؤشراتك'}</h3>
       <div class="tblwrap" style="max-height:none"><table class="tbl"><thead><tr><th>الموظف</th><th>عدد المهام</th><th>الوزن المسند</th><th>المنجز</th><th>جارية ضمن المدة</th><th>متأخرة</th><th>متوقفة</th><th>نسبة الإنجاز</th><th>الالتزام بالمواعيد</th><th>ملاحظة</th></tr></thead>
       <tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.count}</td><td class="num">${r1(r.assigned)}</td><td class="num" style="color:var(--ok)">${r1(r.done)}</td><td class="num" style="color:var(--run)">${r1(r.run)}</td><td class="num" style="color:var(--late)">${r1(r.late)}</td><td class="num">${r1(r.stop)}</td>
         <td class="num"><b>${r.count === 0 ? '<span class="hint">لا توجد مهام مسجلة</span>' : r.rate === null ? '<span class="hint">لا توجد مهام مستحقة</span>' : pct(r.rate)}</b></td><td class="num">${r.ontimeRate === null ? '' : pct(r.ontimeRate)}</td>
@@ -571,20 +613,20 @@ function pageDash() {
   $('#pNow').onclick = () => { S.period.anchor = todayISO(); if (S.period.kind === 'custom') { const w = periodRange({ kind: 'week', anchor: todayISO() }); S.period.from = w.s; S.period.to = w.e; } pageDash(); };
   $('#exp').onclick = () => exportCSV(scope, p);
   $('#prt').onclick = () => openPrint(scope, p);
-  if ($('#dWho')) $('#dWho').onchange = e => { D.who = e.target.value; pageDash(); };
+  if ($('#dWho')) $('#dWho').onchange = e => { if (e.target.value === '__list') return pickPeople(); D.who = e.target.value; D.list = []; pageDash(); };
   $('#dKind').onchange = e => { D.kind = e.target.value; pageDash(); };
-  if ($('#dClr')) $('#dClr').onclick = () => { D.who = ''; D.kind = ''; pageDash(); };
+  if ($('#dClr')) $('#dClr').onclick = () => { D.who = ''; D.list = []; D.kind = ''; pageDash(); };
   attachTips($('#page'));
 }
 
 function dashScope() {
   const D = S.dash;
-  let sc = isManager() ? S.tasks : S.tasks.filter(t => t.user_id === S.me.id);
-  if (D.who) sc = sc.filter(t => t.user_id === D.who);
+  let sc = canTeam() ? teamTasks() : S.tasks.filter(t => t.user_id === S.me.id);
+  if (D.who) sc = sc.filter(t => inWho(t.user_id));
   if (D.kind) sc = sc.filter(t => kindOf(t) === D.kind);
   return sc;
 }
-function dashPeople() { const D = S.dash; return (isManager() ? S.profiles : [S.me]).filter(x => !D.who || x.id === D.who); }
+function dashPeople() { return (canTeam() ? S.profiles : [S.me]).filter(x => inWho(x.id)); }
 function kindRows(scope, p) {
   const cut = cutoffISO(p.e);
   return [...KINDS, ''].map(k => { const ts = scope.filter(t => kindOf(t) === k && inPeriod(t, p.s, p.e)); const r = stats(ts, p.s, p.e); r.name = k || 'غير محدد'; r.k = k; return r; }).filter(r => r.k || r.count);
@@ -915,10 +957,10 @@ function pageWeights() {
         <td><div class="switch ${t.active ? 'on' : ''}" data-f="active" style="${ad ? '' : 'pointer-events:none;opacity:.6'}"></div></td>${ad ? '<td><button class="btn sm" data-save>حفظ</button></td>' : ''}</tr>`).join('')}
         ${ad ? `<tr data-id=""><td><input class="inp" data-f="name" placeholder="نوع جديد"></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="1"></td><td><input class="inp" type="number" min="1" data-f="duration" value="1"></td><td><div class="switch on" data-f="active"></div></td><td><button class="btn sm primary" data-save>إضافة</button></td></tr>` : ''}
       </tbody></table></div></div>
-    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق">يضيف للفريق</th>' : ''}</tr></thead>
+    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق">يضيف للفريق</th><th style="width:86px" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين">مؤشرات الفريق</th>' : ''}</tr></thead>
       <tbody>${S.profiles.map(p => `<tr><td><b>${esc(p.full_name || '-')}</b>${p.placeholder ? ' <span class="pill" style="font-size:10.5px">لم يسجل بعد</span>' : ''}
           ${ad && p.placeholder ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><input class="inp" dir="ltr" data-mail="${p.id}" value="${esc(p.email || '')}" placeholder="name@amrgroup.com.sa" style="height:32px;font-size:12.5px"><button class="btn sm" data-msave="${p.id}">حفظ</button></div>` : `<div class="hint" dir="ltr" style="text-align:right">${esc(p.email || '')}</div>`}</td>
-        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_report_all ? 'on' : ''}" data-rep="${p.id}" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       ${ad ? `<div class="addm"><b>إضافة عضو</b><div class="row" style="gap:8px;margin-top:8px"><input class="inp" id="mName" placeholder="الاسم كما يظهر في التقارير" style="flex:1;min-width:150px"><input class="inp" id="mMail" dir="ltr" placeholder="name@amrgroup.com.sa" style="flex:1;min-width:150px"><button class="btn primary sm" id="mAdd">إضافة</button></div></div>` : ''}
       <p class="hint" style="margin-top:12px">${ad ? 'العضو اللي لم يسجل بعد تقدر تسجل مهامه من الحين. لما يسجل في التطبيق بنفس الإيميل، مهامه تنتقل لحسابه تلقائيا.' : 'كل موظف يسجل في التطبيق بإيميله، ويظهر هنا تلقائيا.'}</p></div></div>`;
   const reloadProfiles = async () => { S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); pageWeights(); };
@@ -933,7 +975,12 @@ function pageWeights() {
     if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('الإيميل غير صحيح', 1); return; }
     try { await rest.insert('profiles', { full_name: name, email: mail || null, unit: 'وحدة الدراسات والتصاميم', role: 'engineer', placeholder: true }); toast('تمت إضافة العضو'); await reloadProfiles(); } catch (e) { toast(e.message, 1); }
   };
-  if (ad) $('#page').querySelectorAll('.switch:not([data-imp])').forEach(s => s.onclick = () => s.classList.toggle('on'));
+  if (ad) $('#page').querySelectorAll('.switch:not([data-imp]):not([data-rep])').forEach(s => s.onclick = () => s.classList.toggle('on'));
+  // صلاحية مؤشرات الفريق، تتحفظ فورا
+  if (ad) $('#page').querySelectorAll('[data-rep]').forEach(s => s.onclick = async () => {
+    const on = !s.classList.contains('on'); s.classList.toggle('on', on);
+    try { await rest.update('profiles', s.dataset.rep, { can_report_all: on }); S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); toast(on ? 'صار يقدر يطبع مؤشرات الفريق' : 'اتشالت صلاحية مؤشرات الفريق'); } catch (e) { s.classList.toggle('on', !on); toast(e.message, 1); }
+  });
   // صلاحية رفع ملف المنجزات باسم أي موظف، تتحفظ فورا
   if (ad) $('#page').querySelectorAll('[data-imp]').forEach(s => s.onclick = async () => {
     const on = !s.classList.contains('on'); s.classList.toggle('on', on);
@@ -1051,7 +1098,7 @@ function mzDoPrint(scope, p, o) {
   const active = people.filter(r => r.count);
   const idle = people.filter(r => !r.count);
   const rate = r => (r.done + r.late) > 0 ? pct(r.done / (r.done + r.late)) : '-';
-  const scopeTxt = [S.dash.who ? nameOf(S.dash.who) : 'كل الموظفين', S.dash.kind || 'كل أنواع العمل'].join('، ');
+  const scopeTxt = [S.dash.who ? whoLabel() : 'كل الموظفين', S.dash.kind || 'كل أنواع العمل'].join('، ');
   const legend = `<div class="mz-lg"><span><i style="background:${MZ.teal}"></i>منجز</span><span><i style="background:${MZ.gold}"></i>جاري ضمن المدة</span><span><i style="background:${MZ.late}"></i>متأخر</span><span><i style="background:${MZ.stop}"></i>متوقف لسبب خارجي</span></div>`;
   const pageHead = `<div class="mz-ph"><img class="l" src="sdrpy.png" alt=""><span>تقرير منجزات الفريق، ${esc(p.label)}</span><img class="r" src="amr.png" alt=""></div>${mzSwords(false)}`;
   const foot = `<div class="mz-f"><span>منصة رصد، فريق الدعم الفني</span><span>طبع في ${fmt(new Date())}</span></div>`;
@@ -1113,7 +1160,7 @@ function mzDoPrint(scope, p, o) {
 // نافذة الطباعة الجديدة: تتركب في آخر live.js فوق الإضافات القديمة للطباعة
 function mzOpenPrint(scope, p) {
   modal(`<h2>${ICON.print}<span>طباعة التقرير</span></h2>
-    <p class="hint" style="margin-top:0">${esc(p.label)}${S.dash.who || S.dash.kind ? '، ' + esc([S.dash.who ? nameOf(S.dash.who) : '', S.dash.kind].filter(Boolean).join('، ')) : ''}. التقرير يطلع بنفس أرقام المؤشرات.</p>
+    <p class="hint" style="margin-top:0">${esc(p.label)}${S.dash.who || S.dash.kind ? '، ' + esc([whoLabel(), S.dash.kind].filter(Boolean).join('، ')) : ''}. التقرير يطلع بنفس أرقام المؤشرات.</p>
     <div class="stack" style="gap:12px;margin:10px 0 18px">
       <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص وإنجاز كل موظف</label>
       <label class="check"><input type="checkbox" id="pU" checked><span class="box"></span>حسب نوع العمل والوحدة</label>
