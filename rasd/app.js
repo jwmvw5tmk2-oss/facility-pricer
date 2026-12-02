@@ -907,10 +907,10 @@ function pageWeights() {
         <td><div class="switch ${t.active ? 'on' : ''}" data-f="active" style="${ad ? '' : 'pointer-events:none;opacity:.6'}"></div></td>${ad ? '<td><button class="btn sm" data-save>حفظ</button></td>' : ''}</tr>`).join('')}
         ${ad ? `<tr data-id=""><td><input class="inp" data-f="name" placeholder="نوع جديد"></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="1"></td><td><input class="inp" type="number" min="1" data-f="duration" value="1"></td><td><div class="switch on" data-f="active"></div></td><td><button class="btn sm primary" data-save>إضافة</button></td></tr>` : ''}
       </tbody></table></div></div>
-    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th></tr></thead>
+    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يرفع ملف المنجزات باسم أي موظف في الفريق">يرفع للفريق</th>' : ''}</tr></thead>
       <tbody>${S.profiles.map(p => `<tr><td><b>${esc(p.full_name || '-')}</b>${p.placeholder ? ' <span class="pill" style="font-size:10.5px">لم يسجل بعد</span>' : ''}
           ${ad && p.placeholder ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><input class="inp" dir="ltr" data-mail="${p.id}" value="${esc(p.email || '')}" placeholder="name@amrgroup.com.sa" style="height:32px;font-size:12.5px"><button class="btn sm" data-msave="${p.id}">حفظ</button></div>` : `<div class="hint" dir="ltr" style="text-align:right">${esc(p.email || '')}</div>`}</td>
-        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td></tr>`).join('')}</tbody></table></div>
+        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       ${ad ? `<div class="addm"><b>إضافة عضو</b><div class="row" style="gap:8px;margin-top:8px"><input class="inp" id="mName" placeholder="الاسم كما يظهر في التقارير" style="flex:1;min-width:150px"><input class="inp" id="mMail" dir="ltr" placeholder="name@amrgroup.com.sa" style="flex:1;min-width:150px"><button class="btn primary sm" id="mAdd">إضافة</button></div></div>` : ''}
       <p class="hint" style="margin-top:12px">${ad ? 'العضو اللي لم يسجل بعد تقدر تسجل مهامه من الحين. لما يسجل في التطبيق بنفس الإيميل، مهامه تنتقل لحسابه تلقائيا.' : 'كل موظف يسجل في التطبيق بإيميله، ويظهر هنا تلقائيا.'}</p></div></div>`;
   const reloadProfiles = async () => { S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); pageWeights(); };
@@ -925,7 +925,12 @@ function pageWeights() {
     if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('الإيميل غير صحيح', 1); return; }
     try { await rest.insert('profiles', { full_name: name, email: mail || null, unit: 'وحدة الدراسات والتصاميم', role: 'engineer', placeholder: true }); toast('تمت إضافة العضو'); await reloadProfiles(); } catch (e) { toast(e.message, 1); }
   };
-  if (ad) $('#page').querySelectorAll('.switch').forEach(s => s.onclick = () => s.classList.toggle('on'));
+  if (ad) $('#page').querySelectorAll('.switch:not([data-imp])').forEach(s => s.onclick = () => s.classList.toggle('on'));
+  // صلاحية رفع ملف المنجزات باسم أي موظف، تتحفظ فورا
+  if (ad) $('#page').querySelectorAll('[data-imp]').forEach(s => s.onclick = async () => {
+    const on = !s.classList.contains('on'); s.classList.toggle('on', on);
+    try { await rest.update('profiles', s.dataset.imp, { can_import_all: on }); S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); toast(on ? 'صار يقدر يرفع منجزات الفريق' : 'اتشالت صلاحية رفع منجزات الفريق'); } catch (e) { s.classList.toggle('on', !on); toast(e.message, 1); }
+  });
   $('#page').querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
     const tr = b.closest('tr'); const id = tr.dataset.id;
     const row = { name: $('[data-f=name]', tr).value.trim(), weight: Number($('[data-f=weight]', tr).value), duration: Number($('[data-f=duration]', tr).value), active: $('[data-f=active]', tr).classList.contains('on') };
