@@ -194,12 +194,12 @@
     log[0].ht = 24; log[1].ht = 28;
     const inS = [18, 15, 15, 15, 15, 15, 15, 16, 16];
     for (let i = 0; i < 200; i++) log.push(inS.map((s, c) => c === 0 ? { v: i + 1, s } : { v: null, s }));
-    const n = 202, kinds = ['إعداد', 'مراجعة لغوية', 'مراجعة فنية'];
+    const n = 202, kinds = ['إعداد', 'مراجعة لغوية', 'مراجعة فنية', 'تطوير'];
     const team = S.profiles.filter(p => p.role !== 'viewer').map(p => p.full_name || p.email);
-    const lists = Array.from({ length: Math.max(team.length, S.units.length, S.types.length, 3) }, (_, i) => [team[i], (S.units[i] || {}).name, (S.types[i] || {}).name, kinds[i]].map(v => ({ v: v || null, s: 4 })));
+    const lists = Array.from({ length: Math.max(team.length, S.units.length, S.types.length, 4) }, (_, i) => [team[i], (S.units[i] || {}).name, (S.types[i] || {}).name, kinds[i]].map(v => ({ v: v || null, s: 4 })));
     const sheets = [
       { name: 'المهام', cols: FILL_COLS, rows: log, freeze: 2, merges: ['A1:I1'], dv: [
-        { ref: `B3:B${n}`, f: `'القوائم'!$A$1:$A$${Math.max(1, team.length)}` }, { ref: `C3:C${n}`, f: `'القوائم'!$B$1:$B$${Math.max(1, S.units.length)}`, free: true }, { ref: `E3:E${n}`, f: `'القوائم'!$C$1:$C$${Math.max(1, S.types.length)}`, free: true }, { ref: `F3:F${n}`, f: `'القوائم'!$D$1:$D$3` }] },
+        { ref: `B3:B${n}`, f: `'القوائم'!$A$1:$A$${Math.max(1, team.length)}` }, { ref: `C3:C${n}`, f: `'القوائم'!$B$1:$B$${Math.max(1, S.units.length)}`, free: true }, { ref: `E3:E${n}`, f: `'القوائم'!$C$1:$C$${Math.max(1, S.types.length)}`, free: true }, { ref: `F3:F${n}`, f: `'القوائم'!$D$1:$D$4` }] },
       { name: 'القوائم', cols: [30, 34, 50, 16], rows: lists },
     ];
     sheets.title = 'نموذج منجزات رصد';
@@ -303,12 +303,13 @@
       // نوع العمل إلزامي، والمراجعة لازم تتحدد لغوية أو فنية
       const kIn = clean(g(row, 'kind')), rIn = clean(g(row, 'rev'));
       let wk = null;
-      if (/لغو/.test(kIn)) wk = 'مراجعة لغوية';
+      if (/تطوير/.test(kIn)) wk = 'تطوير';
+      else if (/لغو/.test(kIn)) wk = 'مراجعة لغوية';
       else if (/مراجع/.test(kIn) && /فني/.test(kIn)) wk = 'مراجعة فنية';
       else if (/[اإ]عداد/.test(kIn)) wk = 'إعداد';
       else if (/مراجع/.test(kIn)) { if (/لغو/.test(rIn)) wk = 'مراجعة لغوية'; else if (/فني/.test(rIn)) wk = 'مراجعة فنية'; else errs.push('اختار تصنيف المراجعة: لغوية أو فنية'); }
-      else if (!kIn) errs.push('نوع العمل فاضي: إعداد أو مراجعة');
-      else errs.push(`نوع العمل ${kIn} مو مفهوم، اكتب إعداد أو مراجعة`);
+      else if (!kIn) errs.push('نوع العمل فاضي: إعداد أو مراجعة أو تطوير');
+      else errs.push(`نوع العمل ${kIn} مو مفهوم، اختار إعداد أو مراجعة أو تطوير`);
       let unit = clean(g(row, 'unit'));
       if (!unit) unit = lastUnit();
       else if (!unitSet.has(unit)) warns.push('الوحدة مو من القائمة');
@@ -365,7 +366,7 @@
     setTitle('رفع ملف المنجزات');
     $('#page').innerHTML = `<div class="card up-card">
       <h3>${UPI}<span>رفع ملف المنجزات</span></h3>
-      <ol class="up-steps"><li><b>نزل النموذج</b><span>ملف Excel بسيط فيه قوائم جاهزة للموظفين والوحدات وأنواع المهام.</span></li><li><b>عبيه</b><span>صف لكل مهمة، ونوع العمل إلزامي: إعداد أو مراجعة لغوية أو مراجعة فنية.</span></li><li><b>ارفعه هنا</b><span>المهام الجاهزة تنزل في النظام تلقائيا، والمكررة ما بتنضاف مرتين.</span></li></ol>
+      <ol class="up-steps"><li><b>نزل النموذج</b><span>ملف Excel بسيط فيه قوائم جاهزة للموظفين والوحدات وأنواع المهام.</span></li><li><b>عبيه</b><span>صف لكل مهمة، ونوع العمل إلزامي: إعداد أو مراجعة لغوية أو مراجعة فنية أو تطوير.</span></li><li><b>ارفعه هنا</b><span>المهام الجاهزة تنزل في النظام تلقائيا، والمكررة ما بتنضاف مرتين.</span></li></ol>
       <div class="row" style="margin:4px 0 14px"><button class="btn" id="upTpl">${ICON.export}تنزيل النموذج</button></div>
       <label class="im-drop" id="upDrop"><input type="file" id="upFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         <b>اختار ملف Excel أو اسحبه هنا</b><span>ملفات xlsx، زي نموذج منجزات رصد أو ملف مصدر من التطبيق</span></label>

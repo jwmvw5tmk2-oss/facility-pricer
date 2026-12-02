@@ -213,9 +213,9 @@ const ST = {
   done: { label: 'منجزة', c: 'var(--ok)' }, run: { label: 'جارية ضمن المدة', c: 'var(--run)' },
   near: { label: 'قاربت على الانتهاء', c: 'var(--near)' }, late: { label: 'متأخرة', c: 'var(--late)' }, stop: { label: 'متوقفة لسبب خارجي', c: 'var(--stop)' },
 };
-// نوع العمل: إعداد، أو مراجعة وتنقسم لغوية (أخطاء إملائية ومشاكل تنسيق) وفنية
-const KINDS = ['إعداد', 'مراجعة لغوية', 'مراجعة فنية'];
-const KIND_C = { 'إعداد': 'var(--neon)', 'مراجعة لغوية': 'var(--near)', 'مراجعة فنية': 'var(--neon2)' };
+// نوع العمل: إعداد، أو مراجعة وتنقسم لغوية (أخطاء إملائية ومشاكل تنسيق) وفنية، أو تطوير
+const KINDS = ['إعداد', 'مراجعة لغوية', 'مراجعة فنية', 'تطوير'];
+const KIND_C = { 'إعداد': 'var(--neon)', 'مراجعة لغوية': 'var(--near)', 'مراجعة فنية': 'var(--neon2)', 'تطوير': 'var(--ok)' };
 function kindOf(t) { return KINDS.includes(t.work_kind) ? t.work_kind : ''; }
 function kindPill(t) { const k = kindOf(t); return k ? `<span class="pill" style="color:${KIND_C[k]};border-color:${KIND_C[k]}">${k}</span>` : ''; }
 function kindSelect(id, val, all) { return `<select class="inp" id="${id}" style="max-width:190px"><option value="">${all}</option>${KINDS.map(k => `<option ${val === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`; }
@@ -635,7 +635,7 @@ async function openTask(t, preset) {
       </div>
       <div class="field"><label>نوع المهمة</label><select class="inp" id="tType" ${ro}>${typeOptions(v.type_name)}</select></div>
       <div class="grid2">
-        <div class="field"><label>نوع العمل <b style="color:var(--late)">*</b></label><select class="inp" id="tKind" ${ro}><option value="">اختار</option><option value="إعداد" ${kindOf(v) === 'إعداد' ? 'selected' : ''}>إعداد</option><option value="مراجعة" ${kindOf(v).startsWith('مراجعة') ? 'selected' : ''}>مراجعة</option></select></div>
+        <div class="field"><label>نوع العمل <b style="color:var(--late)">*</b></label><select class="inp" id="tKind" ${ro}><option value="">اختار</option><option value="إعداد" ${kindOf(v) === 'إعداد' ? 'selected' : ''}>إعداد</option><option value="مراجعة" ${kindOf(v).startsWith('مراجعة') ? 'selected' : ''}>مراجعة</option><option value="تطوير" ${kindOf(v) === 'تطوير' ? 'selected' : ''}>تطوير</option></select></div>
         <div class="field ${kindOf(v).startsWith('مراجعة') ? '' : 'hidden'}" id="tRevF"><label>تصنيف المراجعة <b style="color:var(--late)">*</b></label><select class="inp" id="tRev" ${ro}><option value="">اختار</option><option value="مراجعة لغوية" ${kindOf(v) === 'مراجعة لغوية' ? 'selected' : ''}>مراجعة لغوية (أخطاء إملائية ومشاكل تنسيق)</option><option value="مراجعة فنية" ${kindOf(v) === 'مراجعة فنية' ? 'selected' : ''}>مراجعة فنية</option></select></div>
       </div>
       <div class="field"><label>وصف مختصر لما تم</label><textarea class="inp" id="tDesc" rows="2" ${ro}>${esc(v.description)}</textarea></div>
@@ -675,7 +675,7 @@ async function openTask(t, preset) {
         ...($('#tUser', bg) ? { user_id: $('#tUser', bg).value } : {}),
         received_date: $('#tRec', bg).value, done_date: $('#tDone', bg).value || null, manual_weight: $('#tW', bg).value ? Number($('#tW', bg).value) : null, stop_reason: $('#tStop', bg).value.trim() || null, notes: $('#tNotes', bg).value.trim() || null };
       const kd = $('#tKind', bg).value; row.work_kind = kd === 'مراجعة' ? $('#tRev', bg).value : kd;
-      if (!kd) { toast('اختار نوع العمل: إعداد أو مراجعة', 1); $('#tKind', bg).focus(); return; }
+      if (!kd) { toast('اختار نوع العمل: إعداد أو مراجعة أو تطوير', 1); $('#tKind', bg).focus(); return; }
       if (!row.work_kind) { toast('اختار تصنيف المراجعة: لغوية أو فنية', 1); $('#tRev', bg).focus(); return; }
       if (row.done_date && row.done_date < row.received_date) { toast('تاريخ الإنجاز قبل تاريخ الاستلام', 1); return; }
       $('#tSave', bg).disabled = true;
@@ -1080,7 +1080,7 @@ function mzDoPrint(scope, p, o) {
         <div class="mz-who"><div><small><i></i>سجل المهام</small><h3>${esc(r.name)}</h3><small style="gap:0">${esc(r.unitsOf.join('، '))}</small></div>
         <div class="mz-nums"><div><b>${r.count}</b><span>مهمة</span></div><div><b>${r1(r.assigned)}</b><span>وزن مسند</span></div><div><b style="color:${MZ.teal}">${r1(r.done)}</b><span>منجز</span></div><div><b style="color:${MZ.goldD}">${r1(r.run)}</b><span>جاري</span></div><div style="border-inline-start:1.5pt solid ${MZ.gold};padding-inline-start:10pt"><b>${rate(r)}</b><span>نسبة الإنجاز</span></div></div></div>
         <table class="mz-t mz-log"><thead><tr><th class="c" style="width:4%">م</th><th style="width:36%">المشروع وما تم</th><th style="width:13%">الوحدة</th><th class="c" style="width:9%">نوع العمل</th><th class="c" style="width:7%">الاستلام</th><th class="c" style="width:7.5%">الاستحقاق</th><th class="c" style="width:7%">الإنجاز</th><th class="c" style="width:5%">الوزن</th><th style="width:11.5%">الحالة</th></tr></thead>
-        <tbody>${ts.map((t, i) => { const vs = visStatus(t, cut); const k = kindOf(t); const col = { done: MZ.teal, run: MZ.gold, near: MZ.goldD, late: MZ.late, stop: MZ.stop }[vs]; const tag = k === 'إعداد' ? `border:0.75pt solid #9DC1BF;color:${MZ.teal}` : k ? `background:${MZ.teal};color:#fff` : `color:${MZ.mute}`; return `<tr><td class="c">${i + 1}</td><td><div class="p">${esc(t.project)}${t.urgent ? ` <span style="color:${MZ.late};font-size:7.5pt">عاجلة</span>` : ''}</div>${t.description ? `<div class="d">${esc(t.description)}</div>` : ''}${t.stop_reason ? `<div class="d">${esc(t.stop_reason)}</div>` : ''}</td><td>${esc(t.unit)}</td><td class="c"><span class="mz-tag" style="${tag}">${esc(k || 'غير محدد')}</span></td><td class="c">${fmt(t.received_date).slice(0, 5)}</td><td class="c">${fmt(t._due).slice(0, 5)}</td><td class="c">${t.done_date && t.done_date <= cut ? fmt(t.done_date).slice(0, 5) : 'قيد التنفيذ'}</td><td class="c">${r1(t._w)}</td><td><span class="mz-st"><i style="background:${col}"></i>${ST[vs].label}</span></td></tr>`; }).join('')}</tbody></table>${foot}</section>`;
+        <tbody>${ts.map((t, i) => { const vs = visStatus(t, cut); const k = kindOf(t); const col = { done: MZ.teal, run: MZ.gold, near: MZ.goldD, late: MZ.late, stop: MZ.stop }[vs]; const tag = k === 'إعداد' ? `border:0.75pt solid #9DC1BF;color:${MZ.teal}` : k === 'تطوير' ? `background:${MZ.gold};color:${MZ.ink}` : k ? `background:${MZ.teal};color:#fff` : `color:${MZ.mute}`; return `<tr><td class="c">${i + 1}</td><td><div class="p">${esc(t.project)}${t.urgent ? ` <span style="color:${MZ.late};font-size:7.5pt">عاجلة</span>` : ''}</div>${t.description ? `<div class="d">${esc(t.description)}</div>` : ''}${t.stop_reason ? `<div class="d">${esc(t.stop_reason)}</div>` : ''}</td><td>${esc(t.unit)}</td><td class="c"><span class="mz-tag" style="${tag}">${esc(k || 'غير محدد')}</span></td><td class="c">${fmt(t.received_date).slice(0, 5)}</td><td class="c">${fmt(t._due).slice(0, 5)}</td><td class="c">${t.done_date && t.done_date <= cut ? fmt(t.done_date).slice(0, 5) : 'قيد التنفيذ'}</td><td class="c">${r1(t._w)}</td><td><span class="mz-st"><i style="background:${col}"></i>${ST[vs].label}</span></td></tr>`; }).join('')}</tbody></table>${foot}</section>`;
       firstLog = false;
     }
   }
