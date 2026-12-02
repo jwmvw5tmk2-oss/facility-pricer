@@ -85,7 +85,7 @@
       const q = isManager() ? 'tasks?select=*&order=received_date.desc' : `tasks?select=*&user_id=eq.${S.me.id}&order=received_date.desc`;
       const fresh = await rest.get(q);
       let changed = sig(fresh) !== sig(S.tasks);
-      if (typeof loadTeamTasks === 'function' && S.me.can_report_all && !isManager()) { const before = sig(S.teamTasks || []); await loadTeamTasks(); if (sig(S.teamTasks || []) !== before) changed = true; }
+      if (typeof loadTeamTasks === 'function' && (S.me.can_report_all || S.me.can_edit_all) && !isManager()) { const before = sig(S.teamTasks || []); await loadTeamTasks(); if (sig(S.teamTasks || []) !== before) changed = true; }
       if (Date.now() - lastProfiles > 5 * 60000) {
         lastProfiles = Date.now();
         const pr = await rest.get('profiles?select=*&order=full_name.asc');

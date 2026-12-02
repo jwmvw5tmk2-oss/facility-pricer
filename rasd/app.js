@@ -146,10 +146,10 @@ async function loadTasks() {
   await loadTeamTasks();
 }
 // صاحب صلاحية مؤشرات الفريق يشوف أرقام الكل في صفحة المؤشرات والطباعة بس، ومهامه في باقي الصفحات زي ما هي
-function canTeam() { return isManager() || !!(S.me && S.me.can_report_all); }
+function canTeam() { return isManager() || !!(S.me && (S.me.can_report_all || S.me.can_edit_all)); }
 function teamTasks() { return isManager() ? S.tasks : (S.teamTasks || S.tasks); }
 async function loadTeamTasks() {
-  if (isManager() || !(S.me && S.me.can_report_all)) { S.teamTasks = null; return; }
+  if (isManager() || !(S.me && (S.me.can_report_all || S.me.can_edit_all))) { S.teamTasks = null; return; }
   try { S.teamTasks = await rest.get('tasks?select=*&order=received_date.desc'); computeAll(S.teamTasks); } catch (e) { S.teamTasks = null; }
 }
 // فلتر الموظفين: الكل، أو موظف واحد، أو قائمة مختارة
@@ -519,8 +519,10 @@ function pageTasks() {
   setTitle('المهام');
   const cut = todayISO();
   const f = S.filter;
-  const people = isManager() ? S.profiles : [];
-  let rows = S.tasks.filter(t => {
+  const team = canTeam();
+  const people = team ? S.profiles : [];
+  if (f.who && !people.some(p => p.id === f.who)) f.who = '';
+  let rows = (team ? teamTasks() : S.tasks).filter(t => {
     if (f.who && t.user_id !== f.who) return false;
     if (f.kind && kindOf(t) !== f.kind) return false;
     if (f.status && (f.status === 'near' ? visStatus(t, cut) : statusAt(t, cut)) !== f.status) return false;
@@ -536,9 +538,9 @@ function pageTasks() {
       <span class="grow" style="flex:1"></span><span class="hint">${rows.length} مهمة</span>
     </div>
     <div class="tblwrap"><table class="tbl"><thead><tr>
-      ${isManager() ? '<th>الموظف</th>' : ''}<th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الاستحقاق</th><th>الإنجاز</th><th>الوزن</th><th>الحالة</th></tr></thead>
+      ${team ? '<th>الموظف</th>' : ''}<th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الاستحقاق</th><th>الإنجاز</th><th>الوزن</th><th>الحالة</th></tr></thead>
       <tbody>${rows.map(t => { const st = statusAt(t, cut); return `<tr class="click" data-open="${t.id}">
-        ${isManager() ? `<td>${esc(nameOf(t.user_id))}</td>` : ''}<td><b>${esc(t.project)}</b>${t.source === 'email' ? ' <span class="pill" style="font-size:10.5px">من الإيميل</span>' : ''}</td><td>${esc(t.type_name)}</td><td>${kindPill(t) || '<span class="hint">غير محدد</span>'}</td>
+        ${team ? `<td>${esc(nameOf(t.user_id))}</td>` : ''}<td><b>${esc(t.project)}</b>${t.source === 'email' ? ' <span class="pill" style="font-size:10.5px">من الإيميل</span>' : ''}</td><td>${esc(t.type_name)}</td><td>${kindPill(t) || '<span class="hint">غير محدد</span>'}</td>
         <td class="num">${fmt(t.received_date)}</td><td class="num">${fmt(t._due)}</td><td class="num">${fmt(t.done_date)}</td><td class="num">${r1(t._w)}</td>
         <td style="--sc:${ST[visStatus(t, cut)].c}"><span class="dot"></span>${ST[visStatus(t, cut)].label}</td></tr>`; }).join('') || `<tr><td colspan="9"><div class="empty">ما فيه مهام بهالفلتر</div></td></tr>`}</tbody></table></div></div>`;
   let tmr;
@@ -546,7 +548,7 @@ function pageTasks() {
   $('#fs').onchange = e => { f.status = e.target.value; pageTasks(); };
   if ($('#fw')) $('#fw').onchange = e => { f.who = e.target.value; pageTasks(); };
   $('#fk').onchange = e => { f.kind = e.target.value; pageTasks(); };
-  $('#page').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => openTask(S.tasks.find(t => t.id === tr.dataset.open)));
+  $('#page').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => openTask(teamTasks().find(t => t.id === tr.dataset.open) || S.tasks.find(t => t.id === tr.dataset.open)));
 }
 
 function pageDash() {
@@ -665,7 +667,9 @@ function typeOptions(sel) {
   return S.types.filter(t => t.active || t.name === sel).map(t => `<option value="${esc(t.name)}" ${t.name === sel ? 'selected' : ''}>${esc(t.name)} (${r1(t.weight)})</option>`).join('');
 }
 async function openTask(t, preset) {
-  const own = !t || t.user_id === S.me.id || S.isAdmin;
+  // صاحب صلاحية تعديل مهام الفريق يعدل أي مهمة، بس الحذف والسجل اليومي لصاحب المهمة والأدمن
+  const mine = !t || t.user_id === S.me.id || S.isAdmin;
+  const own = mine || !!(t && S.me.can_edit_all);
   const owner = t ? t.user_id : S.me.id;
   const v = t || Object.assign({ unit: lastUnit(), project: '', type_name: (S.types[0] || {}).name, urgent: false, description: '', received_date: todayISO(), manual_weight: null, done_date: null, stop_reason: '', notes: '' }, preset || {});
   const ro = own ? '' : 'disabled';
@@ -694,15 +698,15 @@ async function openTask(t, preset) {
       <label class="check"><input type="checkbox" id="tUrg" ${v.urgent ? 'checked' : ''} ${ro}><span class="box"></span>مهمة عاجلة طلبها المدير قبل الشغل المفتوح</label>
       <div class="calc" id="tCalc"></div>
       ${t ? `<div class="card" style="padding:14px"><h3 style="margin-bottom:6px">${ICON.note}<span>سجل الشغل اليومي</span></h3>
-        ${own ? `<div class="row"><input class="inp" type="date" id="lDate" value="${todayISO()}" style="max-width:170px"><input class="inp" id="lNote" placeholder="وش سويت اليوم في هالمهمة" style="flex:1"><button type="button" class="btn" id="lAdd">${ICON.plus}إضافة</button></div>` : ''}
+        ${mine ? `<div class="row"><input class="inp" type="date" id="lDate" value="${todayISO()}" style="max-width:170px"><input class="inp" id="lNote" placeholder="وش سويت اليوم في هالمهمة" style="flex:1"><button type="button" class="btn" id="lAdd">${ICON.plus}إضافة</button></div>` : ''}
         <div class="timeline" id="logs"><span class="spin"></span></div></div>` : ''}
-      <div class="foot">${t && own ? `<button type="button" class="btn danger" id="tDel">${ICON.trash}حذف</button>` : ''}<span class="grow"></span>
+      <div class="foot">${t && mine ? `<button type="button" class="btn danger" id="tDel">${ICON.trash}حذف</button>` : ''}<span class="grow"></span>
         <button type="button" class="btn ghost" id="tCancel">إغلاق</button>${own ? `<button class="btn primary" id="tSave">${t ? 'حفظ التعديل' : 'إضافة المهمة'}</button>` : ''}</div>
     </form>`, (bg, close) => {
     const calc = () => {
       const uid = $('#tUser', bg) ? $('#tUser', bg).value : owner;
       const tmp = { user_id: uid, type_name: $('#tType', bg).value, manual_weight: $('#tW', bg).value || null, received_date: $('#tRec', bg).value || todayISO(), done_date: $('#tDone', bg).value || null, stop_reason: $('#tStop', bg).value };
-      const others = S.tasks.filter(o => o.user_id === uid && (!t || o.id !== t.id));
+      const others = teamTasks().filter(o => o.user_id === uid && (!t || o.id !== t.id));
       const r = dueOf(tmp, others); const w = r.w, d = r.dur, ext = r.add; tmp._due = r.due;
       const st = statusAt(tmp, todayISO());
       $('#tCalc', bg).innerHTML = `<span class="pill w">الوزن ${r1(w)}</span><span class="pill">المدة المعتادة ${d} أيام عمل</span>${ext ? `<span class="pill">تمديد بسبب مهام ثانية ${ext}${r.pause > Math.ceil(r.ext) ? ' (وقفت مؤقتا لمهام أهم)' : ''}</span>` : ''}<span class="pill">الاستحقاق ${fmt(tmp._due)}</span><span class="pill st" style="--sc:${ST[st].c}">${ST[st].label}</span>`;
@@ -737,11 +741,11 @@ async function openTask(t, preset) {
         render();
       } catch (err) { toast(err.message, 1); $('#tSave', bg).disabled = false; }
     };
-    if (t && own) $('#tDel', bg).onclick = async () => {
+    if (t && mine) $('#tDel', bg).onclick = async () => {
       if (!confirmInline($('#tDel', bg))) return;
       try { await rest.del('tasks', t.id); await loadTasks(); close(); toast('تم حذف المهمة'); render(); } catch (err) { toast(err.message, 1); }
     };
-    if (t) loadLogs(t, bg, own);
+    if (t) loadLogs(t, bg, mine);
   });
 }
 function confirmPub(btn) {
@@ -957,10 +961,10 @@ function pageWeights() {
         <td><div class="switch ${t.active ? 'on' : ''}" data-f="active" style="${ad ? '' : 'pointer-events:none;opacity:.6'}"></div></td>${ad ? '<td><button class="btn sm" data-save>حفظ</button></td>' : ''}</tr>`).join('')}
         ${ad ? `<tr data-id=""><td><input class="inp" data-f="name" placeholder="نوع جديد"></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="1"></td><td><input class="inp" type="number" min="1" data-f="duration" value="1"></td><td><div class="switch on" data-f="active"></div></td><td><button class="btn sm primary" data-save>إضافة</button></td></tr>` : ''}
       </tbody></table></div></div>
-    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق">يضيف للفريق</th><th style="width:86px" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين">مؤشرات الفريق</th>' : ''}</tr></thead>
+    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق">يضيف للفريق</th><th style="width:86px" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين">مؤشرات الفريق</th><th style="width:86px" title="يقدر يشوف مهام كل موظف ويعدلها">يعدل مهام الفريق</th>' : ''}</tr></thead>
       <tbody>${S.profiles.map(p => `<tr><td><b>${esc(p.full_name || '-')}</b>${p.placeholder ? ' <span class="pill" style="font-size:10.5px">لم يسجل بعد</span>' : ''}
           ${ad && p.placeholder ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><input class="inp" dir="ltr" data-mail="${p.id}" value="${esc(p.email || '')}" placeholder="name@amrgroup.com.sa" style="height:32px;font-size:12.5px"><button class="btn sm" data-msave="${p.id}">حفظ</button></div>` : `<div class="hint" dir="ltr" style="text-align:right">${esc(p.email || '')}</div>`}</td>
-        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_report_all ? 'on' : ''}" data-rep="${p.id}" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_report_all ? 'on' : ''}" data-rep="${p.id}" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_edit_all ? 'on' : ''}" data-edt="${p.id}" title="يقدر يشوف مهام كل موظف ويعدلها"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       ${ad ? `<div class="addm"><b>إضافة عضو</b><div class="row" style="gap:8px;margin-top:8px"><input class="inp" id="mName" placeholder="الاسم كما يظهر في التقارير" style="flex:1;min-width:150px"><input class="inp" id="mMail" dir="ltr" placeholder="name@amrgroup.com.sa" style="flex:1;min-width:150px"><button class="btn primary sm" id="mAdd">إضافة</button></div></div>` : ''}
       <p class="hint" style="margin-top:12px">${ad ? 'العضو اللي لم يسجل بعد تقدر تسجل مهامه من الحين. لما يسجل في التطبيق بنفس الإيميل، مهامه تنتقل لحسابه تلقائيا.' : 'كل موظف يسجل في التطبيق بإيميله، ويظهر هنا تلقائيا.'}</p></div></div>`;
   const reloadProfiles = async () => { S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); pageWeights(); };
@@ -975,7 +979,12 @@ function pageWeights() {
     if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('الإيميل غير صحيح', 1); return; }
     try { await rest.insert('profiles', { full_name: name, email: mail || null, unit: 'وحدة الدراسات والتصاميم', role: 'engineer', placeholder: true }); toast('تمت إضافة العضو'); await reloadProfiles(); } catch (e) { toast(e.message, 1); }
   };
-  if (ad) $('#page').querySelectorAll('.switch:not([data-imp]):not([data-rep])').forEach(s => s.onclick = () => s.classList.toggle('on'));
+  if (ad) $('#page').querySelectorAll('.switch:not([data-imp]):not([data-rep]):not([data-edt])').forEach(s => s.onclick = () => s.classList.toggle('on'));
+  // صلاحية تعديل مهام الفريق، تتحفظ فورا
+  if (ad) $('#page').querySelectorAll('[data-edt]').forEach(s => s.onclick = async () => {
+    const on = !s.classList.contains('on'); s.classList.toggle('on', on);
+    try { await rest.update('profiles', s.dataset.edt, { can_edit_all: on }); S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); toast(on ? 'صار يقدر يعدل مهام الفريق' : 'اتشالت صلاحية تعديل مهام الفريق'); } catch (e) { s.classList.toggle('on', !on); toast(e.message, 1); }
+  });
   // صلاحية مؤشرات الفريق، تتحفظ فورا
   if (ad) $('#page').querySelectorAll('[data-rep]').forEach(s => s.onclick = async () => {
     const on = !s.classList.contains('on'); s.classList.toggle('on', on);
