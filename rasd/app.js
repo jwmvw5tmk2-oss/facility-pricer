@@ -958,43 +958,43 @@ function openPrint(scope, p) {
 // ---------- الطباعة: نموذج الميزان ----------
 // مستوحى من شعار البرنامج: الحلقة الذهبية، وانحناء السيفين، والمعينات. كل مهندس ينقاس على وزنه هو بس، والترتيب أبجدي بدون مقارنات
 const MZ = { teal: '#23696A', gold: '#C9A05A', goldD: '#9A6B44', late: '#A33A2C', stop: '#8A8F94', trk: '#EEF3F2', ink: '#1F2B2B', mute: '#55605F', line: '#E2EAE9' };
-const MZ_CSS = () => `${window.RASD_PRINT_FONTS || ''}@media print{@page{size:A4 portrait;margin:12mm 13mm}}
+const MZ_CSS = () => `${window.RASD_PRINT_FONTS || ''}@media print{@page{size:A4 landscape;margin:9mm 12mm 11mm}}
 #printArea.mz{font-family:"Rasd Plex","Segoe UI",Tahoma,Arial,sans-serif;color:${MZ.ink};font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #printArea.mz *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-#printArea.mz .mz-h{display:grid;grid-template-columns:130pt 1fr 130pt;align-items:center}
-#printArea.mz .mz-h img.l{height:34pt;justify-self:start}#printArea.mz .mz-h img.r{height:25pt;justify-self:end}
-#printArea.mz .mz-h h1{margin:0;text-align:center;font-family:"Rasd Ruqaa","Sakkal Majalla","Segoe UI",serif;font-size:25pt;font-weight:700;color:${MZ.teal};line-height:1.2}
+#printArea.mz .mz-h{display:grid;grid-template-columns:170pt 1fr 170pt;align-items:center}
+#printArea.mz .mz-h img.l{height:32pt;justify-self:start}#printArea.mz .mz-h img.r{height:23pt;justify-self:end}
+#printArea.mz .mz-h h1{margin:0;text-align:center;font-family:"Rasd Ruqaa","Sakkal Majalla","Segoe UI",serif;font-size:23pt;font-weight:700;color:${MZ.teal};line-height:1.15}
 #printArea.mz .mz-h .sub{text-align:center;font-size:8.5pt;color:${MZ.mute}}
-#printArea.mz .mz-sw{display:block;width:100%;height:20pt;margin:4pt 0 2pt}
+#printArea.mz .mz-sw{display:block;width:100%;height:16pt;margin:2pt 0 1pt}
 #printArea.mz .mz-meta{display:flex;justify-content:space-between;gap:10pt;font-size:8.5pt;color:${MZ.mute}}
-#printArea.mz .mz-hero{display:grid;grid-template-columns:150pt 1fr;gap:22pt;align-items:center;margin:12pt 0 4pt}
-#printArea.mz .mz-ring{position:relative;width:150pt;height:150pt}
-#printArea.mz .mz-ring svg{width:150pt;height:150pt}
+#printArea.mz .mz-hero{display:grid;grid-template-columns:118pt 1fr;gap:22pt;align-items:center;margin:8pt 0 0}#printArea.mz .mz-cols{display:grid;grid-template-columns:minmax(0,1fr) 228pt;gap:22pt;margin-top:4pt}#printArea.mz .mz-side{border-inline-start:0.75pt solid ${MZ.line};padding-inline-start:16pt}#printArea.mz .mz-side .mz-k{margin-bottom:5pt}#printArea.mz .mz-side .mz-sig{grid-template-columns:1fr;gap:16pt;margin-top:18pt}#printArea.mz .mz-side .mz-sig>div:nth-child(2){display:none}
+#printArea.mz .mz-ring{position:relative;width:118pt;height:118pt}
+#printArea.mz .mz-ring svg{width:118pt;height:118pt}
 #printArea.mz .mz-ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-#printArea.mz .mz-ring b{font-family:"Rasd Readex","Segoe UI",sans-serif;font-size:34pt;font-weight:700;color:${MZ.teal};line-height:1.05}
+#printArea.mz .mz-ring b{font-family:"Rasd Readex","Segoe UI",sans-serif;font-size:27pt;font-weight:700;color:${MZ.teal};line-height:1.05}
 #printArea.mz .mz-ring span{font-size:8.5pt;color:${MZ.mute}}
-#printArea.mz .mz-fx{display:grid;grid-template-columns:repeat(3,1fr);gap:10pt 8pt}
+#printArea.mz .mz-fx{display:grid;grid-template-columns:repeat(3,1fr);gap:9pt 8pt}
 #printArea.mz .mz-fx div{border-inline-start:1.5pt solid ${MZ.gold};padding:3pt 9pt}
 #printArea.mz .mz-fx b{font-family:"Rasd Readex","Segoe UI",sans-serif;display:block;font-size:17pt;font-weight:600;line-height:1.15}
 #printArea.mz .mz-fx span{font-size:8.5pt;color:${MZ.mute}}
-#printArea.mz h2{font-family:"Rasd Readex","Segoe UI",sans-serif;display:flex;align-items:center;gap:7pt;margin:14pt 0 5pt;font-size:12pt;font-weight:600;color:${MZ.teal};border:0;padding:0;break-after:avoid}
+#printArea.mz h2{font-family:"Rasd Readex","Segoe UI",sans-serif;display:flex;align-items:center;gap:7pt;margin:9pt 0 4pt;font-size:11.5pt;font-weight:600;color:${MZ.teal};border:0;padding:0;break-after:avoid}
 #printArea.mz h2 i{width:6.5pt;height:6.5pt;background:${MZ.gold};transform:rotate(45deg);flex:none}
 #printArea.mz .mz-lg{display:flex;flex-wrap:wrap;gap:12pt;font-size:8pt;color:${MZ.mute};margin-bottom:7pt}
 #printArea.mz .mz-lg span{display:flex;align-items:center;gap:4pt}#printArea.mz .mz-lg i{width:7pt;height:7pt;border-radius:50%}
-#printArea.mz .mz-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6pt}
-#printArea.mz .mz-card{display:flex;align-items:center;gap:7pt;padding:5pt 7pt;border:0.75pt solid ${MZ.line};border-radius:7pt;break-inside:avoid}
-#printArea.mz .mz-card svg{width:36pt;height:36pt;flex:none}
+#printArea.mz .mz-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:5pt}#printArea.mz .mz-full .mz-cards{grid-template-columns:repeat(4,1fr)}
+#printArea.mz .mz-card{display:flex;align-items:center;gap:7pt;padding:4pt 7pt;border:0.75pt solid ${MZ.line};border-radius:7pt;break-inside:avoid}
+#printArea.mz .mz-card svg{width:32pt;height:32pt;flex:none}
 #printArea.mz .mz-card .n{font-weight:600;font-size:9.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #printArea.mz .mz-card .m{font-size:8.5pt}#printArea.mz .mz-card .m b{font-family:"Rasd Readex","Segoe UI",sans-serif;color:${MZ.teal}}
 #printArea.mz .mz-card .x{font-size:7.5pt;color:${MZ.mute}}
-#printArea.mz .mz-two{display:grid;grid-template-columns:1fr 1fr;gap:22pt;break-inside:avoid}
+#printArea.mz .mz-two{display:grid;grid-template-columns:1fr 1fr;gap:28pt;break-inside:avoid}#printArea.mz .mz-end{display:flex;flex-direction:column;justify-content:flex-end}#printArea.mz .mz-end .mz-sig{margin-top:0}
 #printArea.mz .mz-k{margin-bottom:7pt}#printArea.mz .mz-k div:first-child{display:flex;justify-content:space-between;font-size:8.5pt}
 #printArea.mz .mz-bar{display:flex;height:6.5pt;margin-top:3pt;background:${MZ.trk};border-radius:4pt;overflow:hidden}
 #printArea.mz .mz-t{width:100%;border-collapse:collapse;font-size:8.5pt}
 #printArea.mz .mz-t th{font-weight:400;color:${MZ.mute};text-align:start;padding:2pt 4pt;border-bottom:1.2pt solid ${MZ.teal};background:none}
-#printArea.mz .mz-t td{padding:3pt 4pt;border-bottom:0.75pt solid ${MZ.line};vertical-align:middle;background:none}
+#printArea.mz .mz-t td{padding:2.2pt 4pt;border-bottom:0.75pt solid ${MZ.line};vertical-align:middle;background:none}
 #printArea.mz .mz-t td.c,#printArea.mz .mz-t th.c{text-align:center}
-#printArea.mz .mz-sig{display:grid;grid-template-columns:1fr 90pt 1fr;gap:16pt;align-items:end;margin-top:26pt;font-size:9pt;break-inside:avoid}
+#printArea.mz .mz-sig{display:grid;grid-template-columns:1fr 80pt 1fr;gap:14pt;align-items:end;margin-top:22pt;font-size:9pt;break-inside:avoid}
 #printArea.mz .mz-sig div.s{border-top:0.75pt solid ${MZ.teal};padding-top:4pt}
 #printArea.mz .mz-pg{break-before:page}
 #printArea.mz .mz-ph{display:flex;align-items:center;justify-content:space-between}
@@ -1009,9 +1009,9 @@ const MZ_CSS = () => `${window.RASD_PRINT_FONTS || ''}@media print{@page{size:A4
 #printArea.mz .mz-log{table-layout:fixed}#printArea.mz .mz-log td .p{font-weight:600}#printArea.mz .mz-log td .d{color:${MZ.mute};font-size:7.5pt}
 #printArea.mz .mz-tag{display:inline-block;padding:0.5pt 5pt;border-radius:3pt;font-size:7.5pt;white-space:nowrap}
 #printArea.mz .mz-st{display:inline-flex;align-items:center;gap:3pt}#printArea.mz .mz-st i{flex:none}#printArea.mz .mz-st i{width:5.5pt;height:5.5pt;border-radius:50%}
-#printArea.mz .mz-f{margin-top:10pt;padding-top:4pt;border-top:0.75pt solid ${MZ.line};font-size:7.5pt;color:${MZ.mute};display:flex;justify-content:space-between}
+#printArea.mz .mz-f{margin-top:8pt;padding-top:4pt;border-top:0.75pt solid ${MZ.line};font-size:7.5pt;color:${MZ.mute};display:flex;justify-content:space-between}
 #printArea.mz tr{break-inside:avoid}#printArea.mz thead{display:table-header-group}
-@media print{@page{@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:"Segoe UI",Tahoma,sans-serif;font-size:8pt;color:#55605F}}}`;
+@media print{@page{@bottom-center{content:counter(page) " / " counter(pages);direction:ltr;font-family:"Rasd Readex","Segoe UI",Tahoma,sans-serif;font-size:8pt;color:#55605F}}}`;
 function mzSwords(small) {
   const w = small ? 90 : 700, h = small ? 16 : 26, m = w / 2, y = h / 2;
   return `<svg class="${small ? '' : 'mz-sw'}" viewBox="0 0 ${w} ${h}" ${small ? `width="68pt" height="12pt"` : ''} preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${h * .2} Q ${m} ${h * .15} ${m} ${y} Q ${m} ${h * .85} ${w} ${h * .8}" fill="none" stroke="${MZ.gold}" stroke-width="1.4"/><path d="M0 ${h * .8} Q ${m} ${h * .85} ${m} ${y} Q ${m} ${h * .15} ${w} ${h * .2}" fill="none" stroke="${MZ.gold}" stroke-width="1.4"/>${small ? '' : `<rect x="${m - 5}" y="${y - 5}" width="10" height="10" transform="rotate(45 ${m} ${y})" fill="${MZ.teal}"/>`}</svg>`;
@@ -1047,22 +1047,29 @@ function mzDoPrint(scope, p, o) {
     h += `<header class="mz-h"><img class="l" src="sdrpy.png" alt=""><div><h1>تقرير منجزات الفريق</h1><div class="sub">منصة رصد، فريق الدعم الفني</div></div><img class="r" src="amr.png" alt=""></header>${mzSwords(false)}
       <div class="mz-meta"><span>الفترة: ${esc(p.label)}</span><span>تاريخ القياس: ${fmt(cut)}</span><span>النطاق: ${esc(scopeTxt)}</span></div>`;
   }
+  // الطباعة أفقية: الصفحة الأولى فيها الحلقة والأرقام ونوع العمل في صف واحد، والبطاقات أربعة في الصف، والوحدات مع التوقيعات تحت
+  const kr = o.u ? kindRows(scope, p) : [];
+  const kindHtml = `<h2><i></i>حسب نوع العمل</h2>${kr.map(r => `<div class="mz-k"><div><b style="font-weight:600">${esc(r.name)}</b><span>${r.count} مهمة، ${r1(r.assigned)} وزنا، منجز ${r1(r.done)}</span></div><div class="mz-bar"><i style="width:${all.assigned ? (r.done / all.assigned * 100).toFixed(1) : 0}%;background:${MZ.teal}"></i><i style="width:${all.assigned ? ((r.assigned - r.done) / all.assigned * 100).toFixed(1) : 0}%;background:#9DC1BF"></i></div></div>`).join('') || '<div class="mz-lg">ما فيه مهام في الفترة</div>'}<div class="mz-lg">الداكن هو المنجز، والفاتح هو الباقي من الوزن المسند لنفس النوع.</div>`;
+  let unitsHtml = '';
+  if (o.u) {
+    const units = {};
+    for (const t of scope) { if (!inPeriod(t, p.s, p.e)) continue; const st = statusAt(t, cut); const u = units[t.unit] ||= { name: t.unit || 'غير محددة', assigned: 0, done: 0, late: 0 }; u.assigned += t._w; if (st === 'done') u.done += t._w; if (st === 'late') u.late += t._w; }
+    const us = Object.values(units).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    unitsHtml = `<h2><i></i>حسب الوحدة أو المحفظة</h2><table class="mz-t"><thead><tr><th>الوحدة</th><th class="c">المسند</th><th class="c">المنجز</th><th class="c">المتأخر</th></tr></thead><tbody>${us.map(u => `<tr><td>${esc(u.name)}</td><td class="c">${r1(u.assigned)}</td><td class="c">${r1(u.done)}</td><td class="c">${r1(u.late)}</td></tr>`).join('') || '<tr><td colspan="4">ما فيه مهام في الفترة</td></tr>'}</tbody></table>`;
+  }
+  const sig = `<div class="mz-sig"><div class="s">أعده: ..............................</div><div style="text-align:center">${mzSwords(true)}</div><div class="s">اعتمده: ..............................</div></div>`;
   if (o.k) {
-    h += `<section class="mz-hero"><div class="mz-ring">${mzRing(all, 214, 86, 13, 3)}<div><span>أنجز الفريق</span><b>${r1(all.done)}</b><span>من ${r1(all.assigned)} وزنا</span></div></div>
+    const hero = `<section class="mz-hero"><div class="mz-ring">${mzRing(all, 214, 86, 13, 3)}<div><span>أنجز الفريق</span><b>${r1(all.done)}</b><span>من ${r1(all.assigned)} وزنا</span></div></div>
       <div class="mz-fx"><div><b style="color:${MZ.teal}">${rate(all)}</b><span>نسبة الإنجاز</span></div><div><b>${all.ontimeRate === null ? '-' : pct(all.ontimeRate)}</b><span>الالتزام بالمواعيد</span></div><div><b>${all.count}</b><span>مهمة في الفترة</span></div>
       <div><b style="color:${MZ.goldD}">${r1(all.run)}</b><span>جاري ضمن المدة</span></div><div><b style="color:${MZ.late}">${r1(all.late)}</b><span>وزن متأخر</span></div><div><b style="color:${MZ.stop}">${r1(all.stop)}</b><span>متوقف لسبب خارجي</span></div></div></section>
       <h2><i></i>إنجاز كل مهندس من الوزن المسند له</h2>${legend}
       <div class="mz-cards">${active.map(r => { const ex = [r.run ? `جاري ${r1(r.run)}` : '', r.late ? `متأخر ${r1(r.late)}` : '', r.stop ? `متوقف ${r1(r.stop)}` : ''].filter(Boolean).join('، ') || 'كل المسند منجز'; return `<div class="mz-card">${mzRing(r, 52, 20, 6, 1)}<div style="min-width:0"><div class="n">${esc(r.name)}</div><div class="m">منجز <b>${r1(r.done)}</b> من ${r1(r.assigned)} وزنا، ${r.count} مهمة</div><div class="x">${ex}</div></div></div>`; }).join('')}</div>
       ${idle.length ? `<div class="mz-lg" style="margin-top:6pt">لا توجد مهام مسجلة خلال الفترة: ${idle.map(r => esc(r.name)).join('، ')}</div>` : ''}`;
+    // الصفحة الأفقية عمودين: الفريق والمهندسين يمين، ونوع العمل والوحدات والتوقيعات في الجنب
+    h += o.u ? `<section class="mz-cols"><div class="mz-main">${hero}</div><aside class="mz-side">${kindHtml}${unitsHtml}${sig}</aside></section>${foot}` : `<div class="mz-full">${hero}</div>${sig}${foot}`;
+  } else if (o.u) {
+    h += `<section class="mz-two"><div>${kindHtml}</div><div>${unitsHtml}</div></section>${sig}${foot}`;
   }
-  if (o.u) {
-    const kr = kindRows(scope, p); const units = {};
-    for (const t of scope) { if (!inPeriod(t, p.s, p.e)) continue; const st = statusAt(t, cut); const u = units[t.unit] ||= { name: t.unit || 'غير محددة', assigned: 0, done: 0, late: 0 }; u.assigned += t._w; if (st === 'done') u.done += t._w; if (st === 'late') u.late += t._w; }
-    const us = Object.values(units).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    h += `<section class="mz-two"><div><h2><i></i>حسب نوع العمل</h2>${kr.map(r => `<div class="mz-k"><div><b style="font-weight:600">${esc(r.name)}</b><span>${r.count} مهمة، ${r1(r.assigned)} وزنا، منجز ${r1(r.done)}</span></div><div class="mz-bar"><i style="width:${all.assigned ? (r.done / all.assigned * 100).toFixed(1) : 0}%;background:${MZ.teal}"></i><i style="width:${all.assigned ? ((r.assigned - r.done) / all.assigned * 100).toFixed(1) : 0}%;background:#9DC1BF"></i></div></div>`).join('') || '<div class="mz-lg">ما فيه مهام في الفترة</div>'}<div class="mz-lg">الداكن هو المنجز، والفاتح هو الباقي من الوزن المسند لنفس النوع.</div></div>
-      <div><h2><i></i>حسب الوحدة أو المحفظة</h2><table class="mz-t"><thead><tr><th>الوحدة</th><th class="c">المسند</th><th class="c">المنجز</th><th class="c">المتأخر</th></tr></thead><tbody>${us.map(u => `<tr><td>${esc(u.name)}</td><td class="c">${r1(u.assigned)}</td><td class="c">${r1(u.done)}</td><td class="c">${r1(u.late)}</td></tr>`).join('') || '<tr><td colspan="4">ما فيه مهام في الفترة</td></tr>'}</tbody></table></div></section>`;
-  }
-  if (first) h += `<div class="mz-sig"><div class="s">أعده: ..............................</div><div style="text-align:center">${mzSwords(true)}</div><div class="s">اعتمده: ..............................</div></div>${foot}`;
   if (o.t) {
     let firstLog = !first;
     for (const r of people) {
@@ -1071,7 +1078,7 @@ function mzDoPrint(scope, p, o) {
       h += `<section class="${firstLog ? '' : 'mz-pg'}">${pageHead}
         <div class="mz-who"><div><small><i></i>سجل المهام</small><h3>${esc(r.name)}</h3><small style="gap:0">${esc(r.unitsOf.join('، '))}</small></div>
         <div class="mz-nums"><div><b>${r.count}</b><span>مهمة</span></div><div><b>${r1(r.assigned)}</b><span>وزن مسند</span></div><div><b style="color:${MZ.teal}">${r1(r.done)}</b><span>منجز</span></div><div><b style="color:${MZ.goldD}">${r1(r.run)}</b><span>جاري</span></div><div style="border-inline-start:1.5pt solid ${MZ.gold};padding-inline-start:10pt"><b>${rate(r)}</b><span>نسبة الإنجاز</span></div></div></div>
-        <table class="mz-t mz-log"><thead><tr><th class="c" style="width:4%">م</th><th style="width:33%">المشروع وما تم</th><th style="width:13%">الوحدة</th><th class="c" style="width:11%">نوع العمل</th><th class="c" style="width:7%">الاستلام</th><th class="c" style="width:7.5%">الاستحقاق</th><th class="c" style="width:7%">الإنجاز</th><th class="c" style="width:5%">الوزن</th><th style="width:12.5%">الحالة</th></tr></thead>
+        <table class="mz-t mz-log"><thead><tr><th class="c" style="width:4%">م</th><th style="width:36%">المشروع وما تم</th><th style="width:13%">الوحدة</th><th class="c" style="width:9%">نوع العمل</th><th class="c" style="width:7%">الاستلام</th><th class="c" style="width:7.5%">الاستحقاق</th><th class="c" style="width:7%">الإنجاز</th><th class="c" style="width:5%">الوزن</th><th style="width:11.5%">الحالة</th></tr></thead>
         <tbody>${ts.map((t, i) => { const vs = visStatus(t, cut); const k = kindOf(t); const col = { done: MZ.teal, run: MZ.gold, near: MZ.goldD, late: MZ.late, stop: MZ.stop }[vs]; const tag = k === 'إعداد' ? `border:0.75pt solid #9DC1BF;color:${MZ.teal}` : k ? `background:${MZ.teal};color:#fff` : `color:${MZ.mute}`; return `<tr><td class="c">${i + 1}</td><td><div class="p">${esc(t.project)}${t.urgent ? ` <span style="color:${MZ.late};font-size:7.5pt">عاجلة</span>` : ''}</div>${t.description ? `<div class="d">${esc(t.description)}</div>` : ''}${t.stop_reason ? `<div class="d">${esc(t.stop_reason)}</div>` : ''}</td><td>${esc(t.unit)}</td><td class="c"><span class="mz-tag" style="${tag}">${esc(k || 'غير محدد')}</span></td><td class="c">${fmt(t.received_date).slice(0, 5)}</td><td class="c">${fmt(t._due).slice(0, 5)}</td><td class="c">${t.done_date && t.done_date <= cut ? fmt(t.done_date).slice(0, 5) : 'قيد التنفيذ'}</td><td class="c">${r1(t._w)}</td><td><span class="mz-st"><i style="background:${col}"></i>${ST[vs].label}</span></td></tr>`; }).join('')}</tbody></table>${foot}</section>`;
       firstLog = false;
     }
