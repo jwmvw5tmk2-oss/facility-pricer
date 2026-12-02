@@ -91,13 +91,13 @@
 (() => {
   const AR = {
     title: 'مؤشرات الأعمال والمهام لفريق الدعم الفني', contents: 'المحتويات', key: 'المؤشرات الرئيسية', measured: 'تاريخ القياس',
-    sdrpy: 'البرنامج السعودي لتنمية وإعمار اليمن', amr: 'مجموعة العمرو للاستشارات الهندسية', team: 'تقرير منجزات الفريق بالأوزان', opt: 'صفحة الغلاف والمحتويات', page: 'الصفحة',
-    sgOpt: 'صفحة توقيع المهندسين', sgH: 'توقيع المهندسين على التقرير', sgNo: 'م', sgName: 'الاسم', sgSign: 'التوقيع'
+    sdrpy: 'البرنامج السعودي لتنمية وإعمار اليمن', amr: 'مجموعة العمرو للاستشارات الهندسية', team: 'تقرير منجزات الفريق بالأوزان', opt: 'صفحة الغلاف والمحتويات', page: 'صفحة',
+    sgOpt: 'صفحة توقيع فريق العمل', sgH: 'توقيع فريق العمل على التقرير', sgNo: 'م', sgName: 'الاسم', sgSign: 'التوقيع'
   };
   const EN = {
     title: 'Technical Support Team Work and Task Indicators', contents: 'Contents', key: 'Key indicators', measured: 'Measured on',
     sdrpy: 'Saudi Development and Reconstruction Program for Yemen', amr: 'Al-Amr Group Engineering Consultants', team: 'Weighted team achievements report', opt: 'Cover page and contents', page: 'Page',
-    sgOpt: 'Engineers signature page', sgH: 'Engineers signatures', sgNo: '#', sgName: 'Name', sgSign: 'Signature'
+    sgOpt: 'Team signature page', sgH: 'Team signatures', sgNo: '#', sgName: 'Name', sgSign: 'Signature'
   };
   try { Object.assign(RASD_EN.dict, { [AR.opt]: EN.opt, [AR.sgOpt]: EN.sgOpt }); I18N_P = null; } catch (e) { }
   let withCover = true, withSign = true;
@@ -117,11 +117,12 @@
     return r;
   };
 
-  // Page box of A4 landscape with 11mm margins, in CSS px, minus a strip for the page number.
-  const MM = 96 / 25.4, PW = (297 - 22) * MM, PH = (210 - 22) * MM - 4;
+  // Page box of A4 landscape with 11mm margins, in CSS px.
+  const MM = 96 / 25.4, PW = (297 - 22) * MM, PAGE_H = 186 * MM, CAP = (186 - 9) * MM;
 
-  // Lay the report out with its print rules on screen (off view) to learn where each heading falls.
-  function measure(area, heads) {
+  // The report is cut into real pages here, with the print rules applied off screen, so every page,
+  // its number and the contents list are exact instead of being left to the browser's own page breaks.
+  function withPrintRules(area, fn) {
     const css = [];
     for (const sh of document.styleSheets) {
       let rules; try { rules = sh.cssRules; } catch (e) { continue; }
@@ -130,53 +131,67 @@
     const st = document.createElement('style');
     st.textContent = css.join('\n') + `\n#printArea{display:block!important;position:absolute!important;left:-30000px!important;top:0!important;width:${PW}px!important;background:#fff}`;
     document.head.appendChild(st);
-    const out = new Map();
-    try {
-      const top0 = area.getBoundingClientRect().top;
-      const pos = el => { const r = el.getBoundingClientRect(); return { t: r.top - top0, b: r.bottom - top0 }; };
-      let page = 0, base = null;
-      const place = (el, avoid) => {
-        const p = pos(el);
-        if (base === null) base = p.t;
-        if (p.b - base > PH && (!avoid || p.b - p.t <= PH) && p.t > base) { page++; base = p.t; }
-        return p;
-      };
-      const kids = [...area.children].filter(el => !el.classList.contains('cv') && !el.classList.contains('toc'));
-      for (const el of kids) {
-        const forced = el.classList.contains('pb') && base !== null && pos(el).t > base;
-        if (forced) { page++; base = pos(el).t; }
-        if (el.tagName === 'TABLE') {
-          const th = el.tHead ? el.tHead.getBoundingClientRect().height : 0;
-          place(el.tHead || el, true);
-          for (const tr of el.tBodies[0] ? el.tBodies[0].rows : []) {
-            const p = pos(tr);
-            if (p.b - base > PH && p.t > base) { page++; base = p.t - th; }
-          }
-        } else if (el.classList.contains('pc')) {
-          // the charts grid breaks between rows; each chart card stays whole
-          for (const c of el.querySelectorAll(':scope > h2, :scope > .pc-g > *')) { place(c, true); c.__pg = page; }
-          if (heads.includes(el)) { const h = el.querySelector(':scope > h2'); out.set(el, h ? h.__pg : page); }
-        } else {
-          const avoid = /^H[23]$/.test(el.tagName) || el.classList.contains('pk');
-          place(el, avoid);
-          // a heading is pulled to the next page with its table when only the heading would fit
-          if (/^H[23]$/.test(el.tagName)) { const n = el.nextElementSibling; if (n && n.tagName === 'TABLE') { const q = pos(n), row = n.tBodies[0] && n.tBodies[0].rows[0]; const need = row ? pos(row).b : q.b; if (need - base > PH && pos(el).t > base) { page++; base = pos(el).t; } } }
+    try { return fn(); } finally { st.remove(); }
+  }
+  function paginate(area) {
+    const flow = [...area.children];
+    flow.forEach(el => el.remove());
+    const pages = [];
+    let cur = null;
+    const open = () => { const pg = document.createElement('div'); pg.className = 'pg'; const inn = document.createElement('div'); inn.className = 'pg-in'; pg.appendChild(inn); area.appendChild(pg); pages.push(pg); cur = inn; return inn; };
+    const fits = () => cur.getBoundingClientRect().height <= CAP;
+    const isHead = el => el && /^H[23]$/.test(el.tagName);
+    // start a new page, taking along headings left alone at the bottom of the old one
+    const turn = () => {
+      const carry = [];
+      while (cur.lastElementChild && isHead(cur.lastElementChild) && cur.children.length > carry.length + 1) carry.unshift(cur.lastElementChild);
+      carry.forEach(h => h.remove());
+      open(); carry.forEach(h => cur.appendChild(h));
+    };
+    open();
+    for (const el of flow) {
+      if (el.classList.contains('pb') && cur.children.length) turn();
+      if (el.tagName === 'TABLE' && el.tBodies[0]) {
+        const rows = [...el.tBodies[0].rows];
+        const shell = () => { const t = el.cloneNode(false); if (el.tHead) t.appendChild(el.tHead.cloneNode(true)); t.appendChild(document.createElement('tbody')); return t; };
+        let t = shell(); cur.appendChild(t);
+        for (const tr of rows) {
+          t.tBodies[0].appendChild(tr);
+          if (fits()) continue;
+          tr.remove();
+          if (!t.tBodies[0].rows.length) { t.remove(); if (cur.children.length) turn(); }
+          else turn();
+          t = shell(); cur.appendChild(t); t.tBodies[0].appendChild(tr);
         }
-        if (heads.includes(el) && !out.has(el)) out.set(el, page);
+        continue;
       }
-    } finally { st.remove(); }
-    return out;
+      cur.appendChild(el);
+      if (!fits() && cur.children.length > 1) { el.remove(); turn(); cur.appendChild(el); }
+    }
+    return pages;
+  }
+  // the charts section breaks between rows of two cards
+  function splitCharts(area) {
+    for (const sec of [...area.querySelectorAll(':scope > section.pc')]) {
+      const h = sec.querySelector(':scope > h2'); const cards = [...sec.querySelectorAll(':scope > .pc-g > *')];
+      const parts = [];
+      if (h) parts.push(h);
+      for (let i = 0; i < cards.length; i += 2) { const s2 = document.createElement('section'); s2.className = 'pc'; const g = document.createElement('div'); g.className = 'pc-g'; cards.slice(i, i + 2).forEach(c => g.appendChild(c)); s2.appendChild(g); parts.push(s2); }
+      for (const x of parts) area.insertBefore(x, sec);
+      sec.remove();
+    }
   }
 
   // Last page: a paper table with each engineer's name and an empty box for the handwritten signature.
   function signPage(area, scope, p, L, en) {
-    const mgr = typeof isManager === 'function' && isManager();
-    const people = mgr ? S.profiles : [S.me];
+    const people = typeof dashPeople === 'function' ? dashPeople() : (typeof isManager === 'function' && isManager() ? S.profiles : [S.me]);
     const rows = people.filter(pr => scope.some(t => t.user_id === pr.id && inPeriod(t, p.s, p.e)));
+    // keep the whole table on one page: rows shrink when the team is large
+    const rh = Math.max(8, Math.min(13, Math.floor(150 / Math.max(rows.length, 1))));
     const box = document.createElement('div');
     box.innerHTML = `<h2 class="pb sg-h">${L.sgH}</h2>
       <table class="pt sg"><thead><tr><th>${L.sgNo}</th><th>${L.sgName}</th><th>${L.sgSign}</th></tr></thead>
-      <tbody>${rows.map((pr, i) => `<tr><td>${i + 1}</td><td>${esc(pr.full_name || pr.email || '')}</td><td></td></tr>`).join('') || `<tr><td colspan="3" class="muted">-</td></tr>`}</tbody></table>`;
+      <tbody>${rows.map((pr, i) => `<tr><td style="height:${rh}mm">${i + 1}</td><td style="height:${rh}mm">${esc(pr.full_name || pr.email || '')}</td><td style="height:${rh}mm"></td></tr>`).join('') || `<tr><td colspan="3" class="muted">-</td></tr>`}</tbody></table>`;
     const foot = area.querySelector(':scope > .pf');
     for (const el of [...box.children]) foot ? area.insertBefore(el, foot) : area.appendChild(el);
   }
@@ -187,43 +202,47 @@
     const r = baseDo.apply(this, arguments);
     const area = document.getElementById('printArea');
     if (!area) return r;
+    // the small closing line could spill onto a page of its own; page numbers already mark every page
+    area.querySelectorAll(':scope > .pf').forEach(x => x.remove());
     const en = area.dir === 'ltr', L = en ? EN : AR;
     if (withSign) try { signPage(area, scope, p, L, en); } catch (e) { console.error(e); }
-    if (!withCover) return r;
     let cut = ''; try { cut = fmt(cutoffISO(p.e)); } catch (e) { }
+    splitCharts(area);
 
     // name the key-indicator cards so they get a contents entry
     const pk = area.querySelector(':scope > .pk');
-    if (pk && !(pk.previousElementSibling && pk.previousElementSibling.tagName === 'H2')) pk.insertAdjacentHTML('beforebegin', `<h2>${L.key}</h2>`);
-
-    const heads = [...area.querySelectorAll(':scope > h2, :scope > section.pc > h2, :scope > h3')];
+    if (withCover && pk && !(pk.previousElementSibling && pk.previousElementSibling.tagName === 'H2')) pk.insertAdjacentHTML('beforebegin', `<h2>${L.key}</h2>`);
+    const heads = [...area.querySelectorAll(':scope > h2, :scope > h3')];
     heads.forEach((h, i) => { h.id = 'toc-' + i; });
-    // headings inside the charts section are measured through their section
-    const blockOf = h => h.parentElement === area ? h : h.parentElement;
 
-    const cover = document.createElement('section'); cover.className = 'cv';
-    cover.innerHTML = `<div class="cv-logos"><img src="sdrpy.png" class="cv-l" alt=""><img src="amr.png" class="cv-r" alt=""></div>
-      <div class="cv-mid"><div class="cv-team">${L.team}</div><h1>${L.title}</h1><div class="cv-rule"></div><div class="cv-p">${esc(p.label || '')}</div>${cut ? `<div class="cv-d">${L.measured} ${cut}</div>` : ''}</div>
-      <div class="cv-foot"><span>${L.sdrpy}</span><span>${L.amr}</span></div>`;
-    const toc = document.createElement('section'); toc.className = 'toc';
-    area.prepend(toc); area.prepend(cover);
-    if (en) try { translateTree(cover.querySelector('.cv-p')); } catch (e) { }
+    const PER = 15, tocPages = withCover ? Math.max(1, Math.ceil(heads.length / PER)) : 0, lead = withCover ? 1 + tocPages : 0;
+    let flow = [];
+    withPrintRules(area, () => { flow = paginate(area); });
+    const total = lead + flow.length;
+    const pageOf = el => { const pg = el.closest('.pg'); return lead + flow.indexOf(pg) + 1; };
+    const stamp = (pg, n) => pg.insertAdjacentHTML('beforeend', `<div class="pg-n">${en ? `${L.page} ${n} of ${total}` : `${L.page} ${n} من ${total}`}</div>`);
+    flow.forEach((pg, i) => stamp(pg, lead + i + 1));
 
-    const blocks = heads.map(blockOf);
-    const pages = measure(area, blocks);
-    const tocH = (() => { const rows = heads.length; return 90 + rows * 27; })();
-    const tocPages = Math.max(1, Math.ceil(tocH / PH));
-    const first = 1 + tocPages + 1;
-    let n = 0;
-    const items = heads.map((h, i) => {
-      const sub = h.tagName === 'H3';
-      const label = sub ? (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : h.textContent) : h.textContent;
-      const num = sub ? '' : `<i>${++n}</i>`;
-      const pg = first + (pages.get(blocks[i]) || 0);
-      return `<a class="toc-i${sub ? ' toc-s' : ''}" href="#${h.id}">${num}<span class="toc-t">${esc(label.trim())}</span><span class="toc-d"></span><b>${pg}</b></a>`;
-    }).join('');
-    toc.innerHTML = `<div class="toc-h"><img src="sdrpy.png" alt=""><h1>${L.contents}</h1><img src="amr.png" alt=""></div><nav>${items}</nav>`;
-    area.classList.add('has-cover');
+    if (withCover) {
+      const page = html => { const pg = document.createElement('div'); pg.className = 'pg'; pg.innerHTML = `<div class="pg-in">${html}</div>`; return pg; };
+      const cover = page(`<section class="cv"><div class="cv-logos"><img src="sdrpy.png" class="cv-l" alt=""><img src="amr.png" class="cv-r" alt=""></div>
+        <div class="cv-mid"><div class="cv-team">${L.team}</div><h1>${L.title}</h1><div class="cv-rule"></div><div class="cv-p">${esc(p.label || '')}</div>${cut ? `<div class="cv-d">${L.measured} ${cut}</div>` : ''}</div>
+        <div class="cv-foot"><span>${L.sdrpy}</span><span>${L.amr}</span></div></section>`);
+      if (en) try { translateTree(cover.querySelector('.cv-p')); } catch (e) { }
+      let n = 0;
+      const items = heads.map(h => {
+        const sub = h.tagName === 'H3';
+        const label = sub ? (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : h.textContent) : h.textContent;
+        return `<a class="toc-i${sub ? ' toc-s' : ''}" href="#${h.id}">${sub ? '' : `<i>${++n}</i>`}<span class="toc-t">${esc(label.trim())}</span><span class="toc-d"></span><b>${pageOf(h)}</b></a>`;
+      });
+      const tocs = [];
+      for (let i = 0; i < tocPages; i++) {
+        const pg = page(`<section class="toc"><div class="toc-h"><img src="sdrpy.png" alt=""><h1>${L.contents}</h1><img src="amr.png" alt=""></div><nav>${items.slice(i * PER, (i + 1) * PER).join('')}</nav></section>`);
+        stamp(pg, 2 + i); tocs.push(pg);
+      }
+      area.prepend(...[cover, ...tocs]);
+    }
+    area.classList.add('paged');
     return r;
   };
 })();
