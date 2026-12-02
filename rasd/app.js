@@ -389,7 +389,13 @@ function render() {
 function setTitle(t) { $('#pageTitle').textContent = t; }
 const THEMES = [['dark', 'نيون داكن'], ['sdr', 'السلماني'], ['light', 'نيون فاتح']];
 function curTheme() { return THEMES.some(t => t[0] === S.settings.theme) ? S.settings.theme : 'dark'; }
-function applyTheme() { const th = curTheme(); document.body.classList.toggle('light', th === 'light'); document.body.classList.toggle('sdr', th === 'sdr'); }
+function applyTheme() {
+  const th = curTheme(); document.body.classList.toggle('light', th === 'light'); document.body.classList.toggle('sdr', th === 'sdr');
+  // لون شريط النافذة فوق يمشي مع الثيم بدل الأزرق الثابت
+  let m = document.querySelector('meta[name="theme-color"]');
+  if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
+  m.content = { dark: '#050b18', sdr: '#0a2d28', light: '#eef6ff' }[th] || '#050b18';
+}
 function setTheme(th) { S.settings.theme = th; applyTheme(); local('/api/settings', { theme: th }); if (session && S.me) render(); }
 
 function lastUnit() {
