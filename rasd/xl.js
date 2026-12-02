@@ -112,8 +112,8 @@
   const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '-');
 
   // ---------- shared columns ----------
-  const TASK_HEAD = ['م', 'الموظف', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'الحالة', 'ملاحظات'];
-  const TASK_COLS = [5, 22, 24, 30, 34, 14, 8, 46, 13, 11, 8, 13, 13, 24, 18, 26];
+  const TASK_HEAD = ['م', 'الموظف', 'الوحدة أو المحفظة', 'المشروع', 'الجهة', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'وزن يدوي (اختياري)', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف (إن وجد)', 'الحالة', 'ملاحظات'];
+  const TASK_COLS = [5, 22, 24, 30, 26, 34, 14, 8, 46, 13, 11, 8, 13, 13, 24, 18, 26];
   const typesSheet = () => ({
     name: 'جدول الأوزان', cols: [46, 10, 16, 10], freeze: 1,
     rows: [['نوع المهمة', 'الوزن', 'المدة المعتادة (أيام عمل)', 'مفعل'].map(v => ({ v, s: 3 })),
@@ -174,7 +174,7 @@
     const tasks = scope.filter(t => inPeriod(t, p.s, p.e)).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id), 'ar') || a.received_date.localeCompare(b.received_date));
     const log = [[{ v: 'سجل المهام', s: 1 }], [{ v: `${p.label}، تاريخ القياس ${fmt(cut)}. تقدر تعدل أو تضيف صفوف بنفس الخانات وترجع ترفع الملف من زر الاستيراد في التطبيق.`, s: 2 }], null, TASK_HEAD.map(v => ({ v, s: 3 }))];
     log[0].ht = 24; log[3].ht = 30;
-    tasks.forEach((t, i) => log.push([{ v: i + 1, s: 18 }, { v: nameOf(t.user_id), s: 4 }, { v: t.unit, s: 4 }, { v: t.project, s: 4 }, { v: t.type_name, s: 4 }, { v: kindOf(t) || 'غير محدد', s: 4 }, { v: t.urgent ? 'نعم' : 'لا', s: 4 }, { v: t.description, s: 4 },
+    tasks.forEach((t, i) => log.push([{ v: i + 1, s: 18 }, { v: nameOf(t.user_id), s: 4 }, { v: t.unit, s: 4 }, { v: t.project, s: 4 }, { v: t.entity || '', s: 4 }, { v: t.type_name, s: 4 }, { v: kindOf(t) || 'غير محدد', s: 4 }, { v: t.urgent ? 'نعم' : 'لا', s: 4 }, { v: t.description, s: 4 },
       { v: serial(t.received_date), s: 5 }, { v: num(t.manual_weight) > 0 ? num(t.manual_weight) : null, s: 6 }, { v: R(t._w), s: 6 }, { v: serial(t._due), s: 5 }, { v: t.done_date ? serial(t.done_date) : null, s: 5 },
       { v: t.stop_reason || '', s: 4 }, { v: ST[visStatus(t, cut)].label, s: 4 }, { v: t.notes || '', s: 4 }]));
     const sheets = [
@@ -187,20 +187,21 @@
     toast('تم تنزيل ملف Excel في مجلد التنزيلات');
   }
   // نموذج التعبئة البسيط: صف لكل مهمة، والقوائم جاهزة، ونوع العمل اختيار واحد من ثلاثة
-  const FILL_HEAD = ['م', 'الموظف', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'تاريخ الإنجاز'];
-  const FILL_COLS = [5, 24, 26, 34, 40, 16, 48, 14, 14];
+  const FILL_HEAD = ['م', 'الموظف', 'الوحدة أو المحفظة', 'المشروع', 'الجهة', 'نوع المهمة', 'نوع العمل', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'تاريخ الإنجاز'];
+  const FILL_COLS = [5, 24, 26, 34, 30, 40, 16, 48, 14, 14];
   async function templateXlsx() {
     const log = [[{ v: 'عبي صف لكل مهمة. اختار من القوائم، أو اكتب مشروع أو نوع مهمة جديد مو موجود فيها. بعدها ارفع الملف في رصد من صفحة رفع ملف المنجزات.', s: 14 }], FILL_HEAD.map(v => ({ v, s: 3 }))];
     log[0].ht = 24; log[1].ht = 28;
-    const inS = [18, 15, 15, 15, 15, 15, 15, 16, 16];
+    const inS = [18, 15, 15, 15, 15, 15, 15, 15, 16, 16];
     for (let i = 0; i < 200; i++) log.push(inS.map((s, c) => c === 0 ? { v: i + 1, s } : { v: null, s }));
     const n = 202, kinds = ['إعداد', 'مراجعة لغوية', 'مراجعة فنية', 'تطوير'];
     const team = S.profiles.filter(p => p.role !== 'viewer').map(p => p.full_name || p.email);
-    const lists = Array.from({ length: Math.max(team.length, S.units.length, S.types.length, 4) }, (_, i) => [team[i], (S.units[i] || {}).name, (S.types[i] || {}).name, kinds[i]].map(v => ({ v: v || null, s: 4 })));
+    const ents = typeof entityList === 'function' ? entityList() : [];
+    const lists = Array.from({ length: Math.max(team.length, S.units.length, S.types.length, 4, ents.length) }, (_, i) => [team[i], (S.units[i] || {}).name, (S.types[i] || {}).name, kinds[i], ents[i]].map(v => ({ v: v || null, s: 4 })));
     const sheets = [
-      { name: 'المهام', cols: FILL_COLS, rows: log, freeze: 2, merges: ['A1:I1'], dv: [
-        { ref: `B3:B${n}`, f: `'القوائم'!$A$1:$A$${Math.max(1, team.length)}` }, { ref: `C3:C${n}`, f: `'القوائم'!$B$1:$B$${Math.max(1, S.units.length)}`, free: true }, { ref: `E3:E${n}`, f: `'القوائم'!$C$1:$C$${Math.max(1, S.types.length)}`, free: true }, { ref: `F3:F${n}`, f: `'القوائم'!$D$1:$D$4` }] },
-      { name: 'القوائم', cols: [30, 34, 50, 16], rows: lists },
+      { name: 'المهام', cols: FILL_COLS, rows: log, freeze: 2, merges: ['A1:J1'], dv: [
+        { ref: `B3:B${n}`, f: `'القوائم'!$A$1:$A$${Math.max(1, team.length)}` }, { ref: `C3:C${n}`, f: `'القوائم'!$B$1:$B$${Math.max(1, S.units.length)}`, free: true }, ...(ents.length ? [{ ref: `E3:E${n}`, f: `'القوائم'!$E$1:$E$${ents.length}`, free: true }] : []), { ref: `F3:F${n}`, f: `'القوائم'!$C$1:$C$${Math.max(1, S.types.length)}`, free: true }, { ref: `G3:G${n}`, f: `'القوائم'!$D$1:$D$4` }] },
+      { name: 'القوائم', cols: [30, 34, 50, 16, 34], rows: lists },
     ];
     sheets.title = 'نموذج منجزات رصد';
     saveBlob(await book(sheets), 'نموذج منجزات رصد.xlsx');
@@ -241,7 +242,7 @@
   const clean = s => digits(s).replace(/[‎‏‪-‮ـ]/g, '').replace(/\s+/g, ' ').trim();
   const normHead = s => clean(s).replace(/\(.*?\)/g, '').replace(/[ًٌٍَُِّْ]/g, '').trim();
   const normName = s => clean(s).replace(/^(م|د|أ|المهندس|الدكتور|المهندسة|الدكتورة)\s*\.?\s+/, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s/g, '').toLowerCase();
-  const FIELDS = { eng: ['الموظف', 'اسم الموظف', 'المهندس', 'اسم المهندس'], unit: ['الوحدة أو المحفظة', 'الوحدة', 'المحفظة'], project: ['المشروع', 'اسم المشروع'], type: ['نوع المهمة', 'المهمة'], urgent: ['عاجلة', 'عاجل'],
+  const FIELDS = { eng: ['الموظف', 'اسم الموظف', 'المهندس', 'اسم المهندس'], unit: ['الوحدة أو المحفظة', 'الوحدة', 'المحفظة'], project: ['المشروع', 'اسم المشروع'], entity: ['الجهة', 'الجهة المستفيدة', 'المنظمة', 'الجهة أو المنظمة'], type: ['نوع المهمة', 'المهمة'], urgent: ['عاجلة', 'عاجل'],
     kind: ['نوع العمل'], rev: ['تصنيف المراجعة', 'نوع المراجعة'], desc: ['وصف مختصر لما تم', 'الوصف', 'وصف المهمة', 'ما تم'], rec: ['تاريخ الاستلام', 'الاستلام'], mw: ['وزن يدوي'], w: ['الوزن'], done: ['تاريخ الإنجاز', 'الإنجاز'], stop: ['سبب التوقف'], notes: ['ملاحظات', 'الملاحظات'] };
   function toISO(v) {
     if (v === null || v === undefined || v === '') return '';
@@ -314,7 +315,7 @@
       let unit = clean(g(row, 'unit'));
       if (!unit) unit = lastUnit();
       else if (!unitSet.has(unit)) warns.push('الوحدة مو من القائمة');
-      const data = { user_id: user.id, unit, project, type_name: ty ? ty.name : typeIn, urgent: yes(g(row, 'urgent')), description: clean(g(row, 'desc')), received_date: rec || null,
+      const data = { user_id: user.id, unit, project, entity: clean(g(row, 'entity')) || null, type_name: ty ? ty.name : typeIn, urgent: yes(g(row, 'urgent')), description: clean(g(row, 'desc')), received_date: rec || null,
         manual_weight: manual, done_date: done || null, stop_reason: clean(g(row, 'stop')) || null, notes: clean(g(row, 'notes')) || null, work_kind: wk, source: 'manual' };
       const key = keyOf(data);
       const dup = !errs.length && seen.has(key);
