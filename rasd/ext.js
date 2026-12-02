@@ -25,9 +25,9 @@
     'الرصد في لغة العرب هو المراقبة الدقيقة المستمرة. ومنه المرصد، المكان الذي كان الفلكيون يتابعون منه حركة النجوم ليلة بعد ليلة، ويدونون كل تغير مهما صغر، حتى تكتمل أمامهم صورة السماء.': 'In Arabic, rasd means close and constant observation. An observatory, marsad, is where astronomers watched the stars night after night and recorded every change, however small, until the whole sky made sense.',
     'ورصد تحمل الفكرة نفسها إلى عمل الفريق الهندسي: تلتقط المهام من البريد، وتزن كل مهمة بحجمها الحقيقي، وتنصف من تتزاحم عليه الأعمال العاجلة، ثم تحول ذلك كله إلى مؤشرات واضحة تدعم القرار.': 'Rasd brings that idea to the engineering team: it picks up tasks from email, weighs each task by its real size, is fair to whoever gets urgent work piled on, and turns it all into clear indicators that support decisions.',
     'نرصد': 'Observe', 'نزن': 'Weigh', 'نعرض': 'Present',
-    'تلتقط الشغل من البريد تلقائيا، وتحفظ ما يسجله المهندس يوما بيوم': 'Picks up work from email and keeps what each engineer logs, day by day',
+    'تلتقط الشغل من البريد تلقائيا، وتحفظ ما يسجله الموظف يوما بيوم': 'Picks up work from email and keeps what each engineer logs, day by day',
     'لكل مهمة وزن ومدة حسب نوعها، وتمتد المدة عند المقاطعة والأعمال العاجلة': 'Every task has a weight and duration by type, extended for interruptions and urgent work',
-    'مؤشرات أسبوعية وشهرية وربعية وسنوية لكل مهندس ومحفظة': 'Weekly, monthly, quarterly and yearly indicators for each engineer and portfolio',
+    'مؤشرات أسبوعية وشهرية وربعية وسنوية لكل موظف ومحفظة': 'Weekly, monthly, quarterly and yearly indicators for each engineer and portfolio',
     'إصدار التطبيق': 'App version', 'نسخة الواجهة': 'Interface version', 'الجهة المستفيدة': 'Client', 'التطوير': 'Developed by',
     'البرنامج السعودي لتنمية وإعمار اليمن': 'Saudi Development and Reconstruction Program for Yemen', 'مجموعة العمرو للاستشارات الهندسية': 'Al-Amr Engineering Consultants Group',
     'الشروط والأحكام': 'Terms and conditions', 'إغلاق': 'Close',
@@ -38,7 +38,7 @@
     <h3>من أين جاء الاسم</h3>
     <p class="ab-p">الرصد في لغة العرب هو المراقبة الدقيقة المستمرة. ومنه المرصد، المكان الذي كان الفلكيون يتابعون منه حركة النجوم ليلة بعد ليلة، ويدونون كل تغير مهما صغر، حتى تكتمل أمامهم صورة السماء.</p>
     <p class="ab-p">ورصد تحمل الفكرة نفسها إلى عمل الفريق الهندسي: تلتقط المهام من البريد، وتزن كل مهمة بحجمها الحقيقي، وتنصف من تتزاحم عليه الأعمال العاجلة، ثم تحول ذلك كله إلى مؤشرات واضحة تدعم القرار.</p>
-    <div class="ab-pil"><div><b>نرصد</b><span>تلتقط الشغل من البريد تلقائيا، وتحفظ ما يسجله المهندس يوما بيوم</span></div><div><b>نزن</b><span>لكل مهمة وزن ومدة حسب نوعها، وتمتد المدة عند المقاطعة والأعمال العاجلة</span></div><div><b>نعرض</b><span>مؤشرات أسبوعية وشهرية وربعية وسنوية لكل مهندس ومحفظة</span></div></div>
+    <div class="ab-pil"><div><b>نرصد</b><span>تلتقط الشغل من البريد تلقائيا، وتحفظ ما يسجله الموظف يوما بيوم</span></div><div><b>نزن</b><span>لكل مهمة وزن ومدة حسب نوعها، وتمتد المدة عند المقاطعة والأعمال العاجلة</span></div><div><b>نعرض</b><span>مؤشرات أسبوعية وشهرية وربعية وسنوية لكل موظف ومحفظة</span></div></div>
     <div class="ab-info">
       <div><small>إصدار التطبيق</small><b dir="ltr">${esc(CFG.version || '')}</b></div>
       <div><small>نسخة الواجهة</small><b dir="ltr">${esc(CFG.uiVersion || CFG.version || '')}</b></div>

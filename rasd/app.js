@@ -322,7 +322,7 @@ function render() {
       <div class="client"><img class="corp-l" src="sdrpy.png" alt="البرنامج السعودي لتنمية وإعمار اليمن"><img class="corp-d" src="sdrpy_dark.png" alt="البرنامج السعودي لتنمية وإعمار اليمن"></div>
       ${NAV.filter(n => (!n[3] || isManager()) && !(n[0] === 'upload' && S.viewer)).map(([k, l, i]) => `<div class="nav ${S.page === k ? 'on' : ''}" data-go="${k}">${ICON[i]}<span>${l}</span>${k === 'email' && sugCount ? `<span class="badge">${sugCount}</span>` : ''}</div>`).join('')}
       <div class="spacer"></div>
-      <div class="me"><div class="avatar">${esc((S.me.full_name || S.me.email || '?').replace(/^(م|د)\.\s*/, '').trim().charAt(0))}</div><div><b>${esc(S.me.full_name || S.me.email)}</b><small>${S.isAdmin ? 'الأدمن' : isManager() ? 'مدير الفريق' : 'مهندس'}</small></div></div>
+      <div class="me"><div class="avatar">${esc((S.me.full_name || S.me.email || '?').replace(/^(م|د)\.\s*/, '').trim().charAt(0))}</div><div><b>${esc(S.me.full_name || S.me.email)}</b><small>${S.isAdmin ? 'الأدمن' : isManager() ? 'مدير الفريق' : 'موظف'}</small></div></div>
       <div class="maker"><img class="corp-l" src="amr.png" alt="مجموعة العمرو للاستشارات الهندسية"><img class="corp-d" src="amr_dark.png" alt="مجموعة العمرو للاستشارات الهندسية"></div>
     </aside>
     <main class="main">
@@ -489,12 +489,12 @@ function pageTasks() {
     <div class="row" style="margin-bottom:14px">
       <input class="inp" id="fq" style="max-width:320px" placeholder="بحث في المشاريع والمهام" value="${esc(f.q)}">
       <select class="inp" id="fs" style="max-width:200px"><option value="">كل الحالات</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
-      ${people.length ? `<select class="inp" id="fw" style="max-width:220px"><option value="">كل المهندسين</option>${people.map(p => `<option value="${p.id}" ${f.who === p.id ? 'selected' : ''}>${esc(p.full_name || p.email)}</option>`).join('')}</select>` : ''}
+      ${people.length ? `<select class="inp" id="fw" style="max-width:220px"><option value="">كل الموظفين</option>${people.map(p => `<option value="${p.id}" ${f.who === p.id ? 'selected' : ''}>${esc(p.full_name || p.email)}</option>`).join('')}</select>` : ''}
       ${kindSelect('fk', f.kind, 'كل أنواع العمل')}
       <span class="grow" style="flex:1"></span><span class="hint">${rows.length} مهمة</span>
     </div>
     <div class="tblwrap"><table class="tbl"><thead><tr>
-      ${isManager() ? '<th>المهندس</th>' : ''}<th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الاستحقاق</th><th>الإنجاز</th><th>الوزن</th><th>الحالة</th></tr></thead>
+      ${isManager() ? '<th>الموظف</th>' : ''}<th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الاستحقاق</th><th>الإنجاز</th><th>الوزن</th><th>الحالة</th></tr></thead>
       <tbody>${rows.map(t => { const st = statusAt(t, cut); return `<tr class="click" data-open="${t.id}">
         ${isManager() ? `<td>${esc(nameOf(t.user_id))}</td>` : ''}<td><b>${esc(t.project)}</b>${t.source === 'email' ? ' <span class="pill" style="font-size:10.5px">من الإيميل</span>' : ''}</td><td>${esc(t.type_name)}</td><td>${kindPill(t) || '<span class="hint">غير محدد</span>'}</td>
         <td class="num">${fmt(t.received_date)}</td><td class="num">${fmt(t._due)}</td><td class="num">${fmt(t.done_date)}</td><td class="num">${r1(t._w)}</td>
@@ -527,7 +527,7 @@ function pageDash() {
       <span class="hint">تاريخ القياس ${fmt(cut)}</span><button class="btn sm" id="prt">${ICON.print}طباعة</button><button class="btn sm" id="exp">${ICON.export}تصدير Excel</button>
     </div>
     <div class="row dfilt" style="margin:-4px 0 16px">
-      ${isManager() ? `<select class="inp" id="dWho" style="max-width:240px"><option value="">كل المهندسين</option>${S.profiles.map(x => `<option value="${x.id}" ${D.who === x.id ? 'selected' : ''}>${esc(x.full_name || x.email)}</option>`).join('')}</select>` : ''}
+      ${isManager() ? `<select class="inp" id="dWho" style="max-width:240px"><option value="">كل الموظفين</option>${S.profiles.map(x => `<option value="${x.id}" ${D.who === x.id ? 'selected' : ''}>${esc(x.full_name || x.email)}</option>`).join('')}</select>` : ''}
       ${kindSelect('dKind', D.kind, 'كل أنواع العمل')}
       ${D.who || D.kind ? `<span class="pill">${esc([D.who ? nameOf(D.who) : '', D.kind].filter(Boolean).join('، '))}</span><button class="btn sm ghost" id="dClr">إلغاء الفلتر</button>` : ''}
     </div>
@@ -541,14 +541,14 @@ function pageDash() {
       <div class="kpi" style="--c:var(--ok)"><small>نسبة الإنجاز</small><b>${all.rate === null ? '-' : pct(all.rate)}</b><span>المنجز على المنجز والمتأخر</span></div>
       <div class="kpi"><small>الالتزام بالمواعيد</small><b>${all.ontimeRate === null ? '-' : pct(all.ontimeRate)}</b><span>من المهام المنجزة</span></div>
       <div class="kpi" style="--c:var(--stop)"><small>متوقفة لسبب خارجي</small><b>${all.stopN}</b><span>${r1(all.stop)} وزن</span></div>
-      <div class="kpi" style="--c:var(--neon2)"><small>المهندسين</small><b>${rows.filter(r => r.count).length}</b><span>عندهم مهام في الفترة</span></div>
+      <div class="kpi" style="--c:var(--neon2)"><small>الموظفين</small><b>${rows.filter(r => r.count).length}</b><span>عندهم مهام في الفترة</span></div>
     </div>
     <div class="cols">
-      <div class="card chart"><h3>الوزن حسب ${isManager() ? 'المهندس' : 'الحالة'} </h3>${stackedBars(rows.filter(r => r.count || isManager()))}</div>
+      <div class="card chart"><h3>الوزن حسب ${isManager() ? 'الموظف' : 'الحالة'} </h3>${stackedBars(rows.filter(r => r.count || isManager()))}</div>
       <div class="card chart"><h3>توزيع الوزن حسب الحالة</h3>${donut(all)}</div>
     </div>
-    <div class="card" style="margin-top:16px"><h3>${isManager() ? 'المؤشرات حسب المهندس' : 'مؤشراتك'}</h3>
-      <div class="tblwrap" style="max-height:none"><table class="tbl"><thead><tr><th>المهندس</th><th>عدد المهام</th><th>الوزن المسند</th><th>المنجز</th><th>جارية ضمن المدة</th><th>متأخرة</th><th>متوقفة</th><th>نسبة الإنجاز</th><th>الالتزام بالمواعيد</th><th>ملاحظة</th></tr></thead>
+    <div class="card" style="margin-top:16px"><h3>${isManager() ? 'المؤشرات حسب الموظف' : 'مؤشراتك'}</h3>
+      <div class="tblwrap" style="max-height:none"><table class="tbl"><thead><tr><th>الموظف</th><th>عدد المهام</th><th>الوزن المسند</th><th>المنجز</th><th>جارية ضمن المدة</th><th>متأخرة</th><th>متوقفة</th><th>نسبة الإنجاز</th><th>الالتزام بالمواعيد</th><th>ملاحظة</th></tr></thead>
       <tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.count}</td><td class="num">${r1(r.assigned)}</td><td class="num" style="color:var(--ok)">${r1(r.done)}</td><td class="num" style="color:var(--run)">${r1(r.run)}</td><td class="num" style="color:var(--late)">${r1(r.late)}</td><td class="num">${r1(r.stop)}</td>
         <td class="num"><b>${r.count === 0 ? '<span class="hint">لا توجد مهام مسجلة</span>' : r.rate === null ? '<span class="hint">لا توجد مهام مستحقة</span>' : pct(r.rate)}</b></td><td class="num">${r.ontimeRate === null ? '' : pct(r.ontimeRate)}</td>
         <td class="hint">${r.count === 0 ? 'لا توجد مهام مسجلة خلال الفترة' : r.lateN ? 'فيه مهام متأخرة' : r.run ? 'فيه مهام جارية ضمن مدتها' : ''}</td></tr>`).join('')}</tbody></table></div></div>
@@ -595,7 +595,7 @@ function kindTable(scope, p) {
 }
 async function exportCSV(scope, p) {
   const cut = cutoffISO(p.e);
-  const head = ['المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف', 'الحالة', 'ملاحظات'];
+  const head = ['الموظف', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف', 'الحالة', 'ملاحظات'];
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const lines = [head.map(q).join(',')];
   for (const t of scope.filter(t => inPeriod(t, p.s, p.e)).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id)) || a.received_date.localeCompare(b.received_date))) {
@@ -628,7 +628,7 @@ async function openTask(t, preset) {
   const ro = own ? '' : 'disabled';
   modal(`<h2>${t ? ICON.edit : ICON.plus}<span>${t ? (t.user_id === S.me.id ? 'تعديل المهمة' : 'مهمة ' + esc(nameOf(t.user_id))) : 'مهمة جديدة'}</span></h2>
     <form id="tf" class="stack" style="gap:14px">
-      ${S.isAdmin ? `<div class="field"><label>المهندس</label><select class="inp" id="tUser">${S.profiles.map(p => `<option value="${p.id}" ${p.id === owner ? 'selected' : ''}>${esc(p.full_name || p.email)}${p.placeholder ? ' (لم يسجل بعد)' : ''}</option>`).join('')}</select></div>` : ''}
+      ${S.isAdmin ? `<div class="field"><label>الموظف</label><select class="inp" id="tUser">${S.profiles.map(p => `<option value="${p.id}" ${p.id === owner ? 'selected' : ''}>${esc(p.full_name || p.email)}${p.placeholder ? ' (لم يسجل بعد)' : ''}</option>`).join('')}</select></div>` : ''}
       <div class="grid2">
         <div class="field"><label>المشروع</label><input class="inp" id="tProject" value="${esc(v.project)}" required ${ro}></div>
         <div class="field"><label>الوحدة أو المحفظة</label><select class="inp" id="tUnit" ${ro}>${S.units.map(u => `<option ${u.name === v.unit ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
@@ -910,9 +910,9 @@ function pageWeights() {
     <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th></tr></thead>
       <tbody>${S.profiles.map(p => `<tr><td><b>${esc(p.full_name || '-')}</b>${p.placeholder ? ' <span class="pill" style="font-size:10.5px">لم يسجل بعد</span>' : ''}
           ${ad && p.placeholder ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><input class="inp" dir="ltr" data-mail="${p.id}" value="${esc(p.email || '')}" placeholder="name@amrgroup.com.sa" style="height:32px;font-size:12.5px"><button class="btn sm" data-msave="${p.id}">حفظ</button></div>` : `<div class="hint" dir="ltr" style="text-align:right">${esc(p.email || '')}</div>`}</td>
-        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>مهندس</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td></tr>`).join('')}</tbody></table></div>
+        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td></tr>`).join('')}</tbody></table></div>
       ${ad ? `<div class="addm"><b>إضافة عضو</b><div class="row" style="gap:8px;margin-top:8px"><input class="inp" id="mName" placeholder="الاسم كما يظهر في التقارير" style="flex:1;min-width:150px"><input class="inp" id="mMail" dir="ltr" placeholder="name@amrgroup.com.sa" style="flex:1;min-width:150px"><button class="btn primary sm" id="mAdd">إضافة</button></div></div>` : ''}
-      <p class="hint" style="margin-top:12px">${ad ? 'العضو اللي لم يسجل بعد تقدر تسجل مهامه من الحين. لما يسجل في التطبيق بنفس الإيميل، مهامه تنتقل لحسابه تلقائيا.' : 'كل مهندس يسجل في التطبيق بإيميله، ويظهر هنا تلقائيا.'}</p></div></div>`;
+      <p class="hint" style="margin-top:12px">${ad ? 'العضو اللي لم يسجل بعد تقدر تسجل مهامه من الحين. لما يسجل في التطبيق بنفس الإيميل، مهامه تنتقل لحسابه تلقائيا.' : 'كل موظف يسجل في التطبيق بإيميله، ويظهر هنا تلقائيا.'}</p></div></div>`;
   const reloadProfiles = async () => { S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); pageWeights(); };
   $('#page').querySelectorAll('[data-msave]').forEach(b => b.onclick = async () => {
     const v = $(`[data-mail="${b.dataset.msave}"]`).value.trim().toLowerCase();
@@ -947,7 +947,7 @@ function openPrint(scope, p) {
   modal(`<h2>${ICON.print}<span>طباعة التقرير</span></h2>
     <p class="hint" style="margin-top:0">${esc(p.label)}، والتقرير يطلع بنفس أرقام المؤشرات.</p>
     <div class="stack" style="gap:12px;margin:10px 0 18px">
-      <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص وإنجاز كل مهندس</label>
+      <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص وإنجاز كل موظف</label>
       <label class="check"><input type="checkbox" id="pU" checked><span class="box"></span>حسب نوع العمل والوحدة</label>
       <label class="check"><input type="checkbox" id="pT" checked><span class="box"></span>سجل المهام بالتفصيل</label>
     </div>
@@ -1038,7 +1038,7 @@ function mzDoPrint(scope, p, o) {
   const active = people.filter(r => r.count);
   const idle = people.filter(r => !r.count);
   const rate = r => (r.done + r.late) > 0 ? pct(r.done / (r.done + r.late)) : '-';
-  const scopeTxt = [S.dash.who ? nameOf(S.dash.who) : 'كل المهندسين', S.dash.kind || 'كل أنواع العمل'].join('، ');
+  const scopeTxt = [S.dash.who ? nameOf(S.dash.who) : 'كل الموظفين', S.dash.kind || 'كل أنواع العمل'].join('، ');
   const legend = `<div class="mz-lg"><span><i style="background:${MZ.teal}"></i>منجز</span><span><i style="background:${MZ.gold}"></i>جاري ضمن المدة</span><span><i style="background:${MZ.late}"></i>متأخر</span><span><i style="background:${MZ.stop}"></i>متوقف لسبب خارجي</span></div>`;
   const pageHead = `<div class="mz-ph"><img class="l" src="sdrpy.png" alt=""><span>تقرير منجزات الفريق، ${esc(p.label)}</span><img class="r" src="amr.png" alt=""></div>${mzSwords(false)}`;
   const foot = `<div class="mz-f"><span>منصة رصد، فريق الدعم الفني</span><span>طبع في ${fmt(new Date())}</span></div>`;
@@ -1063,7 +1063,7 @@ function mzDoPrint(scope, p, o) {
     const hero = `<section class="mz-hero"><div class="mz-ring">${mzRing(all, 214, 86, 13, 3)}<div><span>أنجز الفريق</span><b>${r1(all.done)}</b><span>من ${r1(all.assigned)} وزنا</span></div></div>
       <div class="mz-fx"><div><b style="color:${MZ.teal}">${rate(all)}</b><span>نسبة الإنجاز</span></div><div><b>${all.ontimeRate === null ? '-' : pct(all.ontimeRate)}</b><span>الالتزام بالمواعيد</span></div><div><b>${all.count}</b><span>مهمة في الفترة</span></div>
       <div><b style="color:${MZ.goldD}">${r1(all.run)}</b><span>جاري ضمن المدة</span></div><div><b style="color:${MZ.late}">${r1(all.late)}</b><span>وزن متأخر</span></div><div><b style="color:${MZ.stop}">${r1(all.stop)}</b><span>متوقف لسبب خارجي</span></div></div></section>
-      <h2><i></i>إنجاز كل مهندس من الوزن المسند له</h2>${legend}
+      <h2><i></i>إنجاز كل موظف من الوزن المسند له</h2>${legend}
       <div class="mz-cards">${active.map(r => { const ex = [r.run ? `جاري ${r1(r.run)}` : '', r.late ? `متأخر ${r1(r.late)}` : '', r.stop ? `متوقف ${r1(r.stop)}` : ''].filter(Boolean).join('، ') || 'كل المسند منجز'; return `<div class="mz-card">${mzRing(r, 52, 20, 6, 1)}<div style="min-width:0"><div class="n">${esc(r.name)}</div><div class="m">منجز <b>${r1(r.done)}</b> من ${r1(r.assigned)} وزنا، ${r.count} مهمة</div><div class="x">${ex}</div></div></div>`; }).join('')}</div>
       ${idle.length ? `<div class="mz-lg" style="margin-top:6pt">لا توجد مهام مسجلة خلال الفترة: ${idle.map(r => esc(r.name)).join('، ')}</div>` : ''}`;
     // الصفحة الأفقية عمودين: الفريق والمهندسين يمين، ونوع العمل والوحدات والتوقيعات في الجنب
@@ -1102,7 +1102,7 @@ function mzOpenPrint(scope, p) {
   modal(`<h2>${ICON.print}<span>طباعة التقرير</span></h2>
     <p class="hint" style="margin-top:0">${esc(p.label)}${S.dash.who || S.dash.kind ? '، ' + esc([S.dash.who ? nameOf(S.dash.who) : '', S.dash.kind].filter(Boolean).join('، ')) : ''}. التقرير يطلع بنفس أرقام المؤشرات.</p>
     <div class="stack" style="gap:12px;margin:10px 0 18px">
-      <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص وإنجاز كل مهندس</label>
+      <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص وإنجاز كل موظف</label>
       <label class="check"><input type="checkbox" id="pU" checked><span class="box"></span>حسب نوع العمل والوحدة</label>
       <label class="check"><input type="checkbox" id="pT" checked><span class="box"></span>سجل المهام بالتفصيل</label>
     </div>
