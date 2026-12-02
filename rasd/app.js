@@ -1,6 +1,12 @@
 'use strict';
 const QS = new URLSearchParams(location.search);
-const TOKEN = QS.get('t');
+// رمز البرنامج المحلي: يتحفظ لهذي النافذة بس ويتشال من الرابط، عشان ما يفضل في سجل المتصفح لو انفتح في متصفح عادي
+const TOKEN = (() => {
+  let t = QS.get('t');
+  try { if (t) sessionStorage.setItem('rasd_t', t); else t = sessionStorage.getItem('rasd_t'); } catch (e) { }
+  if (QS.has('t')) { QS.delete('t'); try { history.replaceState(null, '', location.pathname + (QS.toString() ? '?' + QS : '') + location.hash); } catch (e) { } }
+  return t;
+})();
 
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -1209,14 +1215,82 @@ async function checkRelease(manual) {
     if (manual) toast(S.release ? `فيه تحديث جديد: الإصدار ${S.release.version}` : 'عندك آخر إصدار');
   } catch (e) { if (manual) toast(e.message, 1); }
 }
+// تمهيد البرامج الأقدم من 1.8.11: هذي البرامج ما تعرف تنزل من المخزن الخاص، فالصفحة تنزل المثبت بجلسة العضو
+// من عنوان Supabase المضبوط ومخزن releases-private بس، بدون تحويل، وتتأكد من الاسم والحجم والبصمة ورقم الإصدار
+// قبل ما تحفظه. الموظف يفتح الملف بنفسه، وما فيه تثبيت تلقائي. ملف EXE واحد بس (مو مقسم ولا مضغوط).
+const BOOT_MAX = 50 * 1024 * 1024; // نفس حد ملف المخزن الخاص
+function supabaseOrigin() {
+  try {
+    const u = new URL(CFG.supabaseUrl);
+    if (u.protocol === 'https:' && !u.username && !u.password && (u.pathname === '/' || u.pathname === '') && !u.search && !u.hash) return u.origin;
+  } catch (e) { }
+  return '';
+}
+async function saveInstaller(rel) {
+  const name = `Rasd-${rel.version}.exe`;
+  if (!/^\d+\.\d+\.\d+$/.test(String(rel.version)) || rel.file_path !== name) throw new Error('ملف التحديث غير معتمد');
+  if ((rel.parts || 1) !== 1 || (rel.encoding || 'raw') !== 'raw') throw new Error('هذا التحديث مقسم أو مضغوط وما ينفع يتنزل من الصفحة، اطلب المثبت من الأدمن');
+  const size = Number(rel.size), sha = String(rel.sha256 || '').toLowerCase();
+  if (!Number.isInteger(size) || size <= 0 || size > BOOT_MAX || !/^[0-9a-f]{64}$/.test(sha)) throw new Error('بيانات التحديث ناقصة، اطلب المثبت من الأدمن');
+  const origin = supabaseOrigin(); if (!origin) throw new Error('رابط التحديث غير معتمد');
+  await refreshIfNeeded();
+  if (!session || !session.access_token) throw new Error('سجل دخول من جديد وحاول التحديث مرة ثانية');
+  let res;
+  try {
+    res = await fetch(`${origin}/storage/v1/object/authenticated/releases-private/${name}`, {
+      headers: { apikey: CFG.anonKey, Authorization: 'Bearer ' + session.access_token },
+      redirect: 'error', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+  } catch (e) { throw new Error('تعذر تنزيل التحديث، تأكد من الاتصال بالإنترنت'); }
+  if (res.status === 401 || res.status === 403) throw new Error('ما قدرت أنزل التحديث بحسابك. سجل دخول من جديد وحاول');
+  if (!res.ok || !res.body) throw new Error('ملف التحديث غير موجود على الخادم');
+  // القراءة تقف أول ما يزيد الحجم عن المسجل، فما ينحفظ ملف أكبر ولا يمتلي الجهاز
+  const reader = res.body.getReader(), chunks = []; let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    total += value.byteLength;
+    if (total > size) { try { reader.cancel(); } catch (e) { } throw new Error('ملف التحديث غير مطابق للنسخة المنشورة'); }
+    chunks.push(value);
+  }
+  if (total !== size) throw new Error('ملف التحديث غير مطابق للنسخة المنشورة');
+  const buf = new Uint8Array(size); let at = 0; for (const c of chunks) { buf.set(c, at); at += c.byteLength; }
+  const got = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), x => x.toString(16).padStart(2, '0')).join('');
+  if (got !== sha || readMarker(buf.buffer) !== rel.version) throw new Error('ملف التحديث غير مطابق للنسخة المنشورة');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/octet-stream' })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 async function applyUpdate(rel) {
   const close = modal(`<div class="upd-run"><div class="upd-ring"><span class="spin"></span></div><h2 style="justify-content:center">جاري تنزيل التحديث</h2>
     <p class="hint" id="updMsg">الإصدار ${esc(rel.version)}، لا تقفل التطبيق</p></div>`);
   try {
-    const url = CFG.supabaseUrl + '/storage/v1/object/public/releases/' + encodeURIComponent(rel.file_path);
-    const r = await local('/api/update/apply', { url, sha256: rel.sha256, version: rel.version, parts: rel.parts || 1, encoding: rel.encoding || 'raw' });
+    const base = { sha256: rel.sha256, version: rel.version, parts: rel.parts || 1, encoding: rel.encoding || 'raw' };
+    let r;
+    if (rel.storage_bucket === 'releases-private' && cmpVer(CFG.version, '1.8.11') < 0) {
+      // برنامج قديم: نحفظ المثبت بس، والتثبيت يدوي
+      if (document.body.classList.contains('web')) throw new Error('تحديث برنامج ويندوز يتم من جهاز الكمبيوتر');
+      const m = document.getElementById('updMsg'); if (m) m.textContent = 'جاري تنزيل المثبت والتأكد من بصمته';
+      await saveInstaller(rel);
+      const box = document.querySelector('.upd-run');
+      if (box) {
+        box.innerHTML = `<h2 style="justify-content:center">تم حفظ المثبت</h2>
+          <p class="hint">حفظت مثبت رصد ${esc(rel.version)} في مجلد التنزيلات باسم ${esc(rel.file_path)} بعد ما تأكدت من بصمته. التطبيق ما بيتحدث تلقائي: اقفل رصد وافتح الملف عشان تثبته.</p>
+          <div class="row" style="justify-content:center"><button type="button" class="btn primary" id="updOk">تمام</button></div>`;
+        const ok = document.getElementById('updOk'); if (ok) ok.onclick = close;
+      } else { close(); toast(`تم حفظ مثبت رصد ${rel.version} في مجلد التنزيلات. اقفل رصد وافتح الملف عشان تثبته`); }
+      return;
+    }
+    if (rel.storage_bucket === 'releases-private') {
+      // المخزن الخاص في البرنامج 1.8.11 والأحدث: البرنامج ينزل بجلستك من عنوان Supabase المضبوط بس ويثبت تلقائي
+      await refreshIfNeeded();
+      if (!session || !session.access_token) throw new Error('سجل دخول من جديد وحاول التحديث مرة ثانية');
+      r = await local('/api/update/apply', Object.assign(base, { bucket: 'releases-private', file: rel.file_path, token: session.access_token }));
+    } else if (!rel.storage_bucket || rel.storage_bucket === 'releases') {
+      const url = CFG.supabaseUrl + '/storage/v1/object/public/releases/' + encodeURIComponent(rel.file_path);
+      r = await local('/api/update/apply', Object.assign(base, { url }));
+    } else {
+      throw new Error('مخزن التحديث غير معتمد');
+    }
     if (!r.ok) throw new Error(r.error || 'تعذر التحديث');
-    const m = document.getElementById('updMsg'); if (m) m.textContent = 'تم التنزيل، التطبيق بيقفل ويفتح بالنسخة الجديدة خلال ثواني';
+    const m = document.getElementById('updMsg'); if (m) m.textContent = 'تم التنزيل والتثبيت تلقائي: التطبيق بيقفل ويفتح بالنسخة الجديدة خلال ثواني';
     setTimeout(() => window.close(), 2500);
   } catch (e) { close(); toast(e.message, 1); }
 }
@@ -1352,7 +1426,9 @@ function jwtClaims(t) { try { const b = t.split('.')[1].replace(/-/g, '+').repla
 async function userFactors() { const u = await sb('/auth/v1/user'); return (u.factors || []).filter(f => f.factor_type === 'totp'); }
 async function needsMfa() {
   if (!session || jwtClaims(session.access_token).aal === 'aal2') return null;
-  try { return (await userFactors()).find(f => f.status === 'verified') || null; } catch (e) { return null; }
+  // لو ما قدرنا نتأكد من التحقق بخطوتين ما ندخل (كان يدخل لو صار خطأ)
+  try { return (await userFactors()).find(f => f.status === 'verified') || null; }
+  catch (e) { throw new Error('تعذر التأكد من التحقق بخطوتين، تأكد من الإنترنت وحاول مرة ثانية'); }
 }
 async function verifyTotp(factorId, code) {
   const ch = await sb(`/auth/v1/factors/${factorId}/challenge`, { method: 'POST', body: {} });
@@ -1454,6 +1530,7 @@ function pageSettings() {
         ${(S.uiBundles || []).filter(b => b.status === 'published').length ? `<h4 class="sub">تحديثات منشورة</h4><div class="rlog">${S.uiBundles.filter(b => b.status === 'published').slice(0, 5).map(b => `<div><div class="rh"><b>${esc(b.version)}</b><span class="hint">${fmt(new Date(b.published_at || b.created_at))}</span></div><p>${esc(b.notes || 'بدون ملاحظات')}</p></div>`).join('')}</div>` : ''}</div>` : ''}
       ${S.isAdmin && ((S.localRels || []).length || (S.drafts || []).length) ? `<div class="card drafts"><h3>${NICON.draft}<span>نسخ تطبيق كاملة</span></h3>
         ${(S.localRels || []).map(f => `<div class="newrel draft"><div class="nr-h"><span class="pulse"></span><b>الإصدار ${esc(f.version)}</b><span class="hint">لقيتها في جهازك: ${esc(f.name)}</span></div>
+          ${f.web ? `<div class="nr-notes" style="color:var(--late)">تنبيه: الملف هذا نزل من الإنترنت. انشره بس لو انت اللي بنيته أو استلمته من مصدر تثق فيه.</div>` : ''}
           <div class="row"><button class="btn primary" data-lpub="${esc(f.path)}">${NICON.draft}نشر للفريق وحدث جهازي</button><button class="btn" data-linst="${esc(f.path)}">${NICON.update}حدث جهازي بس</button></div></div>`).join('')}
         ${(S.drafts || []).length ? S.drafts.map(d => `<div class="newrel draft"><div class="nr-h"><span class="pulse"></span><b>الإصدار ${esc(d.version)}</b><span class="hint">جهزت ${fmt(new Date(d.published_at))}، ما يشوفها غيرك</span></div>
           ${d.notes ? `<div class="nr-notes">${esc(d.notes)}</div>` : ''}
