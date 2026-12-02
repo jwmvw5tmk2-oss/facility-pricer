@@ -119,7 +119,7 @@ const rest = {
 // ---------- state ----------
 const S = {
   page: 'today', me: null, types: [], units: [], profiles: [], tasks: [], settings: {},
-  period: { kind: 'week', anchor: todayISO() }, filter: { q: '', status: '', who: '' },
+  period: { kind: 'week', anchor: todayISO() }, filter: { q: '', status: '', who: '', kind: '' }, dash: { who: '', kind: '' },
   emails: [], emailBusy: false, sugs: [],
 };
 const isManager = () => S.me && S.me.role === 'manager';
@@ -212,6 +212,12 @@ const ST = {
   done: { label: 'منجزة', c: 'var(--ok)' }, run: { label: 'جارية ضمن المدة', c: 'var(--run)' },
   near: { label: 'قاربت على الانتهاء', c: 'var(--near)' }, late: { label: 'متأخرة', c: 'var(--late)' }, stop: { label: 'متوقفة لسبب خارجي', c: 'var(--stop)' },
 };
+// نوع العمل: إعداد، أو مراجعة وتنقسم لغوية (أخطاء إملائية ومشاكل تنسيق) وفنية
+const KINDS = ['إعداد', 'مراجعة لغوية', 'مراجعة فنية'];
+const KIND_C = { 'إعداد': 'var(--neon)', 'مراجعة لغوية': 'var(--near)', 'مراجعة فنية': 'var(--neon2)' };
+function kindOf(t) { return KINDS.includes(t.work_kind) ? t.work_kind : ''; }
+function kindPill(t) { const k = kindOf(t); return k ? `<span class="pill" style="color:${KIND_C[k]};border-color:${KIND_C[k]}">${k}</span>` : ''; }
+function kindSelect(id, val, all) { return `<select class="inp" id="${id}" style="max-width:190px"><option value="">${all}</option>${KINDS.map(k => `<option ${val === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`; }
 function inPeriod(t, s, e) { return t.received_date <= e && (!t.done_date || t.done_date >= s); }
 
 function periodRange(p) {
@@ -433,7 +439,7 @@ function taskCard(t, cut) {
   return `<div class="task" style="--sc:${s.c}" data-open="${t.id}">
     <div class="t1">${esc(t.project)}</div>
     <div class="t2">${esc(t.type_name)}${t.description ? ' . ' + esc(t.description) : ''}</div>
-    <div class="meta"><span class="pill st">${s.label}</span><span class="pill w">الوزن ${r1(t._w)}</span><span class="pill">الاستحقاق ${fmt(t._due)}</span>${t.urgent ? '<span class="pill" style="color:var(--late);border-color:var(--late)">عاجلة</span>' : ''}${isManager() && t.user_id !== S.me.id ? `<span class="pill">${esc(nameOf(t.user_id))}</span>` : ''}</div>
+    <div class="meta"><span class="pill st">${s.label}</span><span class="pill w">الوزن ${r1(t._w)}</span>${kindPill(t)}<span class="pill">الاستحقاق ${fmt(t._due)}</span>${t.urgent ? '<span class="pill" style="color:var(--late);border-color:var(--late)">عاجلة</span>' : ''}${isManager() && t.user_id !== S.me.id ? `<span class="pill">${esc(nameOf(t.user_id))}</span>` : ''}</div>
     <div class="prog"><i style="width:${prog}%"></i></div>
     ${st !== 'done' && t.user_id === S.me.id ? `<div class="acts"><button class="btn sm" data-log="${t.id}">${ICON.note}سجل شغل اليوم</button><button class="btn sm" data-done="${t.id}">${ICON.done}تم الإنجاز</button></div>` : ''}
   </div>`;
@@ -473,6 +479,7 @@ function pageTasks() {
   const people = isManager() ? S.profiles : [];
   let rows = S.tasks.filter(t => {
     if (f.who && t.user_id !== f.who) return false;
+    if (f.kind && kindOf(t) !== f.kind) return false;
     if (f.status && (f.status === 'near' ? visStatus(t, cut) : statusAt(t, cut)) !== f.status) return false;
     if (f.q) { const q = f.q.toLowerCase(); if (![t.project, t.type_name, t.description, t.notes, nameOf(t.user_id)].join(' ').toLowerCase().includes(q)) return false; }
     return true;
@@ -482,27 +489,31 @@ function pageTasks() {
       <input class="inp" id="fq" style="max-width:320px" placeholder="بحث في المشاريع والمهام" value="${esc(f.q)}">
       <select class="inp" id="fs" style="max-width:200px"><option value="">كل الحالات</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
       ${people.length ? `<select class="inp" id="fw" style="max-width:220px"><option value="">كل المهندسين</option>${people.map(p => `<option value="${p.id}" ${f.who === p.id ? 'selected' : ''}>${esc(p.full_name || p.email)}</option>`).join('')}</select>` : ''}
+      ${kindSelect('fk', f.kind, 'كل أنواع العمل')}
       <span class="grow" style="flex:1"></span><span class="hint">${rows.length} مهمة</span>
     </div>
     <div class="tblwrap"><table class="tbl"><thead><tr>
-      ${isManager() ? '<th>المهندس</th>' : ''}<th>المشروع</th><th>نوع المهمة</th><th>الاستلام</th><th>الاستحقاق</th><th>الإنجاز</th><th>الوزن</th><th>الحالة</th></tr></thead>
+      ${isManager() ? '<th>المهندس</th>' : ''}<th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الاستحقاق</th><th>الإنجاز</th><th>الوزن</th><th>الحالة</th></tr></thead>
       <tbody>${rows.map(t => { const st = statusAt(t, cut); return `<tr class="click" data-open="${t.id}">
-        ${isManager() ? `<td>${esc(nameOf(t.user_id))}</td>` : ''}<td><b>${esc(t.project)}</b>${t.source === 'email' ? ' <span class="pill" style="font-size:10.5px">من الإيميل</span>' : ''}</td><td>${esc(t.type_name)}</td>
+        ${isManager() ? `<td>${esc(nameOf(t.user_id))}</td>` : ''}<td><b>${esc(t.project)}</b>${t.source === 'email' ? ' <span class="pill" style="font-size:10.5px">من الإيميل</span>' : ''}</td><td>${esc(t.type_name)}</td><td>${kindPill(t) || '<span class="hint">غير محدد</span>'}</td>
         <td class="num">${fmt(t.received_date)}</td><td class="num">${fmt(t._due)}</td><td class="num">${fmt(t.done_date)}</td><td class="num">${r1(t._w)}</td>
-        <td style="--sc:${ST[visStatus(t, cut)].c}"><span class="dot"></span>${ST[visStatus(t, cut)].label}</td></tr>`; }).join('') || `<tr><td colspan="8"><div class="empty">ما فيه مهام بهالفلتر</div></td></tr>`}</tbody></table></div></div>`;
+        <td style="--sc:${ST[visStatus(t, cut)].c}"><span class="dot"></span>${ST[visStatus(t, cut)].label}</td></tr>`; }).join('') || `<tr><td colspan="9"><div class="empty">ما فيه مهام بهالفلتر</div></td></tr>`}</tbody></table></div></div>`;
   let tmr;
   $('#fq').oninput = e => { clearTimeout(tmr); tmr = setTimeout(() => { f.q = e.target.value; pageTasks(); const i = $('#fq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $('#fs').onchange = e => { f.status = e.target.value; pageTasks(); };
   if ($('#fw')) $('#fw').onchange = e => { f.who = e.target.value; pageTasks(); };
+  $('#fk').onchange = e => { f.kind = e.target.value; pageTasks(); };
   $('#page').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => openTask(S.tasks.find(t => t.id === tr.dataset.open)));
 }
 
 function pageDash() {
   setTitle('المؤشرات');
   const p = periodRange(S.period); const cut = cutoffISO(p.e);
-  const scope = isManager() ? S.tasks : S.tasks.filter(t => t.user_id === S.me.id);
+  const D = S.dash;
+  if (D.who && !S.profiles.some(x => x.id === D.who)) D.who = '';
+  const scope = dashScope();
   const all = stats(scope, p.s, p.e);
-  const people = isManager() ? S.profiles : [S.me];
+  const people = dashPeople();
   const rows = people.map(pr => { const r = stats(scope.filter(t => t.user_id === pr.id), p.s, p.e); r.name = pr.full_name || pr.email; r.id = pr.id; return r; });
   const year = parse(S.period.anchor).getFullYear();
   const monthly = MONTHS.map((_, m) => scope.filter(t => t.done_date && parse(t.done_date).getFullYear() === year && parse(t.done_date).getMonth() === m).reduce((a, t) => a + t._w, 0));
@@ -513,6 +524,11 @@ function pageDash() {
       <button class="btn sm" id="pPrev">${ICON.prev}</button>${S.period.kind === 'custom' ? `<span class="range"><label>من</label><input type="date" class="inp" id="pFrom" value="${p.s}"><label>إلى</label><input type="date" class="inp" id="pTo" value="${p.e}"></span>` : `<b style="min-width:230px;text-align:center">${p.label}</b>`}<button class="btn sm" id="pNext">${ICON.next}</button>
       <button class="btn sm ghost" id="pNow">الحالي</button><span style="flex:1"></span>
       <span class="hint">تاريخ القياس ${fmt(cut)}</span><button class="btn sm" id="prt">${ICON.print}طباعة</button><button class="btn sm" id="exp">${ICON.export}تصدير Excel</button>
+    </div>
+    <div class="row dfilt" style="margin:-4px 0 16px">
+      ${isManager() ? `<select class="inp" id="dWho" style="max-width:240px"><option value="">كل المهندسين</option>${S.profiles.map(x => `<option value="${x.id}" ${D.who === x.id ? 'selected' : ''}>${esc(x.full_name || x.email)}</option>`).join('')}</select>` : ''}
+      ${kindSelect('dKind', D.kind, 'كل أنواع العمل')}
+      ${D.who || D.kind ? `<span class="pill">${esc([D.who ? nameOf(D.who) : '', D.kind].filter(Boolean).join('، '))}</span><button class="btn sm ghost" id="dClr">إلغاء الفلتر</button>` : ''}
     </div>
     <div class="kpis">
       <div class="kpi"><small>الوزن المسند</small><b>${r1(all.assigned)}</b><span>${all.count} مهمة</span></div>
@@ -537,6 +553,7 @@ function pageDash() {
         <td class="hint">${r.count === 0 ? 'لا توجد مهام مسجلة خلال الفترة' : r.lateN ? 'فيه مهام متأخرة' : r.run ? 'فيه مهام جارية ضمن مدتها' : ''}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="cols" style="margin-top:16px">
       <div class="card chart"><h3>الوزن المنجز شهر بشهر لسنة ${year}</h3>${monthBars(monthly)}</div>
+      <div class="card"><h3>حسب نوع العمل</h3>${kindTable(scope, p)}</div>
       <div class="card"><h3>حسب الوحدة أو المحفظة</h3>${Object.values(units).length ? `<table class="tbl"><thead><tr><th>الوحدة</th><th>المسند</th><th>المنجز</th><th>النسبة</th></tr></thead><tbody>${Object.values(units).map(u => `<tr><td>${esc(u.name)}</td><td class="num">${r1(u.assigned)}</td><td class="num">${r1(u.done)}</td><td class="num">${(u.done + u.late) ? pct(u.done / (u.done + u.late)) : '-'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما فيه مهام في الفترة</div>'}</div>
     </div>`;
   $('#kinds').querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -552,16 +569,36 @@ function pageDash() {
   $('#pNow').onclick = () => { S.period.anchor = todayISO(); if (S.period.kind === 'custom') { const w = periodRange({ kind: 'week', anchor: todayISO() }); S.period.from = w.s; S.period.to = w.e; } pageDash(); };
   $('#exp').onclick = () => exportCSV(scope, p);
   $('#prt').onclick = () => openPrint(scope, p);
+  if ($('#dWho')) $('#dWho').onchange = e => { D.who = e.target.value; pageDash(); };
+  $('#dKind').onchange = e => { D.kind = e.target.value; pageDash(); };
+  if ($('#dClr')) $('#dClr').onclick = () => { D.who = ''; D.kind = ''; pageDash(); };
   attachTips($('#page'));
 }
 
+function dashScope() {
+  const D = S.dash;
+  let sc = isManager() ? S.tasks : S.tasks.filter(t => t.user_id === S.me.id);
+  if (D.who) sc = sc.filter(t => t.user_id === D.who);
+  if (D.kind) sc = sc.filter(t => kindOf(t) === D.kind);
+  return sc;
+}
+function dashPeople() { const D = S.dash; return (isManager() ? S.profiles : [S.me]).filter(x => !D.who || x.id === D.who); }
+function kindRows(scope, p) {
+  const cut = cutoffISO(p.e);
+  return [...KINDS, ''].map(k => { const ts = scope.filter(t => kindOf(t) === k && inPeriod(t, p.s, p.e)); const r = stats(ts, p.s, p.e); r.name = k || 'غير محدد'; r.k = k; return r; }).filter(r => r.k || r.count);
+}
+function kindTable(scope, p) {
+  const rs = kindRows(scope, p); const tot = rs.reduce((a, r) => a + r.count, 0);
+  if (!tot) return '<div class="empty">ما فيه مهام في الفترة</div>';
+  return `<table class="tbl"><thead><tr><th>نوع العمل</th><th>عدد المهام</th><th>النسبة</th><th>الوزن المسند</th><th>المنجز</th></tr></thead><tbody>${rs.map(r => `<tr><td><span class="dot" style="--sc:${KIND_C[r.k] || 'var(--muted)'}"></span>${esc(r.name)}</td><td class="num">${r.count}</td><td class="num">${pct(r.count / tot)}</td><td class="num">${r1(r.assigned)}</td><td class="num">${r1(r.done)}</td></tr>`).join('')}</tbody></table>`;
+}
 async function exportCSV(scope, p) {
   const cut = cutoffISO(p.e);
-  const head = ['المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف', 'الحالة', 'ملاحظات'];
+  const head = ['المهندس', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف', 'الحالة', 'ملاحظات'];
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const lines = [head.map(q).join(',')];
   for (const t of scope.filter(t => inPeriod(t, p.s, p.e)).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id)) || a.received_date.localeCompare(b.received_date))) {
-    lines.push([nameOf(t.user_id), t.unit, t.project, t.type_name, t.urgent ? 'نعم' : 'لا', t.description, fmt(t.received_date), r1(t._w), fmt(t._due), fmt(t.done_date), t.stop_reason, ST[statusAt(t, cut)].label, t.notes].map(q).join(','));
+    lines.push([nameOf(t.user_id), t.unit, t.project, t.type_name, kindOf(t) || 'غير محدد', t.urgent ? 'نعم' : 'لا', t.description, fmt(t.received_date), r1(t._w), fmt(t._due), fmt(t.done_date), t.stop_reason, ST[statusAt(t, cut)].label, t.notes].map(q).join(','));
   }
   const name = `منجزات ${p.label.replace(/\//g, '-')}.csv`;
   const r = await local('/api/save', { name, content: lines.join('\r\n') });
@@ -596,6 +633,10 @@ async function openTask(t, preset) {
         <div class="field"><label>الوحدة أو المحفظة</label><select class="inp" id="tUnit" ${ro}>${S.units.map(u => `<option ${u.name === v.unit ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>نوع المهمة</label><select class="inp" id="tType" ${ro}>${typeOptions(v.type_name)}</select></div>
+      <div class="grid2">
+        <div class="field"><label>نوع العمل <b style="color:var(--late)">*</b></label><select class="inp" id="tKind" ${ro}><option value="">اختار</option><option value="إعداد" ${kindOf(v) === 'إعداد' ? 'selected' : ''}>إعداد</option><option value="مراجعة" ${kindOf(v).startsWith('مراجعة') ? 'selected' : ''}>مراجعة</option></select></div>
+        <div class="field ${kindOf(v).startsWith('مراجعة') ? '' : 'hidden'}" id="tRevF"><label>تصنيف المراجعة <b style="color:var(--late)">*</b></label><select class="inp" id="tRev" ${ro}><option value="">اختار</option><option value="مراجعة لغوية" ${kindOf(v) === 'مراجعة لغوية' ? 'selected' : ''}>مراجعة لغوية (أخطاء إملائية ومشاكل تنسيق)</option><option value="مراجعة فنية" ${kindOf(v) === 'مراجعة فنية' ? 'selected' : ''}>مراجعة فنية</option></select></div>
+      </div>
       <div class="field"><label>وصف مختصر لما تم</label><textarea class="inp" id="tDesc" rows="2" ${ro}>${esc(v.description)}</textarea></div>
       <div class="grid3">
         <div class="field"><label>تاريخ الاستلام</label><input class="inp" type="date" id="tRec" value="${v.received_date || ''}" required ${ro}></div>
@@ -622,6 +663,7 @@ async function openTask(t, preset) {
       const st = statusAt(tmp, todayISO());
       $('#tCalc', bg).innerHTML = `<span class="pill w">الوزن ${r1(w)}</span><span class="pill">المدة المعتادة ${d} أيام عمل</span>${ext ? `<span class="pill">تمديد بسبب مهام ثانية ${ext}${r.pause > Math.ceil(r.ext) ? ' (وقفت مؤقتا لمهام أهم)' : ''}</span>` : ''}<span class="pill">الاستحقاق ${fmt(tmp._due)}</span><span class="pill st" style="--sc:${ST[st].c}">${ST[st].label}</span>`;
     };
+    $('#tKind', bg).addEventListener('change', () => { $('#tRevF', bg).classList.toggle('hidden', $('#tKind', bg).value !== 'مراجعة'); if ($('#tKind', bg).value !== 'مراجعة') $('#tRev', bg).value = ''; });
     ['#tType', '#tW', '#tRec', '#tDone', '#tStop', '#tUser'].filter(s => $(s, bg)).forEach(s => { const el = $(s, bg); el.addEventListener('input', calc); el.addEventListener('change', calc); });
     calc();
     $('#tCancel', bg).onclick = close;
@@ -631,6 +673,9 @@ async function openTask(t, preset) {
       const row = { unit: $('#tUnit', bg).value, project: $('#tProject', bg).value.trim(), type_name: $('#tType', bg).value, urgent: $('#tUrg', bg).checked, description: $('#tDesc', bg).value.trim(),
         ...($('#tUser', bg) ? { user_id: $('#tUser', bg).value } : {}),
         received_date: $('#tRec', bg).value, done_date: $('#tDone', bg).value || null, manual_weight: $('#tW', bg).value ? Number($('#tW', bg).value) : null, stop_reason: $('#tStop', bg).value.trim() || null, notes: $('#tNotes', bg).value.trim() || null };
+      const kd = $('#tKind', bg).value; row.work_kind = kd === 'مراجعة' ? $('#tRev', bg).value : kd;
+      if (!kd) { toast('اختار نوع العمل: إعداد أو مراجعة', 1); $('#tKind', bg).focus(); return; }
+      if (!row.work_kind) { toast('اختار تصنيف المراجعة: لغوية أو فنية', 1); $('#tRev', bg).focus(); return; }
       if (row.done_date && row.done_date < row.received_date) { toast('تاريخ الإنجاز قبل تاريخ الاستلام', 1); return; }
       $('#tSave', bg).disabled = true;
       try {
@@ -912,14 +957,14 @@ function openPrint(scope, p) {
 }
 function doPrint(scope, p, o) {
   const cut = cutoffISO(p.e);
-  const people = isManager() ? S.profiles : [S.me];
+  const people = dashPeople();
   const all = stats(scope, p.s, p.e);
   const rows = people.map(pr => Object.assign(stats(scope.filter(t => t.user_id === pr.id), p.s, p.e), { name: pr.full_name || pr.email, id: pr.id }));
   const units = {};
   for (const t of scope) { if (!inPeriod(t, p.s, p.e)) continue; const st = statusAt(t, cut); const u = units[t.unit] ||= { name: t.unit, count: 0, assigned: 0, done: 0, run: 0, late: 0, stop: 0 }; u.count++; u.assigned += t._w; u[st] += t._w; }
   const rate = r => (r.done + r.late) > 0 ? pct(r.done / (r.done + r.late)) : '-';
   const lang = curLang() === 'en';
-  const head = `<header class="ph"><img src="sdrpy.png" class="ph-l" alt=""><div class="ph-t"><h1>تقرير منجزات الفريق بالأوزان</h1><div>${esc(p.label)}</div><div class="ph-m">تاريخ القياس ${fmt(cut)}</div></div><img src="amr.png" class="ph-r" alt=""></header>`;
+  const head = `<header class="ph"><img src="sdrpy.png" class="ph-l" alt=""><div class="ph-t"><h1>تقرير منجزات الفريق بالأوزان</h1><div>${esc(p.label)}</div><div class="ph-m">تاريخ القياس ${fmt(cut)}</div>${S.dash.who || S.dash.kind ? `<div class="ph-m">${esc([S.dash.who ? nameOf(S.dash.who) : '', S.dash.kind].filter(Boolean).join('، '))}</div>` : ''}</div><img src="amr.png" class="ph-r" alt=""></header>`;
   let h = head;
   if (o.k) {
     h += `<section class="pk">${[['الوزن المسند', r1(all.assigned), `${all.count} مهمة`], ['الوزن المنجز', r1(all.done), `${all.doneN} مهمة منجزة`], ['جارية ضمن المدة', r1(all.run), 'ما تنحسب على أحد'], ['الوزن المتأخر', r1(all.late), `${all.lateN} مهمة متأخرة`], ['متوقفة لسبب خارجي', r1(all.stop), `${all.stopN} مهمة`], ['نسبة الإنجاز', rate(all), 'المنجز على المنجز والمتأخر'], ['الالتزام بالمواعيد', all.ontimeRate === null ? '-' : pct(all.ontimeRate), 'من المهام المنجزة']].map(([a, b, c]) => `<div><small>${a}</small><b>${b}</b><span>${c}</span></div>`).join('')}</section>
@@ -938,8 +983,8 @@ function doPrint(scope, p, o) {
     for (const r of rows) {
       const ts = scope.filter(t => t.user_id === r.id && inPeriod(t, p.s, p.e)).sort((a, b) => a.received_date.localeCompare(b.received_date));
       if (!ts.length) continue;
-      h += `<h3>${esc(r.name)}<span>${ts.length} مهمة</span></h3><table class="pt pt-t"><thead><tr><th>م</th><th>الوحدة أو المحفظة</th><th>المشروع</th><th>نوع المهمة</th><th>وصف مختصر لما تم</th><th>الاستلام</th><th>الوزن</th><th>الاستحقاق</th><th>الإنجاز</th><th>الحالة</th></tr></thead>
-        <tbody>${ts.map((t, i) => { const st = statusAt(t, cut); return `<tr><td>${i + 1}</td><td>${esc(t.unit)}</td><td>${esc(t.project)}${t.urgent ? ' <em>عاجلة</em>' : ''}</td><td>${esc(t.type_name)}</td><td>${esc(t.description)}${t.stop_reason ? `<div class="muted">${esc(t.stop_reason)}</div>` : ''}</td><td>${fmt(t.received_date)}</td><td>${r1(t._w)}</td><td>${fmt(t._due)}</td><td>${t.done_date ? fmt(t.done_date) : 'قيد التنفيذ'}</td><td class="s-${visStatus(t, cut)}">${ST[visStatus(t, cut)].label}</td></tr>`; }).join('')}</tbody></table>`;
+      h += `<h3>${esc(r.name)}<span>${ts.length} مهمة</span></h3><table class="pt pt-t"><thead><tr><th>م</th><th>الوحدة أو المحفظة</th><th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>وصف مختصر لما تم</th><th>الاستلام</th><th>الوزن</th><th>الاستحقاق</th><th>الإنجاز</th><th>الحالة</th></tr></thead>
+        <tbody>${ts.map((t, i) => { const st = statusAt(t, cut); return `<tr><td>${i + 1}</td><td>${esc(t.unit)}</td><td>${esc(t.project)}${t.urgent ? ' <em>عاجلة</em>' : ''}</td><td>${esc(t.type_name)}</td><td>${esc(kindOf(t) || 'غير محدد')}</td><td>${esc(t.description)}${t.stop_reason ? `<div class="muted">${esc(t.stop_reason)}</div>` : ''}</td><td>${fmt(t.received_date)}</td><td>${r1(t._w)}</td><td>${fmt(t._due)}</td><td>${t.done_date ? fmt(t.done_date) : 'قيد التنفيذ'}</td><td class="s-${visStatus(t, cut)}">${ST[visStatus(t, cut)].label}</td></tr>`; }).join('')}</tbody></table>`;
     }
   }
   h += `<footer class="pf">منصة رصد، ${fmt(new Date())}</footer>`;
