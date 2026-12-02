@@ -52,6 +52,17 @@
   const settings = () => Object.assign({ theme: 'dark', ignored: {}, extra: {} }, LS.get('rasd_settings', {}));
   const outSettings = s => ({ ok: true, theme: s.theme, email: '', emailConnected: false, ignored: Object.keys(s.ignored || {}), lastSync: '', autoSync: false, extra: s.extra || {} });
   const NO_MAIL = { ok: false, error: 'مزامنة الإيميل متاحة في تطبيق الكمبيوتر بس' };
+  // المحادثة الصوتية: خدمة voice-token في Supabase تحفظ مفتاح Gemini وتعطي رمز مؤقت لمحادثة وحدة. للأدمن بس حاليا.
+  async function voiceFn(action) {
+    try { if (typeof refreshIfNeeded === 'function') await refreshIfNeeded(); } catch (e) { }
+    const tok = (typeof session !== 'undefined' && session && session.access_token) || '';
+    if (!tok) return { ok: false, error: 'سجل دخول أول' };
+    try {
+      const r = await realFetch(SB + '/functions/v1/voice-token', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      const j = await r.json().catch(() => null);
+      return j && typeof j === 'object' ? j : { ok: false, error: 'تعذر الوصول لخدمة الصوت' };
+    } catch (e) { return { ok: false, error: 'تعذر الوصول لخدمة الصوت، تأكد من الإنترنت' }; }
+  }
   async function api(path, body) {
     const p = path.split('?')[0], q = new URLSearchParams(path.split('?')[1] || '');
     switch (p) {
@@ -84,6 +95,10 @@
         document.body.appendChild(a); a.click(); a.remove(); return { ok: true, path: '' };
       }
       case '/api/open': if (body && body.url) window.open(body.url, '_blank', 'noopener'); return { ok: true };
+      case '/api/focus': return { ok: true, focused: false };
+      case '/api/voice/status': return voiceFn('status');
+      case '/api/voice/token': return voiceFn('token');
+      case '/api/voice/key': return { ok: false, error: 'في الجوال المفتاح محفوظ في Supabase، ويتغير من لوحة Supabase' };
       case '/api/ping': case '/api/quit': return { ok: true };
       case '/api/releases/local': return { ok: true, files: [] };
       default:
