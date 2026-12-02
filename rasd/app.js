@@ -526,7 +526,7 @@ function pageTasks() {
     if (f.who && t.user_id !== f.who) return false;
     if (f.kind && kindOf(t) !== f.kind) return false;
     if (f.status && (f.status === 'near' ? visStatus(t, cut) : statusAt(t, cut)) !== f.status) return false;
-    if (f.q) { const q = f.q.toLowerCase(); if (![t.project, t.type_name, t.description, t.notes, nameOf(t.user_id)].join(' ').toLowerCase().includes(q)) return false; }
+    if (f.q) { const q = f.q.toLowerCase(); if (![t.project, t.entity, t.type_name, t.description, t.notes, nameOf(t.user_id)].join(' ').toLowerCase().includes(q)) return false; }
     return true;
   });
   $('#page').innerHTML = `<div class="card">
@@ -540,7 +540,7 @@ function pageTasks() {
     <div class="tblwrap"><table class="tbl"><thead><tr>
       ${team ? '<th>الموظف</th>' : ''}<th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>الاستلام</th><th>الاستحقاق</th><th>الإنجاز</th><th>الوزن</th><th>الحالة</th></tr></thead>
       <tbody>${rows.map(t => { const st = statusAt(t, cut); return `<tr class="click" data-open="${t.id}">
-        ${team ? `<td>${esc(nameOf(t.user_id))}</td>` : ''}<td><b>${esc(t.project)}</b>${t.source === 'email' ? ' <span class="pill" style="font-size:10.5px">من الإيميل</span>' : ''}</td><td>${esc(t.type_name)}</td><td>${kindPill(t) || '<span class="hint">غير محدد</span>'}</td>
+        ${team ? `<td>${esc(nameOf(t.user_id))}</td>` : ''}<td><b>${esc(t.project)}</b>${t.entity ? `<div class="hint">${esc(t.entity)}</div>` : ''}${t.source === 'email' ? ' <span class="pill" style="font-size:10.5px">من الإيميل</span>' : ''}</td><td>${esc(t.type_name)}</td><td>${kindPill(t) || '<span class="hint">غير محدد</span>'}</td>
         <td class="num">${fmt(t.received_date)}</td><td class="num">${fmt(t._due)}</td><td class="num">${fmt(t.done_date)}</td><td class="num">${r1(t._w)}</td>
         <td style="--sc:${ST[visStatus(t, cut)].c}"><span class="dot"></span>${ST[visStatus(t, cut)].label}</td></tr>`; }).join('') || `<tr><td colspan="9"><div class="empty">ما فيه مهام بهالفلتر</div></td></tr>`}</tbody></table></div></div>`;
   let tmr;
@@ -640,11 +640,11 @@ function kindTable(scope, p) {
 }
 async function exportCSV(scope, p) {
   const cut = cutoffISO(p.e);
-  const head = ['الموظف', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف', 'الحالة', 'ملاحظات'];
+  const head = ['الموظف', 'الوحدة أو المحفظة', 'المشروع', 'الجهة', 'نوع المهمة', 'نوع العمل', 'عاجلة', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'الوزن', 'تاريخ الاستحقاق', 'تاريخ الإنجاز', 'سبب التوقف', 'الحالة', 'ملاحظات'];
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const lines = [head.map(q).join(',')];
   for (const t of scope.filter(t => inPeriod(t, p.s, p.e)).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id)) || a.received_date.localeCompare(b.received_date))) {
-    lines.push([nameOf(t.user_id), t.unit, t.project, t.type_name, kindOf(t) || 'غير محدد', t.urgent ? 'نعم' : 'لا', t.description, fmt(t.received_date), r1(t._w), fmt(t._due), fmt(t.done_date), t.stop_reason, ST[statusAt(t, cut)].label, t.notes].map(q).join(','));
+    lines.push([nameOf(t.user_id), t.unit, t.project, t.entity, t.type_name, kindOf(t) || 'غير محدد', t.urgent ? 'نعم' : 'لا', t.description, fmt(t.received_date), r1(t._w), fmt(t._due), fmt(t.done_date), t.stop_reason, ST[statusAt(t, cut)].label, t.notes].map(q).join(','));
   }
   const name = `منجزات ${p.label.replace(/\//g, '-')}.csv`;
   const r = await local('/api/save', { name, content: lines.join('\r\n') });
@@ -666,6 +666,8 @@ function modal(html, onMount) {
 function typeOptions(sel) {
   return S.types.filter(t => t.active || t.name === sel).map(t => `<option value="${esc(t.name)}" ${t.name === sel ? 'selected' : ''}>${esc(t.name)} (${r1(t.weight)})</option>`).join('');
 }
+// الجهات اللي اتكتبت قبل كدا، عشان تطلع اقتراحات وما تتكرر بأكثر من كتابة
+function entityList() { return [...new Set(teamTasks().concat(S.tasks).map(t => (t.entity || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')); }
 async function openTask(t, preset) {
   // صاحب صلاحية تعديل مهام الفريق يعدل أي مهمة، بس الحذف والسجل اليومي لصاحب المهمة والأدمن
   const mine = !t || t.user_id === S.me.id || S.isAdmin;
@@ -676,8 +678,9 @@ async function openTask(t, preset) {
   modal(`<h2>${t ? ICON.edit : ICON.plus}<span>${t ? (t.user_id === S.me.id ? 'تعديل المهمة' : 'مهمة ' + esc(nameOf(t.user_id))) : 'مهمة جديدة'}</span></h2>
     <form id="tf" class="stack" style="gap:14px">
       ${S.isAdmin || (!t && S.me.can_import_all) ? `<div class="field"><label>الموظف</label><select class="inp" id="tUser">${S.profiles.filter(p => S.isAdmin || p.role !== 'viewer').map(p => `<option value="${p.id}" ${p.id === owner ? 'selected' : ''}>${esc(p.full_name || p.email)}${p.placeholder ? ' (لم يسجل بعد)' : ''}</option>`).join('')}</select></div>` : ''}
-      <div class="grid2">
+      <div class="grid3">
         <div class="field"><label>المشروع</label><input class="inp" id="tProject" value="${esc(v.project)}" required ${ro}></div>
+        <div class="field"><label>الجهة (اختياري)</label><input class="inp" id="tEnt" list="tEntL" value="${esc(v.entity || '')}" placeholder="المنظمة أو الجهة المستفيدة" ${ro}><datalist id="tEntL">${entityList().map(e => `<option value="${esc(e)}">`).join('')}</datalist></div>
         <div class="field"><label>الوحدة أو المحفظة</label><select class="inp" id="tUnit" ${ro}>${S.units.map(u => `<option ${u.name === v.unit ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>نوع المهمة</label><select class="inp" id="tType" ${ro}>${typeOptions(v.type_name)}</select></div>
@@ -718,7 +721,7 @@ async function openTask(t, preset) {
     if (!t) setTimeout(() => $('#tProject', bg).focus(), 50);
     $('#tf', bg).onsubmit = async e => {
       e.preventDefault(); if (!own) return;
-      const row = { unit: $('#tUnit', bg).value, project: $('#tProject', bg).value.trim(), type_name: $('#tType', bg).value, urgent: $('#tUrg', bg).checked, description: $('#tDesc', bg).value.trim(),
+      const row = { unit: $('#tUnit', bg).value, project: $('#tProject', bg).value.trim(), entity: $('#tEnt', bg).value.trim() || null, type_name: $('#tType', bg).value, urgent: $('#tUrg', bg).checked, description: $('#tDesc', bg).value.trim(),
         ...($('#tUser', bg) ? { user_id: $('#tUser', bg).value } : {}),
         received_date: $('#tRec', bg).value, done_date: $('#tDone', bg).value || null, manual_weight: $('#tW', bg).value ? Number($('#tW', bg).value) : null, stop_reason: $('#tStop', bg).value.trim() || null, notes: $('#tNotes', bg).value.trim() || null };
       const kd = $('#tKind', bg).value; row.work_kind = kd === 'مراجعة' ? $('#tRev', bg).value : kd;
@@ -1149,7 +1152,7 @@ function mzDoPrint(scope, p, o) {
         <div class="mz-who"><div><small><i></i>سجل المهام</small><h3>${esc(r.name)}</h3><small style="gap:0">${esc(r.unitsOf.join('، '))}</small></div>
         <div class="mz-nums"><div><b>${r.count}</b><span>مهمة</span></div><div><b>${r1(r.assigned)}</b><span>وزن مسند</span></div><div><b style="color:${MZ.teal}">${r1(r.done)}</b><span>منجز</span></div><div><b style="color:${MZ.goldD}">${r1(r.run)}</b><span>جاري</span></div><div style="border-inline-start:1.5pt solid ${MZ.gold};padding-inline-start:10pt"><b>${rate(r)}</b><span>نسبة الإنجاز</span></div></div></div>
         <table class="mz-t mz-log"><thead><tr><th class="c" style="width:4%">م</th><th style="width:36%">المشروع وما تم</th><th style="width:13%">الوحدة</th><th class="c" style="width:9%">نوع العمل</th><th class="c" style="width:7%">الاستلام</th><th class="c" style="width:7.5%">الاستحقاق</th><th class="c" style="width:7%">الإنجاز</th><th class="c" style="width:5%">الوزن</th><th style="width:11.5%">الحالة</th></tr></thead>
-        <tbody>${ts.map((t, i) => { const vs = visStatus(t, cut); const k = kindOf(t); const col = { done: MZ.teal, run: MZ.gold, near: MZ.goldD, late: MZ.late, stop: MZ.stop }[vs]; const tag = k === 'إعداد' ? `border:0.75pt solid #9DC1BF;color:${MZ.teal}` : k === 'تطوير' ? `background:${MZ.gold};color:${MZ.ink}` : k ? `background:${MZ.teal};color:#fff` : `color:${MZ.mute}`; return `<tr><td class="c">${i + 1}</td><td><div class="p">${esc(t.project)}${t.urgent ? ` <span style="color:${MZ.late};font-size:7.5pt">عاجلة</span>` : ''}</div>${t.description ? `<div class="d">${esc(t.description)}</div>` : ''}${t.stop_reason ? `<div class="d">${esc(t.stop_reason)}</div>` : ''}</td><td>${esc(t.unit)}</td><td class="c"><span class="mz-tag" style="${tag}">${esc(k || 'غير محدد')}</span></td><td class="c">${fmt(t.received_date).slice(0, 5)}</td><td class="c">${fmt(t._due).slice(0, 5)}</td><td class="c">${t.done_date && t.done_date <= cut ? fmt(t.done_date).slice(0, 5) : 'قيد التنفيذ'}</td><td class="c">${r1(t._w)}</td><td><span class="mz-st"><i style="background:${col}"></i>${ST[vs].label}</span></td></tr>`; }).join('')}</tbody></table>${foot}</section>`;
+        <tbody>${ts.map((t, i) => { const vs = visStatus(t, cut); const k = kindOf(t); const col = { done: MZ.teal, run: MZ.gold, near: MZ.goldD, late: MZ.late, stop: MZ.stop }[vs]; const tag = k === 'إعداد' ? `border:0.75pt solid #9DC1BF;color:${MZ.teal}` : k === 'تطوير' ? `background:${MZ.gold};color:${MZ.ink}` : k ? `background:${MZ.teal};color:#fff` : `color:${MZ.mute}`; return `<tr><td class="c">${i + 1}</td><td><div class="p">${esc(t.project)}${t.entity ? `<span style="color:${MZ.mute};font-weight:400">، ${esc(t.entity)}</span>` : ''}${t.urgent ? ` <span style="color:${MZ.late};font-size:7.5pt">عاجلة</span>` : ''}</div>${t.description ? `<div class="d">${esc(t.description)}</div>` : ''}${t.stop_reason ? `<div class="d">${esc(t.stop_reason)}</div>` : ''}</td><td>${esc(t.unit)}</td><td class="c"><span class="mz-tag" style="${tag}">${esc(k || 'غير محدد')}</span></td><td class="c">${fmt(t.received_date).slice(0, 5)}</td><td class="c">${fmt(t._due).slice(0, 5)}</td><td class="c">${t.done_date && t.done_date <= cut ? fmt(t.done_date).slice(0, 5) : 'قيد التنفيذ'}</td><td class="c">${r1(t._w)}</td><td><span class="mz-st"><i style="background:${col}"></i>${ST[vs].label}</span></td></tr>`; }).join('')}</tbody></table>${foot}</section>`;
       firstLog = false;
     }
   }
