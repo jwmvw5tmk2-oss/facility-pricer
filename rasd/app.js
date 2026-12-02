@@ -958,12 +958,12 @@ function openPrint(scope, p) {
 // ---------- الطباعة: نموذج الميزان ----------
 // مستوحى من شعار البرنامج: الحلقة الذهبية، وانحناء السيفين، والمعينات. كل مهندس ينقاس على وزنه هو بس، والترتيب أبجدي بدون مقارنات
 const MZ = { teal: '#23696A', gold: '#C9A05A', goldD: '#9A6B44', late: '#A33A2C', stop: '#8A8F94', trk: '#EEF3F2', ink: '#1F2B2B', mute: '#55605F', line: '#E2EAE9' };
-const MZ_CSS = `@media print{@page{size:A4 portrait;margin:12mm 13mm}}
-#printArea.mz{font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:${MZ.ink};font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+const MZ_CSS = () => `${window.RASD_PRINT_FONTS || ''}@media print{@page{size:A4 portrait;margin:12mm 13mm}}
+#printArea.mz{font-family:"Rasd Plex","Segoe UI",Tahoma,Arial,sans-serif;color:${MZ.ink};font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #printArea.mz *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #printArea.mz .mz-h{display:grid;grid-template-columns:130pt 1fr 130pt;align-items:center}
 #printArea.mz .mz-h img.l{height:34pt;justify-self:start}#printArea.mz .mz-h img.r{height:25pt;justify-self:end}
-#printArea.mz .mz-h h1{margin:0;text-align:center;font-family:"Sakkal Majalla","Segoe UI",serif;font-size:25pt;font-weight:700;color:${MZ.teal};line-height:1.2}
+#printArea.mz .mz-h h1{margin:0;text-align:center;font-family:"Rasd Ruqaa","Sakkal Majalla","Segoe UI",serif;font-size:25pt;font-weight:700;color:${MZ.teal};line-height:1.2}
 #printArea.mz .mz-h .sub{text-align:center;font-size:8.5pt;color:${MZ.mute}}
 #printArea.mz .mz-sw{display:block;width:100%;height:20pt;margin:4pt 0 2pt}
 #printArea.mz .mz-meta{display:flex;justify-content:space-between;gap:10pt;font-size:8.5pt;color:${MZ.mute}}
@@ -971,13 +971,13 @@ const MZ_CSS = `@media print{@page{size:A4 portrait;margin:12mm 13mm}}
 #printArea.mz .mz-ring{position:relative;width:150pt;height:150pt}
 #printArea.mz .mz-ring svg{width:150pt;height:150pt}
 #printArea.mz .mz-ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-#printArea.mz .mz-ring b{font-size:34pt;font-weight:700;color:${MZ.teal};line-height:1.05}
+#printArea.mz .mz-ring b{font-family:"Rasd Readex","Segoe UI",sans-serif;font-size:34pt;font-weight:700;color:${MZ.teal};line-height:1.05}
 #printArea.mz .mz-ring span{font-size:8.5pt;color:${MZ.mute}}
 #printArea.mz .mz-fx{display:grid;grid-template-columns:repeat(3,1fr);gap:10pt 8pt}
 #printArea.mz .mz-fx div{border-inline-start:1.5pt solid ${MZ.gold};padding:3pt 9pt}
-#printArea.mz .mz-fx b{display:block;font-size:17pt;font-weight:600;line-height:1.15}
+#printArea.mz .mz-fx b{font-family:"Rasd Readex","Segoe UI",sans-serif;display:block;font-size:17pt;font-weight:600;line-height:1.15}
 #printArea.mz .mz-fx span{font-size:8.5pt;color:${MZ.mute}}
-#printArea.mz h2{display:flex;align-items:center;gap:7pt;margin:14pt 0 5pt;font-size:12pt;font-weight:600;color:${MZ.teal};border:0;padding:0;break-after:avoid}
+#printArea.mz h2{font-family:"Rasd Readex","Segoe UI",sans-serif;display:flex;align-items:center;gap:7pt;margin:14pt 0 5pt;font-size:12pt;font-weight:600;color:${MZ.teal};border:0;padding:0;break-after:avoid}
 #printArea.mz h2 i{width:6.5pt;height:6.5pt;background:${MZ.gold};transform:rotate(45deg);flex:none}
 #printArea.mz .mz-lg{display:flex;flex-wrap:wrap;gap:12pt;font-size:8pt;color:${MZ.mute};margin-bottom:7pt}
 #printArea.mz .mz-lg span{display:flex;align-items:center;gap:4pt}#printArea.mz .mz-lg i{width:7pt;height:7pt;border-radius:50%}
@@ -985,7 +985,7 @@ const MZ_CSS = `@media print{@page{size:A4 portrait;margin:12mm 13mm}}
 #printArea.mz .mz-card{display:flex;align-items:center;gap:7pt;padding:5pt 7pt;border:0.75pt solid ${MZ.line};border-radius:7pt;break-inside:avoid}
 #printArea.mz .mz-card svg{width:36pt;height:36pt;flex:none}
 #printArea.mz .mz-card .n{font-weight:600;font-size:9.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#printArea.mz .mz-card .m{font-size:8.5pt}#printArea.mz .mz-card .m b{color:${MZ.teal}}
+#printArea.mz .mz-card .m{font-size:8.5pt}#printArea.mz .mz-card .m b{font-family:"Rasd Readex","Segoe UI",sans-serif;color:${MZ.teal}}
 #printArea.mz .mz-card .x{font-size:7.5pt;color:${MZ.mute}}
 #printArea.mz .mz-two{display:grid;grid-template-columns:1fr 1fr;gap:22pt;break-inside:avoid}
 #printArea.mz .mz-k{margin-bottom:7pt}#printArea.mz .mz-k div:first-child{display:flex;justify-content:space-between;font-size:8.5pt}
@@ -999,13 +999,13 @@ const MZ_CSS = `@media print{@page{size:A4 portrait;margin:12mm 13mm}}
 #printArea.mz .mz-pg{break-before:page}
 #printArea.mz .mz-ph{display:flex;align-items:center;justify-content:space-between}
 #printArea.mz .mz-ph img.l{height:24pt}#printArea.mz .mz-ph img.r{height:18pt}
-#printArea.mz .mz-ph span{font-family:"Sakkal Majalla","Segoe UI",serif;font-size:15pt;font-weight:700;color:${MZ.teal}}
+#printArea.mz .mz-ph span{font-family:"Rasd Ruqaa","Sakkal Majalla","Segoe UI",serif;font-size:15pt;font-weight:700;color:${MZ.teal}}
 #printArea.mz .mz-who{display:grid;grid-template-columns:1fr auto;gap:16pt;align-items:end;margin:10pt 0 8pt}
 #printArea.mz .mz-who small{display:flex;align-items:center;gap:6pt;font-size:8.5pt;color:${MZ.mute}}
 #printArea.mz .mz-who small i{width:6pt;height:6pt;background:${MZ.gold};transform:rotate(45deg)}
-#printArea.mz .mz-who h3{margin:1pt 0 0;font-size:17pt;font-weight:600;display:block}
+#printArea.mz .mz-who h3{font-family:"Rasd Readex","Segoe UI",sans-serif;margin:1pt 0 0;font-size:17pt;font-weight:600;display:block}
 #printArea.mz .mz-nums{display:flex;gap:14pt}
-#printArea.mz .mz-nums div{text-align:center}#printArea.mz .mz-nums b{display:block;font-size:15pt;font-weight:600}#printArea.mz .mz-nums span{font-size:7.5pt;color:${MZ.mute}}
+#printArea.mz .mz-nums div{text-align:center}#printArea.mz .mz-nums b{font-family:"Rasd Readex","Segoe UI",sans-serif;display:block;font-size:15pt;font-weight:600}#printArea.mz .mz-nums span{font-size:7.5pt;color:${MZ.mute}}
 #printArea.mz .mz-log{table-layout:fixed}#printArea.mz .mz-log td .p{font-weight:600}#printArea.mz .mz-log td .d{color:${MZ.mute};font-size:7.5pt}
 #printArea.mz .mz-tag{display:inline-block;padding:0.5pt 5pt;border-radius:3pt;font-size:7.5pt;white-space:nowrap}
 #printArea.mz .mz-st{display:inline-flex;align-items:center;gap:3pt}#printArea.mz .mz-st i{flex:none}#printArea.mz .mz-st i{width:5.5pt;height:5.5pt;border-radius:50%}
@@ -1041,7 +1041,7 @@ function mzDoPrint(scope, p, o) {
   const legend = `<div class="mz-lg"><span><i style="background:${MZ.teal}"></i>منجز</span><span><i style="background:${MZ.gold}"></i>جاري ضمن المدة</span><span><i style="background:${MZ.late}"></i>متأخر</span><span><i style="background:${MZ.stop}"></i>متوقف لسبب خارجي</span></div>`;
   const pageHead = `<div class="mz-ph"><img class="l" src="sdrpy.png" alt=""><span>تقرير منجزات الفريق، ${esc(p.label)}</span><img class="r" src="amr.png" alt=""></div>${mzSwords(false)}`;
   const foot = `<div class="mz-f"><span>منصة رصد، فريق الدعم الفني</span><span>طبع في ${fmt(new Date())}</span></div>`;
-  let h = `<style>${MZ_CSS}</style>`;
+  let h = `<style>${MZ_CSS()}</style>`;
   const first = o.k || o.u;
   if (first) {
     h += `<header class="mz-h"><img class="l" src="sdrpy.png" alt=""><div><h1>تقرير منجزات الفريق</h1><div class="sub">منصة رصد، فريق الدعم الفني</div></div><img class="r" src="amr.png" alt=""></header>${mzSwords(false)}
@@ -1081,7 +1081,9 @@ function mzDoPrint(scope, p, o) {
   document.body.appendChild(area); translateTree(area);
   document.body.classList.add('printing');
   const imgs = [...area.querySelectorAll('img')];
-  Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => {
+  // ننتظر الصور والخطوط المضمنة قبل الطباعة، وبحد أقصى 3 ثواني
+  const fonts = document.fonts ? ["400 12px 'Rasd Plex'", "600 12px 'Rasd Plex'", "600 12px 'Rasd Readex'", "700 12px 'Rasd Readex'", "700 12px 'Rasd Ruqaa'"].map(f => document.fonts.load(f, 'منجز 123').catch(() => 0)) : [];
+  Promise.race([Promise.all([...imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; })), ...fonts]), new Promise(r => setTimeout(r, 3000))]).then(() => {
     setTimeout(() => { window.print(); }, 150);
   });
   window.addEventListener('afterprint', function done() { document.body.classList.remove('printing'); area.remove(); window.removeEventListener('afterprint', done); });
