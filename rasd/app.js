@@ -628,7 +628,7 @@ async function openTask(t, preset) {
   const ro = own ? '' : 'disabled';
   modal(`<h2>${t ? ICON.edit : ICON.plus}<span>${t ? (t.user_id === S.me.id ? 'تعديل المهمة' : 'مهمة ' + esc(nameOf(t.user_id))) : 'مهمة جديدة'}</span></h2>
     <form id="tf" class="stack" style="gap:14px">
-      ${S.isAdmin ? `<div class="field"><label>الموظف</label><select class="inp" id="tUser">${S.profiles.map(p => `<option value="${p.id}" ${p.id === owner ? 'selected' : ''}>${esc(p.full_name || p.email)}${p.placeholder ? ' (لم يسجل بعد)' : ''}</option>`).join('')}</select></div>` : ''}
+      ${S.isAdmin || (!t && S.me.can_import_all) ? `<div class="field"><label>الموظف</label><select class="inp" id="tUser">${S.profiles.filter(p => S.isAdmin || p.role !== 'viewer').map(p => `<option value="${p.id}" ${p.id === owner ? 'selected' : ''}>${esc(p.full_name || p.email)}${p.placeholder ? ' (لم يسجل بعد)' : ''}</option>`).join('')}</select></div>` : ''}
       <div class="grid2">
         <div class="field"><label>المشروع</label><input class="inp" id="tProject" value="${esc(v.project)}" required ${ro}></div>
         <div class="field"><label>الوحدة أو المحفظة</label><select class="inp" id="tUnit" ${ro}>${S.units.map(u => `<option ${u.name === v.unit ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
@@ -680,6 +680,13 @@ async function openTask(t, preset) {
       if (row.done_date && row.done_date < row.received_date) { toast('تاريخ الإنجاز قبل تاريخ الاستلام', 1); return; }
       $('#tSave', bg).disabled = true;
       try {
+        if (!t && !S.isAdmin && row.user_id && row.user_id !== S.me.id) {
+          // اللي عنده صلاحية الإضافة للفريق: المهمة تنضاف عن طريق دالة السيرفر اللي تتأكد من الصلاحية والتكرار
+          const r = await sb('/rest/v1/rpc/import_tasks', { method: 'POST', body: { items: [row] } });
+          const nm = nameOf(row.user_id);
+          if (r && r[0] && r[0].dup) { toast(`المهمة موجودة أصلا عند ${nm}`, 1); $('#tSave', bg).disabled = false; return; }
+          close(); toast(`تمت إضافة المهمة باسم ${nm}`); render(); return;
+        }
         if (t) await rest.update('tasks', t.id, row);
         else await rest.insert('tasks', Object.assign({ user_id: S.me.id }, row, { source: preset && preset.email_ref ? 'email' : 'manual', email_ref: preset && preset.email_ref || null }));
         await loadTasks(); close(); toast(t ? 'تم حفظ التعديل' : 'تمت إضافة المهمة');
@@ -907,10 +914,10 @@ function pageWeights() {
         <td><div class="switch ${t.active ? 'on' : ''}" data-f="active" style="${ad ? '' : 'pointer-events:none;opacity:.6'}"></div></td>${ad ? '<td><button class="btn sm" data-save>حفظ</button></td>' : ''}</tr>`).join('')}
         ${ad ? `<tr data-id=""><td><input class="inp" data-f="name" placeholder="نوع جديد"></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="1"></td><td><input class="inp" type="number" min="1" data-f="duration" value="1"></td><td><div class="switch on" data-f="active"></div></td><td><button class="btn sm primary" data-save>إضافة</button></td></tr>` : ''}
       </tbody></table></div></div>
-    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يرفع ملف المنجزات باسم أي موظف في الفريق">يرفع للفريق</th>' : ''}</tr></thead>
+    <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق">يضيف للفريق</th>' : ''}</tr></thead>
       <tbody>${S.profiles.map(p => `<tr><td><b>${esc(p.full_name || '-')}</b>${p.placeholder ? ' <span class="pill" style="font-size:10.5px">لم يسجل بعد</span>' : ''}
           ${ad && p.placeholder ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><input class="inp" dir="ltr" data-mail="${p.id}" value="${esc(p.email || '')}" placeholder="name@amrgroup.com.sa" style="height:32px;font-size:12.5px"><button class="btn sm" data-msave="${p.id}">حفظ</button></div>` : `<div class="hint" dir="ltr" style="text-align:right">${esc(p.email || '')}</div>`}</td>
-        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       ${ad ? `<div class="addm"><b>إضافة عضو</b><div class="row" style="gap:8px;margin-top:8px"><input class="inp" id="mName" placeholder="الاسم كما يظهر في التقارير" style="flex:1;min-width:150px"><input class="inp" id="mMail" dir="ltr" placeholder="name@amrgroup.com.sa" style="flex:1;min-width:150px"><button class="btn primary sm" id="mAdd">إضافة</button></div></div>` : ''}
       <p class="hint" style="margin-top:12px">${ad ? 'العضو اللي لم يسجل بعد تقدر تسجل مهامه من الحين. لما يسجل في التطبيق بنفس الإيميل، مهامه تنتقل لحسابه تلقائيا.' : 'كل موظف يسجل في التطبيق بإيميله، ويظهر هنا تلقائيا.'}</p></div></div>`;
   const reloadProfiles = async () => { S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); pageWeights(); };
@@ -929,7 +936,7 @@ function pageWeights() {
   // صلاحية رفع ملف المنجزات باسم أي موظف، تتحفظ فورا
   if (ad) $('#page').querySelectorAll('[data-imp]').forEach(s => s.onclick = async () => {
     const on = !s.classList.contains('on'); s.classList.toggle('on', on);
-    try { await rest.update('profiles', s.dataset.imp, { can_import_all: on }); S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); toast(on ? 'صار يقدر يرفع منجزات الفريق' : 'اتشالت صلاحية رفع منجزات الفريق'); } catch (e) { s.classList.toggle('on', !on); toast(e.message, 1); }
+    try { await rest.update('profiles', s.dataset.imp, { can_import_all: on }); S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); toast(on ? 'صار يقدر يضيف مهام للفريق' : 'اتشالت صلاحية الإضافة للفريق'); } catch (e) { s.classList.toggle('on', !on); toast(e.message, 1); }
   });
   $('#page').querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
     const tr = b.closest('tr'); const id = tr.dataset.id;
