@@ -411,3 +411,146 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches && n.matches('input[type=password]')) addEye(n); else scan(n); } })
     .observe(document.body, { childList: true, subtree: true });
 })();
+
+// خانة التاريخ: تكتب التاريخ بيدك (يوم/شهر/سنة) أو تختاره من التقويم بزر جنبها
+(() => {
+  const SEL = '#tRec, #tDone, #lDate';
+  const MONTHS = { ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
+  const DAYS = { ar: ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+  const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17h.01M12 17h.01"/></svg>';
+  const lang = () => (typeof curLang === 'function' ? curLang() : 'ar');
+  const tr = s => (typeof T === 'function' ? T(s) : s);
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const pad = n => String(n).padStart(2, '0');
+  const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  const valid = (y, m, d) => { const x = new Date(y, m - 1, d); return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d; };
+  const todayStr = () => (typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10));
+  const show = v => v ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '';
+  // يفهم 15/11/2026 و 15-11-26 و 2026-11-15 والأرقام العربية، وكلمة اليوم وأمس
+  function parse(s) {
+    s = String(s || '').trim().replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+    if (!s) return '';
+    const low = s.toLowerCase();
+    if (low === 'اليوم' || low === 'today') return todayStr();
+    if (low === 'امس' || low === 'أمس' || low === 'yesterday') { const d = new Date(todayStr() + 'T00:00:00'); d.setDate(d.getDate() - 1); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+    let m = /^(\d{4})[\/\-. ](\d{1,2})[\/\-. ](\d{1,2})$/.exec(s), y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = /^(\d{1,2})[\/\-. ](\d{1,2})[\/\-. ](\d{2}|\d{4})$/.exec(s))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+    else if ((m = /^(\d{2})(\d{2})(\d{4})$/.exec(s))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+    else return null;
+    return y >= 2000 && y <= 2100 && valid(y, mo, d) ? iso(y, mo, d) : null;
+  }
+
+  let pop = null;
+  function closePop(focusBtn) {
+    if (!pop) return;
+    const p = pop; pop = null;
+    p.el.remove(); document.removeEventListener('mousedown', p.outside, true); removeEventListener('resize', p.place); removeEventListener('scroll', p.place, true);
+    p.btn.setAttribute('aria-expanded', 'false');
+    if (focusBtn) p.btn.focus();
+  }
+
+  function enhance(orig) {
+    if (orig.dataset.dp) return;
+    orig.dataset.dp = '1';
+    const L = lang();
+    const wrap = document.createElement('span'); wrap.className = 'dp';
+    orig.parentNode.insertBefore(wrap, orig);
+    const txt = document.createElement('input');
+    txt.className = 'inp dp-txt'; txt.dir = 'ltr'; txt.autocomplete = 'off'; txt.spellcheck = false; txt.inputMode = 'numeric';
+    txt.placeholder = tr('يوم/شهر/سنة');
+    if (orig.id) txt.setAttribute('aria-label', (orig.closest('.field') && orig.closest('.field').querySelector('label') || {}).textContent || '');
+    if (orig.style.maxWidth) { wrap.style.maxWidth = orig.style.maxWidth; }
+    txt.required = orig.required; txt.disabled = orig.disabled;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'dp-btn'; btn.innerHTML = CAL; btn.disabled = orig.disabled;
+    btn.title = tr('اختار من التقويم'); btn.setAttribute('aria-label', tr('اختار من التقويم')); btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+    const cur = desc.get.call(orig);
+    orig.required = false; orig.type = 'hidden';
+    wrap.append(txt, btn, orig);
+    txt.value = show(cur);
+    const fire = () => { orig.dispatchEvent(new Event('input', { bubbles: true })); orig.dispatchEvent(new Event('change', { bubbles: true })); };
+    const inRange = v => !v || ((!orig.min || v >= orig.min) && (!orig.max || v <= orig.max));
+    // أي كود يغير القيمة مباشرة يتعرض في الخانة كمان
+    Object.defineProperty(orig, 'value', { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); txt.value = show(v); txt.setCustomValidity(''); txt.classList.remove('bad'); } });
+    const commit = (v, silent) => { const old = desc.get.call(orig); desc.set.call(orig, v); txt.setCustomValidity(''); txt.classList.remove('bad'); if (!silent && old !== v) fire(); };
+    const check = final => {
+      const v = parse(txt.value);
+      if (v === null || !inRange(v)) {
+        const msg = v === null ? tr('اكتب التاريخ بالشكل يوم/شهر/سنة، مثل 15/11/2026') : tr('التاريخ برا المدى المسموح');
+        txt.setCustomValidity(msg); if (final) { txt.classList.add('bad'); txt.title = msg; }
+        return;
+      }
+      txt.title = ''; commit(v);
+      if (final) txt.value = show(v);
+    };
+    txt.addEventListener('input', () => { txt.classList.remove('bad'); check(false); });
+    txt.addEventListener('blur', () => check(true));
+    txt.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { check(true); }
+      else if ((e.key === 'ArrowDown' && e.altKey) || e.key === 'F4') { e.preventDefault(); openPop(); }
+    });
+    btn.addEventListener('click', () => pop && pop.btn === btn ? closePop(true) : openPop());
+
+    function openPop() {
+      closePop();
+      const sel = desc.get.call(orig), base = sel || (orig.max && orig.max < todayStr() ? orig.max : todayStr());
+      let vy = +base.slice(0, 4), vm = +base.slice(5, 7) - 1, focusISO = sel || base;
+      const host = wrap.closest('.modal-bg') || document.body;
+      const el = document.createElement('div'); el.className = 'dp-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', tr('اختار التاريخ')); el.dir = L === 'en' ? 'ltr' : 'rtl';
+      host.appendChild(el);
+      const draw = focus => {
+        const first = new Date(vy, vm, 1), lead = first.getDay(), days = new Date(vy, vm + 1, 0).getDate(), today = todayStr();
+        let cells = '';
+        for (let i = 0; i < lead; i++) cells += '<span></span>';
+        for (let d = 1; d <= days; d++) {
+          const v = iso(vy, vm + 1, d), off = !inRange(v);
+          cells += `<button type="button" role="gridcell" data-v="${v}" class="${v === sel ? 'sel' : ''}${v === today ? ' tod' : ''}" ${off ? 'disabled' : ''} tabindex="${v === focusISO ? 0 : -1}" aria-selected="${v === sel}" aria-label="${d} ${MONTHS[L][vm]} ${vy}">${d}</button>`;
+        }
+        el.innerHTML = `<div class="dp-h"><button type="button" class="dp-nav" data-n="-1" aria-label="${tr('الشهر السابق')}">‹</button><b aria-live="polite">${MONTHS[L][vm]} ${vy}</b><button type="button" class="dp-nav" data-n="1" aria-label="${tr('الشهر التالي')}">›</button></div>
+          <div class="dp-w">${DAYS[L].map(d => `<span>${d}</span>`).join('')}</div><div class="dp-g" role="grid">${cells}</div>
+          <div class="dp-f"><button type="button" class="dp-tod">${tr('اليوم')}</button>${orig.dataset.req === '1' || txt.required ? '' : `<button type="button" class="dp-clr">${tr('مسح')}</button>`}</div>`;
+        if (focus) { const f = el.querySelector(`[data-v="${focusISO}"]`) || el.querySelector('.dp-g button:not([disabled])'); if (f) f.focus(); }
+      };
+      const move = (v, focus = true) => { focusISO = v; vy = +v.slice(0, 4); vm = +v.slice(5, 7) - 1; draw(focus); };
+      const shiftDays = n => { const d = new Date(focusISO + 'T00:00:00'); d.setDate(d.getDate() + n); move(iso(d.getFullYear(), d.getMonth() + 1, d.getDate())); };
+      const shiftMonths = n => { const d = new Date(vy, vm + n, 1), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); move(iso(d.getFullYear(), d.getMonth() + 1, Math.min(+focusISO.slice(8, 10), last))); };
+      const pick = v => { commit(v); txt.value = show(v); closePop(true); };
+      el.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.n) shiftMonths(+b.dataset.n);
+        else if (b.dataset.v) pick(b.dataset.v);
+        else if (b.classList.contains('dp-tod')) pick(todayStr());
+        else if (b.classList.contains('dp-clr')) { commit(''); txt.value = ''; closePop(true); }
+      });
+      el.addEventListener('keydown', e => {
+        const rtl = el.dir === 'rtl', k = e.key;
+        if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(true); return; }
+        if (k === 'Tab') return;
+        if (!e.target.dataset.v) return;
+        const map = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ArrowUp: -7, ArrowDown: 7 };
+        if (map[k]) { e.preventDefault(); shiftDays(map[k]); }
+        else if (k === 'PageUp') { e.preventDefault(); shiftMonths(e.shiftKey ? -12 : -1); }
+        else if (k === 'PageDown') { e.preventDefault(); shiftMonths(e.shiftKey ? 12 : 1); }
+        else if (k === 'Home') { e.preventDefault(); move(iso(vy, vm + 1, 1)); }
+        else if (k === 'End') { e.preventDefault(); move(iso(vy, vm + 1, new Date(vy, vm + 1, 0).getDate())); }
+      });
+      const place = () => {
+        if (!wrap.isConnected) return closePop();
+        const r = wrap.getBoundingClientRect(), h = el.offsetHeight, w = el.offsetWidth;
+        const below = innerHeight - r.bottom;
+        el.style.top = (below < h + 12 && r.top > h + 12 ? r.top - h - 6 : r.bottom + 6) + 'px';
+        el.style.left = Math.max(8, Math.min(innerWidth - w - 8, (L === 'en' ? r.left : r.right - w))) + 'px';
+      };
+      const outside = e => { if (!el.contains(e.target) && e.target !== btn && !btn.contains(e.target)) closePop(); };
+      pop = { el, btn, outside, place };
+      draw(true); place();
+      btn.setAttribute('aria-expanded', 'true');
+      document.addEventListener('mousedown', outside, true); addEventListener('resize', place); addEventListener('scroll', place, true);
+    }
+  }
+  const scan = root => (root.querySelectorAll ? root.querySelectorAll(SEL) : []).forEach(n => { if (n.type === 'date') enhance(n); });
+  scan(document);
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches && n.matches(SEL) && n.type === 'date') enhance(n); else scan(n); } })
+    .observe(document.body, { childList: true, subtree: true });
+})();

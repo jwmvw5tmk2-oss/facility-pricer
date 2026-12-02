@@ -217,3 +217,27 @@ body.light .about .corp-d,body:not(.light) .about .corp-l{display:none}
 .pw-eye svg{width:18px;height:18px}
 .pw-eye:hover{color:var(--text,inherit);background:rgba(127,127,127,.12)}
 .pw-eye:focus-visible{outline:2px solid var(--neon);outline-offset:1px}
+.dp{position:relative;display:block}
+.dp>.dp-txt{padding-left:44px;text-align:right;font-variant-numeric:tabular-nums}
+.dp>.dp-txt.bad{border-color:var(--late)}
+.dp-btn{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--neon);cursor:pointer}
+.dp-btn svg{width:18px;height:18px}
+.dp-btn:hover{background:rgba(127,127,127,.12)}
+.dp-btn:disabled{color:var(--muted);cursor:default;background:transparent}
+.dp-btn:focus-visible,.dp-pop button:focus-visible{outline:2px solid var(--neon);outline-offset:1px}
+.dp-pop{position:fixed;z-index:120;width:288px;padding:12px;background:linear-gradient(var(--panel2),var(--panel2)),var(--bg2);border:1px solid var(--line2);border-radius:16px;box-shadow:var(--glow),0 18px 50px rgba(0,0,0,.35);animation:pop .16s ease}
+.dp-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.dp-h b{font-size:14px}
+.dp-nav{width:32px;height:32px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:18px;line-height:1;cursor:pointer}
+.dp-nav:hover{border-color:var(--neon)}
+.dp-pop[dir=rtl] .dp-nav{transform:scaleX(-1)}
+.dp-w,.dp-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.dp-w span{font-size:10.5px;color:var(--muted);padding:2px 0 6px}
+.dp-g button{height:34px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--text);font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer}
+.dp-g button:hover:not([disabled]){background:rgba(127,127,127,.12)}
+.dp-g button.tod{border-color:var(--neon)}
+.dp-g button.sel{background:var(--neon);color:var(--on-neon,#001018);font-weight:700}
+.dp-g button[disabled]{opacity:.3;cursor:default}
+.dp-f{display:flex;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.dp-f button{border:0;background:transparent;color:var(--neon);font-size:12.5px;cursor:pointer;padding:4px 6px;border-radius:8px}
+.dp-f button:hover{background:rgba(127,127,127,.12)}
