@@ -946,8 +946,8 @@ function openPrint(scope, p) {
   modal(`<h2>${ICON.print}<span>طباعة التقرير</span></h2>
     <p class="hint" style="margin-top:0">${esc(p.label)}، والتقرير يطلع بنفس أرقام المؤشرات.</p>
     <div class="stack" style="gap:12px;margin:10px 0 18px">
-      <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص والمؤشرات حسب المهندس</label>
-      <label class="check"><input type="checkbox" id="pU" checked><span class="box"></span>المؤشرات حسب الوحدة أو المحفظة</label>
+      <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص وإنجاز كل مهندس</label>
+      <label class="check"><input type="checkbox" id="pU" checked><span class="box"></span>حسب نوع العمل والوحدة</label>
       <label class="check"><input type="checkbox" id="pT" checked><span class="box"></span>سجل المهام بالتفصيل</label>
     </div>
     <div class="foot"><span class="grow"></span><button class="btn ghost" id="pX">إلغاء</button><button class="btn primary" id="pGo">${ICON.print}طباعة</button></div>`, (bg, close) => {
@@ -955,41 +955,129 @@ function openPrint(scope, p) {
     $('#pGo', bg).onclick = () => { const o = { k: $('#pK', bg).checked, u: $('#pU', bg).checked, t: $('#pT', bg).checked }; close(); doPrint(scope, p, o); };
   });
 }
-function doPrint(scope, p, o) {
+// ---------- الطباعة: نموذج الميزان ----------
+// مستوحى من شعار البرنامج: الحلقة الذهبية، وانحناء السيفين، والمعينات. كل مهندس ينقاس على وزنه هو بس، والترتيب أبجدي بدون مقارنات
+const MZ = { teal: '#23696A', gold: '#C9A05A', goldD: '#9A6B44', late: '#A33A2C', stop: '#8A8F94', trk: '#EEF3F2', ink: '#1F2B2B', mute: '#55605F', line: '#E2EAE9' };
+const MZ_CSS = `@media print{@page{size:A4 portrait;margin:12mm 13mm}}
+#printArea.mz{font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:${MZ.ink};font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printArea.mz *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printArea.mz .mz-h{display:grid;grid-template-columns:130pt 1fr 130pt;align-items:center}
+#printArea.mz .mz-h img.l{height:34pt;justify-self:start}#printArea.mz .mz-h img.r{height:25pt;justify-self:end}
+#printArea.mz .mz-h h1{margin:0;text-align:center;font-family:"Sakkal Majalla","Segoe UI",serif;font-size:25pt;font-weight:700;color:${MZ.teal};line-height:1.2}
+#printArea.mz .mz-h .sub{text-align:center;font-size:8.5pt;color:${MZ.mute}}
+#printArea.mz .mz-sw{display:block;width:100%;height:20pt;margin:4pt 0 2pt}
+#printArea.mz .mz-meta{display:flex;justify-content:space-between;gap:10pt;font-size:8.5pt;color:${MZ.mute}}
+#printArea.mz .mz-hero{display:grid;grid-template-columns:150pt 1fr;gap:22pt;align-items:center;margin:12pt 0 4pt}
+#printArea.mz .mz-ring{position:relative;width:150pt;height:150pt}
+#printArea.mz .mz-ring svg{width:150pt;height:150pt}
+#printArea.mz .mz-ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#printArea.mz .mz-ring b{font-size:34pt;font-weight:700;color:${MZ.teal};line-height:1.05}
+#printArea.mz .mz-ring span{font-size:8.5pt;color:${MZ.mute}}
+#printArea.mz .mz-fx{display:grid;grid-template-columns:repeat(3,1fr);gap:10pt 8pt}
+#printArea.mz .mz-fx div{border-inline-start:1.5pt solid ${MZ.gold};padding:3pt 9pt}
+#printArea.mz .mz-fx b{display:block;font-size:17pt;font-weight:600;line-height:1.15}
+#printArea.mz .mz-fx span{font-size:8.5pt;color:${MZ.mute}}
+#printArea.mz h2{display:flex;align-items:center;gap:7pt;margin:14pt 0 5pt;font-size:12pt;font-weight:600;color:${MZ.teal};border:0;padding:0;break-after:avoid}
+#printArea.mz h2 i{width:6.5pt;height:6.5pt;background:${MZ.gold};transform:rotate(45deg);flex:none}
+#printArea.mz .mz-lg{display:flex;flex-wrap:wrap;gap:12pt;font-size:8pt;color:${MZ.mute};margin-bottom:7pt}
+#printArea.mz .mz-lg span{display:flex;align-items:center;gap:4pt}#printArea.mz .mz-lg i{width:7pt;height:7pt;border-radius:50%}
+#printArea.mz .mz-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6pt}
+#printArea.mz .mz-card{display:flex;align-items:center;gap:7pt;padding:5pt 7pt;border:0.75pt solid ${MZ.line};border-radius:7pt;break-inside:avoid}
+#printArea.mz .mz-card svg{width:36pt;height:36pt;flex:none}
+#printArea.mz .mz-card .n{font-weight:600;font-size:9.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#printArea.mz .mz-card .m{font-size:8.5pt}#printArea.mz .mz-card .m b{color:${MZ.teal}}
+#printArea.mz .mz-card .x{font-size:7.5pt;color:${MZ.mute}}
+#printArea.mz .mz-two{display:grid;grid-template-columns:1fr 1fr;gap:22pt;break-inside:avoid}
+#printArea.mz .mz-k{margin-bottom:7pt}#printArea.mz .mz-k div:first-child{display:flex;justify-content:space-between;font-size:8.5pt}
+#printArea.mz .mz-bar{display:flex;height:6.5pt;margin-top:3pt;background:${MZ.trk};border-radius:4pt;overflow:hidden}
+#printArea.mz .mz-t{width:100%;border-collapse:collapse;font-size:8.5pt}
+#printArea.mz .mz-t th{font-weight:400;color:${MZ.mute};text-align:start;padding:2pt 4pt;border-bottom:1.2pt solid ${MZ.teal};background:none}
+#printArea.mz .mz-t td{padding:3pt 4pt;border-bottom:0.75pt solid ${MZ.line};vertical-align:middle;background:none}
+#printArea.mz .mz-t td.c,#printArea.mz .mz-t th.c{text-align:center}
+#printArea.mz .mz-sig{display:grid;grid-template-columns:1fr 90pt 1fr;gap:16pt;align-items:end;margin-top:26pt;font-size:9pt;break-inside:avoid}
+#printArea.mz .mz-sig div.s{border-top:0.75pt solid ${MZ.teal};padding-top:4pt}
+#printArea.mz .mz-pg{break-before:page}
+#printArea.mz .mz-ph{display:flex;align-items:center;justify-content:space-between}
+#printArea.mz .mz-ph img.l{height:24pt}#printArea.mz .mz-ph img.r{height:18pt}
+#printArea.mz .mz-ph span{font-family:"Sakkal Majalla","Segoe UI",serif;font-size:15pt;font-weight:700;color:${MZ.teal}}
+#printArea.mz .mz-who{display:grid;grid-template-columns:1fr auto;gap:16pt;align-items:end;margin:10pt 0 8pt}
+#printArea.mz .mz-who small{display:flex;align-items:center;gap:6pt;font-size:8.5pt;color:${MZ.mute}}
+#printArea.mz .mz-who small i{width:6pt;height:6pt;background:${MZ.gold};transform:rotate(45deg)}
+#printArea.mz .mz-who h3{margin:1pt 0 0;font-size:17pt;font-weight:600;display:block}
+#printArea.mz .mz-nums{display:flex;gap:14pt}
+#printArea.mz .mz-nums div{text-align:center}#printArea.mz .mz-nums b{display:block;font-size:15pt;font-weight:600}#printArea.mz .mz-nums span{font-size:7.5pt;color:${MZ.mute}}
+#printArea.mz .mz-log{table-layout:fixed}#printArea.mz .mz-log td .p{font-weight:600}#printArea.mz .mz-log td .d{color:${MZ.mute};font-size:7.5pt}
+#printArea.mz .mz-tag{display:inline-block;padding:0.5pt 5pt;border-radius:3pt;font-size:7.5pt;white-space:nowrap}
+#printArea.mz .mz-st{display:inline-flex;align-items:center;gap:3pt}#printArea.mz .mz-st i{flex:none}#printArea.mz .mz-st i{width:5.5pt;height:5.5pt;border-radius:50%}
+#printArea.mz .mz-f{margin-top:10pt;padding-top:4pt;border-top:0.75pt solid ${MZ.line};font-size:7.5pt;color:${MZ.mute};display:flex;justify-content:space-between}
+#printArea.mz tr{break-inside:avoid}#printArea.mz thead{display:table-header-group}
+@media print{@page{@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:"Segoe UI",Tahoma,sans-serif;font-size:8pt;color:#55605F}}}`;
+function mzSwords(small) {
+  const w = small ? 90 : 700, h = small ? 16 : 26, m = w / 2, y = h / 2;
+  return `<svg class="${small ? '' : 'mz-sw'}" viewBox="0 0 ${w} ${h}" ${small ? `width="68pt" height="12pt"` : ''} preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${h * .2} Q ${m} ${h * .15} ${m} ${y} Q ${m} ${h * .85} ${w} ${h * .8}" fill="none" stroke="${MZ.gold}" stroke-width="1.4"/><path d="M0 ${h * .8} Q ${m} ${h * .85} ${m} ${y} Q ${m} ${h * .15} ${w} ${h * .2}" fill="none" stroke="${MZ.gold}" stroke-width="1.4"/>${small ? '' : `<rect x="${m - 5}" y="${y - 5}" width="10" height="10" transform="rotate(45 ${m} ${y})" fill="${MZ.teal}"/>`}</svg>`;
+}
+// حلقة مقسومة على الحالات، من وزن الشخص أو الفريق نفسه
+function mzRing(r, size, rad, sw, outer) {
+  const C = 2 * Math.PI * rad, c = size / 2; let off = 0, segs = '';
+  for (const [v, col] of [[r.done, MZ.teal], [r.run, MZ.gold], [r.late, MZ.late], [r.stop, MZ.stop]]) {
+    if (!(v > 0) || !(r.assigned > 0)) continue;
+    const L = v / r.assigned * C;
+    segs += `<circle cx="${c}" cy="${c}" r="${rad}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${L.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${c} ${c})"/>`;
+    off += L;
+  }
+  return `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${c - outer / 2 - 0.5}" fill="none" stroke="${MZ.gold}" stroke-width="${outer}"/><circle cx="${c}" cy="${c}" r="${rad}" fill="none" stroke="${MZ.trk}" stroke-width="${sw}"/>${segs}</svg>`;
+}
+function mzName(n) { return String(n || '').replace(/^(م|د|أ|ا)\.\s*/, '').trim(); }
+function mzDoPrint(scope, p, o) {
   const cut = cutoffISO(p.e);
-  const people = dashPeople();
-  const all = stats(scope, p.s, p.e);
-  const rows = people.map(pr => Object.assign(stats(scope.filter(t => t.user_id === pr.id), p.s, p.e), { name: pr.full_name || pr.email, id: pr.id }));
-  const units = {};
-  for (const t of scope) { if (!inPeriod(t, p.s, p.e)) continue; const st = statusAt(t, cut); const u = units[t.unit] ||= { name: t.unit, count: 0, assigned: 0, done: 0, run: 0, late: 0, stop: 0 }; u.count++; u.assigned += t._w; u[st] += t._w; }
-  const rate = r => (r.done + r.late) > 0 ? pct(r.done / (r.done + r.late)) : '-';
   const lang = curLang() === 'en';
-  const head = `<header class="ph"><img src="sdrpy.png" class="ph-l" alt=""><div class="ph-t"><h1>تقرير منجزات الفريق بالأوزان</h1><div>${esc(p.label)}</div><div class="ph-m">تاريخ القياس ${fmt(cut)}</div>${S.dash.who || S.dash.kind ? `<div class="ph-m">${esc([S.dash.who ? nameOf(S.dash.who) : '', S.dash.kind].filter(Boolean).join('، '))}</div>` : ''}</div><img src="amr.png" class="ph-r" alt=""></header>`;
-  let h = head;
+  const all = stats(scope, p.s, p.e);
+  const people = dashPeople().map(pr => Object.assign(stats(scope.filter(t => t.user_id === pr.id), p.s, p.e), { name: pr.full_name || pr.email, id: pr.id, unitsOf: [...new Set(scope.filter(t => t.user_id === pr.id && inPeriod(t, p.s, p.e)).map(t => t.unit).filter(Boolean))] }))
+    .sort((a, b) => mzName(a.name).localeCompare(mzName(b.name), 'ar'));
+  const active = people.filter(r => r.count);
+  const idle = people.filter(r => !r.count);
+  const rate = r => (r.done + r.late) > 0 ? pct(r.done / (r.done + r.late)) : '-';
+  const scopeTxt = [S.dash.who ? nameOf(S.dash.who) : 'كل المهندسين', S.dash.kind || 'كل أنواع العمل'].join('، ');
+  const legend = `<div class="mz-lg"><span><i style="background:${MZ.teal}"></i>منجز</span><span><i style="background:${MZ.gold}"></i>جاري ضمن المدة</span><span><i style="background:${MZ.late}"></i>متأخر</span><span><i style="background:${MZ.stop}"></i>متوقف لسبب خارجي</span></div>`;
+  const pageHead = `<div class="mz-ph"><img class="l" src="sdrpy.png" alt=""><span>تقرير منجزات الفريق، ${esc(p.label)}</span><img class="r" src="amr.png" alt=""></div>${mzSwords(false)}`;
+  const foot = `<div class="mz-f"><span>منصة رصد، فريق الدعم الفني</span><span>طبع في ${fmt(new Date())}</span></div>`;
+  let h = `<style>${MZ_CSS}</style>`;
+  const first = o.k || o.u;
+  if (first) {
+    h += `<header class="mz-h"><img class="l" src="sdrpy.png" alt=""><div><h1>تقرير منجزات الفريق</h1><div class="sub">منصة رصد، فريق الدعم الفني</div></div><img class="r" src="amr.png" alt=""></header>${mzSwords(false)}
+      <div class="mz-meta"><span>الفترة: ${esc(p.label)}</span><span>تاريخ القياس: ${fmt(cut)}</span><span>النطاق: ${esc(scopeTxt)}</span></div>`;
+  }
   if (o.k) {
-    h += `<section class="pk">${[['الوزن المسند', r1(all.assigned), `${all.count} مهمة`], ['الوزن المنجز', r1(all.done), `${all.doneN} مهمة منجزة`], ['جارية ضمن المدة', r1(all.run), 'ما تنحسب على أحد'], ['الوزن المتأخر', r1(all.late), `${all.lateN} مهمة متأخرة`], ['متوقفة لسبب خارجي', r1(all.stop), `${all.stopN} مهمة`], ['نسبة الإنجاز', rate(all), 'المنجز على المنجز والمتأخر'], ['الالتزام بالمواعيد', all.ontimeRate === null ? '-' : pct(all.ontimeRate), 'من المهام المنجزة']].map(([a, b, c]) => `<div><small>${a}</small><b>${b}</b><span>${c}</span></div>`).join('')}</section>
-      <h2>المؤشرات حسب المهندس</h2>
-      <table class="pt"><thead><tr><th>المهندس</th><th>عدد المهام</th><th>الوزن المسند</th><th>المنجز</th><th>جارية ضمن المدة</th><th>متأخرة</th><th>متوقفة</th><th>نسبة الإنجاز</th><th>الالتزام بالمواعيد</th><th>ملاحظة</th></tr></thead>
-      <tbody>${rows.map(r => r.count === 0 ? `<tr><td>${esc(r.name)}</td><td colspan="9" class="muted">لا توجد مهام مسجلة خلال الفترة</td></tr>` : `<tr><td>${esc(r.name)}</td><td>${r.count}</td><td>${r1(r.assigned)}</td><td>${r1(r.done)}</td><td>${r1(r.run)}</td><td>${r1(r.late)}</td><td>${r1(r.stop)}</td><td>${rate(r)}</td><td>${r.ontimeRate === null ? '-' : pct(r.ontimeRate)}</td><td>${r.lateN ? 'فيه مهام متأخرة' : r.run ? 'فيه مهام جارية ضمن مدتها' : ''}</td></tr>`).join('')}
-      <tr class="tot"><td>الإجمالي</td><td>${all.count}</td><td>${r1(all.assigned)}</td><td>${r1(all.done)}</td><td>${r1(all.run)}</td><td>${r1(all.late)}</td><td>${r1(all.stop)}</td><td>${rate(all)}</td><td>${all.ontimeRate === null ? '-' : pct(all.ontimeRate)}</td><td></td></tr></tbody></table>`;
+    h += `<section class="mz-hero"><div class="mz-ring">${mzRing(all, 214, 86, 13, 3)}<div><span>أنجز الفريق</span><b>${r1(all.done)}</b><span>من ${r1(all.assigned)} وزنا</span></div></div>
+      <div class="mz-fx"><div><b style="color:${MZ.teal}">${rate(all)}</b><span>نسبة الإنجاز</span></div><div><b>${all.ontimeRate === null ? '-' : pct(all.ontimeRate)}</b><span>الالتزام بالمواعيد</span></div><div><b>${all.count}</b><span>مهمة في الفترة</span></div>
+      <div><b style="color:${MZ.goldD}">${r1(all.run)}</b><span>جاري ضمن المدة</span></div><div><b style="color:${MZ.late}">${r1(all.late)}</b><span>وزن متأخر</span></div><div><b style="color:${MZ.stop}">${r1(all.stop)}</b><span>متوقف لسبب خارجي</span></div></div></section>
+      <h2><i></i>إنجاز كل مهندس من الوزن المسند له</h2>${legend}
+      <div class="mz-cards">${active.map(r => { const ex = [r.run ? `جاري ${r1(r.run)}` : '', r.late ? `متأخر ${r1(r.late)}` : '', r.stop ? `متوقف ${r1(r.stop)}` : ''].filter(Boolean).join('، ') || 'كل المسند منجز'; return `<div class="mz-card">${mzRing(r, 52, 20, 6, 1)}<div style="min-width:0"><div class="n">${esc(r.name)}</div><div class="m">منجز <b>${r1(r.done)}</b> من ${r1(r.assigned)} وزنا، ${r.count} مهمة</div><div class="x">${ex}</div></div></div>`; }).join('')}</div>
+      ${idle.length ? `<div class="mz-lg" style="margin-top:6pt">لا توجد مهام مسجلة خلال الفترة: ${idle.map(r => esc(r.name)).join('، ')}</div>` : ''}`;
   }
   if (o.u) {
-    const us = Object.values(units).sort((a, b) => b.assigned - a.assigned);
-    h += `<h2>المؤشرات حسب الوحدة أو المحفظة</h2><table class="pt"><thead><tr><th>الوحدة أو المحفظة</th><th>عدد المهام</th><th>الوزن المسند</th><th>المنجز</th><th>جارية ضمن المدة</th><th>متأخرة</th><th>متوقفة</th><th>نسبة الإنجاز</th></tr></thead>
-      <tbody>${us.length ? us.map(u => `<tr><td>${esc(u.name)}</td><td>${u.count}</td><td>${r1(u.assigned)}</td><td>${r1(u.done)}</td><td>${r1(u.run)}</td><td>${r1(u.late)}</td><td>${r1(u.stop)}</td><td>${rate(u)}</td></tr>`).join('') : '<tr><td colspan="8" class="muted">ما فيه مهام في الفترة</td></tr>'}</tbody></table>`;
+    const kr = kindRows(scope, p); const units = {};
+    for (const t of scope) { if (!inPeriod(t, p.s, p.e)) continue; const st = statusAt(t, cut); const u = units[t.unit] ||= { name: t.unit || 'غير محددة', assigned: 0, done: 0, late: 0 }; u.assigned += t._w; if (st === 'done') u.done += t._w; if (st === 'late') u.late += t._w; }
+    const us = Object.values(units).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    h += `<section class="mz-two"><div><h2><i></i>حسب نوع العمل</h2>${kr.map(r => `<div class="mz-k"><div><b style="font-weight:600">${esc(r.name)}</b><span>${r.count} مهمة، ${r1(r.assigned)} وزنا، منجز ${r1(r.done)}</span></div><div class="mz-bar"><i style="width:${all.assigned ? (r.done / all.assigned * 100).toFixed(1) : 0}%;background:${MZ.teal}"></i><i style="width:${all.assigned ? ((r.assigned - r.done) / all.assigned * 100).toFixed(1) : 0}%;background:#9DC1BF"></i></div></div>`).join('') || '<div class="mz-lg">ما فيه مهام في الفترة</div>'}<div class="mz-lg">الداكن هو المنجز، والفاتح هو الباقي من الوزن المسند لنفس النوع.</div></div>
+      <div><h2><i></i>حسب الوحدة أو المحفظة</h2><table class="mz-t"><thead><tr><th>الوحدة</th><th class="c">المسند</th><th class="c">المنجز</th><th class="c">المتأخر</th></tr></thead><tbody>${us.map(u => `<tr><td>${esc(u.name)}</td><td class="c">${r1(u.assigned)}</td><td class="c">${r1(u.done)}</td><td class="c">${r1(u.late)}</td></tr>`).join('') || '<tr><td colspan="4">ما فيه مهام في الفترة</td></tr>'}</tbody></table></div></section>`;
   }
+  if (first) h += `<div class="mz-sig"><div class="s">أعده: ..............................</div><div style="text-align:center">${mzSwords(true)}</div><div class="s">اعتمده: ..............................</div></div>${foot}`;
   if (o.t) {
-    h += `<h2 class="${o.k || o.u ? 'pb' : ''}">سجل المهام</h2>`;
-    for (const r of rows) {
+    let firstLog = !first;
+    for (const r of people) {
       const ts = scope.filter(t => t.user_id === r.id && inPeriod(t, p.s, p.e)).sort((a, b) => a.received_date.localeCompare(b.received_date));
       if (!ts.length) continue;
-      h += `<h3>${esc(r.name)}<span>${ts.length} مهمة</span></h3><table class="pt pt-t"><thead><tr><th>م</th><th>الوحدة أو المحفظة</th><th>المشروع</th><th>نوع المهمة</th><th>نوع العمل</th><th>وصف مختصر لما تم</th><th>الاستلام</th><th>الوزن</th><th>الاستحقاق</th><th>الإنجاز</th><th>الحالة</th></tr></thead>
-        <tbody>${ts.map((t, i) => { const st = statusAt(t, cut); return `<tr><td>${i + 1}</td><td>${esc(t.unit)}</td><td>${esc(t.project)}${t.urgent ? ' <em>عاجلة</em>' : ''}</td><td>${esc(t.type_name)}</td><td>${esc(kindOf(t) || 'غير محدد')}</td><td>${esc(t.description)}${t.stop_reason ? `<div class="muted">${esc(t.stop_reason)}</div>` : ''}</td><td>${fmt(t.received_date)}</td><td>${r1(t._w)}</td><td>${fmt(t._due)}</td><td>${t.done_date ? fmt(t.done_date) : 'قيد التنفيذ'}</td><td class="s-${visStatus(t, cut)}">${ST[visStatus(t, cut)].label}</td></tr>`; }).join('')}</tbody></table>`;
+      h += `<section class="${firstLog ? '' : 'mz-pg'}">${pageHead}
+        <div class="mz-who"><div><small><i></i>سجل المهام</small><h3>${esc(r.name)}</h3><small style="gap:0">${esc(r.unitsOf.join('، '))}</small></div>
+        <div class="mz-nums"><div><b>${r.count}</b><span>مهمة</span></div><div><b>${r1(r.assigned)}</b><span>وزن مسند</span></div><div><b style="color:${MZ.teal}">${r1(r.done)}</b><span>منجز</span></div><div><b style="color:${MZ.goldD}">${r1(r.run)}</b><span>جاري</span></div><div style="border-inline-start:1.5pt solid ${MZ.gold};padding-inline-start:10pt"><b>${rate(r)}</b><span>نسبة الإنجاز</span></div></div></div>
+        <table class="mz-t mz-log"><thead><tr><th class="c" style="width:4%">م</th><th style="width:33%">المشروع وما تم</th><th style="width:13%">الوحدة</th><th class="c" style="width:11%">نوع العمل</th><th class="c" style="width:7%">الاستلام</th><th class="c" style="width:7.5%">الاستحقاق</th><th class="c" style="width:7%">الإنجاز</th><th class="c" style="width:5%">الوزن</th><th style="width:12.5%">الحالة</th></tr></thead>
+        <tbody>${ts.map((t, i) => { const vs = visStatus(t, cut); const k = kindOf(t); const col = { done: MZ.teal, run: MZ.gold, near: MZ.goldD, late: MZ.late, stop: MZ.stop }[vs]; const tag = k === 'إعداد' ? `border:0.75pt solid #9DC1BF;color:${MZ.teal}` : k ? `background:${MZ.teal};color:#fff` : `color:${MZ.mute}`; return `<tr><td class="c">${i + 1}</td><td><div class="p">${esc(t.project)}${t.urgent ? ` <span style="color:${MZ.late};font-size:7.5pt">عاجلة</span>` : ''}</div>${t.description ? `<div class="d">${esc(t.description)}</div>` : ''}${t.stop_reason ? `<div class="d">${esc(t.stop_reason)}</div>` : ''}</td><td>${esc(t.unit)}</td><td class="c"><span class="mz-tag" style="${tag}">${esc(k || 'غير محدد')}</span></td><td class="c">${fmt(t.received_date).slice(0, 5)}</td><td class="c">${fmt(t._due).slice(0, 5)}</td><td class="c">${t.done_date && t.done_date <= cut ? fmt(t.done_date).slice(0, 5) : 'قيد التنفيذ'}</td><td class="c">${r1(t._w)}</td><td><span class="mz-st"><i style="background:${col}"></i>${ST[vs].label}</span></td></tr>`; }).join('')}</tbody></table>${foot}</section>`;
+      firstLog = false;
     }
   }
-  h += `<footer class="pf">منصة رصد، ${fmt(new Date())}</footer>`;
   let area = document.getElementById('printArea'); if (area) area.remove();
-  area = document.createElement('div'); area.id = 'printArea'; area.dir = lang ? 'ltr' : 'rtl'; area.innerHTML = h;
+  area = document.createElement('div'); area.id = 'printArea'; area.className = 'mz'; area.dir = lang ? 'ltr' : 'rtl'; area.innerHTML = h;
   document.body.appendChild(area); translateTree(area);
   document.body.classList.add('printing');
   const imgs = [...area.querySelectorAll('img')];
@@ -998,6 +1086,22 @@ function doPrint(scope, p, o) {
   });
   window.addEventListener('afterprint', function done() { document.body.classList.remove('printing'); area.remove(); window.removeEventListener('afterprint', done); });
 }
+
+// نافذة الطباعة الجديدة: تتركب في آخر live.js فوق الإضافات القديمة للطباعة
+function mzOpenPrint(scope, p) {
+  modal(`<h2>${ICON.print}<span>طباعة التقرير</span></h2>
+    <p class="hint" style="margin-top:0">${esc(p.label)}${S.dash.who || S.dash.kind ? '، ' + esc([S.dash.who ? nameOf(S.dash.who) : '', S.dash.kind].filter(Boolean).join('، ')) : ''}. التقرير يطلع بنفس أرقام المؤشرات.</p>
+    <div class="stack" style="gap:12px;margin:10px 0 18px">
+      <label class="check"><input type="checkbox" id="pK" checked><span class="box"></span>الملخص وإنجاز كل مهندس</label>
+      <label class="check"><input type="checkbox" id="pU" checked><span class="box"></span>حسب نوع العمل والوحدة</label>
+      <label class="check"><input type="checkbox" id="pT" checked><span class="box"></span>سجل المهام بالتفصيل</label>
+    </div>
+    <div class="foot"><span class="grow"></span><button class="btn ghost" id="pX">إلغاء</button><button class="btn primary" id="pGo">${ICON.print}طباعة</button></div>`, (bg, close) => {
+    $('#pX', bg).onclick = close;
+    $('#pGo', bg).onclick = () => { const o = { k: $('#pK', bg).checked, u: $('#pU', bg).checked, t: $('#pT', bg).checked }; if (!o.k && !o.u && !o.t) { toast('اختار جزء واحد على الأقل', 1); return; } close(); mzDoPrint(scope, p, o); };
+  });
+}
+function doPrint(scope, p, o) { return mzDoPrint(scope, p, o); }
 
 // ---------- releases and updates ----------
 function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; }

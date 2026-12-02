@@ -375,3 +375,10 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
   };
   try { if (S.me) render(); } catch (e) { }
 })();
+
+// الطباعة بنموذج الميزان: تتركب في الآخر فوق إضافات الطباعة القديمة (الرسوم والغلاف وصفحة التوقيعات)
+(() => {
+  if (typeof mzDoPrint !== 'function') return;
+  window.openPrint = mzOpenPrint;
+  window.doPrint = mzDoPrint;
+})();
