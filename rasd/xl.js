@@ -286,7 +286,8 @@
       if (engIn) {
         const p = people.get(normName(engIn)) || people.get(engIn.toLowerCase());
         if (!p) errs.push(`الموظف ${engIn} مو موجود في الفريق`);
-        else if (p.id !== S.me.id && !S.isAdmin) errs.push('ما تقدر تضيف مهام باسم غيرك');
+        else if (p.role === 'viewer') errs.push(`${engIn} مشاهد فقط، ما تنضاف له مهام`);
+        else if (p.id !== S.me.id && !S.isAdmin && !S.me.can_import_all) errs.push('ما تقدر تضيف مهام باسم غيرك');
         else user = p;
       }
       const rec = toISO(g(row, 'rec')), done = toISO(g(row, 'done'));
@@ -335,12 +336,21 @@
     if (res.error) { box.innerHTML = `<div class="im-err">${esc(res.error)}</div>`; return; }
     const ok = res.items.filter(i => !i.errs.length && !i.dup), bad = res.items.filter(i => i.errs.length), dup = res.items.filter(i => i.dup);
     const ids = []; let fail = '';
+    // اللي عنده صلاحية الرفع للفريق يضيف عن طريق دالة في السيرفر: تتأكد من الصلاحية وتتخطى المكرر عند أي موظف
+    const viaRpc = !S.isAdmin && ok.some(x => x.data.user_id !== S.me.id);
     try {
       for (let i = 0; i < ok.length; i += 100) {
-        const r = await sb('/rest/v1/tasks?select=id', { method: 'POST', body: ok.slice(i, i + 100).map(x => x.data), headers: { Prefer: 'return=representation' } });
-        for (const x of r || []) ids.push(x.id);
+        const part = ok.slice(i, i + 100);
+        if (viaRpc) {
+          const r = await sb('/rest/v1/rpc/import_tasks', { method: 'POST', body: { items: part.map(x => x.data) } });
+          for (const x of r || []) { if (x.dup) { part[x.idx].dup = true; } else if (x.task_id) ids.push(x.task_id); }
+        } else {
+          const r = await sb('/rest/v1/tasks?select=id', { method: 'POST', body: part.map(x => x.data), headers: { Prefer: 'return=representation' } });
+          for (const x of r || []) ids.push(x.id);
+        }
       }
     } catch (e) { fail = e.message; }
+    if (viaRpc) { for (const x of ok.filter(x => x.dup)) dup.push(x); ok.splice(0, ok.length, ...ok.filter(x => !x.dup)); }
     if (ids.length) { try { await loadTasks(); } catch (e) { } }
     lastUp = ids.length ? { ids, name: f.name } : null;
     const sep = curLang() === 'en' ? ', ' : '، ';
@@ -357,7 +367,8 @@
       if (!confirmInline(u)) return;
       u.disabled = true;
       try {
-        for (let i = 0; i < ids.length; i += 100) await sb(`/rest/v1/tasks?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' });
+        if (viaRpc) await sb('/rest/v1/rpc/undo_import', { method: 'POST', body: { ids } });
+        else for (let i = 0; i < ids.length; i += 100) await sb(`/rest/v1/tasks?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' });
         lastUp = null; await loadTasks(); toast(`اتشالت ${ids.length} مهمة من الملف`); box.innerHTML = '<div class="hint">اتشالت مهام الملف. تقدر ترفع ملف تاني.</div>';
       } catch (e) { toast(e.message, 1); u.disabled = false; }
     };
