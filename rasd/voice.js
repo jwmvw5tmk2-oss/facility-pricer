@@ -42,7 +42,7 @@
     ['fusha', 'فصحى', 'Standard Arabic', 'بالعربية الفصحى المبسطة.'],
     ['english', 'إنجليزي', 'English', 'in clear, simple English.'],
   ];
-  const PAGES = { today: 'اليوم', tasks: 'المهام', upload: 'رفع ملف المنجزات', email: 'مقترحات الإيميل', dash: 'المؤشرات', weights: 'الأوزان والفريق', settings: 'الإعدادات' };
+  const PAGES = { today: 'اليوم', tasks: 'المهام', upload: 'رفع ملف المنجزات', email: 'الإيميل', dash: 'المؤشرات', weights: 'الأوزان والفريق', settings: 'الإعدادات' };
 
   const V = {
     available: false, status: null, ws: null, ac: null, stream: null, node: null, out: null, ana: null,
@@ -133,6 +133,20 @@
     if (hit.length > 1) return { ambiguous: hit.slice(0, 8).map(brief) };
     return { error: 'ما لقيت مهمة مطابقة' };
   }
+  // الإيميل: نلقى الرسالة بالموضوع أو الرقم، ونطابقها مع مهمة مفتوحة يقدر المستخدم يعدلها
+  function findSug(q0) {
+    const q = norm(q0);
+    const list = S.sugs || [];
+    let hit = list.filter(s => s.id === q0 || norm(s.subject) === q);
+    if (!hit.length && q) hit = list.filter(s => norm(s.subject).includes(q) || q.split(' ').filter(w => w.length > 2).every(w => norm(s.subject).includes(w)));
+    if (hit.length === 1) return { sug: hit[0] };
+    return hit.length ? { ambiguous: hit.slice(0, 8).map(s => s.subject) } : { error: 'ما لقيت الإيميل', emails: list.slice(0, 10).map(s => s.subject) };
+  }
+  function matchTasks(s) {
+    const k = norm(s.subject);
+    return allTasks().filter(t => !t.done_date && canEdit(t) && (t.email_ref === s.id || (k && (norm(t.project) === k
+      || (norm(t.project).length > 3 && (k.includes(norm(t.project)) || norm(t.project).includes(k))))))).slice(0, 5);
+  }
   function brief(t) {
     const cut = todayISO();
     return {
@@ -201,7 +215,8 @@
       fn('list_task_types', 'أنواع المهام مع الوزن والمدة المعتادة بالأيام.', { text: Str('كلمة للبحث (اختياري).') }),
       fn('list_people', 'أسماء الموظفين في الفريق وأدوارهم.'),
       fn('list_units', 'الوحدات أو المحافظ.'),
-      fn('list_email_suggestions', 'مقترحات المهام اللي جات من الإيميل وما انضافت.'),
+      fn('list_email_suggestions', 'إيميلات الشغل اللي ما انضافت كمهام: الطلبات الواردة والشغل اللي أرسله المستخدم. استخدمها لما يقول شوف إيميلي أو وش جاني.'),
+      fn('read_email', 'يقرأ إيميل واحد بالتفصيل: الموضوع والمرسل والمستلمين والتواريخ والمرفقات والرسائل في نفس السلسلة، والمهمة المفتوحة المطابقة لو فيه. رصد يقرأ رؤوس الرسائل والمرفقات بس، مو نص الرسالة.', { suggestion: Str('موضوع الإيميل أو رقمه.') }, ['suggestion']),
       fn('open_page', 'يفتح صفحة في التطبيق.', { page: Str('الصفحة.', Object.keys(PAGES)) }, ['page']),
       fn('show_dashboard', 'يفتح صفحة المؤشرات على فترة وموظفين ونوع عمل محددين، عشان المستخدم يشوفها أو يطبعها.', PERIOD),
       fn('show_tasks', 'يفتح صفحة المهام بفلتر.', { status: Str('الحالة.', ['all', 'run', 'near', 'late', 'done', 'stop']), text: Str('بحث.'), person: Str('موظف واحد.'), work_kind: PERIOD.work_kind }),
@@ -228,6 +243,7 @@
       fn('propose_delete_task', 'يجهز بطاقة حذف مهمة نهائيا. استخدمها بس لو طلب الحذف صراحة.', TASKREF),
       fn('propose_add_from_email', 'يجهز بطاقة إضافة مهمة من مقترح إيميل.', { suggestion: Str('موضوع المقترح أو رقمه.'), work_kind: Str('نوع العمل.', KINDS), type_name: FIELDS.type_name, project: FIELDS.project, unit: FIELDS.unit, entity: FIELDS.entity }, ['suggestion']),
       fn('propose_ignore_email', 'يجهز بطاقة تجاهل مقترح إيميل.', { suggestion: Str('موضوع المقترح أو رقمه.') }, ['suggestion']),
+      fn('propose_complete_from_email', 'يجهز بطاقة إنجاز مهمة مفتوحة موجودة من إيميل أرسله المستخدم (شغل مرسل): تاريخ الإنجاز تاريخ الإرسال. لو ما فيه مهمة مفتوحة مطابقة استخدم propose_add_from_email وهي تنضاف منجزة.', Object.assign({ suggestion: Str('موضوع الإيميل أو رقمه.') }, TASKREF), ['suggestion']),
     );
     return [{ functionDeclarations: T }];
   }
@@ -247,6 +263,7 @@
       'لا تتكلم إلا لما المستخدم يكلمك بكلام واضح موجه لك. لو وصلك صوت مو مفهوم، أو كلمة قصيرة لحالها (زي أوه، امم، آه، أوكي)، أو كلام مع شخص ثاني، لا ترد واسكت. بعد ما تخلص ردك لا تكمل ولا تعرض مساعدة زيادة.',
       'كل شي يطلبه المستخدم سويه بالأدوات. القراءة وفتح الصفحات والفلترة نفذها على طول. أي تعديل على البيانات (إضافة مهمة، تعديل، إنجاز، شغل اليوم، مستمرة، حذف، مقترح إيميل) استخدم أداة propose_ المناسبة، وقل للمستخدم إن البطاقة طلعت قدامه يأكدها بلمسة.',
       'تشتغل بصلاحيات المستخدم هذا بس: يشوف ويعدل اللي يقدر عليه في التطبيق نفسه. لو أداة رجعت إنه ما عنده صلاحية، قله باختصار إن هذا يحتاج صلاحية من الأدمن، ولا تحاول بطريقة ثانية.',
+      'الإيميل: لما يقول شوف إيميلي أو وش جاني استخدم list_email_suggestions، وللتفاصيل read_email. الطلب الوارد يتحول لمهمة بـ propose_add_from_email. الشغل اللي أرسله المستخدم: لو فيه مهمة مفتوحة مطابقة استخدم propose_complete_from_email عشان تنسجل منجزة بتاريخ الإرسال، وإلا propose_add_from_email. أنت تقرأ الموضوع والمرسل والتواريخ والمرفقات بس، مو نص الرسالة، فلا تخترع محتواها.',
       'لا تقول إن شي اتنفذ قبل ما توصلك ملاحظة النظام إن المستخدم أكد ونجح التنفيذ. لو ألغى أو فشل، قله كدا باختصار.',
       'لا تخترع أرقام ولا أسماء ولا مهام. كل رقم من الأدوات. لو الأداة رجعت أكثر من احتمال أو الطلب ناقص شي لازم، اسأل سؤال واحد قصير.',
       'لما تتكلم عن مهمة قبل التعديل، تأكد منها بالأدوات (list_tasks أو get_task) واستخدم task_id.',
@@ -328,7 +345,17 @@
       case 'list_units': return { units: S.units.map(u => u.name) };
       case 'list_email_suggestions':
         if (!S.settings.emailConnected) return { error: 'الإيميل غير مربوط في هذا الجهاز' };
-        return { suggestions: S.sugs.slice(0, 15).map(s => ({ id: s.id, subject: s.subject, kind: s.kind === 'done' ? 'شغل مرسل' : 'طلب وارد', received: s.received, done: s.done || undefined, suggested_type: s.type })) };
+        return { suggestions: S.sugs.slice(0, 15).map(s => ({ id: s.id, subject: s.subject, kind: s.kind === 'done' ? 'شغل مرسل' : 'طلب وارد', from: s.from || undefined, to: s.to || undefined, received: s.received, sent: s.done || undefined, attachments: (s.atts || []).length || undefined, suggested_type: s.type, open_task_match: s.kind === 'done' ? matchTasks(s).length : undefined })) };
+      case 'read_email': {
+        if (!S.settings.emailConnected) return { error: 'الإيميل غير مربوط في هذا الجهاز' };
+        const f = findSug(a.suggestion); if (!f.sug) return f;
+        const s = f.sug, key = String(s.subject).toLowerCase();
+        const thread = (S.emails || []).filter(m => cleanSubj(m.subject).toLowerCase() === key).sort((x, y) => String(x.date || '').localeCompare(String(y.date || ''))).slice(-10)
+          .map(m => ({ date: String(m.date || '').slice(0, 10), direction: m.folder === 'sent' ? 'أرسله المستخدم' : 'وارد', from: m.fromName || m.from, to: (m.to || []).slice(0, 3).join('، '), attachments: (m.attachments || []).slice(0, 8) }));
+        return { id: s.id, subject: s.subject, kind: s.kind === 'done' ? 'شغل مرسل' : 'طلب وارد', from: s.from || undefined, to: s.to || undefined, received: s.received, sent: s.done || undefined,
+          attachments: (s.atts || []).slice(0, 10), suggested_type: s.type, suggested_description: s.desc, thread, open_task_match: matchTasks(s).map(brief),
+          note: 'رصد يقرأ رؤوس الرسائل والمرفقات بس، مو نص الرسالة.' };
+      }
       case 'open_page': {
         if (!PAGES[a.page]) return { error: 'صفحة غير معروفة' };
         if (a.page === 'upload' && S.viewer) return { error: 'المشاهد ما يرفع ملفات' };
@@ -453,6 +480,22 @@
     } else if (name === 'propose_delete_task') {
       const f = taskOf('own'); if (!f.task) return f;
       card = { title: 'حذف مهمة نهائيا', danger: true, lines: [f.task.project, f.task.type_name].concat(whose(f.task)), run: async () => { await rest.del('tasks', f.task.id); await loadTasks(); render(); } };
+    } else if (name === 'propose_complete_from_email') {
+      if (!S.settings.emailConnected) return { error: 'الإيميل غير مربوط في هذا الجهاز' };
+      const f = findSug(a.suggestion); if (!f.sug) return f;
+      const s = f.sug;
+      if (s.kind !== 'done' || !s.done) return { error: 'هذا طلب وارد مو شغل أرسله المستخدم. لو يبي يسجله استخدم propose_add_from_email' };
+      let t;
+      if (a.task || a.task_id) { const ft = taskOf('edit'); if (!ft.task) return ft; t = ft.task; }
+      else {
+        const m = matchTasks(s);
+        if (m.length !== 1) return m.length ? { ambiguous: m.map(brief), ask: 'اسأل المستخدم أي مهمة' } : { error: 'ما لقيت مهمة مفتوحة مطابقة. اسأل المستخدم عن المهمة، أو استخدم propose_add_from_email تنضاف منجزة' };
+        t = m[0];
+      }
+      if (t.done_date) return { error: 'المهمة منجزة من قبل' };
+      if (s.done < t.received_date) return { error: 'تاريخ الإرسال قبل تاريخ استلام المهمة' };
+      card = { title: 'إنجاز مهمة من الإيميل: ' + t.project, lines: whose(t).concat(['الإيميل: ' + s.subject, 'تاريخ الإنجاز: ' + fmt(s.done) + ' (تاريخ الإرسال)']),
+        run: async () => { await rest.update('tasks', t.id, Object.assign({ done_date: s.done }, t.email_ref ? {} : { email_ref: s.id })); S.sugs = S.sugs.filter(x => x.id !== s.id); await loadTasks(); render(); } };
     } else if (name === 'propose_add_from_email' || name === 'propose_ignore_email') {
       const q = norm(a.suggestion);
       const hit = S.sugs.filter(s => s.id === a.suggestion || norm(s.subject) === q || (q && norm(s.subject).includes(q)));

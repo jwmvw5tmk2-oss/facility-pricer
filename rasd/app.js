@@ -353,7 +353,7 @@ function monthBars(vals) {
 
 // ---------- rendering ----------
 const NAV = [
-  ['today', 'اليوم', 'home'], ['tasks', 'المهام', 'list'], ['upload', 'رفع ملف المنجزات', 'upload'], ['email', 'مقترحات الإيميل', 'mail'],
+  ['today', 'اليوم', 'home'], ['tasks', 'المهام', 'list'], ['upload', 'رفع ملف المنجزات', 'upload'], ['email', 'الإيميل', 'mail'],
   ['dash', 'المؤشرات', 'chart'], ['weights', 'الأوزان والفريق', 'scale', true], ['settings', 'الإعدادات', 'gear'],
 ];
 function render() {
@@ -900,7 +900,7 @@ async function autoSync(force) {
 setInterval(() => autoSync(false), 30 * 60 * 1000);
 
 function pageEmail() {
-  setTitle('مقترحات الإيميل');
+  setTitle('الإيميل');
   if (!S.settings.emailConnected) return emailConnectView();
   const last = S.settings.lastSync ? new Date(S.settings.lastSync) : null;
   $('#page').innerHTML = `<div class="row" style="margin-bottom:16px">
@@ -971,15 +971,15 @@ function pageWeights() {
   const ad = S.isAdmin; const dis = ad ? '' : 'disabled';
   $('#page').innerHTML = `<div class="cols" style="grid-template-columns:1.6fr 1fr">
     <div class="card"><h3>أوزان المهام<span class="grow"></span><span class="hint">${ad ? 'الوزن حجم الشغل، والمدة أيام العمل المعتادة' : 'للاطلاع فقط، التعديل عند مسؤول التطبيق'}</span></h3>
-      <div class="tblwrap"><table class="tbl"><thead><tr><th>نوع المهمة</th><th style="width:90px">الوزن</th><th style="width:90px">المدة</th><th style="width:70px">مفعل</th>${ad ? '<th style="width:80px"></th>' : ''}</tr></thead>
-      <tbody>${S.types.map(t => `<tr data-id="${t.id}"><td><input class="inp" data-f="name" value="${esc(t.name)}" ${dis}></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="${t.weight}" ${dis}></td><td><input class="inp" type="number" step="1" min="1" data-f="duration" value="${t.duration}" ${dis}></td>
+      <div class="tblwrap"><table class="tbl wtypes"><thead><tr><th>نوع المهمة</th><th style="width:90px">الوزن</th><th style="width:90px">المدة</th><th style="width:70px">مفعل</th>${ad ? '<th style="width:80px"></th>' : ''}</tr></thead>
+      <tbody>${S.types.map(t => `<tr data-id="${t.id}"><td><textarea class="inp tname" data-f="name" rows="1" title="${esc(t.name)}" ${dis}>${esc(t.name)}</textarea></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="${t.weight}" ${dis}></td><td><input class="inp" type="number" step="1" min="1" data-f="duration" value="${t.duration}" ${dis}></td>
         <td><div class="switch ${t.active ? 'on' : ''}" data-f="active" style="${ad ? '' : 'pointer-events:none;opacity:.6'}"></div></td>${ad ? '<td><button class="btn sm" data-save>حفظ</button></td>' : ''}</tr>`).join('')}
-        ${ad ? `<tr data-id=""><td><input class="inp" data-f="name" placeholder="نوع جديد"></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="1"></td><td><input class="inp" type="number" min="1" data-f="duration" value="1"></td><td><div class="switch on" data-f="active"></div></td><td><button class="btn sm primary" data-save>إضافة</button></td></tr>` : ''}
+        ${ad ? `<tr data-id=""><td><textarea class="inp tname" data-f="name" rows="1" placeholder="نوع جديد"></textarea></td><td><input class="inp" type="number" step="0.5" min="0.5" data-f="weight" value="1"></td><td><input class="inp" type="number" min="1" data-f="duration" value="1"></td><td><div class="switch on" data-f="active"></div></td><td><button class="btn sm primary" data-save>إضافة</button></td></tr>` : ''}
       </tbody></table></div></div>
     <div class="card"><h3>أعضاء الفريق</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>الاسم</th><th style="width:120px">الصلاحية</th>${ad ? '<th style="width:86px" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق">يضيف للفريق</th><th style="width:86px" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين">مؤشرات الفريق</th><th style="width:86px" title="يقدر يشوف مهام كل موظف ويعدلها">يعدل مهام الفريق</th>' : ''}</tr></thead>
       <tbody>${S.profiles.map(p => `<tr><td><b>${esc(p.full_name || '-')}</b>${p.placeholder ? ' <span class="pill" style="font-size:10.5px">لم يسجل بعد</span>' : ''}
           ${ad && p.placeholder ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><input class="inp" dir="ltr" data-mail="${p.id}" value="${esc(p.email || '')}" placeholder="name@amrgroup.com.sa" style="height:32px;font-size:12.5px"><button class="btn sm" data-msave="${p.id}">حفظ</button></div>` : `<div class="hint" dir="ltr" style="text-align:right">${esc(p.email || '')}</div>`}</td>
-        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !(ad || !p.placeholder) ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_report_all ? 'on' : ''}" data-rep="${p.id}" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_edit_all ? 'on' : ''}" data-edt="${p.id}" title="يقدر يشوف مهام كل موظف ويعدلها"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        <td><select class="inp" data-role="${p.id}" ${p.id === S.me.id || !ad ? 'disabled' : ''}><option value="engineer" ${p.role === 'engineer' ? 'selected' : ''}>موظف</option><option value="manager" ${p.role === 'manager' ? 'selected' : ''}>مدير</option></select></td>${ad ? `<td>${p.role === 'viewer' ? '' : `<div class="switch ${p.can_import_all ? 'on' : ''}" data-imp="${p.id}" title="يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_report_all ? 'on' : ''}" data-rep="${p.id}" title="يقدر يشوف ويطبع مؤشرات أي موظف أو مجموعة موظفين"></div>`}</td><td>${p.role === 'viewer' || p.role === 'manager' ? '' : `<div class="switch ${p.can_edit_all ? 'on' : ''}" data-edt="${p.id}" title="يقدر يشوف مهام كل موظف ويعدلها"></div>`}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       ${ad ? `<div class="addm"><b>إضافة عضو</b><div class="row" style="gap:8px;margin-top:8px"><input class="inp" id="mName" placeholder="الاسم كما يظهر في التقارير" style="flex:1;min-width:150px"><input class="inp" id="mMail" dir="ltr" placeholder="name@amrgroup.com.sa" style="flex:1;min-width:150px"><button class="btn primary sm" id="mAdd">إضافة</button></div></div>` : ''}
       <p class="hint" style="margin-top:12px">${ad ? 'العضو اللي لم يسجل بعد تقدر تسجل مهامه من الحين. لما يسجل في التطبيق بنفس الإيميل، مهامه تنتقل لحسابه تلقائيا.' : 'كل موظف يسجل في التطبيق بإيميله، ويظهر هنا تلقائيا.'}</p></div></div>`;
   const reloadProfiles = async () => { S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); pageWeights(); };
@@ -1010,9 +1010,16 @@ function pageWeights() {
     const on = !s.classList.contains('on'); s.classList.toggle('on', on);
     try { await rest.update('profiles', s.dataset.imp, { can_import_all: on }); S.profiles = await rest.get('profiles?select=*&order=full_name.asc'); toast(on ? 'صار يقدر يضيف مهام للفريق' : 'اتشالت صلاحية الإضافة للفريق'); } catch (e) { s.classList.toggle('on', !on); toast(e.message, 1); }
   });
+  // اسم نوع المهمة يظهر كامل: الخانة تلف السطر وتطول على قد الاسم، و Enter ما يضيف سطر جديد
+  const fitName = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+  $('#page').querySelectorAll('textarea.tname').forEach(el => {
+    fitName(el);
+    el.addEventListener('input', () => fitName(el));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  });
   $('#page').querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
     const tr = b.closest('tr'); const id = tr.dataset.id;
-    const row = { name: $('[data-f=name]', tr).value.trim(), weight: Number($('[data-f=weight]', tr).value), duration: Number($('[data-f=duration]', tr).value), active: $('[data-f=active]', tr).classList.contains('on') };
+    const row = { name: $('[data-f=name]', tr).value.replace(/\s+/g, ' ').trim(), weight: Number($('[data-f=weight]', tr).value), duration: Number($('[data-f=duration]', tr).value), active: $('[data-f=active]', tr).classList.contains('on') };
     if (!row.name || !(row.weight > 0) || !(row.duration > 0)) { toast('عبي الاسم والوزن والمدة', 1); return; }
     b.disabled = true;
     try {
@@ -1198,6 +1205,14 @@ function mzOpenPrint(scope, p) {
 function doPrint(scope, p, o) { return mzDoPrint(scope, p, o); }
 
 // ---------- releases and updates ----------
+// سجل التحديثات: آخر تحديث ظاهر، والباقي مطوي لين تضغط "عرض السجل السابق"
+function relLog(title, items, when) {
+  if (!items.length) return '';
+  const row = r => `<div><div class="rh"><b>${esc(r.version)}</b><span class="hint">${fmt(new Date(when(r)))}</span></div><p>${esc(r.notes || 'بدون ملاحظات')}</p></div>`;
+  const rest = items.slice(1);
+  return `<h4 class="sub">${title}</h4><div class="rlog">${row(items[0])}</div>`
+    + (rest.length ? `<details class="rmore"><summary>عرض السجل السابق (${rest.length})</summary><div class="rlog">${rest.map(row).join('')}</div></details>` : '');
+}
 function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; }
 async function checkRelease(manual) {
   try {
@@ -1210,6 +1225,9 @@ async function checkRelease(manual) {
     try { const st = await local('/api/ui/status'); S.uiActive = st.active; S.uiPreview = st.preview; } catch (e) { }
     if (S.isAdmin) {
       try { S.uiBundles = await sb('/rest/v1/ui_bundles?select=version,notes,status,min_app,created_at,published_at&order=created_at.desc&limit=12'); } catch (e) { S.uiBundles = []; }
+      // نعرض للنشر بس النسخ اللي في الجهاز وهي أحدث من البرنامج الحالي ومن آخر إصدار منشور
+      // (كان يقارن بمتغير مو معرف، فيطلع ملف قديم زي 1.8.8 كأنه نسخة جديدة)
+      const top = [CFG.version, S.latest && S.latest.version].filter(Boolean).sort((a, b) => cmpVer(b, a))[0] || '0.0.0';
       try { S.localRels = ((await local('/api/releases/local')).files || []).filter(f => cmpVer(f.version, top) > 0); } catch (e) { S.localRels = []; }
     }
     if (manual) toast(S.release ? `فيه تحديث جديد: الإصدار ${S.release.version}` : 'عندك آخر إصدار');
@@ -1362,11 +1380,14 @@ ICON.globe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 function unreadNotes() { const st = nState(); return S.notes.filter(n => !(st.read || {})[n.id]); }
 function refreshNotes() {
   if (!session || !S.me) return;
-  S.notes = buildNotes();
-  const st = nState(); st.read = st.read || {}; st.told = st.told || {};
-  const ids = new Set(S.notes.map(n => n.id));
+  // التنبيه الممسوح يختفي لين يتغير سببه (مثلا موعد مهمة جديد يطلع تنبيه جديد برقم مختلف)
+  const all = buildNotes();
+  const st = nState(); st.read = st.read || {}; st.told = st.told || {}; st.gone = st.gone || {};
+  const ids = new Set(all.map(n => n.id));
   for (const k of Object.keys(st.read)) if (!ids.has(k)) delete st.read[k];
   for (const k of Object.keys(st.told)) if (!ids.has(k)) delete st.told[k];
+  for (const k of Object.keys(st.gone)) if (!ids.has(k)) delete st.gone[k];
+  S.notes = all.filter(n => !st.gone[n.id]);
   let told = false;
   for (const n of S.notes) {
     if (st.read[n.id] || st.told[n.id]) continue;
@@ -1389,21 +1410,28 @@ function openNote(n) {
   else if (n.act === 'tasks') { S.page = 'tasks'; render(); }
   else if (n.task) { const t = S.tasks.find(x => x.id === n.task); render(); if (t) openTask(t); }
 }
-function closeBell() { const p = document.getElementById('npanel'); if (p) p.remove(); }
+let bellOff = null; // يشيل مستمع النقر برا اللوحة القديمة، عشان ما يقفل اللوحة الجديدة
+function closeBell() { if (bellOff) { bellOff(); bellOff = null; } const p = document.getElementById('npanel'); if (p) p.remove(); }
 function toggleBell() {
   if (document.getElementById('npanel')) return closeBell();
   const st = nState(); const read = st.read || {};
   const p = document.createElement('div'); p.id = 'npanel'; p.className = 'npanel';
   const perm = 'Notification' in window ? Notification.permission : 'denied';
-  p.innerHTML = `<div class="nh"><b>التنبيهات</b><span class="grow"></span>${S.notes.length ? '<button class="btn sm ghost" id="nAll">تعليم الكل كمقروء</button>' : ''}</div>
-    <div class="nlist">${S.notes.length ? S.notes.map(n => `<div class="ni k-${n.kind} ${read[n.id] ? '' : 'unread'}" data-n="${esc(n.id)}"><i>${NICON[n.kind]}</i><div><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div></div>`).join('')
+  p.innerHTML = `<div class="nh"><b>التنبيهات</b><span class="grow"></span>${S.notes.length ? '<button class="btn sm ghost" id="nAll">تعليم الكل كمقروء</button><button class="btn sm ghost" id="nClear">مسح الكل</button>' : ''}</div>
+    <div class="nlist">${S.notes.length ? S.notes.map(n => `<div class="ni k-${n.kind} ${read[n.id] ? '' : 'unread'}" data-n="${esc(n.id)}"><i>${NICON[n.kind]}</i><div><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div><button type="button" class="nx" data-x="${esc(n.id)}" title="مسح التنبيه" aria-label="مسح التنبيه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('')
       : `<div class="nempty">${ICON.bell}<div>ما فيه تنبيهات الحين</div></div>`}</div>
     ${perm === 'default' ? '<div class="nf"><button class="btn sm" id="nPerm">تفعيل تنبيهات ويندوز</button><span class="hint">عشان توصلك التنبيهات حتى لو التطبيق مصغر</span></div>' : ''}`;
   document.querySelector('.top').appendChild(p);
-  p.querySelectorAll('[data-n]').forEach(el => el.onclick = () => openNote(S.notes.find(n => n.id === el.dataset.n)));
+  p.querySelectorAll('[data-n]').forEach(el => el.onclick = e => { if (e.target.closest('[data-x]')) return; openNote(S.notes.find(n => n.id === el.dataset.n)); });
   if ($('#nAll')) $('#nAll').onclick = () => { const s2 = nState(); s2.read = s2.read || {}; S.notes.forEach(n => s2.read[n.id] = 1); nSave(s2); closeBell(); refreshNotes(); };
+  // مسح تنبيه واحد أو الكل: ينشال من القائمة ومن العداد، واللوحة تفضل مفتوحة
+  const dismiss = list => { const s2 = nState(); s2.read = s2.read || {}; s2.gone = s2.gone || {}; list.forEach(id => { s2.gone[id] = 1; s2.read[id] = 1; }); nSave(s2); closeBell(); refreshNotes(); toggleBell(); };
+  p.querySelectorAll('[data-x]').forEach(b => b.onclick = e => { e.stopPropagation(); dismiss([b.dataset.x]); });
+  if ($('#nClear')) $('#nClear').onclick = () => dismiss(S.notes.map(n => n.id));
   if ($('#nPerm')) $('#nPerm').onclick = async () => { try { await Notification.requestPermission(); } catch (e) { } closeBell(); toggleBell(); };
-  setTimeout(() => document.addEventListener('mousedown', function h(e) { if (!p.contains(e.target) && !e.target.closest('#bellBtn')) { closeBell(); document.removeEventListener('mousedown', h); } }), 0);
+  const h = e => { if (!p.contains(e.target) && !e.target.closest('#bellBtn')) closeBell(); };
+  const t = setTimeout(() => document.addEventListener('mousedown', h), 0);
+  bellOff = () => { clearTimeout(t); document.removeEventListener('mousedown', h); };
   translateTree(p);
 }
 async function periodic() {
@@ -1520,7 +1548,7 @@ function pageSettings() {
           ${rel.notes ? `<div class="nr-notes">${esc(rel.notes)}</div>` : ''}
           <button class="btn primary" id="doUpd">${NICON.update}تحديث الآن</button><span class="hint" style="margin-inline-start:12px">التطبيق بيقفل ويفتح بالنسخة الجديدة، ومهامك ما تتأثر</span></div>`
         : `<div class="uptodate">${ICON.check}<span>عندك آخر إصدار</span></div>`}
-        ${(S.releases || []).length ? `<h4 class="sub">سجل الإصدارات</h4><div class="rlog">${S.releases.slice(0, 6).map(r => `<div><div class="rh"><b>${esc(r.version)}</b><span class="hint">${fmt(new Date(r.published_at))}</span></div><p>${esc(r.notes || 'بدون ملاحظات')}</p></div>`).join('')}</div>` : ''}
+        ${relLog('سجل الإصدارات', (S.releases || []).slice(0, 12), r => r.published_at)}
       </div>
       ${S.isAdmin ? `<div class="card drafts"><h3>${NICON.draft}<span>تحديثات جاهزة للنشر</span><span class="grow"></span><span class="hint">نسخة الواجهة عندك ${esc(CFG.uiVersion || CFG.version)}</span></h3>
         ${S.uiPreview ? `<div class="pvbar">${NICON.update}<span>أنت تجرب ${esc(S.uiPreview)} على جهازك بس</span><span class="grow"></span><button class="btn sm" id="pvOff">رجوع للنسخة المنشورة</button></div>` : ''}
@@ -1529,7 +1557,7 @@ function pageSettings() {
           ${cmpVer(b.min_app, CFG.version) > 0 ? `<div class="hint" style="margin-bottom:10px">تحتاج نسخة التطبيق ${esc(b.min_app)} أو أحدث</div>` : ''}
           <div class="row"><button class="btn primary" data-uipub="${esc(b.version)}">${NICON.draft}نشر للفريق</button>${S.uiPreview === b.version ? '' : `<button class="btn" data-uitry="${esc(b.version)}">${NICON.update}جربه عندي أول</button>`}</div></div>`).join('')
         || '<div class="hint">ما فيه تحديثات تنتظر النشر. لما أجهز تعديل بيظهر هنا وتنشره للفريق بضغطة، ويوصلهم بدون تثبيت.</div>'}
-        ${(S.uiBundles || []).filter(b => b.status === 'published').length ? `<h4 class="sub">تحديثات منشورة</h4><div class="rlog">${S.uiBundles.filter(b => b.status === 'published').slice(0, 5).map(b => `<div><div class="rh"><b>${esc(b.version)}</b><span class="hint">${fmt(new Date(b.published_at || b.created_at))}</span></div><p>${esc(b.notes || 'بدون ملاحظات')}</p></div>`).join('')}</div>` : ''}</div>` : ''}
+        ${relLog('تحديثات منشورة', (S.uiBundles || []).filter(b => b.status === 'published').slice(0, 12), b => b.published_at || b.created_at)}</div>` : ''}
       ${S.isAdmin && ((S.localRels || []).length || (S.drafts || []).length) ? `<div class="card drafts"><h3>${NICON.draft}<span>نسخ تطبيق كاملة</span></h3>
         ${(S.localRels || []).map(f => `<div class="newrel draft"><div class="nr-h"><span class="pulse"></span><b>الإصدار ${esc(f.version)}</b><span class="hint">لقيتها في جهازك: ${esc(f.name)}</span></div>
           ${f.web ? `<div class="nr-notes" style="color:var(--late)">تنبيه: الملف هذا نزل من الإنترنت. انشره بس لو انت اللي بنيته أو استلمته من مصدر تثق فيه.</div>` : ''}

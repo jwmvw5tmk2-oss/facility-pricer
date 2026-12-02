@@ -382,3 +382,30 @@ body.sdr .fx-pill{background:linear-gradient(90deg,rgba(47,181,156,.1),rgba(214,
 @keyframes fxUnblur{from{opacity:.2;filter:blur(10px)}}
 .page.fx-grow svg .bar{transform-box:fill-box;transform-origin:bottom;animation:fxBarUp .6s calc(160ms + var(--b,0)*35ms) cubic-bezier(.23,1,.32,1) both}
 @keyframes fxBarUp{from{transform:scaleY(0)}}
+
+/* التنبيهات: زر مسح لكل تنبيه يظهر عند المرور أو التركيز، وعلى اللمس دايما */
+.npanel .nh{gap:6px}
+.ni>div{flex:1;min-width:0;padding-inline-end:30px}
+.ni .nx{position:absolute;inset-inline-end:8px;top:50%;width:28px;height:28px;margin-top:-14px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .15s ease,background-color .15s ease,color .15s ease}
+.ni .nx svg{width:14px;height:14px}
+.ni:hover .nx,.ni:focus-within .nx,.ni .nx:focus-visible{opacity:1}
+.ni .nx:hover{background:rgba(var(--tint),.12);color:var(--text);border-color:var(--line2)}
+.ni .nx:focus-visible{outline:2px solid var(--neon3);outline-offset:1px}
+.ni:hover.unread::after,.ni:focus-within.unread::after{opacity:0}
+@media (hover:none){.ni .nx{opacity:1}.ni.unread::after{inset-inline-end:44px}}
+
+/* أوزان المهام: اسم نوع المهمة كامل بدون قص، يلف لسطرين أو أكثر */
+.tbl.wtypes td:first-child{min-width:220px}
+.tbl.wtypes textarea.tname{display:block;width:100%;min-height:40px;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding-top:8px;padding-bottom:8px;field-sizing:content}
+.tbl.wtypes textarea.tname:disabled{opacity:1}
+
+/* سجل التحديثات المطوي */
+details.rmore{margin-top:8px}
+details.rmore>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;color:var(--muted);font-size:12.5px;font-weight:600;user-select:none}
+details.rmore>summary::-webkit-details-marker{display:none}
+details.rmore>summary::before{content:"";width:7px;height:7px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s ease}
+details.rmore[open]>summary::before{transform:rotate(225deg)}
+details.rmore>summary:hover{color:var(--text);background:rgba(var(--tint),.08)}
+details.rmore>summary:focus-visible{outline:2px solid var(--neon3);outline-offset:2px}
+details.rmore>.rlog{margin-top:8px}
+@media (prefers-reduced-motion:reduce){details.rmore>summary::before{transition:none}}
