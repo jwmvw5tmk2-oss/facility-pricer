@@ -5,6 +5,8 @@ window.RASD_EN = {
     'تاريخ الإنجاز مو مفهوم': 'Completion date is not understood',
     'ما تقدر تضيف مهام باسم غيرك': 'You cannot add tasks for someone else',
     'يرفع للفريق': 'Uploads for team',
+    'إظهار كلمة المرور': 'Show password',
+    'إخفاء كلمة المرور': 'Hide password',
     'يقدر يرفع ملف المنجزات باسم أي موظف في الفريق': 'Can upload the achievements file for any employee on the team',
     'صار يقدر يرفع منجزات الفريق': 'Can now upload the team\'s achievements',
     'اتشالت صلاحية رفع منجزات الفريق': 'Team upload permission removed',

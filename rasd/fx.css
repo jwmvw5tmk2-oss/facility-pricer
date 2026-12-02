@@ -165,8 +165,7 @@ body.light .about .corp-d,body:not(.light) .about .corp-l{display:none}
 
 /* print: cover page, contents and page numbers */
 @media print{
-  @page{@bottom-center{content:counter(page);font:8pt "Segoe UI",Tahoma,sans-serif;color:#8a958f}}
-  @page:first{@bottom-center{content:none}}
+  @page{@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-right{content:""}@bottom-center{content:""}}
   #printArea .cv,#printArea .cv *,#printArea .toc,#printArea .toc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printArea .cv{height:184mm;display:flex;flex-direction:column;justify-content:space-between;break-after:page;position:relative;overflow:hidden}
   #printArea .cv::before{content:"";position:absolute;inset:0;background:radial-gradient(120mm 90mm at 50% 55%,rgba(31,107,102,.07),transparent 70%);z-index:-1}
@@ -201,3 +200,20 @@ body.light .about .corp-d,body:not(.light) .about .corp-l{display:none}
   #printArea .pt.sg td:nth-child(2){width:75mm}
   #printArea .pt.sg tbody tr:nth-child(even) td{background:#fff!important}
 }
+
+/* print: the report is cut into fixed pages by fx.js, each with its own number */
+@media print{
+  #printArea .pg{height:186mm;position:relative;overflow:hidden;break-after:page;break-inside:avoid}
+  #printArea .pg:last-child{break-after:auto}
+  #printArea .pg-in{display:flow-root}
+  #printArea .pg .pb{break-before:auto}
+  #printArea .pg .cv,#printArea .pg .toc{break-after:auto}
+  #printArea .pg-n{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:8.5pt;color:#7d8984}
+}
+.pw-wrap{position:relative;display:block}
+.pw-wrap>.inp{padding-right:44px}
+.pw-wrap>input::-ms-reveal,.pw-wrap>input::-ms-clear{display:none}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.pw-eye svg{width:18px;height:18px}
+.pw-eye:hover{color:var(--text,inherit);background:rgba(127,127,127,.12)}
+.pw-eye:focus-visible{outline:2px solid var(--neon);outline-offset:1px}
