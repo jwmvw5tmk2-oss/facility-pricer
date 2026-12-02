@@ -382,3 +382,32 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
   window.openPrint = mzOpenPrint;
   window.doPrint = mzDoPrint;
 })();
+
+// زر العين جنب كلمة المرور: يظهرها ويخفيها، ويتضاف لأي خانة كلمة مرور تطلع في التطبيق
+(() => {
+  const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  const lbl = shown => T(shown ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
+  function addEye(inp) {
+    if (inp.dataset.eye) return;
+    inp.dataset.eye = '1';
+    const wrap = document.createElement('span'); wrap.className = 'pw-wrap';
+    inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pw-eye'; b.innerHTML = EYE;
+    b.setAttribute('aria-label', lbl(false)); b.title = lbl(false); b.setAttribute('aria-pressed', 'false');
+    b.onmousedown = e => e.preventDefault();
+    b.onclick = () => {
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      b.innerHTML = show ? EYE_OFF : EYE;
+      b.setAttribute('aria-label', lbl(show)); b.title = lbl(show); b.setAttribute('aria-pressed', String(show));
+      inp.focus();
+    };
+    wrap.appendChild(b);
+  }
+  const scan = root => (root.querySelectorAll ? root.querySelectorAll('input[type=password]:not([data-eye])') : []).forEach(addEye);
+  scan(document);
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches && n.matches('input[type=password]')) addEye(n); else scan(n); } })
+    .observe(document.body, { childList: true, subtree: true });
+})();
