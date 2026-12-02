@@ -6,6 +6,8 @@ window.RASD_EN = {
     'ما تقدر تضيف مهام باسم غيرك': 'You cannot add tasks for someone else',
     'يرفع للفريق': 'Uploads for team',
     'يضيف للفريق': 'Adds for team',
+    'السلماني': 'Salmani',
+    'أخضر وذهبي من شعار البرنامج بمثلثات العمارة السلمانية': 'Green and gold from the program logo with Salmani architecture triangles',
     'يقدر يضيف مهام ويرفع ملف المنجزات باسم أي موظف في الفريق': 'Can add tasks and upload the achievements file for any employee on the team',
     'صار يقدر يضيف مهام للفريق': 'Can now add tasks for the team',
     'اتشالت صلاحية الإضافة للفريق': 'Team add permission removed',
