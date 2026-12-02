@@ -150,21 +150,43 @@ function durOf(t) { const ty = typeOf(t.type_name); const base = ty ? num(ty.dur
 function addWorkdays(startISO, n) { let d = addDays(parse(startISO), -1); let c = 0; while (c < n) { d = addDays(d, 1); if (!isWeekend(d)) c++; } return iso(d); }
 function cutoffISO(endISO) { const t = todayISO(); return endISO < t ? endISO : t; }
 
+// التقاطع بين المهام: لو استلم الموظف مهمة جديدة وهو شغال في مهمة قبلها، معناها الجديدة صارت أهم ووقف القديمة مؤقتا
+// فأيام العمل اللي راحت في المهام اللي جات بعدها (خلال فترة القديمة) تنضاف لمدتها وما تنحسب عليها تأخير
+function busyEndOf(o, today) {
+  if (o.done_date) return o.done_date;
+  const b = addWorkdays(o.received_date, durOf(o));
+  return b < today ? b : today;
+}
+function pauseDays(t, mine, today) {
+  const tEnd = t.done_date || today;
+  const days = new Set();
+  for (const o of mine) {
+    if (o === t || (t.id && o.id === t.id) || o.received_date > tEnd || o.received_date < t.received_date) continue;
+    let e = busyEndOf(o, today);
+    // نفس يوم الاستلام: تنحسب بس لو خلصت قبلها، يعني اشتغل عليها أول
+    if (o.received_date === t.received_date && e >= tEnd) continue;
+    if (e > tEnd) e = tEnd;
+    for (let d = parse(o.received_date), end = parse(e); d <= end; d = addDays(d, 1)) if (!isWeekend(d)) days.add(iso(d));
+  }
+  return days.size;
+}
+function dueOf(t, mine) {
+  const w = weightOf(t), dur = durOf(t);
+  const base = addWorkdays(t.received_date, dur);
+  const bound = t.done_date && t.done_date < base ? t.done_date : base;
+  let ext = 0;
+  for (const o of mine) { if (o !== t && !(t.id && o.id === t.id) && o.received_date >= t.received_date && o.received_date <= bound) ext += weightOf(o); }
+  ext = Math.min(dur, ext);
+  const pause = pauseDays(t, mine, todayISO());
+  const add = Math.max(Math.ceil(ext), pause);
+  return { w, dur, ext, pause, add, due: addWorkdays(t.received_date, dur + add) };
+}
 function computeAll() {
   const byUser = {};
   for (const t of S.tasks) (byUser[t.user_id] ||= []).push(t);
   for (const t of S.tasks) {
-    t._w = weightOf(t);
-    t._dur = durOf(t);
-    const base = addWorkdays(t.received_date, t._dur);
-    const bound = t.done_date && t.done_date < base ? t.done_date : base;
-    let ext = 0;
-    for (const o of byUser[t.user_id]) {
-      if (o === t) continue;
-      if (o.received_date >= t.received_date && o.received_date <= bound) ext += weightOf(o);
-    }
-    t._ext = Math.min(t._dur, ext);
-    t._due = addWorkdays(t.received_date, t._dur + Math.ceil(t._ext));
+    const r = dueOf(t, byUser[t.user_id]);
+    t._w = r.w; t._dur = r.dur; t._ext = r.ext; t._pause = r.pause; t._add = r.add; t._due = r.due;
   }
 }
 function statusAt(t, cut) {
@@ -587,13 +609,10 @@ async function openTask(t, preset) {
     const calc = () => {
       const uid = $('#tUser', bg) ? $('#tUser', bg).value : owner;
       const tmp = { user_id: uid, type_name: $('#tType', bg).value, manual_weight: $('#tW', bg).value || null, received_date: $('#tRec', bg).value || todayISO(), done_date: $('#tDone', bg).value || null, stop_reason: $('#tStop', bg).value };
-      const w = weightOf(tmp), d = durOf(tmp);
       const others = S.tasks.filter(o => o.user_id === uid && (!t || o.id !== t.id));
-      const base = addWorkdays(tmp.received_date, d); const bound = tmp.done_date && tmp.done_date < base ? tmp.done_date : base;
-      let ext = 0; for (const o of others) if (o.received_date >= tmp.received_date && o.received_date <= bound) ext += weightOf(o);
-      ext = Math.min(d, ext); tmp._due = addWorkdays(tmp.received_date, d + Math.ceil(ext));
+      const r = dueOf(tmp, others); const w = r.w, d = r.dur, ext = r.add; tmp._due = r.due;
       const st = statusAt(tmp, todayISO());
-      $('#tCalc', bg).innerHTML = `<span class="pill w">الوزن ${r1(w)}</span><span class="pill">المدة المعتادة ${d} أيام عمل</span>${ext ? `<span class="pill">تمديد بسبب مهام ثانية ${Math.ceil(ext)}</span>` : ''}<span class="pill">الاستحقاق ${fmt(tmp._due)}</span><span class="pill st" style="--sc:${ST[st].c}">${ST[st].label}</span>`;
+      $('#tCalc', bg).innerHTML = `<span class="pill w">الوزن ${r1(w)}</span><span class="pill">المدة المعتادة ${d} أيام عمل</span>${ext ? `<span class="pill">تمديد بسبب مهام ثانية ${ext}${r.pause > Math.ceil(r.ext) ? ' (وقفت مؤقتا لمهام أهم)' : ''}</span>` : ''}<span class="pill">الاستحقاق ${fmt(tmp._due)}</span><span class="pill st" style="--sc:${ST[st].c}">${ST[st].label}</span>`;
     };
     ['#tType', '#tW', '#tRec', '#tDone', '#tStop', '#tUser'].filter(s => $(s, bg)).forEach(s => { const el = $(s, bg); el.addEventListener('input', calc); el.addEventListener('change', calc); });
     calc();
