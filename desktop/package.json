@@ -1,6 +1,6 @@
 {
   "name": "hfce-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "HFCE Healthcare Facility Cost Estimator",
   "main": "main.js",
   "author": "WALAA",

@@ -1,5 +1,5 @@
 // Desktop shell for the HFCE web app: opens the live app in its own window, so it always runs the latest version.
-const { app, BrowserWindow, shell, Menu } = require("electron");
+const { app, BrowserWindow, shell, Menu, session } = require("electron");
 const path = require("path");
 
 const HOME = "https://jwmvw5tmk2-oss.github.io/facility-pricer/";
@@ -31,6 +31,13 @@ function create() {
   win.loadURL(HOME);
 }
 
+// each launch drops the cached copy of the site (not the saved data or the sign-in), so the newest version always opens
+async function start() {
+  try { await session.defaultSession.clearStorageData({ origin: "https://jwmvw5tmk2-oss.github.io", storages: ["serviceworkers", "cachestorage"] }); } catch (e) {}
+  try { await session.defaultSession.clearCache(); } catch (e) {}
+  create();
+}
+
 Menu.setApplicationMenu(null);
-app.whenReady().then(create);
+app.whenReady().then(start);
 app.on("window-all-closed", () => app.quit());
