@@ -272,3 +272,106 @@ body.viewer .nav[data-go="today"],body.viewer .nav[data-go="email"],body.viewer 
     try { const p = document.getElementById('npanel'); if (p) { closeBell(); toggleBell(); } if (S.page === 'settings') pageSettings(); } catch (e) { }
   }).catch(() => { });
 })();
+
+// استكمال البيانات الناقصة: المهام المفتوحة اللي عدت موعدها ينسأل عنها صاحبها أول ما يدخل
+// خلصت في تاريخ، أو لسه شغال لأن المشروع مستمر، أو متوقفة لسبب خارجي، عشان ما تنحسب عليه متأخرة
+(() => {
+  const tr = s => { try { return T(s); } catch (e) { return s; } };
+  try {
+    Object.assign(RASD_EN.dict, {
+      'البيانات الناقصة': 'Missing data', 'استكمال البيانات الناقصة': 'Complete missing data',
+      'المهام دي عدت موعدها وما فيها تاريخ إنجاز. حدد وضع كل وحدة عشان ما تنحسب عليك متأخرة.': 'These tasks passed their due date with no completion date. Set the status of each so they are not counted late.',
+      'خلصت في تاريخ': 'Finished on', 'لسه شغال (المشروع مستمر)': 'Still working (ongoing project)', 'متوقفة لسبب خارجي': 'Stopped for an external reason',
+      'اختار': 'Choose', 'سبب التوقف': 'Stop reason', 'حفظ': 'Save', 'بعدين': 'Later', 'ما في بيانات ناقصة عندك': 'No missing data',
+      'تم حفظ البيانات': 'Saved', 'حدد تاريخ الإنجاز': 'Set the completion date', 'اكتب سبب التوقف': 'Write the stop reason',
+      'تاريخ الإنجاز ما يكون قبل الاستلام ولا بعد اليوم': 'Completion date must be between receipt and today',
+    });
+    I18N_P = null;
+  } catch (e) { }
+  const css = document.createElement('style');
+  css.textContent = `.missbtn{position:relative}
+.miss-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.miss-row{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--panel)}
+.miss-row b{display:block;margin-bottom:4px}
+.miss-row .muted{font-size:12px;opacity:.75}
+.miss-row .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.miss-row select,.miss-row input{height:34px}`;
+  document.head.appendChild(css);
+
+  function missing() {
+    if (!S.me || S.viewer) return [];
+    const today = todayISO();
+    return S.tasks.filter(t => t.user_id === S.me.id && statusAt(t, today) === 'late')
+      .sort((a, b) => a.received_date.localeCompare(b.received_date));
+  }
+  function openMissing() {
+    const list = missing(); const today = todayISO();
+    if (!list.length) { toast(tr('ما في بيانات ناقصة عندك')); return; }
+    modal(`<h2>${ICON.alert}<span>${tr('استكمال البيانات الناقصة')}</span></h2>
+      <p class="hint">${tr('المهام دي عدت موعدها وما فيها تاريخ إنجاز. حدد وضع كل وحدة عشان ما تنحسب عليك متأخرة.')}</p>
+      <div class="miss-list">${list.map(t => `<div class="miss-row" data-id="${esc(t.id)}">
+        <b>${esc(t.project || '')}</b>
+        <div class="muted">${esc(t.type_name || '')}${t.description ? '، ' + esc(t.description) : ''}</div>
+        <div class="muted">الاستلام ${fmt(t.received_date)}، الاستحقاق ${fmt(t._due)}</div>
+        <div class="row">
+          <select class="inp" data-k="mode" style="max-width:240px"><option value="">${tr('اختار')}</option><option value="done">${tr('خلصت في تاريخ')}</option><option value="ongoing">${tr('لسه شغال (المشروع مستمر)')}</option><option value="stop">${tr('متوقفة لسبب خارجي')}</option></select>
+          <input class="inp hidden" type="date" data-k="date" min="${esc(t.received_date)}" max="${today}" style="max-width:170px">
+          <input class="inp hidden" data-k="reason" placeholder="${tr('سبب التوقف')}" style="flex:1;min-width:180px">
+        </div></div>`).join('')}</div>
+      <div class="foot"><span class="grow"></span><button type="button" class="btn ghost" id="mLater">${tr('بعدين')}</button><button type="button" class="btn primary" id="mSave">${tr('حفظ')}</button></div>`, (bg, close) => {
+      bg.querySelectorAll('.miss-row').forEach(r => {
+        const m = r.querySelector('[data-k=mode]');
+        m.onchange = () => {
+          r.querySelector('[data-k=date]').classList.toggle('hidden', m.value !== 'done');
+          r.querySelector('[data-k=reason]').classList.toggle('hidden', m.value !== 'stop');
+        };
+      });
+      bg.querySelector('#mLater').onclick = close;
+      bg.querySelector('#mSave').onclick = async () => {
+        const jobs = [];
+        for (const r of bg.querySelectorAll('.miss-row')) {
+          const t = S.tasks.find(x => String(x.id) === r.dataset.id); if (!t) continue;
+          const mode = r.querySelector('[data-k=mode]').value; if (!mode) continue;
+          if (mode === 'done') {
+            const d = r.querySelector('[data-k=date]').value;
+            if (!d) { toast(tr('حدد تاريخ الإنجاز'), 1); return; }
+            if (d < t.received_date || d > today) { toast(tr('تاريخ الإنجاز ما يكون قبل الاستلام ولا بعد اليوم'), 1); return; }
+            jobs.push([t, { done_date: d }]);
+          } else if (mode === 'ongoing') jobs.push([t, { ongoing_at: today }]);
+          else {
+            const why = r.querySelector('[data-k=reason]').value.trim();
+            if (!why) { toast(tr('اكتب سبب التوقف'), 1); return; }
+            jobs.push([t, { stop_reason: why }]);
+          }
+        }
+        if (!jobs.length) { close(); return; }
+        const btn = bg.querySelector('#mSave'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+        try {
+          for (const [t, row] of jobs) { await rest.update('tasks', t.id, row); Object.assign(t, row); }
+          computeAll(); toast(tr('تم حفظ البيانات')); close(); render();
+        } catch (e) { toast(e.message, 1); btn.disabled = false; btn.textContent = tr('حفظ'); }
+      };
+    });
+  }
+  window.openMissing = openMissing;
+
+  const baseRender = window.render;
+  if (typeof baseRender === 'function') window.render = function () {
+    const out = baseRender.apply(this, arguments);
+    try {
+      const top = document.querySelector('.main .top');
+      if (top && S.me && !S.viewer && !document.getElementById('missBtn')) {
+        const n = missing().length;
+        const b = document.createElement('button');
+        b.className = 'btn ghost missbtn'; b.id = 'missBtn'; b.title = tr('البيانات الناقصة');
+        b.innerHTML = `${ICON.alert}<span>${tr('البيانات الناقصة')}</span>${n ? `<span class="nbadge">${n}</span>` : ''}`;
+        b.onclick = openMissing;
+        const bell = document.getElementById('bellBtn'); bell ? top.insertBefore(b, bell) : top.appendChild(b);
+        // أول ما يدخل: نوريه القائمة مرة وحدة في الجلسة لو عنده بيانات ناقصة
+        if (n && !S.missAsked && S.tasks.length) { S.missAsked = true; setTimeout(() => { if (!document.querySelector('.modal-bg') && missing().length) openMissing(); }, 700); }
+      }
+    } catch (e) { }
+    return out;
+  };
+  try { if (S.me) render(); } catch (e) { }
+})();

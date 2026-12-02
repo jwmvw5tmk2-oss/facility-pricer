@@ -189,15 +189,23 @@ function computeAll() {
     t._w = r.w; t._dur = r.dur; t._ext = r.ext; t._pause = r.pause; t._add = r.add; t._due = r.due;
   }
 }
+// المهمة المستمرة: الموظف أكد إن المشروع لسه شغال، تفضل جارية 30 يوم من تاريخ التأكيد وبعدها ينسأل تاني
+const ONGOING_DAYS = 30;
+function isOngoing(t, cut) {
+  if (!t.ongoing_at || t.done_date) return false;
+  const c = cut || todayISO();
+  return c >= t.ongoing_at && c <= iso(addDays(parse(t.ongoing_at), ONGOING_DAYS));
+}
 function statusAt(t, cut) {
   if (t.done_date && t.done_date <= cut) return 'done';
   if (t.stop_reason) return 'stop';
+  if (isOngoing(t, cut)) return 'run';
   if (cut > t._due) return 'late';
   return 'run';
 }
 function visStatus(t, cut) {
   const st = statusAt(t, cut);
-  if (st === 'run' && workdaysLeft(cut, t._due) <= 2) return 'near';
+  if (st === 'run' && !isOngoing(t, cut) && workdaysLeft(cut, t._due) <= 2) return 'near';
   return st;
 }
 const ST = {
@@ -1013,7 +1021,7 @@ function buildNotes() {
   if (S.isAdmin) for (const f of S.localRels || []) out.push({ id: 'local-' + f.version, kind: 'draft', title: 'نسخة جديدة جاهزة للنشر', body: `الإصدار ${f.version}، راجعها وانشرها للفريق`, act: 'update' });
   if (S.isAdmin) for (const d of S.drafts || []) out.push({ id: 'draft-' + d.version, kind: 'draft', title: 'نسخة جديدة جاهزة للنشر', body: `الإصدار ${d.version}، راجعها وانشرها للفريق`, act: 'update' });
   if (S.release) out.push({ id: 'upd-' + S.release.version, kind: 'update', title: 'تحديث جديد متاح', body: `الإصدار ${S.release.version}` + (S.release.notes ? '، ' + S.release.notes.split('\n')[0] : ''), act: 'update' });
-  const mine = S.tasks.filter(t => t.user_id === S.me.id && !t.done_date && !t.stop_reason);
+  const mine = S.tasks.filter(t => t.user_id === S.me.id && !t.done_date && !t.stop_reason && !isOngoing(t, today));
   for (const t of mine) {
     if (today > t._due) out.push({ id: `late-${t.id}-${t._due}`, kind: 'late', title: 'مهمة تجاوزت موعدها', body: `${t.project}، كان الاستحقاق ${fmt(t._due)}`, task: t.id });
     else { const left = workdaysLeft(today, t._due); if (left <= 2) out.push({ id: `due-${t.id}-${t._due}`, kind: 'due', title: left === 0 ? 'اليوم آخر يوم للمهمة' : left === 1 ? 'باقي يوم عمل واحد على المهمة' : 'باقي يومين عمل على المهمة', body: `${t.project}، الاستحقاق ${fmt(t._due)}`, task: t.id }); }
