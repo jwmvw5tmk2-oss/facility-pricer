@@ -86,7 +86,7 @@
     x += '<sheetData>' + sh.rows.map((r, ri) => r ? `<row r="${ri + 1}"${r.ht ? ` ht="${r.ht}" customHeight="1"` : ''}>${r.map((c, ci) => cellXML(colL(ci) + (ri + 1), c)).join('')}</row>` : '').join('') + '</sheetData>';
     if (sh.filter) x += `<autoFilter ref="${sh.filter}"/>`;
     if (sh.merges && sh.merges.length) x += `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`;
-    if (sh.dv && sh.dv.length) x += `<dataValidations count="${sh.dv.length}">${sh.dv.map(d => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${d.ref}"><formula1>${xe(d.f)}</formula1></dataValidation>`).join('')}</dataValidations>`;
+    if (sh.dv && sh.dv.length) x += `<dataValidations count="${sh.dv.length}">${sh.dv.map(d => `<dataValidation type="list" allowBlank="1" showErrorMessage="${d.free ? 0 : 1}" sqref="${d.ref}"><formula1>${xe(d.f)}</formula1></dataValidation>`).join('')}</dataValidations>`;
     return x + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   }
   async function book(sheets) {
@@ -190,7 +190,7 @@
   const FILL_HEAD = ['م', 'الموظف', 'الوحدة أو المحفظة', 'المشروع', 'نوع المهمة', 'نوع العمل', 'وصف مختصر لما تم', 'تاريخ الاستلام', 'تاريخ الإنجاز'];
   const FILL_COLS = [5, 24, 26, 34, 40, 16, 48, 14, 14];
   async function templateXlsx() {
-    const log = [[{ v: 'عبي صف لكل مهمة، وبعدها ارفع الملف في رصد من صفحة رفع ملف المنجزات.', s: 14 }], FILL_HEAD.map(v => ({ v, s: 3 }))];
+    const log = [[{ v: 'عبي صف لكل مهمة. اختار من القوائم، أو اكتب مشروع أو نوع مهمة جديد مو موجود فيها. بعدها ارفع الملف في رصد من صفحة رفع ملف المنجزات.', s: 14 }], FILL_HEAD.map(v => ({ v, s: 3 }))];
     log[0].ht = 24; log[1].ht = 28;
     const inS = [18, 15, 15, 15, 15, 15, 15, 16, 16];
     for (let i = 0; i < 200; i++) log.push(inS.map((s, c) => c === 0 ? { v: i + 1, s } : { v: null, s }));
@@ -199,7 +199,7 @@
     const lists = Array.from({ length: Math.max(team.length, S.units.length, S.types.length, 3) }, (_, i) => [team[i], (S.units[i] || {}).name, (S.types[i] || {}).name, kinds[i]].map(v => ({ v: v || null, s: 4 })));
     const sheets = [
       { name: 'المهام', cols: FILL_COLS, rows: log, freeze: 2, merges: ['A1:I1'], dv: [
-        { ref: `B3:B${n}`, f: `'القوائم'!$A$1:$A$${Math.max(1, team.length)}` }, { ref: `C3:C${n}`, f: `'القوائم'!$B$1:$B$${Math.max(1, S.units.length)}` }, { ref: `E3:E${n}`, f: `'القوائم'!$C$1:$C$${Math.max(1, S.types.length)}` }, { ref: `F3:F${n}`, f: `'القوائم'!$D$1:$D$3` }] },
+        { ref: `B3:B${n}`, f: `'القوائم'!$A$1:$A$${Math.max(1, team.length)}` }, { ref: `C3:C${n}`, f: `'القوائم'!$B$1:$B$${Math.max(1, S.units.length)}`, free: true }, { ref: `E3:E${n}`, f: `'القوائم'!$C$1:$C$${Math.max(1, S.types.length)}`, free: true }, { ref: `F3:F${n}`, f: `'القوائم'!$D$1:$D$3` }] },
       { name: 'القوائم', cols: [30, 34, 50, 16], rows: lists },
     ];
     sheets.title = 'نموذج منجزات رصد';
@@ -298,7 +298,7 @@
       const mw = numv(g(row, 'mw')), w = numv(g(row, 'w'));
       let manual = mw > 0 ? mw : null;
       if (!typeIn) errs.push('نوع المهمة فاضي');
-      else if (!ty) { if (manual || w > 0) { manual = manual || w; warns.push('النوع مو في جدول الأوزان، وبينحسب بالوزن المكتوب'); } else errs.push(`نوع المهمة «${typeIn}» مو في جدول الأوزان`); }
+      else if (!ty) { if (manual || w > 0) { manual = manual || w; warns.push('نوع مهمة جديد، وبينحسب بالوزن المكتوب'); } else warns.push('نوع مهمة جديد مو في جدول الأوزان، بينحسب بوزن 1 لحد ما يتحدد وزنه في صفحة الأوزان'); }
       else if (!manual && map.mw === undefined && w > 0 && Math.abs(w - num(ty.weight)) > 0.001) manual = w;
       // نوع العمل إلزامي، والمراجعة لازم تتحدد لغوية أو فنية
       const kIn = clean(g(row, 'kind')), rIn = clean(g(row, 'rev'));
