@@ -38,6 +38,7 @@ const ICON = {
   sync: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 01-15.5 6.2L3 16M3 12a9 9 0 0115.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>',
   check: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ok);flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   alert: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--late);flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>',
+  tri3: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5 21 19.5H3z"/><path d="M7.5 11.5h9L12 19.5z"/></svg>',
   star8: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11"/><rect x="6.5" y="6.5" width="11" height="11" transform="rotate(45 12 12)"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>',
@@ -329,7 +330,7 @@ function render() {
       <div class="top"><h1 id="pageTitle"></h1><span class="date">${DAYS[today.getDay()]} ${fmt(today)}</span><span class="grow"></span>
         ${S.settings.emailConnected ? `<button class="btn ghost" id="mailSyncBtn" title="مزامنة الإيميل الآن" ${S.emailBusy ? 'disabled' : ''}>${S.emailBusy ? '<span class="spin"></span>' : ICON.msync}</button>` : ''}
         <button class="btn ghost bellbtn" id="bellBtn" title="التنبيهات">${ICON.bell}<span class="nbadge hidden" id="bellBadge">0</span></button>
-        <button class="btn ghost" id="themeBtn" title="تغيير الثيم">${ICON[{ dark: 'sun', light: 'moon', sdr: 'star8' }[curTheme()]]}</button>
+        <button class="btn ghost" id="themeBtn" title="تغيير الثيم">${ICON[{ dark: 'sun', light: 'moon', sdr: 'tri3' }[curTheme()]]}</button>
         <button class="btn" id="refreshBtn" title="تحديث البيانات">${ICON.sync}</button>
         <button class="btn primary" id="addBtn">${ICON.plus}مهمة جديدة <kbd style="color:inherit;border-color:currentColor;opacity:.6">N</kbd></button></div>
       <div class="content"><div class="page" id="page"></div></div>
@@ -345,7 +346,7 @@ function render() {
   refreshNotes();
 }
 function setTitle(t) { $('#pageTitle').textContent = t; }
-const THEMES = [['dark', 'نيون داكن'], ['sdr', 'هوية البرنامج'], ['light', 'نيون فاتح']];
+const THEMES = [['dark', 'نيون داكن'], ['sdr', 'السلماني'], ['light', 'نيون فاتح']];
 function curTheme() { return THEMES.some(t => t[0] === S.settings.theme) ? S.settings.theme : 'dark'; }
 function applyTheme() { const th = curTheme(); document.body.classList.toggle('light', th === 'light'); document.body.classList.toggle('sdr', th === 'sdr'); }
 function setTheme(th) { S.settings.theme = th; applyTheme(); local('/api/settings', { theme: th }); if (session && S.me) render(); }
@@ -1349,7 +1350,7 @@ async function drawSecurity() {
 const SET_TABS = [['look', 'المظهر'], ['lang', 'اللغة'], ['updates', 'التحديثات'], ['email', 'الإيميل'], ['security', 'الأمان'], ['account', 'الحساب']];
 const THEME_INFO = {
   dark: ['أزرق نيوني متوهج على خلفية داكنة', ['#050b18', '#0c1a34', '#00d4ff', '#4d7cff']],
-  sdr: ['أخضر غامق وذهبي من شعار البرنامج', ['#03120f', '#0a2d28', '#e9c47b', '#2fb59c']],
+  sdr: ['أخضر وذهبي من شعار البرنامج بمثلثات العمارة السلمانية', ['#03120f', '#0a2d28', '#e9c47b', '#2fb59c']],
   light: ['خلفية فاتحة بلمسة نيون هادئة', ['#eef6ff', '#ffffff', '#0091ff', '#5b4dff']],
 };
 function themeCard(k, l) {
