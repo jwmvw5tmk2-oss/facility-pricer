@@ -78,7 +78,11 @@ return `<svg class="cv-art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" a
 function subLine(p, en) {
 const k = (S.period && S.period.kind) || '';
 if (en) return ({ week: 'Weekly report, ', month: 'Monthly report, ', quarter: 'Quarterly report, ', year: 'Annual report, ' }[k] || 'Report, ') + p.label;
-return ({ week: 'تقرير أسبوعي، ', month: 'تقرير شهري لشهر ', quarter: 'تقرير ربع سنوي، ', year: 'تقرير سنوي، ' }[k] || 'تقرير ') + p.label;
+const lb = String(p.label || '');
+if (k === 'week') return 'تقرير أسبوعي ' + lb.replace(/^الأسبوع\s*/, '');
+if (k === 'month') return 'تقرير شهري لشهر ' + lb;
+if (k === 'year') return 'تقرير سنوي لعام ' + lb.replace(/^سنة\s*/, '');
+return 'تقرير ' + lb;
 }
 const CSS = `@media print{@page :first{margin:0}html,body.printing{display:block!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important}body.printing>*:not(#printArea){display:none!important}#printArea.mz{margin:0!important;padding:0!important}}
 #printArea.mz .cv{break-after:page;page-break-after:always;position:relative;width:297mm;height:209.5mm;overflow:hidden;margin:0;direction:rtl;
