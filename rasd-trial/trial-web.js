@@ -8,7 +8,7 @@
   const SB = 'https://yregpsppdlqdtictwofo.supabase.co';
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlyZWdwc3BwZGxxZHRpY3R3b2ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA5NzYxNjgsImV4cCI6MjEwNjU1MjE2OH0.pqdAYTJSOshRlkKOUJNqOnJcQERHtAb4o6P7jbcKSIQ';
   // الصوت من دالة في مشروع رصد نفسه (مفتاح الصوت هناك وما ينسخ)، والحجز والعد في هذا المشروع بتسجيل دخول الضيف
-  const VOICE_FN = 'https://yregpsppdlqdtictwofo.supabase.co/functions/v1/rasd-trial-voice';
+  const VOICE_FN = 'https://bllbimiwwwudlhmhcjqp.supabase.co/functions/v1/rasd-trial-voice';
   // تواصل الاشتراك: يحددها المالك. أي حقل فاضي ما يطلع
   const CONTACT = { whatsapp: '966549198141', email: 'walaa09135@gmail.com', price: '' };
   const HERE = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, '');
@@ -204,5 +204,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=9');
+  await load(HERE + 'trial.js?v=10');
 })();
