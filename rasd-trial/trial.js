@@ -58,6 +58,14 @@ body{--tf-text:var(--text);--tf-muted:var(--muted);--tf-neon:var(--neon);--tf-pa
 .side .trial-for b{color:var(--tf-text)}
 .side .trial-for small,.side .trial-for .sub{color:var(--tf-muted)}
 .side .trial-for .org{color:var(--tf-neon)}
+/* البطاقة بعرض الشريط كله: الشعار جنب السطر الأول بس، والاسم والجهة والتجمع تحت بعرض البطاقة كاملة عشان كل سطر يجي في سطر واحد */
+body.rasd-trial .side .client{padding-inline:0;margin-inline:0;width:auto;align-self:stretch}
+.side .trial-for{display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:9px;row-gap:1px;align-items:center;width:100%;box-sizing:border-box;padding:10px 11px}
+.side .trial-for>span:not(.logo):not(.mono){display:contents}
+.side .trial-for .logo,.side .trial-for .mono{grid-column:1;grid-row:1;width:38px;height:38px;border-radius:10px}
+.side .trial-for small{grid-column:2;grid-row:1}
+.side .trial-for b,.side .trial-for .org,.side .trial-for .sub{grid-column:1/-1;display:block}
+.side .trial-for b{margin-top:5px}
 `;
   document.head.appendChild(st);
 
