@@ -58,6 +58,13 @@ body.rasd-trial .vc-setcard{display:none!important}
     const s = Math.ceil(leftMs() / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
     if (s <= 600) return `${Math.floor(s / 60)}:${two(s % 60)}`;
     if (h < 1) return L(`${m} دقيقة`, `${m} min`);
+    // أكثر من يوم: أيام وساعات (رابط الأسبوع)
+    if (h >= 24) {
+      const d = Math.floor(h / 24), hh = h % 24;
+      const dAr = d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? `${d} أيام` : `${d} يوم`;
+      const hAr = hh === 0 ? '' : hh === 1 ? ' وساعة' : hh === 2 ? ' وساعتين' : hh <= 10 ? ` و${hh} ساعات` : ` و${hh} ساعة`;
+      return L(dAr + hAr, `${d}d ${hh}h`);
+    }
     return `${h}:${two(m)}`;
   }
   const endWhen = () => {
