@@ -49,6 +49,13 @@ body.rasd-trial .vc-setcard{display:none!important}
 .trial-for .sub{display:block;color:var(--muted);font-size:11px;line-height:1.5}
 .trial-for b{display:block;color:var(--text);font-size:13px;line-height:1.5}
 .trial-for .org{color:var(--neon);font-size:12px;line-height:1.5}
+/* بعض الثيمات (النجدي ونسيج) تغير --text داخل الشريط الجانبي لونه فاتح، والبطاقة خلفيتها --panel الفاتحة من الصفحة،
+   فناخذ ألوان النص من مستوى الصفحة (تنحسب عند body وتنورث كما هي) عشان تمشي مع خلفية البطاقة في كل ثيم */
+body{--tf-text:var(--text);--tf-muted:var(--muted);--tf-neon:var(--neon);--tf-panel:var(--panel)}
+.side .trial-for{background:var(--tf-panel);color:var(--tf-text)}
+.side .trial-for b{color:var(--tf-text)}
+.side .trial-for small,.side .trial-for .sub{color:var(--tf-muted)}
+.side .trial-for .org{color:var(--tf-neon)}
 `;
   document.head.appendChild(st);
 
