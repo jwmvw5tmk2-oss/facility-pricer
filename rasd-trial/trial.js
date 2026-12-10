@@ -47,6 +47,8 @@ body.rasd-trial .vc-setcard{display:none!important}
 /* شعار جهة الضيف من القاعدة كما هو (الملف الرسمي أبيض على شفاف، فنحط تحته الكحلي اللي في صفحته الرسمية)، والصندوق يعرض الرمز اللي في نصه بس */
 .trial-for .logo{flex:none;width:46px;height:46px;border-radius:12px;background-color:#2c3987;background-repeat:no-repeat;background-size:350%;background-position:50% 16%;box-shadow:0 0 0 1px var(--line2)}
 .trial-for .sub{display:block;color:var(--muted);font-size:11px;line-height:1.5}
+/* لـ ما تنزل لحالها في سطر: مخصصة لـ دايما مع بعض */
+.trial-for .nw{white-space:nowrap}
 .trial-for b{display:block;color:var(--text);font-size:13px;line-height:1.5}
 .trial-for .org{color:var(--neon);font-size:12px;line-height:1.5}
 /* بعض الثيمات (النجدي ونسيج) تغير --text داخل الشريط الجانبي لونه فاتح، والبطاقة خلفيتها --panel الفاتحة من الصفحة،
@@ -157,7 +159,7 @@ body{--tf-text:var(--text);--tf-muted:var(--muted);--tf-neon:var(--neon);--tf-pa
     const el = document.createElement('div'); el.className = 'trial-for';
     const logo = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(T.logo || '') ? T.logo : '';
     if (logo || T.orgSub) el.title = L('اسم الجهة وشعارها لتخصيص التجربة لك بس، وما يعني أي ارتباط أو شراكة مع منصة رصد.', 'The organisation name and logo only personalise your trial; they do not mean any link or partnership with Rasd.');
-    el.innerHTML = `${logo ? `<span class="logo" role="img" aria-label="${escH(T.orgSub || T.org)}" style="background-image:url('${logo}')"></span>` : `<span class="mono">${escH(initials(T.org || guest || 'رصد'))}</span>`}<span><small>${L('نسخة تجريبية مخصصة لـ', 'A trial made for')}</small>${guest ? `<b>${escH(guest)}</b>` : ''}${T.org ? `<span class="org">${escH(T.org)}</span>` : ''}${T.orgSub ? `<span class="sub">${escH(T.orgSub)}</span>` : ''}${!guest && !T.org ? `<b>${L('ضيف رصد', 'Rasd guest')}</b>` : ''}</span>`;
+    el.innerHTML = `${logo ? `<span class="logo" role="img" aria-label="${escH(T.orgSub || T.org)}" style="background-image:url('${logo}')"></span>` : `<span class="mono">${escH(initials(T.org || guest || 'رصد'))}</span>`}<span><small>${L('نسخة تجريبية <span class="nw">مخصصة لـ</span>', 'A trial <span class="nw">made for</span>')}</small>${guest ? `<b>${escH(guest)}</b>` : ''}${T.org ? `<span class="org">${escH(T.org)}</span>` : ''}${T.orgSub ? `<span class="sub">${escH(T.orgSub)}</span>` : ''}${!guest && !T.org ? `<b>${L('ضيف رصد', 'Rasd guest')}</b>` : ''}</span>`;
     side.appendChild(el);
   }
   function info() {
