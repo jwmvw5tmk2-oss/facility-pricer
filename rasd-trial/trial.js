@@ -105,6 +105,26 @@ body.rasd-trial .side .client>img,body.rasd-trial .side .maker{display:none!impo
     const a = w.slice(0, 2).map(x => x.replace(/^ال/, '').charAt(0)).join(' ');
     return a || 'ر';
   }
+  // مدة التجربة من القاعدة (يوم عادة، وممكن أطول لو الرابط اتعمل كذا)
+  function spanAr() {
+    const h = T.activated_at && T.expires_at ? (new Date(T.expires_at) - new Date(T.activated_at)) / 3.6e6 : 24;
+    const d = Math.round(h / 24);
+    if (!(h > 0) || h < 20) return h >= 1 ? `${Math.round(h)} ساعة` : 'أقل من ساعة';
+    if (d <= 1) return 'يوم واحد';
+    if (d === 2) return 'يومين';
+    if (d === 7) return 'أسبوع';
+    if (d === 14) return 'أسبوعين';
+    return d <= 10 ? `${d} أيام` : `${d} يوم`;
+  }
+  function spanEn() {
+    const h = T.activated_at && T.expires_at ? (new Date(T.expires_at) - new Date(T.activated_at)) / 3.6e6 : 24;
+    const d = Math.round(h / 24);
+    if (!(h > 0) || h < 20) return h >= 1 ? `${Math.round(h)} hours` : 'less than an hour';
+    if (d <= 1) return 'one day';
+    if (d === 7) return 'one week';
+    if (d === 14) return 'two weeks';
+    return `${d} days`;
+  }
   function hello() {
     const g = T.guest && T.guest !== 'ضيف رصد' ? escH(T.guest) : '';
     return g ? L(`أهلا ${g}.`, `Welcome ${g}.`) : L('أهلا بك.', 'Welcome.');
@@ -123,7 +143,7 @@ body.rasd-trial .side .client>img,body.rasd-trial .side .maker{display:none!impo
     if (typeof modal !== 'function') return;
     const links = contactLinks();
     modal(`<h2><span>${L('النسخة التجريبية', 'Trial version')}</span></h2>
-      <div class="trial-info"><p>${hello()} ${L('هذي نسخة تجريبية من منصة رصد مخصصة لك' + (T.org ? ' في ' + escH(T.org) : '') + '، مفتوحة بكل خصائصها ومعها المساعد الصوتي لمدة يوم واحد.', 'This Rasd trial was made for you' + (T.org ? ' at ' + escH(T.org) : '') + ', open with every feature, including the voice assistant, for one day.')}</p>
+      <div class="trial-info"><p>${hello()} ${L('هذي نسخة تجريبية من منصة رصد مخصصة لك' + (T.org ? ' في ' + escH(T.org) : '') + '، مفتوحة بكل خصائصها ومعها المساعد الصوتي لمدة ' + spanAr() + '.', 'This Rasd trial was made for you' + (T.org ? ' at ' + escH(T.org) : '') + ', open with every feature, including the voice assistant, for ' + spanEn() + '.')}</p>
       <p>${L('تنتهي التجربة', 'The trial ends')} <b>${escH(endWhen())}</b> (${L('باقي', 'left')} ${leftText()}).</p>
       <p>${L('البيانات اللي تشوفها بيانات افتراضية للتجربة، وتقدر تضيف وتعدل وتحذف براحتك.', 'The data you see is sample data for the trial. Feel free to add, edit and delete.')}</p>
       <p>${L('منصة رصد اشتراك مدفوع. للاشتراك بعد التجربة تواصل معنا.', 'Rasd is a paid subscription. Contact us to subscribe after the trial.')}</p></div>
@@ -206,8 +226,9 @@ body.rasd-trial .side .client>img,body.rasd-trial .side .maker{display:none!impo
       if (j && j.now) T.offset = Date.parse(j.now) - Date.now();
       if (j && j.expires_at) T.expires_at = j.expires_at;
       if (j && j.guest_name) T.guest = j.guest_name;
+      if (j && j.activated_at) T.activated_at = j.activated_at;
       if (j && typeof j.org_name === 'string' && j.org_name !== T.org) { T.org = j.org_name; document.querySelectorAll('.trial-for').forEach(x => x.remove()); paintFor(); }
-      try { localStorage.setItem('trial_meta', JSON.stringify({ expires_at: T.expires_at, offset: T.offset, guest: T.guest, org: T.org })); } catch (e) { }
+      try { localStorage.setItem('trial_meta', JSON.stringify({ expires_at: T.expires_at, activated_at: T.activated_at, offset: T.offset, guest: T.guest, org: T.org })); } catch (e) { }
       if (j && j.trial && !j.active) end();
     } catch (e) { }
   }
@@ -243,7 +264,7 @@ body.rasd-trial .side .client>img,body.rasd-trial .side .maker{display:none!impo
   try {
     if (!localStorage.getItem('trial_hello')) {
       localStorage.setItem('trial_hello', '1');
-      setTimeout(() => { if (T.state === 'active' && typeof toast === 'function') toast(hello() + ' ' + L('النسخة التجريبية من رصد مفتوحة لك بكل خصائصها لمدة يوم.', 'The Rasd trial is open with every feature for one day.')); }, 2500);
+      setTimeout(() => { if (T.state === 'active' && typeof toast === 'function') toast(hello() + ' ' + L('النسخة التجريبية من رصد مفتوحة لك بكل خصائصها لمدة ' + spanAr() + '.', 'The Rasd trial is open with every feature for ' + spanEn() + '.')); }, 2500);
     }
   } catch (e) { }
   T.end = end; T.check = check; T.paintPill = paintPill; T.leftText = leftText;

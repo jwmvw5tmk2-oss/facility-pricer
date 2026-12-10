@@ -29,7 +29,7 @@
   const nativeFetch = window.fetch.bind(window);
 
   // ---------- 2. الرمز والجلسة ----------
-  const T = window.RASD_TRIAL = { sb: SB, anon: ANON, contact: CONTACT, here: HERE, state: 'loading', error: '', expires_at: null, offset: 0, guest: '', org: '' };
+  const T = window.RASD_TRIAL = { sb: SB, anon: ANON, contact: CONTACT, here: HERE, state: 'loading', error: '', expires_at: null, offset: 0, guest: '', org: '', activated_at: null };
   const m = /(?:^|[#&])t=([A-Za-z0-9_-]{43})(?:&|$)/.exec(location.hash.replace(/^#/, ''));
   let tok = '';
   if (m) {
@@ -46,8 +46,9 @@
     if (j.expires_at) T.expires_at = j.expires_at;
     if (j.now) T.offset = Date.parse(j.now) - Date.now();
     if (j.guest_name) T.guest = j.guest_name;
+    if (j.activated_at) T.activated_at = j.activated_at;
     if (typeof j.org_name === 'string') T.org = j.org_name;
-    ls.set('trial_meta', { expires_at: T.expires_at, offset: T.offset, guest: T.guest, org: T.org });
+    ls.set('trial_meta', { expires_at: T.expires_at, activated_at: T.activated_at, offset: T.offset, guest: T.guest, org: T.org });
   }
   async function redeem() {
     try {
@@ -70,7 +71,7 @@
   };
 
   const meta = ls.get('trial_meta', null);
-  if (meta) { T.expires_at = meta.expires_at; T.offset = meta.offset || 0; T.guest = meta.guest || ''; T.org = meta.org || ''; }
+  if (meta) { T.expires_at = meta.expires_at; T.offset = meta.offset || 0; T.guest = meta.guest || ''; T.org = meta.org || ''; T.activated_at = meta.activated_at || null; }
   const haveSession = !!ls.get('rasd_session', '');
   const left = T.expires_at ? Date.parse(T.expires_at) - (Date.now() + T.offset) : 0;
   if (!tok) { T.state = 'error'; T.error = 'nolink'; }
@@ -90,7 +91,7 @@
       return j && typeof j === 'object' ? j : { ok: false, error: 'تعذر الوصول لخدمة الصوت' };
     } catch (e) { return { ok: false, error: 'تعذر الوصول لخدمة الصوت، تأكد من الإنترنت' }; }
   }
-  const TERMS = 'شروط النسخة التجريبية من منصة رصد\n\n1. النسخة التجريبية لشخص واحد، ومدتها يوم واحد (24 ساعة) من أول فتح للرابط.\n2. البيانات الموجودة فيها بيانات افتراضية للتجربة فقط، وما تخص أي جهة أو أشخاص حقيقيين.\n3. ما تدخل بيانات حقيقية أو سرية في النسخة التجريبية.\n4. المحادثة الصوتية في التجربة لها حد استخدام.\n5. بعد نهاية المدة يتقفل الدخول، ومنصة رصد اشتراك مدفوع للاستمرار.';
+  const TERMS = 'شروط النسخة التجريبية من منصة رصد\n\n1. النسخة التجريبية لشخص واحد، ومدتها محددة في الرابط وتبدأ من أول فتح له، والوقت الباقي يظهر أعلى الشاشة.\n2. البيانات الموجودة فيها بيانات افتراضية للتجربة فقط، وما تخص أي جهة أو أشخاص حقيقيين.\n3. ما تدخل بيانات حقيقية أو سرية في النسخة التجريبية.\n4. المحادثة الصوتية في التجربة لها حد استخدام.\n5. بعد نهاية المدة يتقفل الدخول، ومنصة رصد اشتراك مدفوع للاستمرار.';
   async function api(path, body) {
     const p = path.split('?')[0], q = new URLSearchParams(path.split('?')[1] || '');
     switch (p) {
@@ -161,5 +162,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=1');
+  await load(HERE + 'trial.js?v=2');
 })();
