@@ -44,6 +44,14 @@
   // رابط ينلصق في صفحة التجربة وهي مفتوحة: نبدأ من جديد بالرابط الجديد
   addEventListener('hashchange', () => { if (/(?:^|[#&])t=[A-Za-z0-9_-]{43}/.test(location.hash)) location.reload(); });
 
+  // رقم الجهاز: عشوائي ويبقى في هذا المتصفح (ما ينمسح مع تغيير الرابط). الخادم يخزن بصمته بس، والرابط ينربط بأول جهاز يسجل
+  let dev = ls.get('trial_dev', '');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(dev)) {
+    const b = crypto.getRandomValues(new Uint8Array(32));
+    dev = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    ls.set('trial_dev', dev);
+  }
+
   function setMeta(j) {
     if (j.expires_at) T.expires_at = j.expires_at;
     if (j.now) T.offset = Date.parse(j.now) - Date.now();
@@ -52,15 +60,18 @@
     if (typeof j.org_name === 'string') T.org = j.org_name;
     ls.set('trial_meta', { expires_at: T.expires_at, activated_at: T.activated_at, offset: T.offset, guest: T.guest, org: T.org });
   }
-  async function redeem() {
+  async function redeem(reg) {
     try {
-      const r = await nativeFetch(SB + '/functions/v1/rasd-trial-start', { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok }) });
+      const body = { token: tok, device: dev };
+      if (reg) { body.name = reg.name; body.contact = reg.contact; }
+      const r = await nativeFetch(SB + '/functions/v1/rasd-trial-start', { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       return await r.json().catch(() => ({ ok: false, error: 'server' }));
     } catch (e) { return { ok: false, error: 'network' }; }
   }
   // يفتح التجربة من الرابط ويحفظ الجلسة. يرجع true لو فيه جلسة
-  T.redeem = async function () {
-    const j = await redeem();
+  // reg = { name, contact } من شاشة التسجيل (أول جهاز بس)
+  T.redeem = async function (reg) {
+    const j = await redeem(reg);
     if (j.ok && j.session) {
       setMeta(j);
       ls.set('rasd_session', JSON.stringify(j.session));
@@ -68,6 +79,7 @@
       return true;
     }
     if (j.error === 'expired') { setMeta(j); T.state = 'ended'; }
+    else if (j.error === 'register') { T.state = 'register'; T.guest = j.guest_name || ''; T.org = j.org_name || ''; }
     else { T.state = 'error'; T.error = j.error || 'server'; }
     return false;
   };
@@ -204,5 +216,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=10');
+  await load(HERE + 'trial.js?v=11');
 })();

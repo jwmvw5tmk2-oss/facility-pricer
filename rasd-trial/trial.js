@@ -35,7 +35,14 @@
 .trial-end .price{font-weight:600;margin:0 0 12px}
 .trial-end .acts{display:flex;flex-direction:column;gap:10px}
 .trial-end .acts .btn{justify-content:center;width:100%;padding:12px 16px;font-size:15px;text-decoration:none;box-sizing:border-box}
+.trial-end .nw{white-space:nowrap}
 .trial-end .foot-note{margin-top:16px;font-size:12px;color:var(--dim)}
+.trial-end .reg{display:flex;flex-direction:column;gap:10px;text-align:start;margin:6px 0 4px}
+.trial-end .reg label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+.trial-end .reg input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--text);font:inherit;font-size:15px}
+.trial-end .reg input:focus{outline:2px solid var(--neon);outline-offset:1px}
+.trial-end .reg .err{min-height:20px;margin:0;font-size:13px;color:#e5484d}
+.trial-end .reg .btn{justify-content:center;width:100%;padding:12px 16px;font-size:15px;box-sizing:border-box}
 .trial-info p{line-height:1.9}
 /* شعارات جهات فريق رصد ما تطلع في التجربة، مكانها بطاقة الضيف وجهته */
 body.rasd-trial .side .client>img,body.rasd-trial .side .maker{display:none!important}
@@ -202,7 +209,19 @@ body.rasd-trial .side .client{padding-inline:0;margin-inline:0;width:auto;align-
     const links = contactLinks();
     const logo = `<div class="logo"><img src="icon-192.png" alt=""><h1>${kind === 'ended' ? L('انتهت الفترة التجريبية', 'Your trial has ended') : L('رابط التجربة', 'Trial link')}</h1></div>`;
     let body;
-    if (kind === 'ended') {
+    if (kind === 'register') {
+      // أول فتح للرابط: الاسم والإيميل أو الجوال، وبعدها الرابط ينربط بهذا الجهاز (الساعة تبدأ بعد التسجيل)
+      const g = T.guest && T.guest !== 'ضيف رصد' ? T.guest : '';
+      body = `<p class="lead">${g ? L(`أهلا ${escH(g)}، هذا الرابط شخصي لك.`, `Welcome ${escH(g)}, this link is personal to you.`) : L('أهلا، هذا الرابط شخصي لك.', 'Welcome, this link is personal to you.')}</p>
+        <p class="sub">${L('سجل اسمك وإيميلك أو جوالك مرة وحدة، وبعدها يرتبط الرابط بهذا الجهاز ويفتح لك مباشرة. ما ينفتح من أي جهاز ثاني.', 'Enter your name and email or mobile once. The link is then tied to this device and opens straight away. It will not open on any other device.')}</p>
+        <form class="reg" id="trialReg" novalidate>
+          <label>${L('الاسم', 'Name')}<input id="trialRegName" name="name" autocomplete="name" maxlength="80" required value="${escH(g)}"></label>
+          <label>${L('الإيميل أو الجوال', 'Email or mobile')}<input id="trialRegContact" name="contact" autocomplete="email" maxlength="120" required dir="ltr" placeholder="name@example.com / 05xxxxxxxx"></label>
+          <p class="err" id="trialRegErr" role="alert"></p>
+          <button type="submit" class="btn primary" id="trialRegGo">${L('ابدأ التجربة', 'Start the trial')}</button>
+        </form>
+        <p class="foot-note">${L('بياناتك تستخدم لربط الرابط بجهازك والتواصل معك بخصوص التجربة بس.', 'Your details are used only to tie the link to your device and to contact you about the trial.')}</p>`;
+    } else if (kind === 'ended') {
       const g = T.guest && T.guest !== 'ضيف رصد' ? escH(T.guest) : '';
       body = `<p class="lead">${g ? L(`شكرا ${g} لتجربتك منصة رصد.`, `Thank you ${g} for trying Rasd.`) : L('شكرا لتجربتك منصة رصد.', 'Thank you for trying Rasd.')}</p>
         <p class="sub">${L('منصة رصد اشتراك مدفوع. للاستمرار واستخدامها مع فريقك تواصل معنا ونرتب لك الاشتراك.', 'Rasd is a paid subscription. To continue and use it with your team, contact us and we will arrange your subscription.')}</p>
@@ -221,16 +240,30 @@ body.rasd-trial .side .client{padding-inline:0;margin-inline:0;width:auto;align-
         revoked: L('رابط التجربة هذا اتلغى.', 'This trial link was cancelled.'),
         rate: L('محاولات كثيرة. انتظر دقايق وجرب مرة ثانية.', 'Too many tries. Wait a few minutes and try again.'),
         network: L('تعذر الاتصال. تأكد من الإنترنت وجرب مرة ثانية.', 'Could not connect. Check the internet and try again.'),
+        device: L('هذا الرابط شخصي ومرتبط بجهاز صاحبه، وما ينفتح من جهاز ثاني. لو تبي تجرب منصة رصد تواصل مع <span class="nw">م. ولاء علي</span>.', 'This link is personal and tied to its owner\'s device, so it does not open on another device. To try Rasd, contact Eng. Walaa Ali.'),
       }[T.error] || L('تعذر فتح التجربة الحين. جرب بعد شوي.', 'The trial could not open right now. Try again shortly.');
-      const retry = ['rate', 'network', 'busy', 'server'].includes(T.error) || !['nolink', 'invalid', 'revoked'].includes(T.error);
+      const retry = ['rate', 'network', 'busy', 'server'].includes(T.error) || !['nolink', 'invalid', 'revoked', 'device'].includes(T.error);
       body = `<p class="lead">${why}</p>${retry ? `<div class="acts"><button type="button" class="btn primary" id="trialRetry">${L('جرب مرة ثانية', 'Try again')}</button></div>` : ''}
         ${links ? `<div class="acts" style="margin-top:10px">${links.replace(/btn primary/g, 'btn ghost')}</div>` : ''}`;
     }
     el.innerHTML = `<div class="auth"><div class="box">${logo}${body}</div></div>`;
     const r = el.querySelector('#trialRetry'); if (r) r.onclick = () => location.reload();
+    const form = el.querySelector('#trialReg');
+    if (form) form.onsubmit = async e => {
+      e.preventDefault();
+      const name = form.name.value.trim(), contact = form.contact.value.trim(), err = el.querySelector('#trialRegErr'), go = el.querySelector('#trialRegGo');
+      const okContact = /^[^@\s]{1,64}@[^@\s]+\.[a-z]{2,}$/i.test(contact) || /^\+?[0-9]{9,15}$/.test(contact.replace(/[\s-]/g, ''));
+      if (name.length < 2 || !okContact) { err.textContent = L('اكتب اسمك، وإيميل صحيح أو رقم جوال.', 'Enter your name and a valid email or mobile number.'); return; }
+      err.textContent = ''; go.disabled = true;
+      const ok = await T.redeem({ name, contact });
+      if (ok) { location.reload(); return; }
+      go.disabled = false;
+      if (T.state === 'register') { err.textContent = L('تأكد من الاسم والإيميل أو رقم الجوال.', 'Check your name and email or mobile number.'); return; }
+      screen(T.state === 'ended' ? 'ended' : 'error');
+    };
     const root = document.getElementById('root');
     if (root) { root.setAttribute('inert', ''); root.setAttribute('aria-hidden', 'true'); root.style.visibility = 'hidden'; }
-    const first = el.querySelector('a,button'); if (first) try { first.focus({ preventScroll: true }); } catch (e) { }
+    const first = el.querySelector('#trialRegContact') || el.querySelector('a,button'); if (first) try { first.focus({ preventScroll: true }); } catch (e) { }
   }
   // بعد النهاية: الصوت يقفل، الجولة توقف، النوافذ تتقفل، والتطبيق يختفي ورا الشاشة
   function end() {
@@ -278,11 +311,12 @@ body.rasd-trial .side .client{padding-inline:0;margin-inline:0;width:auto;align-
     if (reopening || T.state !== 'active') return;
     reopening = true;
     const ok = await T.redeem();
-    if (ok) location.reload(); else screen(T.state === 'ended' ? 'ended' : 'error');
+    if (ok) location.reload(); else screen(T.state === 'ended' ? 'ended' : T.state === 'register' ? 'register' : 'error');
   }
 
   // ---------- التشغيل ----------
   if (T.state === 'ended') { end(); return; }
+  if (T.state === 'register') { screen('register'); return; }
   if (T.state !== 'active') { screen('error'); return; }
   let raf = 0;
   const mo = new MutationObserver(() => {
