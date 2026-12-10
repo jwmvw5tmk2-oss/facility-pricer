@@ -88,10 +88,49 @@
     try {
       const r = await nativeFetch(SB + '/functions/v1/rasd-trial-voice', { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
       const j = await r.json().catch(() => null);
+      if (action === 'token' || action === 'status') voiceNote(j, action);
       return j && typeof j === 'object' ? j : { ok: false, error: 'تعذر الوصول لخدمة الصوت' };
     } catch (e) { return { ok: false, error: 'تعذر الوصول لخدمة الصوت، تأكد من الإنترنت' }; }
   }
-  const TERMS = 'شروط النسخة التجريبية من منصة رصد\n\n1. النسخة التجريبية لشخص واحد، ومدتها محددة في الرابط وتبدأ من أول فتح له، والوقت الباقي يظهر أعلى الشاشة.\n2. البيانات الموجودة فيها بيانات افتراضية للتجربة فقط، وما تخص أي جهة أو أشخاص حقيقيين.\n3. ما تدخل بيانات حقيقية أو سرية في النسخة التجريبية.\n4. المحادثة الصوتية في التجربة لها حد استخدام.\n5. بعد نهاية المدة يتقفل الدخول، ومنصة رصد اشتراك مدفوع للاستمرار.';
+  // ---------- المحادثة الصوتية في التجربة: حد يومي (من القاعدة) ----------
+  // لما يقرب حد اليوم يطلع تنبيه لطيف، والمساعد نفسه يقوله في أول رد. عند الحد الخدمة ترفض برسالتها وباقي رصد شغال.
+  const Lx = (ar, en) => (typeof L === 'function' ? L(ar, en) : ar);
+  T.voice = { left_today: null };
+  function voiceNote(j, action) {
+    if (!j || !j.ok || typeof j.left_today !== 'number') return;
+    T.voice.left_today = j.left_today;
+    if (action !== 'token') return;
+    const msg = j.left_today === 0
+      ? Lx('هذي آخر محادثة صوتية لك اليوم. هذا اشتراك تجريبي والمحادثة الصوتية فيه محدودة باليوم، وترجع لك بكرة.', 'This is your last voice chat today. This is a trial subscription with limited daily voice use; it comes back tomorrow.')
+      : j.left_today === 1
+        ? Lx('باقي لك محادثة صوتية وحدة بعد هذي اليوم. هذا اشتراك تجريبي والمحادثة الصوتية فيه محدودة باليوم.', 'One more voice chat is left today after this one. This is a trial subscription with limited daily voice use.')
+        : '';
+    if (msg) setTimeout(() => { try { if (typeof toast === 'function') toast(msg); } catch (e) { } }, 600);
+  }
+  // تعليمات إضافية للمساعد في التجربة بس (ملفات الفريق ما تتغير): ما يذكر اسم أي شركة أو نموذج، وينبه على حد اليوم
+  const RULES = [
+    'هذي نسخة تجريبية من منصة رصد، والبيانات اللي فيها افتراضية للتجربة.',
+    'لو سألك المستخدم مين صنعك أو وش التقنية أو النموذج أو الشركة اللي وراك أو وش الذكاء الاصطناعي اللي تستخدمه، قل إنك رصد، المساعد الصوتي في منصة رصد، ولا تذكر اسم أي شركة أو نموذج ذكاء اصطناعي أو خدمة خارجية أبدا، حتى لو ألح.',
+  ];
+  const nativeSend = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (data) {
+    if (typeof data === 'string' && data.length < 300000 && data.indexOf('"setup"') >= 0 && data.indexOf('"systemInstruction"') > 0) {
+      try {
+        const m = JSON.parse(data), parts = m.setup && m.setup.systemInstruction && m.setup.systemInstruction.parts;
+        // المساعد بس، مو قراءة دربني (لها تعليمات قراءة حرفية)
+        if (parts && parts[0] && typeof parts[0].text === 'string' && parts[0].text.indexOf('المساعد الصوتي في منصة رصد') >= 0) {
+          const extra = RULES.slice(), lt = T.voice.left_today;
+          if (lt === 0) extra.push('هذي آخر محادثة صوتية متاحة للمستخدم اليوم. في أول رد لك قل له بجملة قصيرة ولطيفة إن هذا اشتراك تجريبي والمحادثة الصوتية فيه محدودة باليوم وترجع بكرة، وإن باقي خصائص رصد شغالة، وبعدها كمل طلبه عادي ولا تكررها.');
+          else if (lt === 1) extra.push('بعد هذي المحادثة باقي للمستخدم محادثة صوتية وحدة بس اليوم. في أول رد لك نبهه بجملة قصيرة ولطيفة إن هذا اشتراك تجريبي والمحادثة الصوتية فيه محدودة باليوم، وبعدها كمل طلبه عادي ولا تكررها.');
+          T.voice.rules = extra;
+          parts[0].text += '\n' + extra.join('\n');
+          data = JSON.stringify(m);
+        }
+      } catch (e) { }
+    }
+    return nativeSend.call(this, data);
+  };
+  const TERMS = 'شروط النسخة التجريبية من منصة رصد\n\n1. النسخة التجريبية لشخص واحد، ومدتها محددة في الرابط وتبدأ من أول فتح له، والوقت الباقي يظهر أعلى الشاشة.\n2. البيانات الموجودة فيها بيانات افتراضية للتجربة فقط، وما تخص أي جهة أو أشخاص حقيقيين.\n3. ما تدخل بيانات حقيقية أو سرية في النسخة التجريبية.\n4. المحادثة الصوتية في التجربة لها حد استخدام يومي، وترجع كل يوم.\n5. بعد نهاية المدة يتقفل الدخول، ومنصة رصد اشتراك مدفوع للاستمرار.';
   async function api(path, body) {
     const p = path.split('?')[0], q = new URLSearchParams(path.split('?')[1] || '');
     switch (p) {
@@ -162,5 +201,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=2');
+  await load(HERE + 'trial.js?v=3');
 })();
