@@ -44,6 +44,9 @@ body.rasd-trial .vc-setcard{display:none!important}
 .trial-for{display:flex;align-items:center;gap:10px;margin:2px 0 0;padding:10px 12px;border:1px solid var(--line2);border-radius:14px;background:var(--panel);text-align:start}
 .trial-for .mono{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--bg);background:linear-gradient(135deg,var(--neon),var(--neon2));box-shadow:0 0 14px var(--line2)}
 .trial-for small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
+/* شعار جهة الضيف من القاعدة كما هو (الملف الرسمي)، والصندوق يعرض الرمز اللي في نصه بس */
+.trial-for .logo{flex:none;width:46px;height:46px;border-radius:12px;background-repeat:no-repeat;background-size:190%;background-position:50% 28%;box-shadow:0 0 0 1px var(--line2)}
+.trial-for .sub{display:block;color:var(--muted);font-size:11px;line-height:1.5}
 .trial-for b{display:block;color:var(--text);font-size:13px;line-height:1.5}
 .trial-for .org{color:var(--neon);font-size:12px;line-height:1.5}
 `;
@@ -145,7 +148,9 @@ body.rasd-trial .vc-setcard{display:none!important}
     document.body.classList.add('rasd-trial');
     const guest = T.guest && T.guest !== 'ضيف رصد' ? T.guest : '';
     const el = document.createElement('div'); el.className = 'trial-for';
-    el.innerHTML = `<span class="mono">${escH(initials(T.org || guest || 'رصد'))}</span><span><small>${L('نسخة تجريبية مخصصة لـ', 'A trial made for')}</small>${guest ? `<b>${escH(guest)}</b>` : ''}${T.org ? `<span class="org">${escH(T.org)}</span>` : ''}${!guest && !T.org ? `<b>${L('ضيف رصد', 'Rasd guest')}</b>` : ''}</span>`;
+    const logo = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(T.logo || '') ? T.logo : '';
+    if (logo || T.orgSub) el.title = L('اسم الجهة وشعارها لتخصيص التجربة لك بس، وما يعني أي ارتباط أو شراكة مع منصة رصد.', 'The organisation name and logo only personalise your trial; they do not mean any link or partnership with Rasd.');
+    el.innerHTML = `${logo ? `<span class="logo" role="img" aria-label="${escH(T.orgSub || T.org)}" style="background-image:url('${logo}')"></span>` : `<span class="mono">${escH(initials(T.org || guest || 'رصد'))}</span>`}<span><small>${L('نسخة تجريبية مخصصة لـ', 'A trial made for')}</small>${guest ? `<b>${escH(guest)}</b>` : ''}${T.org ? `<span class="org">${escH(T.org)}</span>` : ''}${T.orgSub ? `<span class="sub">${escH(T.orgSub)}</span>` : ''}${!guest && !T.org ? `<b>${L('ضيف رصد', 'Rasd guest')}</b>` : ''}</span>`;
     side.appendChild(el);
   }
   function info() {
@@ -155,7 +160,8 @@ body.rasd-trial .vc-setcard{display:none!important}
       <div class="trial-info"><p>${hello()} ${L('هذي نسخة تجريبية من منصة رصد مخصصة لك' + (T.org ? ' في ' + escH(T.org) : '') + '، مفتوحة بكل خصائصها ومعها المساعد الصوتي لمدة ' + spanAr() + '.', 'This Rasd trial was made for you' + (T.org ? ' at ' + escH(T.org) : '') + ', open with every feature, including the voice assistant, for ' + spanEn() + '.')}</p>
       <p>${L('تنتهي التجربة', 'The trial ends')} <b>${escH(endWhen())}</b> (${L('باقي', 'left')} ${leftText()}).</p>
       <p>${L('البيانات اللي تشوفها بيانات افتراضية للتجربة، وتقدر تضيف وتعدل وتحذف براحتك.', 'The data you see is sample data for the trial. Feel free to add, edit and delete.')}</p>
-      <p>${L('منصة رصد اشتراك مدفوع. للاشتراك بعد التجربة تواصل معنا.', 'Rasd is a paid subscription. Contact us to subscribe after the trial.')}</p></div>
+      <p>${L('منصة رصد اشتراك مدفوع. للاشتراك بعد التجربة تواصل معنا.', 'Rasd is a paid subscription. Contact us to subscribe after the trial.')}</p>
+      ${T.org ? `<p class="hint">${L('اسم الجهة' + (T.logo ? ' وشعارها' : '') + ' هنا لتخصيص التجربة لك بس، وما يعني أي ارتباط أو شراكة بين الجهة ومنصة رصد.', 'The organisation name' + (T.logo ? ' and logo are' : ' is') + ' shown only to personalise your trial; it does not mean any link or partnership between the organisation and Rasd.')}</p>` : ''}</div>
       <div class="foot"><span class="grow"></span>${links ? `<span class="row" style="gap:8px">${links.replace(/btn primary/g, 'btn ghost')}</span>` : ''}<button type="button" class="btn primary" data-x>${L('تمام', 'OK')}</button></div>`,
       (bg, close) => { bg.querySelector('[data-x]').onclick = close; });
   }
@@ -165,7 +171,7 @@ body.rasd-trial .vc-setcard{display:none!important}
     // لما التطبيق ما اتحمل (التجربة انتهت قبل الفتح) نطبق الثيم المحفوظ بنفس طريقة applyTheme
     if (typeof applyTheme === 'function') return;
     let th = 'dark';
-    try { th = (JSON.parse(localStorage.getItem('rasd_settings') || '{}') || {}).theme || 'dark'; } catch (e) { }
+    try { th = (JSON.parse(localStorage.getItem('rasd_settings') || '{}') || {}).theme || 'najd'; } catch (e) { }
     if (th === 'light') th = 'sdrpy1';
     const b = document.body, brand = ['sdrpy1', 'sdrpy2', 'sdrpy3'];
     b.classList.toggle('light', ['najd', 'sdrpy1', 'sdrpy3'].includes(th));
@@ -236,8 +242,16 @@ body.rasd-trial .vc-setcard{display:none!important}
       if (j && j.expires_at) T.expires_at = j.expires_at;
       if (j && j.guest_name) T.guest = j.guest_name;
       if (j && j.activated_at) T.activated_at = j.activated_at;
-      if (j && typeof j.org_name === 'string' && j.org_name !== T.org) { T.org = j.org_name; document.querySelectorAll('.trial-for').forEach(x => x.remove()); paintFor(); }
-      try { localStorage.setItem('trial_meta', JSON.stringify({ expires_at: T.expires_at, activated_at: T.activated_at, offset: T.offset, guest: T.guest, org: T.org })); } catch (e) { }
+      let repaint = false;
+      if (j && typeof j.org_name === 'string' && j.org_name !== T.org) { T.org = j.org_name; repaint = true; }
+      if (j && typeof j.org_sub === 'string' && j.org_sub !== T.orgSub) { T.orgSub = j.org_sub; repaint = true; }
+      // الشعار مرة وحدة في كل فتح (ما يتخزن في المتصفح)
+      if (j && j.active && j.has_logo && !T.logo && !T.logoAsked) {
+        T.logoAsked = true;
+        try { const b = await sbRaw('/rest/v1/rpc/trial_brand', { method: 'POST', body: {} }); if (b && typeof b.org_logo === 'string') { T.logo = b.org_logo; repaint = true; } } catch (e) { T.logoAsked = false; }
+      }
+      if (repaint) { document.querySelectorAll('.trial-for').forEach(x => x.remove()); paintFor(); }
+      try { localStorage.setItem('trial_meta', JSON.stringify({ expires_at: T.expires_at, activated_at: T.activated_at, offset: T.offset, guest: T.guest, org: T.org, org_sub: T.orgSub })); } catch (e) { }
       if (j && j.trial && !j.active) end();
     } catch (e) { }
   }

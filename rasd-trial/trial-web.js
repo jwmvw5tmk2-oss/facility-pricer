@@ -29,7 +29,7 @@
   const nativeFetch = window.fetch.bind(window);
 
   // ---------- 2. الرمز والجلسة ----------
-  const T = window.RASD_TRIAL = { sb: SB, anon: ANON, contact: CONTACT, here: HERE, state: 'loading', error: '', expires_at: null, offset: 0, guest: '', org: '', activated_at: null };
+  const T = window.RASD_TRIAL = { sb: SB, anon: ANON, contact: CONTACT, here: HERE, state: 'loading', error: '', expires_at: null, offset: 0, guest: '', org: '', orgSub: '', logo: '', activated_at: null };
   const m = /(?:^|[#&])t=([A-Za-z0-9_-]{43})(?:&|$)/.exec(location.hash.replace(/^#/, ''));
   let tok = '';
   if (m) {
@@ -71,7 +71,7 @@
   };
 
   const meta = ls.get('trial_meta', null);
-  if (meta) { T.expires_at = meta.expires_at; T.offset = meta.offset || 0; T.guest = meta.guest || ''; T.org = meta.org || ''; T.activated_at = meta.activated_at || null; }
+  if (meta) { T.expires_at = meta.expires_at; T.offset = meta.offset || 0; T.guest = meta.guest || ''; T.org = meta.org || ''; T.orgSub = meta.org_sub || ''; T.activated_at = meta.activated_at || null; }
   const haveSession = !!ls.get('rasd_session', '');
   const left = T.expires_at ? Date.parse(T.expires_at) - (Date.now() + T.offset) : 0;
   if (!tok) { T.state = 'error'; T.error = 'nolink'; }
@@ -136,7 +136,8 @@
     switch (p) {
       case '/api/config': return { ok: true, supabaseUrl: SB, anonKey: ANON, version: APP, uiVersion: UI_V, mode: 'app', web: true, trial: true, title: 'منصة رصد', publisher: 'منصة رصد', terms: TERMS, build: '' };
       case '/api/settings': {
-        const s = Object.assign({ theme: 'dark', ignored: {}, extra: {} }, ls.get('rasd_settings', {}));
+        // الثيم الأساسي في التجربة النجدي (طلب المالك)، والضيف يقدر يختار أي ثيم ثاني من الإعدادات
+        const s = Object.assign({ theme: 'najd', ignored: {}, extra: {} }, ls.get('rasd_settings', {}));
         if (body) {
           if (body.theme !== undefined) s.theme = body.theme;
           for (const id of body.ignore || []) s.ignored[id] = true;
@@ -201,5 +202,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=4');
+  await load(HERE + 'trial.js?v=5');
 })();
