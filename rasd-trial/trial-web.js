@@ -7,6 +7,8 @@
   const APP = '1.8.0';
   const SB = 'https://yregpsppdlqdtictwofo.supabase.co';
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlyZWdwc3BwZGxxZHRpY3R3b2ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA5NzYxNjgsImV4cCI6MjEwNjU1MjE2OH0.pqdAYTJSOshRlkKOUJNqOnJcQERHtAb4o6P7jbcKSIQ';
+  // الصوت من دالة في مشروع رصد نفسه (مفتاح الصوت هناك وما ينسخ)، والحجز والعد في هذا المشروع بتسجيل دخول الضيف
+  const VOICE_FN = 'https://yregpsppdlqdtictwofo.supabase.co/functions/v1/rasd-trial-voice';
   // تواصل الاشتراك: يحددها المالك. أي حقل فاضي ما يطلع
   const CONTACT = { whatsapp: '966549198141', email: 'walaa09135@gmail.com', price: '' };
   const HERE = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, '');
@@ -86,7 +88,7 @@
     const at = typeof session !== 'undefined' && session && session.access_token || '';
     if (!at) return { ok: false, error: 'سجل دخول أول' };
     try {
-      const r = await nativeFetch(SB + '/functions/v1/rasd-trial-voice', { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      const r = await nativeFetch(VOICE_FN, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
       const j = await r.json().catch(() => null);
       if (action === 'token' || action === 'status') voiceNote(j, action);
       return j && typeof j === 'object' ? j : { ok: false, error: 'تعذر الوصول لخدمة الصوت' };
@@ -202,5 +204,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=8');
+  await load(HERE + 'trial.js?v=9');
 })();
