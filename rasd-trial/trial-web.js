@@ -202,5 +202,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=5');
+  await load(HERE + 'trial.js?v=6');
 })();

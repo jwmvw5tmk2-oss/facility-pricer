@@ -44,8 +44,8 @@ body.rasd-trial .vc-setcard{display:none!important}
 .trial-for{display:flex;align-items:center;gap:10px;margin:2px 0 0;padding:10px 12px;border:1px solid var(--line2);border-radius:14px;background:var(--panel);text-align:start}
 .trial-for .mono{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--bg);background:linear-gradient(135deg,var(--neon),var(--neon2));box-shadow:0 0 14px var(--line2)}
 .trial-for small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
-/* شعار جهة الضيف من القاعدة كما هو (الملف الرسمي)، والصندوق يعرض الرمز اللي في نصه بس */
-.trial-for .logo{flex:none;width:46px;height:46px;border-radius:12px;background-repeat:no-repeat;background-size:190%;background-position:50% 28%;box-shadow:0 0 0 1px var(--line2)}
+/* شعار جهة الضيف من القاعدة كما هو (الملف الرسمي أبيض على شفاف، فنحط تحته الكحلي اللي في صفحته الرسمية)، والصندوق يعرض الرمز اللي في نصه بس */
+.trial-for .logo{flex:none;width:46px;height:46px;border-radius:12px;background-color:#2c3987;background-repeat:no-repeat;background-size:350%;background-position:50% 16%;box-shadow:0 0 0 1px var(--line2)}
 .trial-for .sub{display:block;color:var(--muted);font-size:11px;line-height:1.5}
 .trial-for b{display:block;color:var(--text);font-size:13px;line-height:1.5}
 .trial-for .org{color:var(--neon);font-size:12px;line-height:1.5}
