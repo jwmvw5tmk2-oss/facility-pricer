@@ -39,6 +39,8 @@
 .trial-info p{line-height:1.9}
 /* شعارات جهات فريق رصد ما تطلع في التجربة، مكانها بطاقة الضيف وجهته */
 body.rasd-trial .side .client>img,body.rasd-trial .side .maker{display:none!important}
+/* بطاقة مفتاح الفريق في إعدادات الصوت ما تخص الضيف */
+body.rasd-trial .vc-setcard{display:none!important}
 .trial-for{display:flex;align-items:center;gap:10px;margin:2px 0 0;padding:10px 12px;border:1px solid var(--line2);border-radius:14px;background:var(--panel);text-align:start}
 .trial-for .mono{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--bg);background:linear-gradient(135deg,var(--neon),var(--neon2));box-shadow:0 0 14px var(--line2)}
 .trial-for small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
