@@ -809,11 +809,40 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .bq-cat.c-mf{color:var(--brass);border-color:var(--brass-line)}
 .linkbtn.danger{color:var(--warn)}
 .bq-none{margin-bottom:12px}
+.wk-disc{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px;margin-bottom:12px}
+.wk-d{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:11px 13px;border:1px solid var(--line-2);border-radius:12px;background:var(--card);min-width:0}
+.wk-d:hover{border-color:var(--pine)}
+.wk-d:focus-visible{outline:2px solid var(--pine);outline-offset:2px}
+.wk-d[aria-pressed="true"]{border-color:var(--pine);background:var(--pine-soft)}
+.wk-d .nm{font-size:.8rem;color:var(--muted)}
+.wk-d .am{font-size:1.05rem;font-weight:700}
+.wk-d .sh{font-size:.72rem;color:var(--muted)}
+.wk-d .br{height:4px;border-radius:2px;background:var(--line-2);overflow:hidden}
+.wk-d .br i{display:block;height:100%;background:var(--pine)}
+.wk-geo{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px 14px;margin:0 0 12px;padding:10px 16px}
+.wk-geo div{display:flex;flex-direction:column;font-size:.74rem;color:var(--muted)}
+.wk-geo b{font-size:.92rem;color:var(--ink)}
+.wk-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin-top:12px}
+.wk-src{font-size:.7rem;color:var(--muted);display:block;max-width:64ch;line-height:1.45}
+.wk-risk{padding:14px 16px;margin-bottom:12px}
+.wk-risk h3{margin:0 0 4px;font-size:.98rem}
+.wk-rq{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px;margin:10px 0}
+.wk-rq div{display:flex;flex-direction:column;font-size:.74rem;color:var(--muted)}
+.wk-rq b{font-size:1rem;color:var(--ink)}
+.wk-hist{width:100%;height:90px;display:block;margin:6px 0 10px}
+.wk-hist rect{fill:var(--pine);opacity:.55}
+.wk-hist rect.in{opacity:.95}
+.wk-hist line{stroke:var(--brass);stroke-width:2}
+.wk-sec td{font-size:.78rem;color:var(--muted);background:var(--thead)!important}
 @media print{
   body.print-boq #p-boq .bq-actions,body.print-boq #p-boq .bq-tools,body.print-boq #p-boq .bq-drv-box,body.print-boq #p-boq td:last-child,body.print-boq #p-boq th:last-child{display:none!important}
   #p-boq .bq-table input,#p-boq .bq-table select{border:0;background:none;box-shadow:none;padding:0;width:auto;appearance:none;-webkit-appearance:none}
   #p-boq .bq-was{display:none}
   #p-boq tr{break-inside:avoid}
+  body.print-boq #p-wk .bq-actions,body.print-boq #p-wk .bq-tools,body.print-boq #p-wk .bq-drv-box,body.print-boq #p-wk td:last-child,body.print-boq #p-wk th:last-child{display:none!important}
+  #p-wk .bq-table input{border:0;background:none;box-shadow:none;padding:0;width:auto;appearance:none;-webkit-appearance:none}
+  #p-wk .bq-was{display:none}
+  #p-wk tr{break-inside:avoid}
 }
 
 /* ---------- hospital operation ---------- */
@@ -973,6 +1002,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   #p-calc .results>details.params{margin-top:auto}
   #p-calc .results>.card:not(.summary)>h2{margin-bottom:8px}
   #p-calc .results>.card>p.hint{display:none}
+  #p-calc .results>.card>p#k-ref:not([hidden]){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px 0 0;color:var(--brass)}
   #p-calc .results:not(.roomy) .bars{display:none}
   #p-calc .results.roomy .bars{order:3;margin:14px 0 0}
   #p-calc .results.roomy .tablewrap{order:2}
@@ -1080,6 +1110,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     <button class="tab" role="tab" id="t-calc" data-tab="calc" aria-selected="true">الحاسبة</button>
     <button class="tab" role="tab" id="t-dash" data-tab="dash" aria-selected="false">لوحة المؤشرات</button>
     <button class="tab" role="tab" id="t-boq" data-tab="boq" aria-selected="false">جدول الكميات</button>
+    <button class="tab" role="tab" id="t-wk" data-tab="wk" aria-selected="false">الأعمال الإنشائية</button>
     <button class="tab" role="tab" id="t-ops" data-tab="ops" aria-selected="false">جدول التشغيل</button>
     <button class="tab" role="tab" id="t-trk" data-tab="trk" aria-selected="false">متابعة المستخلصات</button>
     <button class="tab" role="tab" id="t-ref" data-tab="ref" aria-selected="false">جدول سعر السرير</button>
@@ -1148,6 +1179,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
             <p class="hint" id="k-range"></p>
             <p class="hint" id="k-local" style="margin-top:2px"></p>
             <p class="hint" id="k-ops"></p>
+            <p class="hint" id="k-ref" hidden></p>
             <div class="warn" id="sum-warn" hidden></div>
             <div class="sum-foot">
               <div class="includes" id="sum-inc"></div>
@@ -1300,6 +1332,44 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
         <span class="hint" id="bq-count"></span>
       </div>
       <div class="card bq-card" id="bq-card"><div class="tablewrap"><table class="bq-table" id="bq-table"></table></div></div>
+    </section>
+
+    <!-- ================= WORKS BILL OF QUANTITIES ================= -->
+    <section id="p-wk" role="tabpanel" aria-labelledby="t-wk" hidden>
+      <div class="page-head">
+        <div>
+          <h2>جدول كميات الأعمال الإنشائية</h2>
+          <p id="wk-desc"></p>
+        </div>
+        <div class="bq-actions">
+          <button type="button" class="btn ghost" id="wk-to-calc">العودة إلى الحاسبة</button>
+          <button type="button" class="btn ghost" id="wk-reset">استعادة الجدول القياسي</button>
+          <button type="button" class="btn ghost" id="wk-print">طباعة الجدول</button>
+          <button type="button" class="btn" id="wk-export">تصدير إلى Excel</button>
+        </div>
+      </div>
+      <div class="card bq-none" id="wk-none" hidden>
+        <h2>تفصيل الأعمال غير متاح لهذا الاختيار</h2>
+        <p class="hint" id="wk-none-why"></p>
+      </div>
+      <div class="d-kpis bq-kpis" id="wk-kpis"></div>
+      <div class="wk-disc" id="wk-disc" role="group" aria-label="التخصصات"></div>
+      <p class="bq-basis" id="wk-basis"></p>
+      <div class="card wk-geo" id="wk-geo"></div>
+      <div class="card wk-risk" id="wk-risk"></div>
+      <details class="card bq-drv-box" id="wk-in-box">
+        <summary>مدخلات التصميم (الأدوار والتربة والأنظمة الاختيارية)</summary>
+        <p class="hint">القيم الافتراضية مبنية على المساحة وعدد الوحدات. عدّل أي قيمة لتتغير الكميات كلها تلقائياً، وتنعكس على السعر في الحاسبة.</p>
+        <div class="bq-drv" id="wk-geo-in"></div>
+        <div class="wk-opts" id="wk-opts"></div>
+      </details>
+      <div class="card bq-tools" id="wk-tools">
+        <label class="field"><span>بحث في البنود</span><input type="text" id="wk-search" placeholder="مثال: حديد التسليح" autocomplete="off"></label>
+        <label class="field"><span>التخصص</span><select id="wk-dsel"></select></label>
+        <label class="bq-chk"><input type="checkbox" id="wk-edonly"> البنود المعدلة فقط</label>
+        <span class="hint" id="wk-count"></span>
+      </div>
+      <div class="card bq-card" id="wk-card"><div class="tablewrap"><table class="bq-table" id="wk-table"></table></div></div>
     </section>
 
     <!-- ================= OPERATION ITEMS TABLE ================= -->
@@ -2081,6 +2151,550 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 })();
 </script>
 <script>
+/* HFCE works library: bill of quantities for the construction works of a health facility (Yemen).
+   Quantities are derived from the facility programme (beds, theatres, clinics ... from the equipment
+   library planning drivers) and a parametric building geometry, using the planning ratios of the
+   standards listed in REFS. Unit rates are not stored here: they are loaded from the server
+   (data.works.rates) after sign-in. Three tiers:
+     0 low:    local Yemeni practice and market (local contractor, regional materials)
+     1 medium: Saudi MOH / CBAHI specification with mixed regional sourcing
+     2 high:   Saudi MOH / CBAHI specification at Saudi market prices                                  */
+(function () {
+  const ceil = Math.ceil, rnd = Math.round, max = Math.max, min = Math.min, sqrt = Math.sqrt;
+  const R1 = v => Math.round(v * 10) / 10;
+
+  // ---------------------------------------------------------------- disciplines and sections
+  const DISC = {
+    pre: { ar: "الأعمال التمهيدية والعامة", en: "Preliminaries and general requirements", grp: "b" },
+    str: { ar: "الأعمال الإنشائية", en: "Structural works", grp: "b" },
+    arc: { ar: "الأعمال المعمارية", en: "Architectural works", grp: "b" },
+    ele: { ar: "الأعمال الكهربائية", en: "Electrical works", grp: "b" },
+    lc: { ar: "التيار الخفيف وأنظمة الأمان", en: "Low current and safety systems", grp: "b" },
+    hvac: { ar: "التكييف والتهوية", en: "HVAC", grp: "b" },
+    plb: { ar: "الأعمال الصحية", en: "Plumbing and drainage", grp: "b" },
+    mgs: { ar: "الغازات الطبية", en: "Medical gases", grp: "b" },
+    ff: { ar: "مكافحة الحريق", en: "Fire fighting", grp: "b" },
+    vt: { ar: "المصاعد", en: "Lifts", grp: "b" },
+    img: { ar: "تجهيز مواقع أجهزة الأشعة", en: "Imaging site preparation", grp: "b" },
+    ext: { ar: "أعمال الموقع العام", en: "External works", grp: "x" }
+  };
+  const DORD = ["str", "arc", "ele", "lc", "hvac", "plb", "mgs", "ff", "vt", "img", "ext", "pre"];
+
+  // ---------------------------------------------------------------- references (official and published sources)
+  const REFS = {
+    sbc201: ["كود البناء السعودي العام SBC 201 (إصدار 2024)", "Saudi Building Code SBC 201, 2024"],
+    sbc301: ["كود الأحمال SBC 301 والخرسانة SBC 304 والتربة والأساسات SBC 303 (2024)", "SBC 301, 303, 304 (2024)"],
+    sbc401: ["الكود الكهربائي السعودي SBC 401 (2024)", "Saudi Electrical Code SBC 401"],
+    sbc501: ["الكود الميكانيكي السعودي SBC 501 وكود ترشيد الطاقة SBC 601", "SBC 501 and SBC 601"],
+    sbc701: ["الكود الصحي السعودي SBC 701 والصرف الخاص SBC 702", "SBC 701 and SBC 702"],
+    sbc801: ["كود الحماية من الحرائق SBC 801 مع NFPA 13 و14 و20 و72 و101", "SBC 801 with NFPA 13, 14, 20, 72, 101"],
+    moh: ["أدلة التصميم لوزارة الصحة السعودية", "Saudi MOH design guidelines"],
+    cbahi: ["معايير المركز السعودي لاعتماد المنشآت الصحية (CBAHI) للمستشفيات", "CBAHI hospital standards"],
+    cap: ["معايير الكلية الأمريكية لعلم الأمراض (CAP) لاعتماد المختبرات", "CAP laboratory accreditation checklists"],
+    fgi: ["دليل FGI لتصميم وإنشاء المستشفيات 2022 (الجداول 2.1-1 و2.1-2 و2.1-3)", "FGI Guidelines for Hospitals 2022 (Tables 2.1-1, 2.1-2, 2.1-3)"],
+    ashrae: ["ASHRAE/ASHE 170 تهوية منشآت الرعاية الصحية", "ANSI/ASHRAE/ASHE 170"],
+    nfpa99: ["NFPA 99 للمنشآت الصحية وHTM 02-01 للغازات الطبية", "NFPA 99 and HTM 02-01"],
+    ihfg: ["الأدلة الدولية للمنشآت الصحية iHFG والجزء E (الخدمات الهندسية) من أدلة دبي", "iHFG and DHA HFG Part E"],
+    vae: ["دليل التصميم الكهربائي PG-18-10 لوزارة شؤون المحاربين القدامى الأمريكية (VA)", "VA Electrical Design Manual PG-18-10"],
+    vah: ["دليل VA لتصميم التكييف والسباكة والحماية من الحريق", "VA HVAC, plumbing and fire protection design manuals"],
+    who: ["منظمة الصحة العالمية: المعايير الأساسية للصحة البيئية في المنشآت الصحية، وأدلة WASH FIT", "WHO Essential environmental health standards in health care; WASH FIT"],
+    pim: ["أدلة ما قبل التركيب لأجهزة التصوير (GE HealthCare و Siemens و Philips)", "Imaging pre-installation manuals (GE, Siemens, Philips)"],
+    bcis: ["التوزيع العنصري لتكلفة المستشفيات العامة BCIS (الخدمات 49%، الهيكل 33%، التشطيبات 8%، الأساسات 6%)", "BCIS elemental split for general hospitals"],
+    team: ["تقدير تصميمي للفريق، يُعدّل من مخططات المشروع", "Team design allowance, to be replaced by project drawings"]
+  };
+
+  // ---------------------------------------------------------------- tier presets (packages included by default)
+  // low = common Yemeni practice; medium and high = Saudi MOH / CBAHI scope
+  const OPTS = {
+    rock: { ar: "نسبة الحفر الصخري", type: "pct", def: [0.15, 0.15, 0.15] },
+    soilrep: { ar: "سماكة إحلال التربة (م)", type: "num", def: [0, 0, 0] },
+    impfill: { ar: "ردم بتربة موردة لرفع المنسوب (م)", type: "num", def: [0, 0, 0] },
+    power: { ar: "مصدر الطاقة الاحتياطية", type: "sel", opts: ["gen", "solar", "both"], lbl: ["مولد", "طاقة شمسية", "مولد وطاقة شمسية"], def: ["gen", "gen", "gen"] },
+    ups: { ar: "UPS للأحمال الحرجة", type: "bool", def: [1, 1, 1] },
+    ips: { ar: "لوحات العزل الطبي IPS للعمليات والعناية", type: "bool", def: [0, 1, 1] },
+    fa: { ar: "نظام إنذار الحريق", type: "bool", def: [1, 1, 1] },
+    net: { ar: "الشبكات والاتصالات", type: "bool", def: [1, 1, 1] },
+    cctv: { ar: "كاميرات المراقبة", type: "bool", def: [1, 1, 1] },
+    acs: { ar: "التحكم في الدخول", type: "bool", def: [0, 1, 1] },
+    pa: { ar: "النداء العام", type: "bool", def: [0, 1, 1] },
+    iptv: { ar: "تلفزيون المرضى", type: "bool", def: [0, 0, 1] },
+    bms: { ar: "نظام إدارة المبنى BMS", type: "bool", def: [0, 1, 1] },
+    chill: { ar: "تكييف مركزي بالمياه المبردة", type: "bool", def: [0, 0, 1] },
+    psa: { ar: "مولد أكسجين PSA داخل المستشفى", type: "bool", def: [1, 1, 1] },
+    clean: { ar: "إطفاء بالغاز النظيف لغرف الخوادم والكهرباء", type: "bool", def: [0, 1, 1] },
+    stone: { ar: "تكسية الواجهات بالحجر", type: "bool", def: [1, 1, 1] },
+    solarhw: { ar: "سخانات مياه شمسية مركزية", type: "bool", def: [0, 0, 0] },
+    pts: { ar: "نظام النقل الهوائي للعينات", type: "bool", def: [0, 0, 1] },
+    orpan: { ar: "ألواح جدران معيارية لغرف العمليات", type: "bool", def: [0, 1, 1] }
+  };
+
+  // ---------------------------------------------------------------- geometry and planning drivers
+  // t: facility type record, n: units, area: gross floor area (m2), lv: tier 0..2, o: option and geometry overrides
+  function geom(t, n, area, lv, o) {
+    o = o || {};
+    const B = window.HFCE_BOQ;
+    const d = (B && B.drivers(t, n)) || {};
+    const small = (t.cat === 4) || area < 1500;
+    const G = { d, lv };
+    G.gfa = max(50, Number(area) || 0);
+    G.F = Math.max(1, Math.min(12, Math.round(o.floors || Math.max(2, Math.ceil(G.gfa / 15000)))));   // default ground + first floor (more only when a floor would exceed 15,000 m2), editable
+    G.fh = o.fh || (small ? 3.8 : 4.5);                            // floor to floor height (m)
+    G.A0 = G.gfa / G.F;                                             // footprint
+    const asp = 1.6, art = small ? 1.0 : 1.15;                      // aspect ratio, articulation (wings, courts)
+    G.W = sqrt(G.A0 / asp); G.L = G.W * asp;
+    G.Pm = 2 * (G.L + G.W) * art;                                   // perimeter
+    G.grid = small ? 6.0 : 7.2;
+    G.nx = ceil(G.L / G.grid) + 1; G.ny = ceil(G.W / G.grid) + 1;
+    G.cols = G.nx * G.ny;
+    G.gridLen = G.nx * G.W + G.ny * G.L;                            // length of beam lines per floor
+    G.wwr = 0.25;                                                   // window to wall ratio (SBC 601 limit 0.40)
+    G.extWall = G.Pm * G.fh * G.F;
+    G.win = G.extWall * G.wwr;
+    G.depth = o.depth || (G.F <= 2 ? 1.8 : 2.2);                    // foundation level below ground
+    G.rock = o.rock != null ? o.rock : OPTS.rock.def[lv];
+    G.soilrep = o.soilrep != null ? o.soilrep : 0;
+    G.impfill = o.impfill != null ? o.impfill : 0;
+    // planning drivers (equipment library); fall back to area for non-bed types
+    const z = k => Number(d[k]) || 0;
+    G.beds = z("beds"); G.ward = z("ward") + z("psy") + z("iso") + z("tfc") + z("burn"); G.iso = z("iso");
+    G.icu = z("icu"); G.icuU = max(z("icuU"), G.icu ? 1 : 0); G.nicu = z("nicu"); G.nur = z("nur");
+    G.or = z("or") + z("eyeor") + z("cts"); G.pacu = z("pacu"); G.ldr = z("ldr"); G.er = z("er"); G.resus = z("resus");
+    G.opd = max(z("opd") + z("eye") + z("dental"), small ? ceil(G.gfa / 120) : 0);
+    G.dial = z("dial"); G.endo = z("endo"); G.cath = z("cath"); G.chemo = z("chemo");
+    G.xray = z("xray") + z("fluoro") + z("mammo") + z("dexa"); G.ct = z("ct"); G.mri = z("mri");
+    G.nu = max(z("nu"), G.ward ? ceil(G.ward / 32) : 0);
+    G.staffW = z("staff");
+    G.lab = z("lab") + z("labb");
+    G.isHosp = G.beds > 0;
+    G.wardRooms = ceil(G.ward / 1.6);                                // mix of single and double rooms
+    G.rooms = ceil(G.gfa / 22);                                       // average room (all spaces)
+    G.toilets = G.wardRooms + G.F * 6 + ceil(G.opd / 4) + ceil((G.staffW + G.beds) / 15) + (G.icu ? 2 : 0);
+    G.showers = G.wardRooms + G.or + 4 + ceil(G.beds / 40);
+    G.wb = G.toilets + G.wardRooms + G.opd + ceil(G.icu / 2) + G.nu * 2 + ceil(G.gfa / 400);
+    G.corr = G.gfa * 0.22 / 2.4;                                      // corridor length (22% of area, 2.4 m wide)
+    G.comp = max(1, ceil(G.A0 / 2100));                               // smoke compartments per floor (NFPA 101 health care)
+    G.stairs = max(G.F > 1 ? 2 : 1, ceil(G.Pm / 120));
+    G.doors = ceil(G.gfa / 25);
+    // people and water (WHO): 60 L inpatient, 60 L per staff, 5 L outpatient, 100 L per operation or delivery
+    G.staff = rnd(G.beds * 1.2 + G.opd * 2 + G.staffW * 0.5 + 10);
+    G.outpt = G.opd * 25;
+    G.ops = G.or * 4 + G.ldr * 2;
+    G.water = (G.beds * 60 + G.staff * 60 + G.outpt * 5 + G.ops * 100 + G.dial * 3 * 120) / 1000 * (lv ? 2.5 : 1.6); // m3/day, uplift for kitchen, laundry, cooling and cleaning
+    G.gwt = ceil(G.water * 3 + (G.isHosp ? 120 : 30));                // 3 days storage (WHO / PAHO) + fire reserve
+    G.septic = ceil(G.water * 0.8 * 1.5);                             // 80% return, 1.5 days retention (SBC 702)
+    // electrical demand (VA EDM: about 32 to 40 VA/ft2 for all-electric hospitals, ~350 to 430 VA/m2 connected; demand factor applied)
+    G.kva = G.gfa * (G.isHosp ? 0.13 : 0.10) * (lv ? 1.1 : 1);
+    G.tx = G.kva > 800 ? 2 : 1;                                       // VA: one transformer not more than half the load in hospitals
+    G.txKva = G.tx * stdKva(G.kva / (G.tx === 2 ? 1.4 : 1));
+    G.essKva = G.kva * 0.45;
+    // cooling (hot climate): general areas 18 m2 per TR, critical areas 8 m2 per TR (100% outdoor air)
+    G.crit = G.or * 60 + G.icu * 20 + G.nicu * 12 + G.iso * 20 + G.pacu * 10 + G.ldr * 30 + G.cath * 60 + (G.isHosp ? 150 : 0);
+    G.trGen = max(0, G.gfa - G.crit) / 18; G.trCrit = G.crit / 8;
+    G.tr = G.trGen + G.trCrit;
+    G.idu = ceil(G.trGen / 1.8);                                      // indoor units
+    G.ahu = G.or + G.icuU + (G.nicu ? 1 : 0) + (G.iso ? 1 : 0) + (G.cath ? 1 : 0) + (G.isHosp ? 2 : 0);
+    // site
+    G.site = max(G.A0 / 0.35, G.A0 + 2500);
+    G.sitePer = 4 * sqrt(G.site);
+    G.park = ceil(G.beds * 1.0 + G.opd * 2 + G.staff * 0.25);         // municipal planning norm, adjust per project
+    return G;
+  }
+  function stdKva(k) { const s = [100, 160, 250, 400, 500, 630, 800, 1000, 1250, 1500, 2000, 2500]; return s.find(v => v >= k) || ceil(k / 500) * 500; }
+  function stdGen(k) { const s = [60, 100, 150, 200, 250, 300, 400, 500, 630, 800, 1000, 1250, 1500, 2000]; return s.find(v => v >= k) || ceil(k / 250) * 250; }
+
+  // structural sizing from the planning geometry (preliminary, SBC 301/304 typical loads)
+  function struct(G) {
+    const S = {};
+    const trib = G.grid * G.grid, P = G.F * trib * 13 + trib * 6;   // kN per column (13 kPa per floor incl. hospital live load, roof 6)
+    const q = 150;                                                    // allowable bearing (kPa), replace by the soil report
+    S.B = max(1.4, Math.sqrt(P / q)); S.tf = 0.5 + 0.1 * G.F;
+    S.ftg = G.cols * S.B * S.B * S.tf;
+    S.ftgArea = G.cols * (S.B + 0.2) ** 2;
+    S.neck = G.cols * 0.5 * 0.6 * max(0.6, G.depth - S.tf - 0.1);
+    S.tb = G.gridLen * 0.4 * 0.7;
+    S.gs = G.A0 * 0.15;
+    const cs = G.F <= 2 ? 0.4 * 0.6 : G.F <= 4 ? 0.5 * 0.7 : 0.6 * 0.8;
+    S.col = G.cols * G.F * cs * G.fh;
+    S.bm = G.gridLen * G.F * 0.4 * 0.55;
+    S.slab = G.A0 * G.F * 0.22;
+    S.stair = G.stairs * G.F * 4.0;
+    S.lint = (G.doors + G.win / 2.4) * 0.2 * 0.25 * 1.6;
+    S.screed = G.A0 * 0.08;
+    S.exc = (G.L + 2) * (G.W + 2) * G.depth;
+    S.blind = (S.ftgArea + G.gridLen * 0.6) * 0.1;
+    S.sub = S.ftg + S.neck + S.tb + S.blind;
+    S.fill = max(0, S.exc - S.sub) * 0.95;
+    S.rebar = (S.ftg * 90 + S.neck * 150 + S.tb * 130 + S.gs * 25 + S.col * 190 + S.bm * 160 + S.slab * 105 + S.stair * 110 + S.lint * 90) / 1000;
+    S.bit = (S.ftgArea * 1.2 + G.gridLen * 1.8 + G.cols * 2.2 * (G.depth - S.tf));
+    return S;
+  }
+
+  // ---------------------------------------------------------------- items
+  // [id, discipline, section, Arabic, English, unit, quantity(G,S,O), basis, ref, option, tier-min]
+  // option: package key that must be on; tier-min: lowest tier in which the item is part of the scope
+  const IT = [];
+  const add = (id, d, s, ar, en, u, q, basis, ref, opt, tmin) => IT.push({ id, d, s, ar, en, u, q, basis, ref, opt: opt || null, tmin: tmin || 0 });
+  const on = (O, k) => !!O[k];
+  const PD = 0.55;                                                    // partition length per m2 of floor area
+
+  // ---- structural
+  add("str_exc", "str", "الحفر والردم", "حفر عام في تربة عادية حتى منسوب التأسيس شامل التسوية والنقل", "Bulk excavation in normal soil", "م³", (G, S) => S.exc * (1 - G.rock), "مسقط المبنى مضافا إليه متر من كل جانب × عمق التأسيس", "sbc301");
+  add("str_rock", "str", "الحفر والردم", "حفر في تربة صخرية بالمعدات الثقيلة", "Excavation in rock", "م³", (G, S) => S.exc * G.rock, "حجم الحفر × نسبة الصخر حسب تقرير التربة", "sbc301");
+  add("str_rep", "str", "الحفر والردم", "إحلال تربة بمواد مختارة مدكوكة على طبقات", "Soil replacement, compacted in layers", "م³", (G) => (G.L + 2) * (G.W + 2) * G.soilrep, "مسقط الحفر × سماكة الإحلال من تقرير التربة", "sbc301");
+  add("str_fill", "str", "الحفر والردم", "ردم من ناتج الحفر مدكوك على طبقات 25 سم", "Backfill from excavated material", "م³", (G, S) => S.fill, "حجم الحفر ناقص حجم الخرسانات تحت الأرض", "sbc301");
+  add("str_imp", "str", "الحفر والردم", "ردم بتربة موردة لرفع منسوب الأرضية", "Imported fill to raise floor level", "م³", (G) => G.A0 * G.impfill, "مسقط المبنى × ارتفاع الرفع", "sbc301");
+  add("str_term", "str", "الحفر والردم", "معالجة التربة ضد النمل الأبيض", "Anti-termite soil treatment", "م²", (G, S) => G.A0 + S.ftgArea * 0.3, "مسقط المبنى", "sbc301");
+  add("str_poly", "str", "الحفر والردم", "شرائح بولي إيثيلين تحت بلاطة الأرضية", "Polyethylene sheet under slab on grade", "م²", (G) => G.A0 * 1.1, "مسقط المبنى مع التراكب", "sbc301");
+  add("str_blind", "str", "الخرسانة العادية", "خرسانة عادية تحت القواعد والميدات سماكة 10 سم", "Blinding concrete under footings and tie beams", "م³", (G, S) => S.blind, "مساحة القواعد والميدات × 0.10 م", "sbc301");
+  add("str_ftg", "str", "الخرسانة المسلحة", "خرسانة مسلحة للقواعد شاملة الشدات (بدون حديد التسليح)", "RC isolated footings incl. formwork", "م³", (G, S) => S.ftg, "عدد الأعمدة × مساحة القاعدة من حمل العمود وقدرة تحمل 150 كيلوباسكال", "sbc301");
+  add("str_neck", "str", "الخرسانة المسلحة", "خرسانة مسلحة لرقاب الأعمدة", "RC column necks", "م³", (G, S) => S.neck, "عدد الأعمدة × المقطع × الارتفاع حتى منسوب الميدات", "sbc301");
+  add("str_tb", "str", "الخرسانة المسلحة", "خرسانة مسلحة للميدات (الجسور الأرضية)", "RC tie beams (grade beams)", "م³", (G, S) => S.tb, "أطوال محاور الشبكة × مقطع 40 × 70 سم", "sbc301");
+  add("str_gs", "str", "الخرسانة المسلحة", "بلاطة أرضية خرسانية بين الميدات سماكة 15 سم مع شبك حديد", "Slab on grade 150 mm with mesh", "م³", (G, S) => S.gs, "مسقط المبنى × 0.15 م", "sbc301");
+  add("str_col", "str", "الخرسانة المسلحة", "خرسانة مسلحة للأعمدة", "RC columns", "م³", (G, S) => S.col, "عدد الأعمدة × الأدوار × المقطع حسب عدد الأدوار × ارتفاع الدور", "sbc301");
+  add("str_bm", "str", "الخرسانة المسلحة", "خرسانة مسلحة للجسور (البيمز)", "RC beams", "م³", (G, S) => S.bm, "أطوال محاور الشبكة × الأدوار × مقطع 40 × 55 سم أسفل البلاطة", "sbc301");
+  add("str_slab", "str", "الخرسانة المسلحة", "بلاطات الأسقف الخرسانية المسلحة سماكة 22 سم", "RC suspended slabs 220 mm", "م³", (G, S) => S.slab, "مسقط الدور × عدد الأدوار × 0.22 م (حمل حي 3 إلى 4 كيلوباسكال للمستشفيات)", "sbc301");
+  add("str_stair", "str", "الخرسانة المسلحة", "خرسانة مسلحة للسلالم والبسطات", "RC stairs and landings", "م³", (G, S) => S.stair, "عدد السلالم (مخرجان على الأقل لكل دور) × الأدوار × 4 م³", "sbc201");
+  add("str_lint", "str", "الخرسانة المسلحة", "أعتاب خرسانية مسلحة فوق الفتحات", "RC lintels", "م³", (G, S) => S.lint, "عدد الأبواب والنوافذ × مقطع 20 × 25 سم × 1.6 م", "sbc301");
+  add("str_rebar", "str", "حديد التسليح", "حديد تسليح عالي المقاومة Grade 60 مورد ومركب", "High-yield reinforcement Grade 60", "طن", (G, S) => S.rebar, "نسب تسليح للمتر المكعب: قواعد 90، أعمدة 190، جسور 160، بلاطات 105 كغ", "sbc301");
+  add("str_screed", "str", "الخرسانة العادية", "خرسانة خفيفة لعمل الميول بالسطح بمتوسط 8 سم", "Lightweight screed to falls on roof", "م³", (G, S) => S.screed, "مساحة السطح × 0.08 م", "sbc201");
+  add("str_gwt", "str", "الخزانات والصرف", "خزان مياه أرضي خرساني معزول شامل الحفر والعزل والسلالم والفتحات", "RC underground water tank, complete", "م³ سعة", (G) => G.gwt, "الاستهلاك اليومي × 3 أيام (منظمة الصحة العالمية) + احتياطي الحريق", "who");
+  add("str_sep", "str", "الخزانات والصرف", "خزان تحليل خرساني للصرف الصحي من غرفتين", "RC septic tank, two chambers", "م³ سعة", (G) => G.septic, "80% من الاستهلاك اليومي × زمن مكوث 1.5 يوم", "sbc701");
+  add("str_soak", "str", "الخزانات والصرف", "بيارة امتصاص مرتبطة بخزان التحليل", "Soakaway pit connected to septic tank", "عدد", (G) => max(1, ceil(G.septic / 40)), "بيارة لكل 40 م³ سعة تحليل، حسب اختبار النفاذية", "sbc701");
+  add("str_bit", "str", "الخزانات والصرف", "عزل الخرسانات الملامسة للتربة بالبيتومين على طبقتين", "Bituminous coating to substructure", "م²", (G, S) => S.bit, "أسطح القواعد والميدات والرقاب", "sbc201");
+
+  // ---- architectural
+  add("arc_blk20", "arc", "المباني", "مباني طابوق خرساني مصمت للجدران الخارجية سماكة 20 سم", "Solid concrete block external walls 200 mm", "م²", (G) => G.extWall * (1 - G.wwr), "محيط المبنى × ارتفاع الدور × الأدوار ناقص النوافذ", "sbc201");
+  add("arc_blk15", "arc", "المباني", "مباني طابوق للقواطع الداخلية سماكة 15 سم", "Block partitions 150 mm", "م²", (G) => G.gfa * PD * 0.6 * (G.fh - 0.7), "كثافة القواطع 0.55 م طولي لكل م² من المساحة × 60% بارتفاع الدور حتى أسفل الجسور", "fgi");
+  add("arc_blk10", "arc", "المباني", "مباني طابوق للقواطع الداخلية سماكة 10 سم", "Block partitions 100 mm", "م²", (G) => G.gfa * PD * 0.4 * (G.fh - 0.7), "كثافة القواطع × 40%", "fgi");
+  add("arc_plint", "arc", "اللياسة", "لياسة داخلية بالإسمنت على طبقتين", "Internal cement plaster", "م²", (G) => G.gfa * PD * (G.fh - 0.7) * 2 + G.extWall * (1 - G.wwr), "وجها القواطع + الوجه الداخلي للجدران الخارجية", "sbc201");
+  add("arc_plext", "arc", "اللياسة", "لياسة خارجية بالإسمنت مع شبك عند الالتقاء", "External cement render", "م²", (G, S, O) => G.extWall * (1 - G.wwr) * (on(O, "stone") ? 0.4 : 1), "الواجهات ناقص النوافذ والحجر", "sbc201");
+  add("arc_pemul", "arc", "الدهانات", "دهان أكريليك مطفي للجدران الداخلية للمناطق العامة والإدارية", "Acrylic emulsion paint, public and admin", "م²", (G) => G.gfa * PD * (G.fh - 0.7) * 2 * 0.55, "55% من الجدران الداخلية", "moh");
+  add("arc_pepox", "arc", "الدهانات", "دهان إيبوكسي مضاد للبكتيريا للمناطق السريرية", "Antibacterial epoxy paint, clinical areas", "م²", (G) => G.gfa * PD * (G.fh - 0.7) * 2 * 0.35, "35% من الجدران الداخلية (مناطق سريرية)", "cbahi");
+  add("arc_pext", "arc", "الدهانات", "دهان خارجي مقاوم للعوامل الجوية", "External weather-resistant paint", "م²", (G, S, O) => G.extWall * (1 - G.wwr) * (on(O, "stone") ? 0.4 : 1), "مساحة اللياسة الخارجية", "sbc201");
+  add("arc_stone", "arc", "الواجهات", "تكسية الواجهات بالحجر الطبيعي المحلي مع التثبيت", "Natural stone facade cladding", "م²", (G) => G.extWall * (1 - G.wwr) * 0.6, "60% من الواجهات", "team", "stone");
+  add("arc_wtile", "arc", "التكسيات", "تكسية جدران دورات المياه والمطابخ بالسيراميك حتى السقف", "Ceramic wall tiles, wet areas", "م²", (G) => G.toilets * 22 + G.showers * 10 + (G.isHosp ? 160 : 0), "عدد دورات المياه × 22 م² + الدشات + المطبخ", "moh");
+  add("arc_vinyl", "arc", "الأرضيات", "أرضيات فينيل متجانس للمستشفيات مع لحام حراري وزوايا مقعرة", "Homogeneous vinyl sheet flooring, welded, coved", "م²", (G) => G.gfa * 0.45, "45% من المساحة (المناطق السريرية)", "fgi");
+  add("arc_vcond", "arc", "الأرضيات", "أرضيات فينيل موصل للكهرباء الساكنة لغرف العمليات والعناية", "Static-dissipative vinyl, theatres and ICU", "م²", (G) => G.or * 50 + G.icu * 20 + G.cath * 50 + G.ldr * 15, "غرف العمليات 50 م² والعناية 20 م² للسرير", "fgi");
+  add("arc_porc", "arc", "الأرضيات", "بلاط بورسلين للممرات والمداخل والانتظار والإدارة", "Porcelain tiles, corridors and public areas", "م²", (G) => G.gfa * 0.36, "36% من المساحة", "moh");
+  add("arc_cer", "arc", "الأرضيات", "بلاط سيراميك مانع للانزلاق لدورات المياه", "Anti-slip ceramic floor tiles, wet areas", "م²", (G) => G.toilets * 5 + G.showers * 2, "عدد دورات المياه × 5 م²", "moh");
+  add("arc_epoxf", "arc", "الأرضيات", "أرضيات إيبوكسي للمطبخ والمختبرات وغرف المعدات", "Epoxy flooring, kitchen, labs and plant", "م²", (G) => G.gfa * 0.06, "6% من المساحة", "cap");
+  add("arc_skirt", "arc", "الأرضيات", "وزرة (نعلة) للأرضيات", "Skirting", "م.ط", (G) => G.gfa * 0.36 * 0.6, "حدود أرضيات البورسلين", "moh");
+  add("arc_stairf", "arc", "الأرضيات", "تكسية درج السلالم بالجرانيت مع حافة مانعة للانزلاق", "Granite stair treads and risers", "م.ط", (G) => G.stairs * G.F * 26 * 1.6, "عدد الدرجات × عرض السلم", "sbc201");
+  add("arc_ceil", "arc", "الأسقف المعلقة", "أسقف معلقة من البلاطات المعدنية أو المعدنية الألياف 60 × 60 سم", "Suspended ceiling tiles 600 × 600", "م²", (G) => G.gfa * 0.62, "62% من المساحة", "fgi");
+  add("arc_ceilmr", "arc", "الأسقف المعلقة", "أسقف جبسية مقاومة للرطوبة لدورات المياه", "Moisture-resistant gypsum ceiling, wet areas", "م²", (G) => G.toilets * 5 + G.showers * 2, "مساحة دورات المياه", "moh");
+  add("arc_ceilor", "arc", "الأسقف المعلقة", "أسقف معقمة محكمة لغرف العمليات والعزل", "Sealed clean-room ceiling, theatres and isolation", "م²", (G) => G.or * 50 + G.iso * 18 + G.cath * 50, "مساحة غرف العمليات والعزل", "fgi");
+  add("arc_ceilgy", "arc", "الأسقف المعلقة", "أسقف جبسية زخرفية للمداخل وصالات الانتظار", "Gypsum board feature ceilings, lobbies", "م²", (G) => G.gfa * 0.08, "8% من المساحة", "team");
+  add("arc_dsgl", "arc", "الأبواب", "أبواب خشب مصفح HPL مفرد مع الحلق والإكسسوارات", "Single-leaf HPL-faced timber doors with frame and ironmongery", "عدد", (G) => ceil(G.doors * 0.6), "60% من الأبواب", "fgi");
+  add("arc_ddbl", "arc", "الأبواب", "أبواب مزدوجة غير متساوية لعبور الأسرة بعرض 1.4 م مع نافذة رؤية", "Double unequal-leaf bed-passage doors 1.4 m", "عدد", (G) => ceil(G.doors * 0.25), "25% من الأبواب (غرف المرضى والممرات)", "fgi");
+  add("arc_dfire", "arc", "الأبواب", "أبواب مقاومة للحريق 90 دقيقة للسلالم وفواصل الدخان", "Fire-rated doors 90 min, stairs and smoke barriers", "عدد", (G) => G.stairs * G.F * 2 + G.comp * G.F * 2 + G.F * 4, "مداخل السلالم + فواصل الدخان + غرف الخدمات", "sbc801");
+  add("arc_dherm", "arc", "الأبواب", "أبواب منزلقة محكمة الإغلاق آلية لغرف العمليات والعزل", "Hermetic automatic sliding doors", "عدد", (G) => G.or + G.iso + G.cath + (G.icu ? G.icuU * 2 : 0), "باب لكل غرفة عمليات وعزل ومدخل عناية", "fgi");
+  add("arc_dauto", "arc", "الأبواب", "أبواب زجاجية منزلقة آلية للمداخل الرئيسية والطوارئ", "Automatic glass sliding entrance doors", "عدد", (G) => G.isHosp ? 4 : 1, "المدخل الرئيسي والطوارئ والعيادات", "fgi");
+  add("arc_dsteel", "arc", "الأبواب", "أبواب حديدية لغرف المعدات والخدمات", "Steel doors, plant rooms", "عدد", (G) => G.F * 4 + 6, "غرف الكهرباء والميكانيكا", "sbc801");
+  add("arc_win", "arc", "النوافذ والواجهات", "نوافذ ألمنيوم معزولة حراريا بزجاج مزدوج", "Thermally broken aluminium windows, double glazed", "م²", (G) => G.win * 0.88, "الواجهات × نسبة الزجاج 25%", "sbc201");
+  add("arc_cw", "arc", "النوافذ والواجهات", "واجهات زجاجية (Curtain Wall) للمدخل الرئيسي", "Curtain wall glazing at main entrance", "م²", (G) => G.win * 0.12, "12% من الزجاج", "sbc201");
+  add("arc_wproof", "arc", "العزل", "عزل مائي للسطح بالأغشية البيتومينية على طبقتين مع الحماية", "Roof waterproofing membrane, two layers", "م²", (G) => G.A0 * 1.1, "مساحة السطح مع الرفرف", "sbc201");
+  add("arc_tins", "arc", "العزل", "عزل حراري للسطح بألواح بوليسترين مبثوق 50 مم وبلاط سطح", "Roof thermal insulation XPS 50 mm with roof tiles", "م²", (G) => G.A0, "مساحة السطح (SBC 601)", "sbc501");
+  add("arc_wpwet", "arc", "العزل", "عزل مائي لأرضيات دورات المياه والمطابخ", "Wet area waterproofing", "م²", (G) => G.toilets * 6 + G.showers * 3 + (G.isHosp ? 120 : 0), "مساحة المناطق الرطبة", "sbc201");
+  add("arc_crash", "arc", "الحماية والمتفرقات", "مصدات حماية الجدران من الأسرة والعربات", "Crash rails", "م.ط", (G) => G.corr * 2 * 0.8, "طول الممرات × الجانبين", "fgi");
+  add("arc_hand", "arc", "الحماية والمتفرقات", "درابزين يد على جانبي ممرات المرضى", "Corridor handrails", "م.ط", (G) => G.corr * 2 * 0.6, "ممرات المرضى × الجانبين", "fgi");
+  add("arc_corner", "arc", "الحماية والمتفرقات", "واقيات زوايا الجدران", "Corner guards", "عدد", (G) => ceil(G.doors * 0.6), "زاويتان لكل تقاطع وفتحة", "fgi");
+  add("arc_strail", "arc", "الحماية والمتفرقات", "درابزين السلالم من الستانلس ستيل", "Stainless steel stair balustrades", "م.ط", (G) => G.stairs * G.F * 12, "عدد السلالم × الأدوار × 12 م", "sbc201");
+  add("arc_cub", "arc", "الحماية والمتفرقات", "قواطع دورات مياه عامة من ألواح HPL", "HPL toilet cubicle partitions", "عدد", (G) => G.F * 6 + ceil(G.opd / 4), "دورات المياه العامة", "moh");
+  add("arc_tacc", "arc", "الحماية والمتفرقات", "إكسسوارات دورات المياه ومقابض ذوي الإعاقة", "Toilet accessories and grab bars", "طقم", (G) => G.toilets, "طقم لكل دورة مياه", "sbc201");
+  add("arc_sign", "arc", "الحماية والمتفرقات", "لوحات إرشادية داخلية وخارجية وأرقام الغرف", "Wayfinding and room signage", "عدد", (G) => G.rooms + G.F * 12, "لوحة لكل غرفة + لوحات توجيه", "moh");
+  add("arc_fit", "arc", "التجهيزات الثابتة", "أعمال نجارة ثابتة: كاونترات التمريض والاستقبال وخزائن الغرف ومناضد المغاسل", "Fixed joinery: nurse stations, reception counters, built-in casework", "م.ط", (G) => G.nu * 14 + G.opd * 2.5 + G.lab * 12 + ceil(G.beds * 0.4) + 30, "محطة تمريض 14 م لكل وحدة + خزائن العيادات والمختبرات", "fgi");
+  add("arc_orwall", "arc", "التجهيزات الثابتة", "ألواح جدران معيارية معقمة لغرف العمليات والعزل", "Modular clean-room wall panels, theatres and isolation", "م²", (G) => G.or * 95 + G.iso * 0 + G.cath * 80, "محيط غرفة العمليات × ارتفاعها", "fgi", "orpan");
+  add("arc_glz", "arc", "التجهيزات الثابتة", "حواجز زجاجية داخلية ونوافذ رؤية مقاومة للكسر", "Internal glazed screens and vision panels", "م²", (G) => ceil(G.gfa * 0.02), "2% من المساحة", "fgi");
+  add("arc_cold", "arc", "التجهيزات الثابتة", "غرف تبريد وتجميد للمطبخ والصيدلية وبنك الدم والثلاجة", "Cold and freezer rooms", "م²", (G) => G.isHosp ? ceil(20 + G.beds * 0.25) : 0, "المطبخ والصيدلية والمشرحة", "ihfg");
+  add("lc_pts", "lc", "النقل الهوائي", "نظام النقل الهوائي للعينات بين الأقسام والمختبر", "Pneumatic tube system", "محطة", (G) => G.isHosp ? ceil(G.beds / 12) + 6 : 0, "محطة لكل وحدة تمريض والطوارئ والعمليات والمختبر والصيدلية", "ihfg", "pts");
+  add("arc_parap", "arc", "الحماية والمتفرقات", "حواجز السطح (دروة) مع غطاء", "Roof parapet coping", "م.ط", (G) => G.Pm / (G.A0 > 1500 ? 1.15 : 1), "محيط السطح", "sbc201");
+
+  // ---- electrical
+  add("ele_rmu", "ele", "التغذية والتوزيع الرئيسي", "لوحة جهد متوسط حلقية RMU", "MV ring main unit", "عدد", (G) => G.kva > 250 ? 1 : 0, "مصدر التغذية من الشبكة العامة", "sbc401");
+  add("ele_tx", "ele", "التغذية والتوزيع الرئيسي", "محولات توزيع زيتية 11/0.4 ك.ف", "Oil-immersed distribution transformers 11/0.4 kV", "ك.ف.أ", (G) => G.kva > 250 ? G.txKva : 0, "الحمل الطلبي من المساحة (VA EDM)، ومحولان إذا تجاوز 800 ك.ف.أ", "vae");
+  add("ele_mdb", "ele", "التغذية والتوزيع الرئيسي", "لوحة توزيع رئيسية MDB مع قواطع هوائية", "Main LV switchboard", "طقم", (G) => R1(G.tx * G.sf), "لوحة لكل محول", "sbc401");
+  add("ele_smdb", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع فرعية رئيسية SMDB (عادية وطوارئ)", "Sub-main distribution boards", "عدد", (G) => G.F * (G.gfa < 3000 ? 1 : max(2, G.comp)) * 2, "لكل دور ومنطقة (عادية وطوارئ)", "sbc401");
+  add("ele_db", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع نهائية DB", "Final distribution boards", "عدد", (G) => ceil(G.gfa / 250), "لوحة لكل 250 م²", "sbc401");
+  add("ele_edb", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع للأحمال الأساسية EDB", "Essential distribution boards", "عدد", (G) => ceil(G.gfa / 250 * 0.4), "40% من اللوحات (أحمال سلامة الحياة والحرجة)", "nfpa99");
+  add("ele_ips", "ele", "التغذية والتوزيع الرئيسي", "لوحات عزل طبي IPS لغرف العمليات والعناية", "Isolated power panels (medical IT)", "عدد", (G) => G.or + ceil(G.icu / 4) + ceil(G.nicu / 6) + G.cath, "لوحة لكل غرفة عمليات ولكل 4 أسرّة عناية", "nfpa99", "ips");
+  add("ele_pfc", "ele", "التغذية والتوزيع الرئيسي", "مكثفات تحسين معامل القدرة", "Power factor correction", "ك.ف.أ.ر", (G) => G.kva > 250 ? R1(G.kva * 0.25) : 0, "25% من الحمل", "sbc401");
+  add("ele_cmv", "ele", "الكابلات", "كابلات جهد متوسط من الشبكة إلى المحولات", "MV cables", "م.ط", (G) => G.kva > 250 ? 150 : 0, "من نقطة التغذية حتى المحطة", "sbc401");
+  add("ele_cmain", "ele", "الكابلات", "كابلات رئيسية نحاسية XLPE من اللوحة الرئيسية إلى اللوحات الفرعية", "Main LV feeders XLPE/Cu", "م.ط", (G) => G.F * max(2, G.comp) * 2 * (45 + G.F * G.fh) * 4, "عدد اللوحات الفرعية × المسافة × 4 موصلات", "sbc401");
+  add("ele_csub", "ele", "الكابلات", "كابلات فرعية من اللوحات الفرعية إلى اللوحات النهائية", "Sub-main cables to DBs", "م.ط", (G) => ceil(G.gfa / 250 * 1.4) * 30, "عدد اللوحات × 30 م", "sbc401");
+  add("ele_tray", "ele", "الكابلات", "مجاري كابلات معدنية (Cable Tray) مع الحوامل", "Cable trays with supports", "م.ط", (G) => G.corr * 1.6 + G.F * G.fh * G.stairs * 2, "طول الممرات + الصواعد", "sbc401");
+  add("ele_lfix", "ele", "الإنارة", "وحدات إنارة LED بأنواعها للمناطق السريرية والعامة والإدارية", "LED luminaires, all types", "عدد", (G) => ceil(G.gfa * 400 / (3600 * 0.5)), "شدة إضاءة 400 لوكس في المتوسط (IES RP-29 وFGI) ووحدة 3600 لومن", "fgi");
+  add("ele_lexam", "ele", "الإنارة", "وحدات إنارة فحص فوق السرير وإنارة ليلية", "Examination and night lights at bedhead", "عدد", (G) => G.ward + G.icu + G.er + G.pacu, "وحدة لكل سرير (FGI)", "fgi");
+  add("ele_lemg", "ele", "الإنارة", "وحدات إنارة طوارئ ببطارية 3 ساعات", "Emergency luminaires, 3 h battery", "عدد", (G) => ceil(G.gfa * 400 / (3600 * 0.5) * 0.2), "20% من الوحدات على مسارات الهروب", "sbc801");
+  add("ele_exit", "ele", "الإنارة", "لوحات مخارج مضيئة EXIT وأسهم اتجاه", "Illuminated exit signs", "عدد", (G) => G.stairs * G.F * 2 + G.comp * G.F * 2 + ceil(G.corr / 20), "المخارج وفواصل الدخان وكل 20 م من الممرات", "sbc801");
+  add("ele_lext", "ele", "الإنارة", "أعمدة إنارة خارجية مع القواعد والكابلات", "External lighting poles complete", "عدد", (G) => ceil(G.sitePer / 25 + G.park / 15), "محيط الموقع والمواقف", "sbc401");
+  add("ele_plight", "ele", "النقاط والمآخذ", "نقاط إنارة شاملة الأسلاك والمواسير", "Lighting points incl. wiring and conduits", "نقطة", (G) => ceil(G.gfa * 400 / (3600 * 0.5) * 1.2), "نقطة لكل وحدة إنارة", "sbc401");
+  add("ele_psock", "ele", "النقاط والمآخذ", "مآخذ كهربائية مزدوجة 13 أمبير شاملة الأسلاك (عادية وطوارئ)", "Twin socket outlets incl. wiring", "نقطة", (G) => G.ward * 12 + G.icu * 16 + G.nicu * 16 + G.or * 36 + G.pacu * 8 + G.er * 8 + G.resus * 16 + G.ldr * 12 + G.opd * 8 + G.dial * 6 + G.staffW * 4 + ceil(G.gfa / 30), "FGI: 12 مأخذا لسرير التنويم، 16 للعناية، 36 لغرفة العمليات، 8 للعيادة", "fgi");
+  add("ele_psw", "ele", "النقاط والمآخذ", "مفاتيح إنارة شاملة الأسلاك", "Light switches incl. wiring", "نقطة", (G) => ceil(G.rooms * 1.3), "مفتاح لكل غرفة وأكثر للغرف الكبيرة", "sbc401");
+  add("ele_pac", "ele", "النقاط والمآخذ", "نقاط تغذية المكيفات ومفاتيح العزل", "AC power points and isolators", "نقطة", (G, S, O) => on(O, "chill") ? ceil(G.idu * 0.4) : G.idu + ceil(G.trGen / 30), "نقطة لكل وحدة داخلية وخارجية", "sbc401");
+  add("ele_pwh", "ele", "النقاط والمآخذ", "نقاط تغذية سخانات المياه", "Water heater points", "نقطة", (G, S, O) => on(O, "solarhw") ? 2 : G.showers + G.nu, "نقطة لكل سخان", "sbc401");
+  add("ele_pdp", "ele", "النقاط والمآخذ", "نقاط قوى مخصصة ثلاثية الطور للأجهزة والمطبخ والمغسلة", "Dedicated three-phase power points", "نقطة", (G) => G.xray + G.ct * 2 + G.mri * 3 + G.cath * 3 + G.ahu + (G.isHosp ? 24 : 4), "الأجهزة الكبرى ووحدات التكييف والمطبخ", "pim");
+  add("ele_earth", "ele", "التأريض والصواعق", "نظام تأريض كامل بحفر أرضية وشبكة نحاسية وقضبان توزيع", "Earthing system complete", "عدد", (G) => 6 + G.F * 2 + G.tx * 2, "حفر تأريض للمحولات واللوحات والمعدات الطبية", "sbc401");
+  add("ele_lps", "ele", "التأريض والصواعق", "نظام حماية من الصواعق للسطح", "Lightning protection system", "م²", (G) => G.A0, "مساحة السطح", "sbc401");
+  add("ele_gen", "ele", "الطاقة الاحتياطية", "مولد ديزل احتياطي مع لوحة التحكم وكاتم الصوت", "Standby diesel generator set", "ك.ف.أ", (G, S, O) => O.power === "solar" ? 0 : G.gens, "45% من الحمل لأحمال السلامة والحرجة (NFPA 99) مقربا لقدرة قياسية", "nfpa99");
+  add("ele_ats", "ele", "الطاقة الاحتياطية", "مفاتيح تحويل آلي ATS", "Automatic transfer switches", "عدد", (G, S, O) => O.power === "solar" ? 0 : (G.gfa < 3000 ? 1 : 3), "سلامة الحياة والحرجة والمعدات", "nfpa99");
+  add("ele_fuel", "ele", "الطاقة الاحتياطية", "خزان وقود يومي ورئيسي مع التمديدات لتشغيل 72 ساعة", "Fuel storage for 72 h with piping", "لتر", (G, S, O) => O.power === "solar" ? 0 : rnd(G.gens * 0.8 * 0.27 * 72 * 0.6 / 100) * 100, "استهلاك 0.27 لتر لكل ك.واط ساعة × 72 ساعة × 60% تحميل", "nfpa99");
+  add("ele_pv", "ele", "الطاقة الاحتياطية", "منظومة طاقة شمسية للأحمال الهامة شاملة الألواح والعاكسات والهياكل", "Solar PV for essential loads", "ك.واط ذروة", (G, S, O) => O.power === "gen" ? 0 : R1(G.essKva * 0.8 * 24 * 0.45 / (5.5 * 0.75)), "استهلاك الأحمال الهامة اليومي ÷ (5.5 ساعات سطوع × 0.75)", "team");
+  add("ele_bess", "ele", "الطاقة الاحتياطية", "بطاريات تخزين ليثيوم للطاقة الشمسية لتشغيل الليل", "Lithium battery storage", "ك.واط ساعة", (G, S, O) => O.power === "gen" ? 0 : R1(G.essKva * 0.8 * 12 * 0.45 / 0.8), "الأحمال الهامة × 12 ساعة ÷ عمق التفريغ", "team");
+  add("ele_ups", "ele", "الطاقة الاحتياطية", "أنظمة UPS أونلاين للأحمال الحرجة مع البطاريات", "Online UPS with batteries", "ك.ف.أ", (G) => R1(G.or * 10 + G.icu * 1.5 + G.nicu * 1 + G.cath * 20 + G.ct * 0 + 20 + G.F * 3), "10 ك.ف.أ للعمليات و1.5 للسرير في العناية وغرفة الخوادم", "ihfg", "ups");
+
+  // ---- low current and safety
+  add("lc_facp", "lc", "إنذار الحريق", "لوحة تحكم إنذار حريق معنونة مع الشاشة المكررة", "Addressable fire alarm control panel with repeater", "عدد", (G) => 1 + (G.gfa > 15000 ? 1 : 0), "لوحة رئيسية ولوحة مكررة", "sbc801", "fa");
+  add("lc_smk", "lc", "إنذار الحريق", "كواشف دخان معنونة", "Addressable smoke detectors", "عدد", (G) => ceil(G.gfa / 55), "كاشف لكل 55 م² تقريبا (NFPA 72)", "sbc801", "fa");
+  add("lc_heat", "lc", "إنذار الحريق", "كواشف حرارة معنونة للمطبخ وغرف المعدات", "Addressable heat detectors", "عدد", (G) => ceil(G.gfa / 400) + 8, "المطبخ وغرف المعدات", "sbc801", "fa");
+  add("lc_mcp", "lc", "إنذار الحريق", "نقاط إنذار يدوية", "Manual call points", "عدد", (G) => G.stairs * G.F + G.F * 4 + 4, "عند المخارج وكل 60 م", "sbc801", "fa");
+  add("lc_snd", "lc", "إنذار الحريق", "أجراس وفلاشات إنذار مرئية وصوتية", "Sounder strobes", "عدد", (G) => ceil(G.gfa / 150), "وحدة لكل 150 م²", "sbc801", "fa");
+  add("lc_mod", "lc", "إنذار الحريق", "وحدات ربط للمصاعد والتكييف والأبواب والصمامات", "Interface modules", "عدد", (G) => G.ahu * 2 + G.lifts * 2 + G.comp * G.F * 4 + 10, "ربط الأنظمة الأخرى", "sbc801", "fa");
+  add("lc_dial", "lc", "إنذار الحريق", "جهاز اتصال تلقائي بالدفاع المدني", "Auto dialler", "عدد", () => 1, "مطلوب لمنشآت الرعاية", "sbc801", "fa");
+  add("lc_facab", "lc", "إنذار الحريق", "كابلات إنذار حريق مقاومة للحريق داخل مواسير", "Fire-rated alarm cabling in conduit", "م.ط", (G) => ceil(G.gfa / 55 + G.gfa / 150 + G.F * 8) * 14, "عدد الأجهزة × 14 م", "sbc801", "fa");
+  add("lc_ncbed", "lc", "استدعاء التمريض", "نقاط استدعاء تمريض عند السرير مع الحبل", "Nurse call bed stations", "عدد", (G) => G.ward + G.icu + G.nicu + G.pacu + G.er + G.ldr, "نقطة لكل سرير (FGI الجدول 2.1-2)", "fgi");
+  add("lc_ncpull", "lc", "استدعاء التمريض", "نقاط استدعاء طوارئ بالسحب في دورات مياه المرضى", "Bathroom pull-cord stations", "عدد", (G) => G.wardRooms + ceil(G.opd / 4) + 4, "دورة مياه لكل غرفة مرضى", "fgi");
+  add("lc_ncdome", "lc", "استدعاء التمريض", "مصابيح مؤشرة فوق أبواب الغرف", "Corridor dome lights", "عدد", (G) => G.wardRooms + G.icuU * 2 + ceil(G.opd / 2), "فوق كل غرفة مرضى", "fgi");
+  add("lc_ncmst", "lc", "استدعاء التمريض", "محطات استدعاء رئيسية في محطات التمريض", "Nurse master stations", "عدد", (G) => G.nu + G.icuU + (G.er ? 1 : 0) + (G.or ? 1 : 0) + (G.ldr ? 1 : 0), "محطة لكل وحدة تمريض", "fgi");
+  add("lc_ncblue", "lc", "استدعاء التمريض", "أزرار الإنعاش Code Blue", "Code blue stations", "عدد", (G) => G.icu + G.or + G.resus + G.pacu + G.nicu, "العناية والعمليات والإنعاش", "fgi");
+  add("lc_dpt", "lc", "الشبكات", "نقاط بيانات Cat6 مع اللوحات والتوصيل", "Cat6 data points", "نقطة", (G) => G.ward * 2 + G.icu * 4 + G.nicu * 2 + G.or * 8 + G.opd * 4 + G.staffW * 2 + ceil(G.gfa / 100) + ceil(G.gfa / 250), "FGI وiHFG: نقطتان للسرير، 4 للعناية، 8 للعمليات + نقاط الشبكة اللاسلكية", "ihfg", "net");
+  add("lc_fib", "lc", "الشبكات", "كابلات ألياف ضوئية للعمود الفقري بين غرف الاتصالات", "Fibre optic backbone", "م.ط", (G) => G.F * max(1, ceil(G.A0 / 2500)) * (60 + G.F * G.fh), "من غرفة الخوادم إلى غرف الاتصالات", "ihfg", "net");
+  add("lc_sw", "lc", "الشبكات", "مبدلات شبكة 48 منفذ PoE", "48-port PoE access switches", "عدد", (G) => ceil((G.ward * 2 + G.icu * 4 + G.or * 8 + G.opd * 4 + G.staffW * 2 + G.gfa / 80) / 40), "منفذ لكل نقطة مع احتياطي 20%", "ihfg", "net");
+  add("lc_core", "lc", "الشبكات", "مبدلات رئيسية Core مزدوجة", "Redundant core switches", "عدد", (G) => G.gfa > 3000 ? 2 : 1, "مبدلان للاعتمادية", "ihfg", "net");
+  add("lc_rack", "lc", "الشبكات", "خزائن اتصالات 42U مع لوحات التوزيع", "42U data racks", "عدد", (G) => G.F * max(1, ceil(G.A0 / 2500)) + 2, "خزانة لكل غرفة اتصالات + غرفة الخوادم", "ihfg", "net");
+  add("lc_ap", "lc", "الشبكات", "نقاط وصول لاسلكية Wi-Fi", "Wi-Fi access points", "عدد", (G) => ceil(G.gfa / 250), "نقطة لكل 250 م²", "ihfg", "net");
+  add("lc_cam", "lc", "كاميرات المراقبة", "كاميرات مراقبة IP داخلية وخارجية", "IP CCTV cameras", "عدد", (G) => 8 + ceil(G.corr / 30) + ceil(G.sitePer / 45) + ceil(G.park / 40) + G.F * 2, "المداخل والممرات والمحيط والمواقف", "cbahi", "cctv");
+  add("lc_nvr", "lc", "كاميرات المراقبة", "مسجلات شبكية NVR 32 قناة مع أقراص لتخزين 30 يوما", "32-ch NVR with 30-day storage", "عدد", (G) => ceil((8 + G.corr / 30 + G.sitePer / 45 + G.park / 40 + G.F * 2) / 32), "مسجل لكل 32 كاميرا", "cbahi", "cctv");
+  add("lc_mon", "lc", "كاميرات المراقبة", "شاشات غرفة المراقبة ومحطة التشغيل", "Monitoring room screens and workstation", "طقم", () => 1, "غرفة الأمن", "cbahi", "cctv");
+  add("lc_acd", "lc", "التحكم في الدخول", "أبواب تحكم في الدخول بالبطاقات مع الأقفال الكهرومغناطيسية", "Card access controlled doors", "باب", (G) => 8 + G.or + G.icuU * 2 + (G.nicu ? 2 : 0) + (G.lab ? 2 : 0) + ceil(G.gfa / 1500), "الصيدلية والعمليات والعناية والحضانة والسجلات والخوادم", "cbahi", "acs");
+  add("lc_spk", "lc", "النداء العام", "سماعات نداء عام سقفية", "PA ceiling speakers", "عدد", (G) => ceil(G.gfa / 60), "سماعة لكل 60 م²", "ihfg", "pa");
+  add("lc_paamp", "lc", "النداء العام", "مضخمات ووحدة تحكم النداء العام", "PA amplifiers and controller", "طقم", (G) => 1 + ceil(G.F / 4), "طقم رئيسي", "ihfg", "pa");
+  add("lc_tv", "lc", "تلفزيون المرضى", "نقاط تلفزيون للمرضى IPTV", "Patient IPTV points", "نقطة", (G) => G.ward + ceil(G.gfa / 800), "نقطة لكل سرير وصالات الانتظار", "ihfg", "iptv");
+
+  // ---- HVAC
+  add("hv_vrf", "hvac", "معدات التكييف", "وحدات تكييف VRF وأجهزة منفصلة مخفية للمناطق العامة شاملة الوحدات الداخلية", "VRF and ducted split systems incl. indoor units", "طن تبريد", (G, S, O) => on(O, "chill") ? 0 : G.trGen, "المناطق العامة 18 م² لكل طن تبريد (مناخ حار)", "sbc501");
+  add("hv_chl", "hvac", "معدات التكييف", "مبردات مياه مبردة بالهواء مع المضخات والتحكم", "Air-cooled chillers with pumps and controls", "طن تبريد", (G, S, O) => on(O, "chill") ? R1(G.tr * 1.15) : 0, "الحمل الكلي + 15% احتياطي (N+1)", "vah", "chill");
+  add("hv_fcu", "hvac", "معدات التكييف", "وحدات ملف ومروحة FCU", "Fan coil units", "عدد", (G, S, O) => on(O, "chill") ? G.idu : 0, "وحدة لكل 1.8 طن", "vah", "chill");
+  add("hv_chwp", "hvac", "معدات التكييف", "تمديدات مياه مبردة معزولة", "Insulated chilled water piping", "م.ط", (G, S, O) => on(O, "chill") ? ceil(G.tr * 6) : 0, "6 م لكل طن", "vah", "chill");
+  add("hv_ahu", "hvac", "معدات التكييف", "وحدات مناولة هواء خارجي 100% مع فلاتر HEPA للعمليات والعناية والعزل", "100% outdoor-air AHUs with HEPA", "لتر/ث", (G) => G.or * 1000 + G.cath * 900 + G.icu * 100 + G.nicu * 80 + G.iso * 150 + G.pacu * 60 + G.ldr * 250, "تدفق الهواء: 20 تغييرا في الساعة لغرفة العمليات، و6 للعناية والإفاقة، و12 للعزل (ASHRAE 170)", "ashrae");
+  add("hv_ahutr", "hvac", "معدات التكييف", "سعة تبريد وحدات المناطق الحرجة", "Critical area cooling capacity", "طن تبريد", (G) => R1(G.trCrit), "8 م² لكل طن للمناطق ذات الهواء الخارجي الكامل", "ashrae");
+  add("hv_fau", "hvac", "معدات التكييف", "وحدات هواء نقي مع استرجاع الطاقة للمناطق العامة", "Fresh air units with energy recovery", "عدد", (G) => G.F * max(1, G.comp), "وحدة لكل دور ومنطقة", "sbc501");
+  add("hv_duct", "hvac", "مجاري الهواء", "مجاري هواء من الصاج المجلفن مع الحوامل", "Galvanised steel ductwork", "م²", (G) => ceil(G.tr * 7), "7 م² لكل طن تبريد", "vah");
+  add("hv_dins", "hvac", "مجاري الهواء", "عزل حراري لمجاري الهواء", "Duct insulation", "م²", (G) => ceil(G.tr * 7 * 0.85), "85% من المجاري", "sbc501");
+  add("hv_diff", "hvac", "مجاري الهواء", "فتحات تكييف وشبكات تهوية", "Diffusers and grilles", "عدد", (G) => ceil(G.gfa / 14), "فتحة لكل 14 م²", "sbc501");
+  add("hv_hepa", "hvac", "مجاري الهواء", "فتحات تزويد بفلاتر HEPA طرفية للعمليات والعزل", "Terminal HEPA supply diffusers", "عدد", (G) => G.or * 6 + G.iso * 2 + G.cath * 4 + (G.icu ? G.icuU * 2 : 0), "6 لكل غرفة عمليات (ASHRAE 170)", "ashrae");
+  add("hv_dmp", "hvac", "مجاري الهواء", "بوابات حريق ودخان", "Fire and smoke dampers", "عدد", (G) => G.comp * G.F * 4 + G.F * 4, "عند فواصل الحريق والدخان", "sbc801");
+  add("hv_exf", "hvac", "التهوية", "مراوح شفط لدورات المياه والغرف المتسخة والعزل", "Exhaust fans", "عدد", (G) => ceil(G.toilets / 6) + G.iso + G.nu * 2 + 6, "دورات المياه والعزل والغرف المتسخة", "ashrae");
+  add("hv_kexh", "hvac", "التهوية", "نظام شفط مطبخ مع الهود ووحدة الهواء البديل", "Kitchen hood exhaust and make-up air", "طقم", (G) => R1((G.isHosp ? 1 : 0) * G.sf), "المطبخ المركزي", "sbc501");
+  add("hv_cond", "hvac", "التهوية", "تمديدات صرف التكثيف", "Condensate drain piping", "م.ط", (G) => G.idu * 8, "8 م لكل وحدة داخلية", "sbc501");
+  add("hv_ctrl", "hvac", "التحكم", "منظمات حرارة وحساسات وضغط فرقي للغرف الحرجة", "Thermostats, sensors and room pressure monitors", "عدد", (G) => G.idu + G.or + G.iso + G.icuU * 2, "منظم لكل منطقة ومراقب ضغط للعمليات والعزل", "ashrae");
+  add("hv_bms", "hvac", "التحكم", "نظام إدارة المبنى BMS بالنقاط والبرمجيات", "Building management system", "نقطة", (G) => G.ahu * 30 + G.F * 40 + G.lifts * 4 + 120, "نقاط المراقبة والتحكم للمعدات", "vah", "bms");
+  add("hv_tab", "hvac", "التحكم", "اختبار وموازنة الهواء والمياه وتشغيل الأنظمة", "Testing, adjusting and balancing", "م²", (G) => G.gfa, "كامل المساحة", "ashrae");
+
+  // ---- plumbing
+  add("pl_wc", "plb", "الأدوات الصحية", "مراحيض إفرنجية كاملة مع الخزان أو صمام الدفق", "WC suites complete", "عدد", (G) => G.toilets, "دورة مياه لكل غرفة مرضى + العامة + الموظفين (منظمة الصحة العالمية: مرحاض لكل 10 أسرة كحد أدنى)", "who");
+  add("pl_wb", "plb", "الأدوات الصحية", "مغاسل أيدي مع خلاطات بالحساس أو الكوع", "Hand wash basins with sensor or elbow mixers", "عدد", (G) => G.wb, "مغسلة في كل دورة مياه وكل غرفة مرضى وعيادة (FGI)", "fgi");
+  add("pl_sh", "plb", "الأدوات الصحية", "دشات كاملة مع خلاط حراري", "Showers with thermostatic mixers", "عدد", (G) => G.showers, "دش لكل غرفة مرضى + غرف تبديل العمليات", "who");
+  add("pl_scrub", "plb", "الأدوات الصحية", "أحواض غسيل جراحي ستانلس ستيل بالحساس", "Stainless steel surgical scrub troughs", "عدد", (G) => G.or * 2 + G.ldr + G.cath, "حوضان لكل غرفة عمليات", "fgi");
+  add("pl_sluice", "plb", "الأدوات الصحية", "أحواض الغرف المتسخة وغسالات أواني المرضى", "Sluice sinks and bedpan washers", "عدد", (G) => G.nu + G.icuU + (G.er ? 1 : 0) + (G.ldr ? 1 : 0), "غرفة متسخة لكل وحدة تمريض", "fgi");
+  add("pl_sink", "plb", "الأدوات الصحية", "أحواض مطابخ الأقسام والمختبر", "Pantry and laboratory sinks", "عدد", (G) => G.nu + G.lab * 3 + 4, "مطبخ لكل وحدة تمريض والمختبرات", "cap");
+  add("pl_eye", "plb", "الأدوات الصحية", "غسالات عيون ودش طوارئ للمختبرات", "Emergency eyewash and shower stations", "عدد", (G) => G.lab * 2 + (G.isHosp ? 2 : 0), "مطلوبة في المختبرات (CAP)", "cap");
+  add("pl_fd", "plb", "الأدوات الصحية", "صفايات أرضية", "Floor drains", "عدد", (G) => G.toilets + G.showers + G.nu, "في دورات المياه والدشات والغرف المتسخة", "sbc701");
+  add("pl_wsp", "plb", "التمديدات", "تمديدات تغذية مياه باردة وساخنة PPR مع العزل", "PPR hot and cold water supply piping", "م.ط", (G) => (G.toilets + G.wb + G.showers + G.or * 2) * 12, "12 م لكل أداة صحية", "sbc701");
+  add("pl_drn", "plb", "التمديدات", "تمديدات صرف داخلية uPVC مع التهوية", "uPVC soil, waste and vent piping", "م.ط", (G) => (G.toilets + G.wb + G.showers + G.or * 2) * 10, "10 م لكل أداة صحية", "sbc701");
+  add("pl_rwp", "plb", "التمديدات", "مزاريب ومواسير صرف مياه الأمطار", "Roof drains and rainwater pipes", "م.ط", (G) => ceil(G.A0 / 150) * (G.F * G.fh + 6), "مزراب لكل 150 م² من السطح", "sbc701");
+  add("pl_mh", "plb", "التمديدات", "غرف تفتيش خرسانية مع الأغطية", "RC inspection chambers with covers", "عدد", (G) => ceil(G.Pm / 20) + 4, "كل 20 م من محيط المبنى", "sbc701");
+  add("pl_extd", "plb", "التمديدات", "مواسير صرف خارجية حتى خزان التحليل", "External drainage pipes to septic tank", "م.ط", (G) => ceil(G.Pm * 1.2 + 40), "حول المبنى وإلى الخزان", "sbc701");
+  add("pl_whtr", "plb", "المياه الساخنة", "سخانات مياه كهربائية 80 لتر", "Electric water heaters 80 L", "عدد", (G, S, O) => on(O, "solarhw") ? 0 : G.showers + G.nu, "سخان لكل دش ومطبخ قسم", "sbc701");
+  add("pl_solhw", "plb", "المياه الساخنة", "سخانات مياه شمسية مركزية مع خزانات التخزين والمضخات", "Central solar water heating", "لتر", (G, S, O) => on(O, "solarhw") ? ceil((G.beds * 26.7 * 3 + G.staff * 10) / 100) * 100 : 0, "26.7 لتر لكل سرير في الساعة × 3 ساعات ذروة", "who", "solarhw");
+  add("pl_boost", "plb", "المضخات والخزانات", "مجموعة مضخات رفع ضغط بسرعات متغيرة (عاملة واحتياطية)", "Variable speed booster pump set (duty/standby)", "طقم", (G) => R1((1 + (G.F > 3 ? 1 : 0)) * G.sf), "طقم لكل منطقة ضغط", "sbc701");
+  add("pl_trans", "plb", "المضخات والخزانات", "مضخات نقل من الخزان الأرضي إلى العلوي", "Transfer pumps", "طقم", (G) => R1((1) * G.sf), "عاملة واحتياطية", "sbc701");
+  add("pl_rtank", "plb", "المضخات والخزانات", "خزانات مياه علوية من البولي إيثيلين أو الألياف الزجاجية", "Roof water tanks", "لتر", (G) => ceil(G.water * 0.5) * 1000, "نصف الاستهلاك اليومي", "who");
+  add("pl_treat", "plb", "المضخات والخزانات", "منظومة معالجة مياه (ترشيح وتيسير وتعقيم بالأشعة فوق البنفسجية)", "Water treatment (filtration, softening, UV)", "م³ يوميا", (G) => ceil(G.water), "سعة الاستهلاك اليومي", "who");
+  add("pl_ro", "plb", "المضخات والخزانات", "منظومة تحلية بالتناضح العكسي لغسيل الكلى مع الحلقة", "RO plant and loop for haemodialysis", "طقم", (G) => R1((G.dial ? 1 : 0) * G.sf), "مطلوبة عند وجود غسيل كلوي", "ihfg");
+
+  // ---- medical gases (FGI Table 2.1-3, NFPA 99)
+  const o2 = G => G.ward + G.icu * 3 + G.nicu * 3 + G.or * 2 + G.pacu + G.er + G.resus * 2 + G.ldr * 2 + G.endo * 2 + G.dial + G.cath * 2 + G.ct + G.mri + G.nur;
+  const vac = G => G.ward + G.icu * 3 + G.nicu * 3 + G.or * 3 + G.pacu * 3 + G.er + G.resus * 3 + G.ldr * 2 + G.endo * 3 + G.dial + G.cath * 2 + G.ct + G.mri + G.nur;
+  const ma = G => G.icu + G.nicu + G.or + G.pacu + G.er + G.resus + G.ldr + G.endo + G.cath + G.nur;
+  add("mg_o2", "mgs", "المخارج", "مخارج أكسجين جدارية أو في وحدات رأس السرير", "Oxygen terminal units", "عدد", o2, "سرير التنويم 1، العناية 3، العمليات 2، الإفاقة 1 (FGI الجدول 2.1-3)", "fgi");
+  add("mg_vac", "mgs", "المخارج", "مخارج شفط طبي", "Medical vacuum terminal units", "عدد", vac, "سرير التنويم 1، العناية 3، العمليات 3، الإفاقة 3", "fgi");
+  add("mg_ma", "mgs", "المخارج", "مخارج هواء طبي 4 بار", "Medical air terminal units", "عدد", ma, "العناية والعمليات والإفاقة والطوارئ", "fgi");
+  add("mg_n2o", "mgs", "المخارج", "مخارج أكسيد النيتروز", "Nitrous oxide terminal units", "عدد", (G) => G.or + G.ldr, "غرف العمليات والولادة", "nfpa99");
+  add("mg_agss", "mgs", "المخارج", "مخارج سحب الغازات المخدرة AGSS", "Anaesthetic gas scavenging terminals", "عدد", (G) => G.or + G.cath, "غرفة العمليات", "fgi");
+  add("mg_bhu", "mgs", "المخارج", "وحدات رأس السرير الأفقية مع الإنارة والمآخذ", "Horizontal bedhead units", "م.ط", (G) => (G.ward + G.pacu + G.er) * 1.8, "1.8 م لكل سرير", "ihfg");
+  add("mg_o2src", "mgs", "مصادر الغازات", "مولد أكسجين PSA طبي مع الضاغط والمجفف والخزان", "Medical PSA oxygen generator", "م³/ساعة", (G, S, O) => on(O, "psa") && G.beds >= 30 ? R1(max(10, o2(G) * 10 * 0.2 * 60 / 1000)) : 0, "مخارج الأكسجين × 10 لتر/د × معامل التزامن 20% (HTM 02-01)", "nfpa99", "psa");
+  add("mg_man", "mgs", "مصادر الغازات", "مشعب أسطوانات آلي مزدوج للأكسجين والنيتروز", "Automatic duplex cylinder manifolds", "عدد", (G) => (o2(G) > 0 ? 1 : 0) + (G.or ? 1 : 0), "مصدر احتياطي (NFPA 99)", "nfpa99");
+  add("mg_comp", "mgs", "مصادر الغازات", "محطة ضواغط هواء طبي مزدوجة مع المجففات والفلاتر", "Duplex medical air compressor plant", "طقم", (G) => R1((ma(G) > 0 ? 1 : 0) * G.sf), "عاملة واحتياطية، بسعة مكافئة لحجم المبنى", "nfpa99");
+  add("mg_vacp", "mgs", "مصادر الغازات", "محطة مضخات شفط طبي مزدوجة", "Duplex medical vacuum plant", "طقم", (G) => R1((vac(G) > 0 ? 1 : 0) * G.sf), "عاملة واحتياطية، بسعة مكافئة لحجم المبنى", "nfpa99");
+  add("mg_agssp", "mgs", "مصادر الغازات", "وحدة سحب الغازات المخدرة المركزية", "AGSS plant", "طقم", (G) => R1((G.or ? 1 : 0) * G.sf), "عند وجود غرف عمليات", "nfpa99");
+  add("mg_zvb", "mgs", "التحكم والإنذار", "صناديق صمامات المناطق", "Zone valve boxes", "عدد", (G) => G.nu + G.icuU + G.or + (G.er ? 1 : 0) + (G.ldr ? 1 : 0) + (G.pacu ? 1 : 0) + (G.nicu ? 1 : 0), "صندوق لكل منطقة وغرفة عمليات", "nfpa99");
+  add("mg_alm", "mgs", "التحكم والإنذار", "لوحات إنذار المناطق والإنذار الرئيسي", "Area and master alarm panels", "عدد", (G) => G.nu + G.icuU + (G.or ? 1 : 0) + (G.er ? 1 : 0) + (G.nicu ? 1 : 0) + 2, "إنذار لكل منطقة ولوحتان رئيسيتان", "nfpa99");
+  add("mg_pipe", "mgs", "التمديدات", "تمديدات نحاس طبي منظف للأكسجين مع اللحام بالنيتروجين", "Medical-grade copper piping", "م.ط", (G) => (o2(G) + vac(G) + ma(G)) * 9, "9 م لكل مخرج", "nfpa99");
+
+  // ---- fire fighting
+  add("ff_spk", "ff", "الرشاشات", "رشاشات مياه آلية (مخفية في المناطق السريرية)", "Automatic sprinklers (concealed in clinical areas)", "عدد", (G) => ceil(G.gfa / 12), "رشاش لكل 12 م² (خطر خفيف NFPA 13)", "sbc801");
+  add("ff_spipe", "ff", "الرشاشات", "تمديدات رشاشات من الحديد الأسود مع الدهان", "Black steel sprinkler piping", "م.ط", (G) => ceil(G.gfa / 12 * 3.2), "3.2 م لكل رشاش", "sbc801");
+  add("ff_zcv", "ff", "الرشاشات", "محطات تحكم المناطق مع حساس التدفق", "Zone control valve stations", "عدد", (G) => G.F * G.comp, "محطة لكل منطقة دخان لكل دور", "sbc801");
+  add("ff_hose", "ff", "الخراطيم", "صناديق خراطيم حريق كاملة", "Fire hose cabinets", "عدد", (G) => ceil(G.gfa / 700) + G.F, "تغطية 30 م", "sbc801");
+  add("ff_lv", "ff", "الخراطيم", "صمامات الدفاع المدني في السلالم", "Landing valves in stairs", "عدد", (G) => G.F > 1 ? G.stairs * G.F : 0, "صمام لكل سلم في كل دور (NFPA 14)", "sbc801");
+  add("ff_fdc", "ff", "الخراطيم", "وصلة الدفاع المدني ومحبس الحريق الخارجي", "Fire department connection and hydrants", "عدد", (G) => 1 + ceil(G.sitePer / 150), "وصلة + حنفيات خارجية", "sbc801");
+  add("ff_pump", "ff", "المضخات", "مجموعة مضخات حريق (كهربائية وديزل ومضخة ضغط) مع اللوحات", "Fire pump set (electric, diesel, jockey)", "طقم", (G) => R1((1) * G.sf), "NFPA 20", "sbc801");
+  add("ff_pipe", "ff", "المضخات", "الخطوط الرئيسية والصواعد لشبكة الحريق", "Fire mains and risers", "م.ط", (G) => ceil(G.Pm * 1.3 + G.F * G.fh * G.stairs + 80), "الخط الحلقي والصواعد", "sbc801");
+  add("ff_ext", "ff", "الطفايات", "طفايات يدوية (بودرة وثاني أكسيد الكربون)", "Portable extinguishers", "عدد", (G) => ceil(G.gfa / 150) + 10, "طفاية لكل 150 م²", "sbc801");
+  add("ff_kitch", "ff", "الطفايات", "نظام إطفاء بالكيماويات الرطبة لهود المطبخ", "Wet chemical kitchen hood system", "طقم", (G) => G.isHosp ? 1 : 0, "المطبخ المركزي", "sbc801");
+  add("ff_clean", "ff", "الطفايات", "نظام إطفاء بالغاز النظيف لغرف الخوادم والكهرباء", "Clean agent system for server and electrical rooms", "م³", (G) => R1(80 + G.F * 30), "حجم غرف الخوادم والكهرباء الرئيسية", "sbc801", "clean");
+
+  // ---- lifts
+  add("vt_bed", "vt", "المصاعد", "مصاعد أسرة ونقالات 1600 كغ", "Bed and stretcher lifts 1600 kg", "عدد", (G) => G.F > 1 && G.isHosp ? (G.beds < 60 ? 1 : max(2, ceil(G.beds / 100) + 1)) : 0, "مصعد أسرّة للمستشفى الصغير، ومصعدان على الأقل من 60 سريراً (FGI وHTM 08-02)", "fgi");
+  add("vt_pass", "vt", "المصاعد", "مصاعد ركاب 1000 كغ", "Passenger lifts 1000 kg", "عدد", (G) => G.F > 1 && !(G.isHosp && G.beds < 60) ? max(1, ceil(G.gfa / 6000)) : 0, "مصعد لكل 6000 م²، ومصعد الأسرّة يخدم الركاب في المستشفى الصغير", "fgi");
+  add("vt_serv", "vt", "المصاعد", "مصعد خدمات ونقل المواد", "Service lift", "عدد", (G) => G.F > 1 && G.beds >= 100 ? 1 : 0, "فصل حركة النظيف والمتسخ", "fgi");
+  add("vt_stop", "vt", "المصاعد", "توقفات إضافية فوق دورين", "Additional landings above two", "توقف", (G) => G.lifts * max(0, G.F - 2), "عدد المصاعد × الأدوار الزائدة", "fgi");
+
+  // ---- imaging site preparation (vendor pre-installation manuals)
+  add("img_mri", "img", "غرف الأجهزة", "غرفة الرنين المغناطيسي: قفص ترددات راديوية ودرع مغناطيسي وأنبوب تفريغ الهيليوم", "MRI suite: RF cage, magnetic shielding, quench pipe", "غرفة", (G) => G.mri, "حسب دليل ما قبل التركيب للجهاز", "pim");
+  add("img_mrich", "img", "غرف الأجهزة", "مبرد مخصص وتكييف دقيق لغرفة معدات الرنين", "Dedicated chiller and precision cooling, MRI", "غرفة", (G) => G.mri, "مبرد 18 ك.واط حسب الدليل", "pim");
+  add("img_ct", "img", "غرف الأجهزة", "تجهيز غرفة الأشعة المقطعية: تبطين رصاص وزجاج رصاصي ولوحة تغذية مخصصة", "CT room: lead lining, lead glass, dedicated power", "غرفة", (G) => G.ct, "حسب دراسة الحماية الإشعاعية", "pim");
+  add("img_xr", "img", "غرف الأجهزة", "تجهيز غرف الأشعة السينية والماموجرام: تبطين رصاص وأبواب رصاصية", "X-ray rooms: lead lining and lead doors", "غرفة", (G) => G.xray, "غرفة لكل جهاز أشعة ثابت", "pim");
+  add("img_cath", "img", "غرف الأجهزة", "تجهيز معمل القسطرة: تبطين رصاص وهيكل تعليق سقفي", "Cath lab: lead lining and ceiling support structure", "غرفة", (G) => G.cath, "حسب دليل الجهاز", "pim");
+
+  // ---- external works
+  add("ex_clear", "ext", "تجهيز الموقع", "تنظيف الموقع وإزالة المخلفات والتسوية", "Site clearance and grading", "م²", (G) => G.site, "مساحة الموقع (نسبة بناء 35%)", "team");
+  add("ex_fence", "ext", "الأسوار والبوابات", "سور خارجي بارتفاع 2.4 م مع الأساسات والأعمدة", "Boundary wall 2.4 m complete", "م.ط", (G) => ceil(G.sitePer), "محيط الموقع", "team");
+  add("ex_gate", "ext", "الأسوار والبوابات", "بوابات حديدية آلية للمداخل", "Automatic steel gates", "عدد", (G) => G.isHosp ? 3 : 1, "مدخل رئيسي وطوارئ وخدمات", "team");
+  add("ex_guard", "ext", "الأسوار والبوابات", "غرف حراسة جاهزة مع التجهيزات", "Guard houses", "عدد", (G) => G.isHosp ? 2 : 1, "عند البوابات", "team");
+  add("ex_asph", "ext", "الطرق والمواقف", "طرق ومواقف أسفلتية على طبقة أساس", "Asphalt roads and parking on base course", "م²", (G) => ceil(G.park * 28 + G.site * 0.08), "عدد المواقف × 28 م² + الطرق الداخلية", "team");
+  add("ex_kerb", "ext", "الطرق والمواقف", "بردورات خرسانية", "Precast kerbs", "م.ط", (G) => ceil(Math.sqrt(G.park * 28 + G.site * 0.08) * 6), "حدود الطرق والمواقف", "team");
+  add("ex_inter", "ext", "الطرق والمواقف", "بلاط متداخل للممرات والساحات", "Interlocking pavers", "م²", (G) => ceil(G.site * 0.12), "12% من الموقع", "team");
+  add("ex_canopy", "ext", "الطرق والمواقف", "مظلات المدخل الرئيسي والإسعاف", "Entrance and ambulance canopies", "م²", (G) => G.isHosp ? (G.beds >= 60 ? 260 : 130) : 40, "المدخل الرئيسي ومنطقة الإسعاف", "fgi");
+  add("ex_land", "ext", "التشجير", "تشجير وتنسيق حدائق مع شبكة الري بالتنقيط", "Landscaping with drip irrigation", "م²", (G) => ceil(G.site * 0.15), "15% من الموقع", "team");
+  add("ex_storm", "ext", "الشبكات الخارجية", "تصريف مياه الأمطار بالقنوات والمصافي", "Storm water drainage", "م.ط", (G) => ceil(G.sitePer * 0.6), "قنوات حول الطرق", "sbc701");
+  add("ex_wnet", "ext", "الشبكات الخارجية", "شبكة مياه خارجية وحنفيات حريق", "External water network", "م.ط", (G) => ceil(G.sitePer * 0.6), "من الخزان إلى المبنى والحدائق", "sbc701");
+  add("ex_conn", "ext", "الشبكات الخارجية", "توصيل الخدمات العامة (كهرباء ومياه وصرف واتصالات)", "Utility connections", "طقم", (G) => R1((4) * G.sf), "أربع توصيلات", "team");
+  add("ex_waste", "ext", "المباني الخدمية", "غرفة تخزين النفايات الطبية المؤقتة المبردة", "Refrigerated medical waste store", "م²", (G) => G.isHosp ? ceil(20 + G.beds * 0.1) : 8, "منظمة الصحة العالمية: الإدارة الآمنة للنفايات", "who");
+  add("ex_sub", "ext", "المباني الخدمية", "مبنى المحطة الكهربائية والمولدات والخزانات", "Substation, generator and tank building", "م²", (G) => ceil(60 + G.kva / 25), "حسب عدد المحولات والمولدات", "sbc401");
+
+  // ---- preliminaries (percent of the works of the building and the site)
+  add("pre_site", "pre", "متطلبات عامة", "تجهيز الموقع ومكاتب المهندسين والخدمات المؤقتة وإزالتها", "Site establishment and temporary facilities", "%", (G) => [2.5, 3, 4.5][G.lv], "2.5% و3% و4.5% من قيمة الأعمال حسب المستوى", "team");
+  add("pre_ins", "pre", "متطلبات عامة", "التأمينات والضمانات البنكية", "Insurances and bonds", "%", (G) => [1.2, 1.5, 2][G.lv], "1.2% و1.5% و2% من قيمة الأعمال حسب المستوى", "team");
+  add("pre_hse", "pre", "متطلبات عامة", "الصحة والسلامة المهنية والأمن بالموقع", "Health, safety and site security", "%", (G) => [0.8, 1, 1.5][G.lv], "0.8% و1% و1.5% من قيمة الأعمال حسب المستوى", "team");
+  add("pre_test", "pre", "متطلبات عامة", "الاختبارات والتشغيل التجريبي واستلام الأنظمة", "Testing and commissioning", "%", (G) => [1.2, 1.5, 1.5][G.lv], "1.2% و1.5% من قيمة الأعمال حسب المستوى", "cbahi");
+  add("pre_bwic", "pre", "متطلبات عامة", "أعمال الإنشاءات المرتبطة بالأنظمة (فتحات وقواعد معدات وتنسيق)", "Builders work in connection with services", "%", (G) => [1, 1.5, 1.5][G.lv], "1% و1.5% من قيمة الأعمال", "team");
+  add("pre_doc", "pre", "متطلبات عامة", "مخططات التنفيذ وكما نفذ وأدلة التشغيل والتدريب", "Shop drawings, as-builts, O&M manuals and training", "%", (G) => [0.8, 1, 1.5][G.lv], "0.8% و1% و1.5% من قيمة الأعمال حسب المستوى", "team");
+
+  const ITEM = Object.fromEntries(IT.map(i => [i.id, i]));
+
+  // ---------------------------------------------------------------- build
+  // A.works = { rates: {id: [low, mid, high]}, ... } loaded from the server
+  // ov = { opt: {...}, geo: {floors, fh, rock, soilrep, impfill, depth}, q: {id: qty}, p: {id: price}, off: [ids] }
+  function options(lv, ov) {
+    const O = {};
+    Object.keys(OPTS).forEach(k => { O[k] = ov && ov.opt && ov.opt[k] != null ? ov.opt[k] : OPTS[k].def[lv]; });
+    return O;
+  }
+  function build(t, n, area, lv, A, ov) {
+    ov = ov || {};
+    lv = Math.max(0, Math.min(2, lv | 0));
+    const O = options(lv, ov);
+    const geo = Object.assign({}, ov.geo || {}, { rock: (ov.geo && ov.geo.rock != null) ? ov.geo.rock : O.rock, soilrep: (ov.geo && ov.geo.soilrep != null) ? ov.geo.soilrep : O.soilrep, impfill: (ov.geo && ov.geo.impfill != null) ? ov.geo.impfill : O.impfill });
+    const G = geom(t, n, area, lv, geo);
+    G.lifts = 0;
+    G.sf = Math.max(0.35, Math.min(1, G.gfa / 5000));                  // capacity factor for central plant in small buildings
+    if (!(ov.opt && ov.opt.chill != null) && G.gfa > 20000) O.chill = 1;   // large hospitals: central chilled water plant
+    G.gens = stdGen(G.essKva);
+    const S = struct(G);
+    const rates = (A && A.works && A.works.rates) || {};
+    const lines = [];
+    // lifts first: other quantities depend on the count
+    ["vt_bed", "vt_pass", "vt_serv"].forEach(id => { G.lifts += Math.max(0, Math.round(ITEM[id].q(G, S, O))); });
+    IT.forEach(it => {
+      if (it.u === "%") return;
+      if (it.opt && !O[it.opt]) return;
+      if (lv < it.tmin) return;
+      let q0 = it.q(G, S, O);
+      q0 = it.u === "طن" || it.u.startsWith("م") || it.u.startsWith("ك") || it.u === "لتر" ? Math.round(q0 * 10) / 10 : Math.round(q0);
+      if (!(q0 > 0)) return;
+      const r = rates[it.id];
+      const p0 = r ? Number(r[lv]) || 0 : 0;
+      const q = ov.q && ov.q[it.id] != null ? Number(ov.q[it.id]) : q0;
+      const pOv = ov.p && ov.p[it.id] != null ? Number(ov.p[it.id]) : null;
+      const p = pOv != null ? pOv : p0;
+      const off = !!(ov.off && ov.off.includes(it.id));
+      lines.push({ id: it.id, d: it.d, s: it.s, ar: it.ar, en: it.en, u: it.u, q0, q, p0, p, amt: off ? 0 : q * p, off, edited: q !== q0 || pOv != null, basis: it.basis, ref: it.ref, missing: !r });
+    });
+    // preliminaries as a percentage of all other works
+    const base = lines.reduce((s, l) => s + l.amt, 0);
+    IT.filter(it => it.u === "%").forEach(it => {
+      const pct0 = it.q(G, S, O), pct = ov.q && ov.q[it.id] != null ? Number(ov.q[it.id]) : pct0;
+      const off = !!(ov.off && ov.off.includes(it.id));
+      lines.push({ id: it.id, d: it.d, s: it.s, ar: it.ar, en: it.en, u: "%", q0: pct0, q: pct, p0: base / 100, p: base / 100, amt: off ? 0 : pct * base / 100, off, edited: pct !== pct0, basis: it.basis, ref: it.ref, missing: false });
+    });
+    const tot = {}; DORD.forEach(k => tot[k] = 0);
+    lines.forEach(l => { tot[l.d] += l.amt; });
+    const b = DORD.filter(k => DISC[k].grp === "b").reduce((s, k) => s + tot[k], 0);
+    const x = tot.ext;
+    return { lines, tot, b, x, total: b + x, G, S, O, lv };
+  }
+
+
+  // ---------------------------------------------------------------- uncertainty and risk (Monte Carlo)
+  // quantity and price spread by discipline as a triangular distribution [min, most likely, max] around the estimate
+  const SPREAD = {
+    pre: [0.95, 1, 1.1], str: [0.92, 1, 1.18], arc: [0.92, 1, 1.15], ele: [0.92, 1, 1.15], lc: [0.9, 1, 1.15], hvac: [0.92, 1, 1.18],
+    plb: [0.92, 1, 1.15], mgs: [0.95, 1, 1.12], ff: [0.95, 1, 1.12], vt: [0.95, 1, 1.1], img: [0.95, 1, 1.15], ext: [0.85, 1, 1.25]
+  };
+  // risk events for projects in Yemen: probability and cost impact as a share of the works (team assumptions, editable on the server)
+  const RISKS = [
+    { id: "sec", ar: "الوضع الأمني وصعوبة الوصول للموقع", p: 0.35, i: 0.04, loc: 1 },
+    { id: "fuel", ar: "تقلب أسعار الوقود والكهرباء", p: 0.5, i: 0.025 },
+    { id: "fx", ar: "تقلب سعر صرف الريال اليمني على المواد المحلية", p: 0.5, i: 0.03 },
+    { id: "imp", ar: "تأخر الاستيراد والجمارك ورسوم الإسمنت والحديد", p: 0.45, i: 0.025 },
+    { id: "soil", ar: "اختلاف ظروف التربة والمياه الجوفية عن الافتراض", p: 0.3, i: 0.015 },
+    { id: "scope", ar: "تعديلات التصميم وزيادة النطاق أثناء التنفيذ", p: 0.4, i: 0.03 },
+    { id: "skill", ar: "ندرة المقاولين المتخصصين في الأنظمة الطبية", p: 0.3, i: 0.02 }
+  ];
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function tri(u, a, m, b) { const f = (m - a) / (b - a); return u < f ? a + Math.sqrt(u * (b - a) * (m - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - m)); }
+  // W: result of build(); lf: location factor; risks/spread may come from the server
+  function simulate(W, lf, risks, spread, n) {
+    risks = risks || RISKS; spread = spread || SPREAD; n = n || 4000; lf = lf || 1;
+    const r = rng(20261218), keys = DORD.filter(k => W.tot[k] > 0), out = new Float64Array(n), base = W.total * lf;
+    const locBoost = Math.max(1, 1 + (lf - 1) * 2);              // remote locations raise the probability of access risks
+    for (let s = 0; s < n; s++) {
+      let v = 0;
+      keys.forEach(k => { const d = spread[k] || [1, 1, 1]; v += W.tot[k] * (d[2] > d[0] ? tri(r(), d[0], d[1], d[2]) : 1); });
+      v *= lf;
+      risks.forEach(e => { const p = Math.min(0.95, e.p * (e.loc ? locBoost : 1)); if (r() < p) v += base * e.i * (0.5 + r()); });
+      out[s] = v;
+    }
+    out.sort();
+    const q = f => out[Math.min(n - 1, Math.floor(f * n))];
+    const ev = risks.map(e => { const p = Math.min(0.95, e.p * (e.loc ? locBoost : 1)); return { id: e.id, ar: e.ar, p, i: e.i, ev: base * e.i * p }; });
+    const lo = out[0], hi = out[n - 1], bins = 24, hist = new Array(bins).fill(0);
+    out.forEach(v => { hist[Math.min(bins - 1, Math.floor((v - lo) / (hi - lo || 1) * bins))]++; });
+    return { base, p10: q(0.1), p50: q(0.5), p80: q(0.8), p90: q(0.9), min: lo, max: hi, hist, ev, evTot: ev.reduce((a, e) => a + e.ev, 0) };
+  }
+
+  // ---------------------------------------------------------------- regression against reference projects
+  // refs: [{area, cost, year, f}] built cost of completed projects (works only), f = location factor of the project
+  // fits cost per m2 (at base year, main-city prices) against ln(area) by ordinary least squares
+  function regress(refs, baseYear, esc) {
+    const pts = (refs || []).filter(r => r && r.area > 0 && r.cost > 0).map(r => ({
+      x: Math.log(r.area), y: r.cost / r.area * Math.pow(1 + (esc || 0), Math.max(0, baseYear - (r.year || baseYear))) / (r.f || 1) }));
+    const n = pts.length; if (n < 3) return { n };
+    const mx = pts.reduce((a, p) => a + p.x, 0) / n, my = pts.reduce((a, p) => a + p.y, 0) / n;
+    const sxx = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0), sxy = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0);
+    const b = sxx > 0 ? sxy / sxx : 0, a = my - b * mx;
+    const sse = pts.reduce((s2, p) => s2 + (p.y - a - b * p.x) ** 2, 0), sst = pts.reduce((s2, p) => s2 + (p.y - my) ** 2, 0);
+    const se = Math.sqrt(sse / Math.max(1, n - 2)), r2 = sst > 0 ? 1 - sse / sst : 0;
+    const tv = [0, 0, 0, 1.638, 1.533, 1.476, 1.44, 1.415, 1.397, 1.383, 1.372][Math.min(10, n - 2) + 1] || 1.31;   // t(0.90, n-2) for an 80% interval
+    const predict = area => { const x = Math.log(area), y = a + b * x, w = tv * se * Math.sqrt(1 + 1 / n + (sxx > 0 ? (x - mx) ** 2 / sxx : 0)); return { y, lo: y - w, hi: y + w }; };
+    return { n, a, b, r2, se, predict, pts };
+  }
+
+  window.HFCE_WORKS = { DISC, DORD, REFS, OPTS, IT, ITEM, geom, struct, build, options, simulate, regress, RISKS, SPREAD };
+})();
+</script>
+<script>
 window.__startApp = function (DEFAULTS) {
 // ENGINE START
 /* pricing data (DEFAULTS) is loaded from the server after sign-in */
@@ -2098,11 +2712,12 @@ function computeProject(inp, A) {
   const escF = Math.pow(1 + A.esc, Math.max(0, (Number(inp.year) || A.baseYear) - A.baseYear));
   const addTotal = A.addons.reduce((s, a, i) => s + (Number(inp.addons[i]) || 0) * a.price, 0);
   const bq = boqOf(t, n, inp, A, C, lvl);          // bill of quantities, when the facility type has one
+  const wk = worksOf(t, n, area, inp, A, C);        // detailed works bill of quantities (Yemen), drives the building and site cost
   const oldE = eqUnits * t.eq * lvl.eq * C.eq, oldF = Bn * (t.ffe != null ? t.ffe : A.ffe);
   const ops = opsOf(inp, A, C, t, n, escF), cap = ops && ops.only ? 0 : 1, opT = ops && ops.on ? ops.cur.total : 0;   // hospital operation; "operation only" drops the capital works
   const cols = [0, 1, 2, 3].map(k => {
-    const b = Bn * S.bld[k] * loc.f * pk.w * cap;
-    const x = Bn * A.ext * S.ext[k] * loc.f * pk.w * cap;
+    const b = (wk ? wk.b : Bn) * S.bld[k] * loc.f * pk.w * cap;
+    const x = (wk ? wk.x : Bn * A.ext) * S.ext[k] * loc.f * pk.w * cap;
     const e = (bq ? bq.e : oldE) * S.eq[k] * pk.e * cap;
     const ad = addTotal * pk.e * cap;
     const ff = (bq ? bq.f : oldF) * S.ffe[k] * pk.f * cap;
@@ -2114,7 +2729,24 @@ function computeProject(inp, A) {
     return { b, x, e, ad, ff, s, c, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
   });
   cols.forEach(cl => { cl.ratio = cols[0].total > 0 ? cl.total / cols[0].total : 0; });
-  return { t, lvl, loc, pk, n, area, Bn, escF, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops };
+  return { t, lvl, loc, pk, n, area, Bn, escF, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk };
+}
+
+// accuracy range: a detailed works bill of quantities narrows the estimate from AACE class 5 to class 4
+function rangeOf(R) { return R && R.wk ? [0.85, 1.25, "−15% / +25%", "−15%", "+25%"] : [0.7, 1.5, "−30% / +50%", "−30%", "+50%"]; }
+// works bill of quantities: applies where the server has unit rates for the country (Yemen for now)
+function worksOn(A, C) { return !!(window.HFCE_WORKS && A.works && A.works.rates && (A.works.countries || ["YE"]).includes(C.id)); }
+function worksOf(t, n, area, inp, A, C, lv) {
+  if (!worksOn(A, C) || !(area > 0)) return null;
+  const ov = inp && inp.works && inp.works.t === t.en ? inp.works : null;
+  return window.HFCE_WORKS.build(t, n, area, lv != null ? lv : inp.level, A, ov);
+}
+const _refWorks = new Map();
+function refWorks(t, C, j, A) {
+  if (!worksOn(A, C)) return null;
+  const key = t.en + "|" + C.id + "|" + j + "|" + t.gfa + "|" + C.area;
+  if (!_refWorks.has(key)) { const n = refUnits(t), area = n * t.gfa * C.area, w = window.HFCE_WORKS.build(t, n, area, j, A, null); _refWorks.set(key, { b: w.b / n, x: w.x / n }); }
+  return _refWorks.get(key);
 }
 
 // bill of quantities priced for a country and level; project edits apply when they belong to this facility type
@@ -2144,8 +2776,8 @@ function refBoq(t, C, j, A) {
 function unitPrice(t, k, j, A, C) {
   C = C || A.countries[0];
   const S = A.scope, lvl = A.levels[j];
-  const Bn = t.gfa * C.area * C.rates[j] * t.cf;
-  const b = Bn * S.bld[k], x = Bn * A.ext * S.ext[k];
+  const Bn = t.gfa * C.area * C.rates[j] * t.cf, rw = refWorks(t, C, j, A);
+  const b = (rw ? rw.b : Bn) * S.bld[k], x = (rw ? rw.x : Bn * A.ext) * S.ext[k];
   const rb = refBoq(t, C, j, A);
   const e = (rb ? rb.e : t.eq * lvl.eq * C.eq) * S.eq[k], ff = (rb ? rb.f : Bn * (t.ffe != null ? t.ffe : A.ffe)) * S.ffe[k];
   const s = (b + x) * S.soft[k];
@@ -2197,6 +2829,7 @@ function migrateA(a) {
         locations: c.locations.map((l, i) => Object.assign(clone(l), { f: Number(o.locations && o.locations[i] ? o.locations[i].f : l.f) })) }); });
     if (DEFAULTS.ops) a.ops = clone(DEFAULTS.ops); else delete a.ops;   // operation rates always come from the server
     if (DEFAULTS.opsC) a.opsC = clone(DEFAULTS.opsC); else delete a.opsC;
+    if (DEFAULTS.works) a.works = clone(DEFAULTS.works); else delete a.works;   // works unit rates always come from the server
     return validA(a) ? a : null;
   } catch (e) { return null; }
 }
@@ -2233,8 +2866,9 @@ const numSpan = v => `<span class="num">${fmt(v)}</span>`;
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
 function showTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-  ["calc", "dash", "boq", "ops", "trk", "ref", "brk", "as", "meth", "users"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
+  ["calc", "dash", "boq", "wk", "ops", "trk", "ref", "brk", "as", "meth", "users"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
   if (name === "boq") { renderBoq(); window.scrollTo({ top: 0 }); }
+  if (name === "wk") { renderWorks(); window.scrollTo({ top: 0 }); }
   if (name === "ops") { renderOpx(); window.scrollTo({ top: 0 }); }
   if (name === "trk") { renderTrk(); window.scrollTo({ top: 0 }); }
   if (name === "dash") { renderDash(); window.scrollTo({ top: 0 }); }
@@ -3029,7 +3663,11 @@ function renderCalc() {
   $("k-unit-label").textContent = O ? "تكلفة التشغيل السنوية" : `سعر الوحدة (${unit})`;
   countUp($("k-unit"), calcPrev.u, ku); calcPrev.u = ku;
   countUp($("k-usd"), calcPrev.d, grand / A.fx); calcPrev.d = grand / A.fx;
-  $("k-range").innerHTML = `المدى المتوقع للتقدير (−30% / +50%): ${numSpan(grand * 0.7)} – ${numSpan(grand * 1.5)} ر.س`;
+  const RG = rangeOf(R);
+  $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} – ${numSpan(grand * RG[1])} ر.س`;
+  { const sc = document.querySelector(".rule-scale"); if (sc) { sc.querySelector(".lo").textContent = RG[3]; sc.querySelector(".hi").textContent = RG[4]; } }
+  { const sm = typeof similarRefs === "function" && !capOff ? similarRefs(R) : [], kr = $("k-ref");
+    kr.hidden = !sm.length; kr.innerHTML = sm.length ? `تنبيه: يوجد مشروع سابق مشابه، ${similarText(sm[0])}.` : ""; kr.title = kr.textContent; }
   $("k-ops").innerHTML = O ? (capOff ? "" : `منها الإنشاء والتجهيز ${numSpan(col.total)} ر.س، والتشغيل ${numSpan(O.cur.total)} ر.س. `) +
     `تشغيل السرير الواحد ${numSpan(O.cur.perBed)} ر.س سنوياً` + (O.adj ? `، بعد تعديل التكلفة ${adjTxt(O.adj)}` : "") + "." : "";
   $("k-local").innerHTML = R.C.cur && R.C.fx > 0 ? `ما يعادل بالعملة المحلية: ${numSpan(col.local)} ${esc(R.C.cur)}`
@@ -3102,6 +3740,7 @@ function renderCalc() {
   $("copy-status").textContent = "";
   renderDash();
   renderBoq();
+  renderWorks();
   renderOpx();
 }
 
@@ -3263,6 +3902,298 @@ function boqSheet(R) {
   return sh;
 }
 
+/* ---------------- works bill of quantities (الأعمال الإنشائية) ---------------- */
+const WK = window.HFCE_WORKS;
+// reference projects: completed or awarded projects kept on the server (names visible to admins only)
+let REFS = [];
+const isAdmin = () => !!(window.__me && window.__me.role === "admin");
+window.__loadRefs = async () => {
+  try { const r = window.__rpc ? await window.__rpc("list_ref_projects") : []; REFS = Array.isArray(r) ? r : []; } catch (e) { REFS = []; }
+  renderCalc(); renderWorks();
+};
+const refC = r => A.countries.find(c => c.id === r.country) || A.countries[0];
+const refEsc = r => Math.pow(1 + A.esc, (A.works && A.works.baseYear || A.baseYear) - (Number(r.year) || A.baseYear));
+const refLf = r => { const C = refC(r); return (C.locations[r.loc] || C.locations[0]).f || 1; };
+const refName = (r, i) => r.name || `مشروع مرجعي ${i + 1}`;
+// works cost per m2 at base year and main-city prices, for the regression
+function refPts() { return REFS.filter(r => r.country === "YE" && Number(r.works) > 0 && Number(r.area) > 0).map(r => ({ area: Number(r.area), cost: Number(r.works), year: Number(r.year), f: refLf(r) })); }
+// previous projects close to the current estimate: same country and type, size within 40%
+function similarRefs(R) {
+  const n = R.n, a = R.area;
+  return REFS.map((r, i) => ({ r, i })).filter(({ r }) => r.country === R.C.id && r.type === R.t.en).map(o => {
+    const u = Number(o.r.units) || 0, ra = Number(o.r.area) || 0;
+    o.k = n > 0 && u > 0 ? u / n : (a > 0 && ra > 0 ? ra / a : 0); return o;
+  }).filter(o => o.k >= 0.6 && o.k <= 1.67).sort((x, y) => Math.abs(Math.log(x.k)) - Math.abs(Math.log(y.k))).slice(0, 3).map(({ r, i }) => {
+    const f = refEsc(r) / refLf(r) * (R.loc.f || 1), col = R.cols[inp.scope] || R.cols[0];
+    const o = { r, name: refName(r, i) };
+    if (Number(r.works) > 0 && R.wk && Number(r.area) > 0) { o.basis = "الأعمال الإنشائية لكل م²"; o.ref = Number(r.works) / Number(r.area) * f; o.mine = (col.b + col.x) / R.area; }
+    else if (Number(r.total) > 0 && Number(r.units) > 0 && R.n > 0) { o.basis = `التكلفة الكلية لكل ${R.t.unit}`; o.ref = Number(r.total) / Number(r.units) * f; o.mine = col.base / R.n; }
+    else if (Number(r.total) > 0 && Number(r.area) > 0) { o.basis = "التكلفة الكلية لكل م²"; o.ref = Number(r.total) / Number(r.area) * f; o.mine = col.base / R.area; }
+    if (o.ref > 0) o.dv = o.mine / o.ref - 1;
+    return o;
+  }).filter(o => o.ref > 0);
+}
+function similarText(o) {
+  const r = o.r;
+  return `${esc(o.name)} (${fmt(Number(r.units) || 0)} ${esc(A.types.find(t => t.en === r.type) ? A.types.find(t => t.en === r.type).unit : "")}، ${fmt(Number(r.area))} م²، سنة ${r.year}): ${esc(o.basis)} <span class="num">${fmt(o.ref)}</span> ر.س بعد التصعيد ومعامل الموقع، وتقديرك <span class="num">${fmt(o.mine)}</span> ر.س، ${Math.abs(o.dv) < 0.005 ? "مطابق" : (o.dv > 0 ? "أعلى بنسبة " : "أقل بنسبة ") + pct(Math.abs(o.dv))}`;
+}
+let wkFilter = { q: "", d: "", ed: false };
+const WK_GEO = [
+  ["floors", "عدد الأدوار", 1, 1, "الافتراضي دوران: أرضي وأول"],
+  ["fh", "ارتفاع الدور (م)", 0.1, 3, "من منسوب البلاطة إلى البلاطة"],
+  ["rock", "نسبة الحفر الصخري (%)", 1, 0, "من تقرير التربة"],
+  ["soilrep", "سماكة إحلال التربة (م)", 0.1, 0, "صفر إذا لم يطلبها تقرير التربة"],
+  ["impfill", "ردم مورد لرفع المنسوب (م)", 0.1, 0, "ارتفاع رفع الأرضية عن الطبيعي"],
+  ["depth", "عمق التأسيس (م)", 0.1, 1, "من منسوب الأرض الطبيعية"]
+];
+function wkOv() {
+  const t = A.types[inp.type];
+  if (!inp.works || inp.works.t !== t.en) inp.works = { t: t.en, geo: {}, opt: {}, q: {}, p: {}, off: [] };
+  ["geo", "opt", "q", "p"].forEach(k => { if (!inp.works[k] || typeof inp.works[k] !== "object") inp.works[k] = {}; });
+  if (!Array.isArray(inp.works.off)) inp.works.off = [];
+  return inp.works;
+}
+function wkEdited() {
+  const o = inp.works; if (!o || o.t !== A.types[inp.type].en) return 0;
+  return Object.keys(o.geo || {}).length + Object.keys(o.opt || {}).length + Object.keys(o.q || {}).length + Object.keys(o.p || {}).length + (o.off || []).length;
+}
+function wkCommit() { save(KEY_I, inp); changed(); renderWorks(); }
+const wkRef = id => (WK.REFS[id] || ["", ""])[bqEN() ? 1 : 0];
+
+function renderWorks() {
+  const pw = $("p-wk"); if (!pw || pw.hidden) return;
+  const act = document.activeElement, keep = act && act.dataset && act.dataset.k ? [act.dataset.k, act.dataset.f] : null;
+  const R = computeProject(inp, A), t = R.t, W = R.wk, EN = bqEN();
+  const ids = ["wk-kpis", "wk-disc", "wk-basis", "wk-geo", "wk-in-box", "wk-tools", "wk-card"];
+  $("wk-none").hidden = !!W; ids.forEach(id => { $(id).hidden = !W; });
+  $("wk-desc").textContent = `${t.ar} — ${fmt(R.n)} ${t.unit} — ${fmt(R.area)} م² — ${R.C.name} — مستوى ${R.lvl.name}`;
+  if (!W) {
+    $("wk-none-why").textContent = !worksOn(A, R.C) ? "تفصيل الأعمال الإنشائية متاح حالياً لمشاريع اليمن، وتُسعَّر بقية الدول بسعر المتر المربع كما في السابق."
+      : "أدخل عدد الوحدات أو المساحة في الحاسبة ليظهر الجدول.";
+    return;
+  }
+  const lf = R.loc.f, col = R.cols[inp.scope] || R.cols[0], tot = (W.b + W.x) * lf, area = R.area;
+  const ov = inp.works && inp.works.t === t.en ? inp.works : {}, tiers = (A.works.tiers || [])[W.lv] || {};
+  const tile = (lab, v, sub, cls, cur) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${esc(v)}</span><small>${cur || "ر.س"}</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+  const active = W.lines.filter(l => !l.off && l.amt > 0).length;
+  $("wk-kpis").innerHTML =
+    tile("إجمالي الأعمال الإنشائية والموقع", fmt(tot), `${numSpan(active)} بنداً — ${numSpan(tot / area)} ر.س لكل م²` + (lf !== 1 ? `<br>شامل معامل الموقع ${lf.toFixed(2)}` : ""), "hero") +
+    tile("أعمال المبنى", fmt(W.b * lf), `${numSpan(W.b * lf / area)} ر.س لكل م²`) +
+    tile("أعمال الموقع العام", fmt(W.x * lf), `${pct(tot ? W.x * lf / tot : 0)} من الأعمال`) +
+    tile("سعر الوحدة للأعمال", fmt(R.n > 0 ? tot / R.n : 0), `لكل ${esc(t.unit)}`) +
+    tile("في الحاسبة بعد نطاق العمل", fmt(col.b + col.x), "المبلغ المستخدم في التقدير الكلي");
+  // discipline indicators
+  const ds = WK.DORD.filter(k => W.tot[k] > 0 || W.lines.some(l => l.d === k)), mx = Math.max(...ds.map(k => W.tot[k]));
+  $("wk-disc").innerHTML = ds.map(k => `<button type="button" class="wk-d" data-act="disc" data-d="${k}" aria-pressed="${wkFilter.d === k}">
+    <span class="nm">${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</span><span class="am num">${fmt(W.tot[k] * lf)}</span>
+    <span class="br"><i style="width:${(mx ? W.tot[k] / mx * 100 : 0).toFixed(1)}%"></i></span>
+    <span class="sh">${pct(tot ? W.tot[k] * lf / tot : 0)} — <span class="num">${fmt(W.tot[k] * lf / area)}</span> ر.س/م²</span></button>`).join("");
+  $("wk-basis").innerHTML = `المستوى ${esc(R.lvl.name)}: ${esc(tiers.desc || "")}. الكميات محسوبة من البرنامج الوظيفي (الأسرّة والغرف والأقسام) ومن هندسة مبنى افتراضية قابلة للتعديل، بنسب كود البناء السعودي SBC وFGI وASHRAE 170 وNFPA ومنظمة الصحة العالمية. ` +
+    `الأسعار بالريال السعودي بأسعار ${A.works.baseYear || A.baseYear} شاملة التوريد والتركيب للمدن الرئيسية${lf !== 1 ? `، ومضروبة في معامل الموقع ${lf.toFixed(2)}` : ""}. ${esc(A.works.note || "")}`;
+  const G = W.G, S = W.S;
+  const gi = (lab, v, u) => `<div>${esc(lab)}<b><span class="num">${v}</span> ${esc(u || "")}</b></div>`;
+  $("wk-geo").innerHTML = gi("عدد الأدوار", G.F) + gi("مسطح الدور", fmt(G.A0), "م²") + gi("محيط المبنى", fmt(G.Pm), "م") + gi("عدد الأعمدة", fmt(G.cols)) +
+    gi("حديد التسليح", fmt(S.rebar), "طن") + gi("الخرسانة المسلحة", fmt(S.ftg + S.neck + S.tb + S.gs + S.col + S.bm + S.slab + S.stair + S.lint), "م³") +
+    gi("الحمل الكهربائي الطلبي", fmt(G.kva), "ك.ف.أ") + (G.kva > 250 ? gi("المحولات", `${G.tx} × ${fmt(G.txKva / G.tx)}`, "ك.ف.أ") : "") +
+    (W.O.power !== "solar" ? gi("المولد الاحتياطي", fmt(G.gens), "ك.ف.أ") : "") + gi("حمل التبريد", fmt(G.tr), "طن تبريد") +
+    gi("الاستهلاك اليومي للمياه", fmt(G.water), "م³") + gi("الخزان الأرضي", fmt(G.gwt), "م³") + gi("المصاعد", fmt(G.lifts)) + gi("مساحة الموقع", fmt(G.site), "م²");
+  // uncertainty, risk and comparison with reference projects
+  const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread), cont = A.scope.cont[inp.scope] || A.scope.cont[0];
+  const hb = SIM.hist, hm = Math.max(...hb), bw = 100 / hb.length, pos = v => (v - SIM.min) / ((SIM.max - SIM.min) || 1) * 100;
+  const bars = hb.map((h, i) => { const x0 = SIM.min + (SIM.max - SIM.min) * i / hb.length, inn = x0 >= SIM.p10 && x0 <= SIM.p90;
+    return `<rect class="${inn ? "in" : ""}" x="${(i * bw + 0.15).toFixed(2)}" y="${(100 - h / hm * 96).toFixed(2)}" width="${(bw - 0.3).toFixed(2)}" height="${(h / hm * 96).toFixed(2)}"></rect>`; }).join("");
+  const reg = WK.regress(refPts(), A.works.baseYear || A.baseYear, A.esc), sim = similarRefs(R), rq = (lab, v, sub) => `<div>${esc(lab)}<b><span class="num">${fmt(v)}</span> ر.س</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+  let regHtml;
+  if (reg.n >= 3) {
+    const pr = reg.predict(area), mine = (W.b + W.x) / area, dv = pr.y > 0 ? mine / pr.y - 1 : 0;
+    regHtml = `<p class="hint">مقارنة بانحدار خطي لتكلفة المتر المربع على حجم المشروع من ${reg.n} مشاريع مرجعية منفذة (بعد التصعيد إلى سنة الأساس وإزالة معامل الموقع)، معامل التحديد R² = ${reg.r2.toFixed(2)}:
+      التكلفة المتوقعة إحصائياً <span class="num">${fmt(pr.y)}</span> ر.س/م² بمدى ثقة 80% من <span class="num">${fmt(pr.lo)}</span> إلى <span class="num">${fmt(pr.hi)}</span>،
+      وتقدير جدول الكميات <span class="num">${fmt(mine)}</span> ر.س/م² ${Math.abs(dv) < 0.005 ? "مطابق له" : (dv > 0 ? "أعلى بنسبة " : "أقل بنسبة ") + pct(Math.abs(dv))}${mine >= pr.lo && mine <= pr.hi ? "، داخل المدى" : "، خارج المدى ويحتاج مراجعة"}.</p>`;
+  } else regHtml = `<p class="hint">المقارنة الإحصائية بالانحدار الخطي تظهر هنا بعد إدخال ثلاثة مشاريع مرجعية منفذة على الأقل (المساحة والتكلفة الفعلية وسنة التنفيذ).</p>`;
+  $("wk-risk").innerHTML = `<h3>تحليل عدم اليقين والمخاطر</h3>
+    <p class="hint">محاكاة مونت كارلو لأربعة آلاف حالة: تتغير كل فئة من الأعمال ضمن توزيع مثلثي حول التقدير، وتقع مخاطر المشاريع في اليمن باحتمالاتها، ويرتفع احتمال مخاطر الوصول في المواقع النائية.</p>
+    <div class="wk-rq">${rq("التقدير الأساسي", SIM.base)}${rq("احتمال 50% (P50)", SIM.p50)}${rq("احتمال 80% (P80)", SIM.p80)}${rq("مدى 80% من", SIM.p10, `إلى <span class="num">${fmt(SIM.p90)}</span> ر.س`)}</div>
+    <svg class="wk-hist" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="توزيع التكلفة المحتملة">${bars}<line x1="${pos(SIM.base).toFixed(2)}" x2="${pos(SIM.base).toFixed(2)}" y1="0" y2="100" vector-effect="non-scaling-stroke"></line></svg>
+    <p class="hint">الفرق بين P80 والتقدير الأساسي <span class="num">${fmt(SIM.p80 - SIM.base)}</span> ر.س (${pct(SIM.base ? SIM.p80 / SIM.base - 1 : 0)})، والاحتياطي المستخدم في الحاسبة ${pct(cont)} من الأعمال${SIM.p80 / SIM.base - 1 > cont ? "، أي أن الاحتياطي أقل من مستوى ثقة 80% ويُنصح برفعه" : "، ويغطي مستوى ثقة 80%"}.</p>
+    <div class="tablewrap"><table class="bq-table"><thead><tr><th>الخطر</th><th class="n">الاحتمال</th><th class="n">الأثر من الأعمال</th><th class="n">القيمة المتوقعة (ر.س)</th></tr></thead><tbody>
+    ${SIM.ev.map(e => `<tr><td>${esc(e.ar)}</td><td class="n">${pct(e.p)}</td><td class="n">${(e.i * 100).toFixed(1)}%</td><td class="n">${fmt(e.ev)}</td></tr>`).join("")}
+    </tbody><tfoot><tr class="total"><td colspan="3">مجموع القيمة المتوقعة للمخاطر</td><td class="n">${fmt(SIM.evTot)}</td></tr></tfoot></table></div>
+    <h3 style="margin-top:12px">المقارنة بالمشاريع المرجعية</h3>${sim.length ? `<p class="hint">مشاريع سابقة قريبة من هذا المشروع:</p><ul class="hint">${sim.map(o => `<li>${similarText(o)}</li>`).join("")}</ul>` : ""}${regHtml}${refAdminHtml()}`;
+  // design inputs
+  const go = ov.geo || {}, gv = { floors: G.F, fh: G.fh, rock: Math.round(G.rock * 100), soilrep: G.soilrep, impfill: G.impfill, depth: G.depth };
+  $("wk-geo-in").innerHTML = WK_GEO.map(([k, lab, st, , hint]) => {
+    const ed = go[k] != null;
+    return `<label class="field bq-d ${ed ? "ed" : ""}"><span>${esc(lab)}</span><span class="bq-d-in"><input type="number" min="0" step="${st}" value="${gv[k]}" data-k="geo:${k}" data-f="geo">${ed ? `<button type="button" class="linkbtn" data-act="georeset" data-key="${k}">↺</button>` : ""}</span><small class="hint">${esc(hint)}</small></label>`;
+  }).join("");
+  const oo = ov.opt || {};
+  $("wk-opts").innerHTML = Object.keys(WK.OPTS).filter(k => WK.OPTS[k].type === "bool" || WK.OPTS[k].type === "sel").map(k => {
+    const o = WK.OPTS[k], ed = oo[k] != null;
+    if (o.type === "sel") return `<label class="field bq-d ${ed ? "ed" : ""}"><span>${esc(o.ar)}</span><select data-k="opt:${k}" data-f="opt">${o.opts.map((v, i) => `<option value="${v}" ${W.O[k] === v ? "selected" : ""}>${esc(o.lbl[i])}</option>`).join("")}</select></label>`;
+    return `<label class="bq-chk ${ed ? "ed" : ""}"><input type="checkbox" data-k="opt:${k}" data-f="opt" ${W.O[k] ? "checked" : ""}> ${esc(o.ar)}</label>`;
+  }).join("");
+  // table
+  const f = wkFilter, needle = f.q.trim().toLowerCase();
+  const pass = l => (!f.d || l.d === f.d) && (!f.ed || l.edited || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
+  let html = `<thead><tr><th class="n">م</th><th>البند</th><th>الوحدة</th><th class="n">الكمية</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">الإجمالي (ر.س)</th><th>أساس الكمية والمرجع</th><th></th></tr></thead><tbody>`;
+  let no = 0, shownN = 0;
+  ds.forEach(dk => {
+    const rows = W.lines.filter(l => l.d === dk), vis = rows.filter(pass);
+    if (!vis.length) { no += rows.length; return; }
+    html += `<tr class="bq-dep"><td colspan="5"><b>${esc(EN ? WK.DISC[dk].en : WK.DISC[dk].ar)}</b> <span class="hint">${numSpan(rows.filter(l => !l.off).length)} بنداً</span></td><td class="n"><b>${fmt(W.tot[dk])}</b></td><td colspan="2"></td></tr>`;
+    let sec = "";
+    rows.forEach(l => {
+      no++;
+      if (!pass(l)) return;
+      shownN++;
+      if (l.s !== sec) { sec = l.s; html += `<tr class="wk-sec"><td></td><td colspan="7">${esc(sec)}</td></tr>`; }
+      const pc = l.u === "%", cls = (l.off ? "off " : "") + (l.edited ? "ed " : "");
+      html += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(EN ? l.en : l.ar)}${!EN ? `<span class="en">${esc(l.en)}</span>` : ""}${l.missing ? `<small class="bq-was" style="text-decoration:none">لا يوجد سعر معتمد لهذا البند</small>` : ""}</td>
+        <td>${esc(l.u)}</td>
+        <td class="n"><input type="number" min="0" step="${pc ? 0.1 : "any"}" value="${l.q}" data-k="${l.id}" data-f="q" aria-label="الكمية" ${l.off ? "disabled" : ""}>${l.q !== l.q0 ? `<small class="bq-was">${l.q0}</small>` : ""}</td>
+        <td class="n">${pc ? `<span class="hint">من قيمة الأعمال</span>` : `<input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.id}" data-f="p" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>${l.p !== l.p0 ? `<small class="bq-was">${fmt(l.p0)}</small>` : ""}`}</td>
+        <td class="n">${fmt(l.amt)}</td>
+        <td><span class="wk-src">${esc(l.basis)}<br>${esc(wkRef(l.ref))}<br>السعر: ${esc(A.works.srcDefault || "")}${A.works.src && A.works.src[l.id] ? `؛ للمقارنة ${esc(A.works.src[l.id])}` : ""}</span></td>
+        <td>${l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.id}">استعادة</button>` : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.id}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.id}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
+    });
+  });
+  html += `</tbody><tfoot><tr class="total"><td></td><td colspan="4">إجمالي الأعمال قبل معامل الموقع (ر.س)</td><td class="n">${fmt(W.total)}</td><td colspan="2"></td></tr></tfoot>`;
+  $("wk-table").innerHTML = html;
+  $("wk-count").textContent = `${shownN} / ${W.lines.length} بنداً` + (wkEdited() ? ` — ${wkEdited()} تعديلاً` : "");
+  $("wk-dsel").innerHTML = `<option value="">كل التخصصات</option>` + ds.map(k => `<option value="${k}" ${k === f.d ? "selected" : ""}>${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</option>`).join("");
+  $("wk-reset").disabled = !wkEdited();
+  if (keep) { const el = pw.querySelector(`[data-k="${CSS.escape(keep[0])}"][data-f="${keep[1]}"]`); if (el) { el.focus(); if (el.select && el.type === "number") try { el.select(); } catch (e) {} } }
+}
+
+(() => {
+  const pw = $("p-wk"); if (!pw) return;
+  pw.addEventListener("change", ev => {
+    const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
+    const o = wkOv(), R = computeProject(inp, A), W = R.wk; if (!W) return;
+    if (fld === "geo") {
+      const gk = k.slice(4); let v = Math.max(0, Number(el.value) || 0);
+      if (gk === "floors") v = Math.max(1, Math.min(12, Math.round(v)) );
+      if (gk === "rock") v = Math.min(100, v) / 100;
+      if (gk === "fh" && v < 2.8) v = 2.8;
+      o.geo[gk] = v;
+    } else if (fld === "opt") {
+      const ok = k.slice(4), def = WK.OPTS[ok].def[W.lv], v = el.type === "checkbox" ? (el.checked ? 1 : 0) : el.value;
+      if (v === def) delete o.opt[ok]; else o.opt[ok] = v;
+    } else {
+      const line = W.lines.find(l => l.id === k); if (!line) return;
+      const v = Math.max(0, Number(el.value) || 0);
+      if (fld === "q") { if (v === line.q0) delete o.q[k]; else o.q[k] = v; }
+      if (fld === "p") { if (Math.round(v * 100) === Math.round(line.p0 * 100)) delete o.p[k]; else o.p[k] = v; }
+    }
+    wkCommit();
+  });
+  pw.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !pw.contains(b)) return;
+    const key = b.dataset.key;
+    if (b.dataset.act === "disc") { wkFilter.d = wkFilter.d === b.dataset.d ? "" : b.dataset.d; renderWorks(); return; }
+    const o = wkOv();
+    switch (b.dataset.act) {
+      case "off": if (!o.off.includes(key)) o.off.push(key); break;
+      case "on": o.off = o.off.filter(x => x !== key); break;
+      case "undo": delete o.q[key]; delete o.p[key]; break;
+      case "georeset": delete o.geo[key]; break;
+      default: return;
+    }
+    wkCommit();
+  });
+  $("wk-search").addEventListener("input", e => { wkFilter.q = e.target.value; renderWorks(); });
+  $("wk-dsel").addEventListener("change", e => { wkFilter.d = e.target.value; renderWorks(); });
+  $("wk-edonly").addEventListener("change", e => { wkFilter.ed = e.target.checked; renderWorks(); });
+  $("wk-reset").addEventListener("click", () => { inp.works = null; wkCommit(); });
+  $("wk-print").addEventListener("click", () => { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); });
+  $("wk-export").addEventListener("click", () => $("btn-export").click());
+  $("wk-to-calc").addEventListener("click", () => showTab("calc"));
+})();
+
+// Excel: the works bill of quantities sheet
+function worksSheet(R) {
+  const W = R.wk; if (!W) return null;
+  const EN = bqEN(), lf = R.loc.f, sh = sheetBuilder("الأعمال الإنشائية", [6, 46, 36, 10, 12, 14, 17, 44]);
+  sh.full(`جدول كميات الأعمال الإنشائية — ${R.t.ar} — ${fmt(R.n)} ${R.t.unit} — ${fmt(R.area)} م²`, "title", 28);
+  sh.full(`${R.C.full} — مستوى ${R.lvl.name} — الريال السعودي بأسعار ${A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب`, "subtitle", 30);
+  sh.blank();
+  sh.add([["م", "hdr"], ["البند", "hdr"], [EN ? "" : "Description", "hdr"], ["الوحدة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["الإجمالي (ر.س)", "hdr"], ["أساس الكمية والمرجع", "hdr"]], 26);
+  let no = 0;
+  WK.DORD.forEach(dk => {
+    const rows = W.lines.filter(l => l.d === dk && !l.off && l.amt > 0);
+    if (!rows.length) return;
+    sh.full(EN ? WK.DISC[dk].en : WK.DISC[dk].ar, "cat", 22);
+    rows.forEach(l => sh.add([[++no, "int"], [EN ? l.en : l.ar, "lbl"], [EN ? "" : l.en, "lbl"], [l.u, "txt_c"], [l.q, "num"], [l.u === "%" ? null : Math.round(l.p * 100) / 100, "num"], [Math.round(l.amt), "num"], [l.basis + " — " + wkRef(l.ref) + " — السعر: " + (A.works.srcDefault || "") + (A.works.src && A.works.src[l.id] ? "؛ للمقارنة " + A.works.src[l.id] : ""), "lbl"]]));
+    sh.add([[null, "lbl_b"], ["إجمالي التخصص", "lbl_b"], [null, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [Math.round(W.tot[dk]), "num_b"], [null, "lbl_b"]]);
+  });
+  sh.blank();
+  sh.full("الملخص حسب التخصص", "section", 22);
+  WK.DORD.filter(k => W.tot[k] > 0).forEach(k => sh.kv(EN ? WK.DISC[k].en : WK.DISC[k].ar, Math.round(W.tot[k]), "lbl", "num"));
+  sh.kv("إجمالي الأعمال قبل معامل الموقع (ر.س)", Math.round(W.total), "lbl_tot", "num_tot", 22);
+  if (lf !== 1) sh.kv(`إجمالي الأعمال بعد معامل الموقع ${lf.toFixed(2)} (ر.س)`, Math.round(W.total * lf), "lbl_tot", "num_tot", 22);
+  const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread);
+  sh.blank();
+  sh.full("تحليل عدم اليقين والمخاطر (محاكاة مونت كارلو 4,000 حالة)", "section", 22);
+  sh.kv("احتمال 50% (P50)", Math.round(SIM.p50), "lbl", "num"); sh.kv("احتمال 80% (P80)", Math.round(SIM.p80), "lbl", "num");
+  sh.kv("حد 10% (P10)", Math.round(SIM.p10), "lbl", "num"); sh.kv("حد 90% (P90)", Math.round(SIM.p90), "lbl", "num");
+  SIM.ev.forEach(e => sh.kv(`${e.ar} (احتمال ${Math.round(e.p * 100)}%، أثر ${(e.i * 100).toFixed(1)}%)`, Math.round(e.ev), "lbl", "num"));
+  sh.kv("مجموع القيمة المتوقعة للمخاطر", Math.round(SIM.evTot), "lbl_tot", "num_tot", 22);
+  sh.blank();
+  sh.full(`الكميات تقديرية من البرنامج الوظيفي وهندسة مبنى افتراضية، وتُستبدل بكميات المخططات المعتمدة عند توفرها. ${A.works.note || ""}`, "note", 34);
+  return sh;
+}
+
+// admin: the reference projects registry
+let refEdit = null;
+function refAdminHtml() {
+  if (!isAdmin()) return "";
+  const e = refEdit || {}, typeOpts = A.types.map(t => `<option value="${esc(t.en)}" ${t.en === (e.type || A.types[inp.type].en) ? "selected" : ""}>${esc(t.ar)}</option>`).join("");
+  const YE = A.countries.find(c => c.id === "YE") || A.countries[0];
+  const fld = (k, lab, type, v, extra) => `<label class="field"><span>${esc(lab)}</span><input type="${type}" data-rf="${k}" value="${v != null ? esc(v) : ""}" ${extra || ""}></label>`;
+  return `<details class="card bq-drv-box" id="wk-reg" ${refEdit ? "open" : ""} style="margin-top:12px">
+    <summary>سجل المشاريع المرجعية (${REFS.length})</summary>
+    <p class="hint">بيانات محمية في قاعدة بيانات التطبيق، تظهر أسماء المشاريع للمشرفين فقط، وتُستخدم في التنبيه بالمشاريع المشابهة وفي الانحدار الخطي.</p>
+    <div class="tablewrap"><table class="bq-table"><thead><tr><th>المشروع</th><th>النوع</th><th class="n">الوحدات</th><th class="n">المساحة م²</th><th class="n">السنة</th><th class="n">الأعمال الإنشائية</th><th class="n">التكلفة الكلية</th><th></th></tr></thead><tbody>
+    ${REFS.map((r, i) => `<tr><td>${esc(refName(r, i))}</td><td>${esc((A.types.find(t => t.en === r.type) || {}).ar || r.type)}</td><td class="n">${fmt(Number(r.units) || 0)}</td><td class="n">${fmt(Number(r.area))}</td><td class="n">${r.year}</td><td class="n">${r.works ? fmt(Number(r.works)) : ""}</td><td class="n">${r.total ? fmt(Number(r.total)) : ""}</td>
+      <td><button type="button" class="linkbtn" data-act="refedit" data-id="${r.id}">تعديل</button> <button type="button" class="linkbtn danger" data-act="refdel" data-id="${r.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="8" class="hint">لا توجد مشاريع مرجعية بعد.</td></tr>`}
+    </tbody></table></div>
+    <div class="bq-drv" style="margin-top:10px">
+      ${fld("name", "اسم المشروع", "text", e.name, 'maxlength="200"')}
+      <label class="field"><span>نوع المنشأة</span><select data-rf="type">${typeOpts}</select></label>
+      <label class="field"><span>الموقع</span><select data-rf="loc">${YE.locations.map((l, i) => `<option value="${i}" ${i === (e.loc != null ? +e.loc : 0) ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>المستوى</span><select data-rf="level">${A.levels.map((l, i) => `<option value="${i}" ${i === (e.level != null ? +e.level : 1) ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
+      ${fld("units", "عدد الوحدات (أسرّة أو غيرها)", "number", e.units, 'min="0"')}
+      ${fld("area", "المساحة الإجمالية م²", "number", e.area, 'min="1"')}
+      ${fld("floors", "عدد الأدوار", "number", e.floors, 'min="1"')}
+      ${fld("year", "سنة الترسية أو التنفيذ", "number", e.year || A.baseYear, 'min="1990" max="2100"')}
+      ${fld("works", "قيمة الأعمال الإنشائية والموقع (ر.س)", "number", e.works, 'min="0"')}
+      ${fld("total", "التكلفة الكلية مع التجهيز (ر.س)", "number", e.total, 'min="0"')}
+      <label class="field"><span>حالة الرقم</span><select data-rf="status">${[["actual", "تكلفة فعلية منفذة"], ["awarded", "قيمة عقد مرسى"], ["estimate", "تقدير معتمد"]].map(([v, l]) => `<option value="${v}" ${v === (e.status || "actual") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      ${fld("notes", "ملاحظات", "text", e.notes, 'maxlength="2000"')}
+    </div>
+    <div class="bq-actions" style="margin-top:10px"><button type="button" class="btn" data-act="refsave">${refEdit && refEdit.id ? "حفظ التعديل" : "إضافة المشروع"}</button>${refEdit ? `<button type="button" class="btn ghost" data-act="refcancel">إلغاء</button>` : ""}<span class="hint" id="wk-ref-st" role="status"></span></div>
+  </details>`;
+}
+(() => {
+  const pw = $("p-wk"); if (!pw) return;
+  pw.addEventListener("click", async ev => {
+    const b = ev.target.closest && ev.target.closest("button[data-act^='ref']"); if (!b || !isAdmin()) return;
+    const act = b.dataset.act, id = Number(b.dataset.id);
+    if (act === "refedit") { refEdit = Object.assign({}, REFS.find(r => r.id === id)); renderWorks(); return; }
+    if (act === "refcancel") { refEdit = null; renderWorks(); return; }
+    if (act === "refdel") { if (!confirm("حذف المشروع المرجعي نهائياً؟")) return; try { await window.__rpc("admin_delete_ref_project", { p_id: id }); } catch (e) { alert("تعذر الحذف"); } await window.__loadRefs(); return; }
+    if (act === "refsave") {
+      const box = $("wk-reg"), v = k => { const el = box.querySelector(`[data-rf="${k}"]`); return el ? el.value.trim() : ""; }, st = $("wk-ref-st");
+      const p = { name: v("name"), type: v("type"), country: "YE", loc: +v("loc"), level: +v("level"), units: Number(v("units")) || 0, area: Number(v("area")), floors: v("floors"), year: Number(v("year")), works: v("works"), total: v("total"), status: v("status"), notes: v("notes") };
+      if (refEdit && refEdit.id) p.id = refEdit.id;
+      if (!p.name || !(p.area > 0) || !(p.year >= 1990) || !(Number(p.works) > 0 || Number(p.total) > 0)) { st.textContent = "أدخل الاسم والمساحة والسنة وقيمة واحدة على الأقل من التكلفة."; return; }
+      b.disabled = true; st.textContent = "جارٍ الحفظ…";
+      try { await window.__rpc("admin_save_ref_project", { p }); refEdit = null; await window.__loadRefs(); }
+      catch (e) { b.disabled = false; st.textContent = "تعذر الحفظ، تحقق من الاتصال والصلاحية."; }
+    }
+  });
+  pw.addEventListener("change", ev => { if (ev.target.closest && ev.target.closest("#wk-reg")) ev.stopPropagation(); }, true);
+})();
+
 /* ---------------- dashboard (لوحة المؤشرات) ---------------- */
 const PARTS = [
   { name: "المبنى والموقع", v: c => c.b + c.x },
@@ -3321,12 +4252,14 @@ function renderDash() {
   // KPI row
   const share = col.total > 0 ? (col.e + col.ad + col.ff) / col.total : 0;
   const perM2 = R.area > 0 ? col.total / R.area : 0;
-  const kb = R.pk.w ? k : 0, bldRate = (C, lvl, lf) => C.rates[lvl] * R.t.cf * A.scope.bld[kb] * lf;   // building works incl. finishes and MEP, per m²
+  const kb = R.pk.w ? k : 0, bldRate = (C, lvl, lf) => {   // building works incl. finishes and MEP, per m²
+    const w = worksOf(R.t, R.n, R.area, inp, A, C, lvl);
+    return (w ? w.b / R.area : C.rates[lvl] * R.t.cf) * A.scope.bld[kb] * lf; };
   const bldM2 = bldRate(R.C, inp.level, R.loc.f);
   const tile = (lab, val, cur, sub, extra, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div>
     <div class="val"><span class="num" ${cls === "hero" ? 'id="d-total"' : ""}>${esc(val)}</span>${cur ? `<small>${esc(cur)}</small>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}${extra || ""}</div>`;
   $("d-kpis").innerHTML =
-    tile(R.ops && R.ops.on ? "إجمالي الإنشاء والتجهيز" : "الإجمالي التقديري", fmt(col.total), "ر.س", `ما يعادل ${numSpan(col.usd)} دولار<br>المدى المتوقع ${numSpan(col.total * 0.7)} – ${numSpan(col.total * 1.5)} ر.س`, "", "hero") +
+    tile(R.ops && R.ops.on ? "إجمالي الإنشاء والتجهيز" : "الإجمالي التقديري", fmt(col.total), "ر.س", `ما يعادل ${numSpan(col.usd)} دولار<br>المدى المتوقع ${numSpan(col.total * rangeOf(R)[0])} – ${numSpan(col.total * rangeOf(R)[1])} ر.س`, "", "hero") +
     tile(`سعر الوحدة (${unit})`, fmt(col.perUnit), "ر.س", `${numSpan(R.n)} ${esc(unit)}`) +
     tile("سعر البناء للمتر المربع", fmt(bldM2), "ر.س / م²", "شامل التشطيبات والأنظمة الكهروميكانيكية", "", "m2") +
     tile("التكلفة الشاملة للمتر المربع", perM2 > 0 ? fmt(perM2) : "—", perM2 > 0 ? "ر.س / م²" : "", `على مساحة ${numSpan(R.area)} م² (${numSpan(R.gfaC)} م² لكل ${esc(unit)})`) +
@@ -3720,7 +4653,7 @@ function summaryText() {
     `الإجمالي التقديري: ${fmt(c.total)} ر.س`,
     `سعر الوحدة (${R.t.unit}): ${fmt(c.perUnit)} ر.س`,
     `ما يعادل: ${fmt(c.usd)} دولار أمريكي` + (R.C.cur && R.C.fx > 0 ? ` — ${fmt(c.local)} ${R.C.cur}` : ""),
-    `المدى المتوقع (−30% / +50%): ${fmt(c.total * 0.7)} – ${fmt(c.total * 1.5)} ر.س`,
+    `المدى المتوقع (${rangeOf(R)[2]}): ${fmt(c.total * rangeOf(R)[0])} – ${fmt(c.total * rangeOf(R)[1])} ر.س`,
     "",
     `المقارنة بنفس نطاق العمل (${R.pk.name}):`,
     ...R.cols.slice(0, scopeNames(R.pk).length).map((cl, i) => `- ${scopeNames(R.pk)[i]}: ${fmt(cl.total)} ر.س (${fmt(cl.perUnit)} ر.س لكل ${R.t.unit})`),
@@ -3957,7 +4890,7 @@ function buildReport() {
   s1.kv(`سعر الوحدة — ${unit} (ر.س)`, c.perUnit, "kpi_lbl", "kpi", 24);
   s1.kv("ما يعادل بالدولار الأمريكي", c.usd, "kpi_lbl", "kpi", 24);
   if (C.cur && C.fx > 0) s1.kv(`ما يعادل بالعملة المحلية (${C.cur})`, c.local, "kpi_lbl", "kpi", 24);
-  s1.kv("المدى المتوقع للتقدير (−30% / +50%)", `${fmt(c.total * 0.7)} – ${fmt(c.total * 1.5)} ر.س`, "kpi_lbl", "kpi_txt", 24);
+  s1.kv(`المدى المتوقع للتقدير (${rangeOf(R)[2]})`, `${fmt(c.total * rangeOf(R)[0])} – ${fmt(c.total * rangeOf(R)[1])} ر.س`, "kpi_lbl", "kpi_txt", 24);
   }
   if (O) {
     s1.kv("تشغيل المستشفى", `${opsName(O)} لمدة ${yrsTxt(O.years)}` + (O.adj ? ` — تعديل التكلفة ${adjTxt(O.adj)}` + (O.why ? `: ${O.why}` : "") : ""), "kpi_lbl", "kpi_txt", 24);
@@ -4079,7 +5012,7 @@ function buildReport() {
   return {
     filename: `تقدير ${R.t.ar} - ${C.name} - ${R.n} ${unit} - ${scopeNames(R.pk)[k]} - ${date}.xlsx`,
     title: `تقدير ${R.t.ar} — ${scopeNames(R.pk)[k]}`,
-    sheets: [s1, opsSheet(R), opxSheet(R), (O && O.only) ? null : boqSheet(R), s2, s3].filter(Boolean)
+    sheets: [s1, opsSheet(R), opxSheet(R), (O && O.only) ? null : boqSheet(R), (O && O.only) ? null : worksSheet(R), s2, s3].filter(Boolean)
   };
 }
 
@@ -4513,9 +5446,11 @@ function launch(cfg, offlineSince) {
   who.textContent = offlineSince ? "بدون إنترنت — آخر تحقق " + fmtDate(offlineSince) : (me.name || me.email || "");
   who.title = me.email || ""; who.classList.toggle("off", !!offlineSince);
   g("gate").hidden = true; document.querySelector(".app").hidden = false;
+  window.__me = { role: me.role || "" };
   window.__startApp(cfg.data);
   window.__i18n.afterStart();
   if (admin) initAdmin();
+  if (!offlineSince && window.__loadRefs) window.__loadRefs();
 }
 
 async function boot() {
