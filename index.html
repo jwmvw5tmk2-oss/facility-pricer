@@ -2225,7 +2225,12 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     stone: { ar: "تكسية الواجهات بالحجر", type: "bool", def: [1, 1, 1] },
     solarhw: { ar: "سخانات مياه شمسية مركزية", type: "bool", def: [0, 0, 0] },
     pts: { ar: "نظام النقل الهوائي للعينات", type: "bool", def: [0, 0, 1] },
-    orpan: { ar: "ألواح جدران معيارية لغرف العمليات", type: "bool", def: [0, 1, 1] }
+    orpan: { ar: "ألواح جدران معيارية لغرف العمليات", type: "bool", def: [0, 1, 1] },
+    stp: { ar: "محطة معالجة صرف صحي بدل خزان التحليل (50 سريراً فأكثر)", type: "bool", def: [0, 1, 1] },
+    well: { ar: "بئر مياه ارتوازي للموقع", type: "bool", def: [1, 1, 1] },
+    bwro: { ar: "محطة تحلية مياه الآبار بالتناضح العكسي", type: "bool", def: [0, 1, 1] },
+    wtu: { ar: "وحدة معالجة النفايات الطبية داخل الموقع (50 سريراً فأكثر)", type: "bool", def: [0, 1, 1] },
+    sec: { ar: "أعمال الحماية الأمنية للموقع", type: "bool", def: [1, 1, 1] }
   };
 
   // ---------------------------------------------------------------- geometry and planning drivers
@@ -2261,7 +2266,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     G.or = z("or") + z("eyeor") + z("cts"); G.pacu = z("pacu"); G.ldr = z("ldr"); G.er = z("er"); G.resus = z("resus");
     G.opd = max(z("opd") + z("eye") + z("dental"), small ? ceil(G.gfa / 120) : 0);
     G.dial = z("dial"); G.endo = z("endo"); G.cath = z("cath"); G.chemo = z("chemo");
-    G.xray = z("xray") + z("fluoro") + z("mammo") + z("dexa"); G.ct = z("ct"); G.mri = z("mri");
+    G.xray = z("xray") + z("fluoro") + z("mammo") + z("dexa"); G.ct = z("ct"); G.mri = z("mri"); G.linac = z("linac");
     G.nu = max(z("nu"), G.ward ? ceil(G.ward / 32) : 0);
     G.staffW = z("staff");
     G.lab = z("lab") + z("labb");
@@ -2282,6 +2287,9 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     G.water = (G.beds * 60 + G.staff * 60 + G.outpt * 5 + G.ops * 100 + G.dial * 3 * 120) / 1000 * (lv ? 2.5 : 1.6); // m3/day, uplift for kitchen, laundry, cooling and cleaning
     G.gwt = ceil(G.water * 3 + (G.isHosp ? 120 : 30));                // 3 days storage (WHO / PAHO) + fire reserve
     G.septic = ceil(G.water * 0.8 * 1.5);                             // 80% return, 1.5 days retention (SBC 702)
+    G.sewage = ceil(G.water * 0.8);                                   // daily sewage flow for a treatment plant (m3/day)
+    G.wasteKg = ceil(G.beds * 0.5 + G.opd * 0.3);                     // infectious waste kg/day: WHO about 0.5 kg per bed per day
+    G.wellDepth = o.wellDepth || 150;                                 // borehole depth (m), from the hydrogeological survey
     // electrical demand (VA EDM: about 32 to 40 VA/ft2 for all-electric hospitals, ~350 to 430 VA/m2 connected; demand factor applied)
     G.kva = G.gfa * (G.isHosp ? 0.13 : 0.10) * (lv ? 1.1 : 1);
     G.tx = G.kva > 800 ? 2 : 1;                                       // VA: one transformer not more than half the load in hospitals
@@ -2358,8 +2366,8 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   add("str_rebar", "str", "حديد التسليح", "حديد تسليح عالي المقاومة Grade 60 مورد ومركب", "High-yield reinforcement Grade 60", "طن", (G, S) => S.rebar, "نسب تسليح للمتر المكعب: قواعد 90، أعمدة 190، جسور 160، بلاطات 105 كغ", "sbc301");
   add("str_screed", "str", "الخرسانة العادية", "خرسانة خفيفة لعمل الميول بالسطح بمتوسط 8 سم", "Lightweight screed to falls on roof", "م³", (G, S) => S.screed, "مساحة السطح × 0.08 م", "sbc201");
   add("str_gwt", "str", "الخزانات والصرف", "خزان مياه أرضي خرساني معزول شامل الحفر والعزل والسلالم والفتحات", "RC underground water tank, complete", "م³ سعة", (G) => G.gwt, "الاستهلاك اليومي × 3 أيام (منظمة الصحة العالمية) + احتياطي الحريق", "who");
-  add("str_sep", "str", "الخزانات والصرف", "خزان تحليل خرساني للصرف الصحي من غرفتين", "RC septic tank, two chambers", "م³ سعة", (G) => G.septic, "80% من الاستهلاك اليومي × زمن مكوث 1.5 يوم", "sbc701");
-  add("str_soak", "str", "الخزانات والصرف", "بيارة امتصاص مرتبطة بخزان التحليل", "Soakaway pit connected to septic tank", "عدد", (G) => max(1, ceil(G.septic / 40)), "بيارة لكل 40 م³ سعة تحليل، حسب اختبار النفاذية", "sbc701");
+  add("str_sep", "str", "الخزانات والصرف", "خزان تحليل خرساني للصرف الصحي من غرفتين", "RC septic tank, two chambers", "م³ سعة", (G, S, O) => O.stp ? 0 : G.septic, "80% من الاستهلاك اليومي × زمن مكوث 1.5 يوم", "sbc701");
+  add("str_soak", "str", "الخزانات والصرف", "بيارة امتصاص مرتبطة بخزان التحليل", "Soakaway pit connected to septic tank", "عدد", (G, S, O) => O.stp ? 0 : max(1, ceil(G.septic / 40)), "بيارة لكل 40 م³ سعة تحليل، حسب اختبار النفاذية", "sbc701");
   add("str_bit", "str", "الخزانات والصرف", "عزل الخرسانات الملامسة للتربة بالبيتومين على طبقتين", "Bituminous coating to substructure", "م²", (G, S) => S.bit, "أسطح القواعد والميدات والرقاب", "sbc201");
 
   // ---- architectural
@@ -2503,7 +2511,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   add("pl_drn", "plb", "التمديدات", "تمديدات صرف داخلية uPVC مع التهوية", "uPVC soil, waste and vent piping", "م.ط", (G) => (G.toilets + G.wb + G.showers + G.or * 2) * 10, "10 م لكل أداة صحية", "sbc701");
   add("pl_rwp", "plb", "التمديدات", "مزاريب ومواسير صرف مياه الأمطار", "Roof drains and rainwater pipes", "م.ط", (G) => ceil(G.A0 / 150) * (G.F * G.fh + 6), "مزراب لكل 150 م² من السطح", "sbc701");
   add("pl_mh", "plb", "التمديدات", "غرف تفتيش خرسانية مع الأغطية", "RC inspection chambers with covers", "عدد", (G) => ceil(G.Pm / 20) + 4, "كل 20 م من محيط المبنى", "sbc701");
-  add("pl_extd", "plb", "التمديدات", "مواسير صرف خارجية حتى خزان التحليل", "External drainage pipes to septic tank", "م.ط", (G) => ceil(G.Pm * 1.2 + 40), "حول المبنى وإلى الخزان", "sbc701");
+  add("pl_extd", "plb", "التمديدات", "مواسير صرف خارجية حتى خزان التحليل", "External drainage pipes to septic tank", "م.ط", (G) => ceil(G.Pm * 1.2 + 40), "حول المبنى وإلى الخزان أو محطة المعالجة", "sbc701");
   add("pl_whtr", "plb", "المياه الساخنة", "سخانات مياه كهربائية 80 لتر", "Electric water heaters 80 L", "عدد", (G, S, O) => on(O, "solarhw") ? 0 : G.showers + G.nu, "سخان لكل دش ومطبخ قسم", "sbc701");
   add("pl_solhw", "plb", "المياه الساخنة", "سخانات مياه شمسية مركزية مع خزانات التخزين والمضخات", "Central solar water heating", "لتر", (G, S, O) => on(O, "solarhw") ? ceil((G.beds * 26.7 * 3 + G.staff * 10) / 100) * 100 : 0, "26.7 لتر لكل سرير في الساعة × 3 ساعات ذروة", "who", "solarhw");
   add("pl_boost", "plb", "المضخات والخزانات", "مجموعة مضخات رفع ضغط بسرعات متغيرة (عاملة واحتياطية)", "Variable speed booster pump set (duty/standby)", "طقم", (G) => R1((1 + (G.F > 3 ? 1 : 0)) * G.sf), "طقم لكل منطقة ضغط", "sbc701");
@@ -2573,6 +2581,33 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   add("ex_waste", "ext", "المباني الخدمية", "غرفة تخزين النفايات الطبية المؤقتة المبردة", "Refrigerated medical waste store", "م²", (G) => G.isHosp ? ceil(20 + G.beds * 0.1) : 8, "منظمة الصحة العالمية: الإدارة الآمنة للنفايات", "who");
   add("ex_sub", "ext", "المباني الخدمية", "مبنى المحطة الكهربائية والمولدات والخزانات", "Substation, generator and tank building", "م²", (G) => ceil(60 + G.kva / 25), "حسب عدد المحولات والمولدات", "sbc401");
 
+  // ---- sewage treatment, water source and medical waste (site utilities)
+  add("ex_stp", "ext", "معالجة الصرف الصحي", "محطة معالجة صرف صحي مدمجة (MBBR أو MBR) شاملة التشغيل والتحكم", "Packaged sewage treatment plant (MBBR/MBR)", "م³ يومياً", (G, S, O) => O.stp ? max(20, G.sewage) : 0, "80% من الاستهلاك اليومي للمياه، بمعالجة ثلاثية لإعادة الاستخدام في الري", "who", "stp");
+  add("ex_stpeq", "ext", "معالجة الصرف الصحي", "خزان موازنة خرساني مغطى أمام المحطة", "RC equalisation tank", "م³ سعة", (G, S, O) => O.stp ? ceil(max(20, G.sewage) * 0.5) : 0, "نصف التدفق اليومي", "sbc701", "stp");
+  add("ex_stpre", "ext", "معالجة الصرف الصحي", "خزان المياه المعالجة ومضخات الري وشبكة إعادة الاستخدام", "Treated effluent storage and irrigation reuse", "م³ يومياً", (G, S, O) => O.stp ? max(20, G.sewage) : 0, "سعة يوم واحد من المياه المعالجة", "who", "stp");
+  add("ex_stpsl", "ext", "معالجة الصرف الصحي", "خزان الحمأة ومظلة المحطة وغرفة التحكم", "Sludge holding tank, plant shelter and control room", "طقم", (G, S, O) => O.stp ? 1 : 0, "طقم لكل محطة", "sbc701", "stp");
+  add("ex_well", "ext", "مصدر المياه", "حفر بئر ارتوازي مع التبطين والتصفية والاختبار", "Drilled borehole with casing, screen and test pumping", "م.ط", (G, S, O) => O.well ? G.wellDepth * (G.beds >= 150 ? 2 : 1) : 0, "عمق 150 م افتراضياً، وبئران من 150 سريراً (بئر احتياطي)", "who", "well");
+  add("ex_wellp", "ext", "مصدر المياه", "مضخة غاطسة للبئر مع لوحة التحكم والكابلات والخط الناقل", "Submersible borehole pump set with panel and rising main", "طقم", (G, S, O) => O.well ? (G.beds >= 150 ? 2 : 1) : 0, "مضخة لكل بئر", "who", "well");
+  add("ex_wellh", "ext", "مصدر المياه", "غرفة رأس البئر والسور الواقي", "Well head chamber and protective enclosure", "عدد", (G, S, O) => O.well ? (G.beds >= 150 ? 2 : 1) : 0, "منطقة حماية صحية حول البئر (منظمة الصحة العالمية)", "who", "well");
+  add("ex_bwro", "ext", "مصدر المياه", "محطة تحلية مياه الآبار بالتناضح العكسي مع المعالجة الأولية والتعقيم", "Brackish water RO plant with pre-treatment and disinfection", "م³ يومياً", (G, S, O) => O.bwro ? ceil(G.water) : 0, "سعة الاستهلاك اليومي", "who", "bwro");
+  add("ex_brine", "ext", "مصدر المياه", "التخلص من مياه الرجيع (حوض تبخير أو بئر حقن)", "Brine disposal (evaporation pond or injection)", "م³ يومياً", (G, S, O) => O.bwro ? ceil(G.water * 0.35) : 0, "35% من المياه الداخلة للمحطة", "who", "bwro");
+  add("ex_wtu", "ext", "النفايات الطبية", "وحدة معالجة نفايات معدية بالتعقيم والتقطيع (Autoclave وShredder)", "Infectious waste autoclave and shredder unit", "كغ يومياً", (G, S, O) => O.wtu && G.beds >= 50 ? G.wasteKg : 0, "0.5 كغ نفايات معدية لكل سرير يومياً (منظمة الصحة العالمية)", "who", "wtu");
+  add("ex_wtub", "ext", "النفايات الطبية", "مبنى وحدة المعالجة مع منطقة الاستقبال والغسيل والتخزين", "Waste treatment building with reception, wash-down and storage", "م²", (G, S, O) => O.wtu && G.beds >= 50 ? ceil(60 + G.wasteKg * 0.15) : 0, "حسب سعة الوحدة", "who", "wtu");
+  add("ex_sharps", "ext", "النفايات الطبية", "حفرة آمنة للأدوات الحادة والمخلفات التشريحية", "Sharps and anatomical waste pit", "عدد", (G) => G.isHosp ? 1 : 0, "منظمة الصحة العالمية: الإدارة الآمنة لنفايات الرعاية الصحية", "who");
+  // ---- radiotherapy (vendor pre-installation manuals, NCRP 151 / IAEA SRS 47 shielding)
+  add("img_linac", "img", "العلاج الإشعاعي", "مخبأ معجل خطي (LINAC Bunker) بخرسانة سماكة حتى 2.5 م مع المتاهة والباب المدرع والتكييف والكهرباء المخصصة", "LINAC bunker: shielding concrete, maze, shielded door, dedicated HVAC and power", "مخبأ", (G) => G.linac, "مخبأ لكل جهاز، تحسب السماكة من دراسة الحماية الإشعاعية (NCRP 151)", "pim");
+  add("img_ctsim", "img", "العلاج الإشعاعي", "غرفة جهاز المحاكاة المقطعية (CT Simulator) مع الليزر والتبطين", "CT simulator room with lasers and shielding", "غرفة", (G) => G.linac ? 1 : 0, "غرفة لكل قسم علاج إشعاعي", "pim");
+  add("img_brachy", "img", "العلاج الإشعاعي", "غرفة العلاج الإشعاعي الموضعي (Brachytherapy) مع التدريع", "HDR brachytherapy treatment room", "غرفة", (G) => G.linac >= 2 ? 1 : 0, "غرفة عند وجود جهازين فأكثر", "pim");
+  // ---- site security (Yemen)
+  add("ex_rblk", "ext", "الحماية الأمنية", "حواجز طرق هيدروليكية مضادة لاقتحام المركبات عند البوابات", "Hydraulic anti-ram road blockers at gates", "عدد", (G, S, O) => O.sec ? (G.isHosp ? 4 : 2) : 0, "حاجزان لكل بوابة رئيسية", "team", "sec");
+  add("ex_boll", "ext", "الحماية الأمنية", "أعمدة حماية ثابتة أمام المداخل والواجهات المكشوفة", "Fixed security bollards", "عدد", (G, S, O) => O.sec ? ceil(G.isHosp ? 40 + G.Pm / 20 : 12) : 0, "كل 1.5 م أمام المداخل والمظلات", "team", "sec");
+  add("ex_razor", "ext", "الحماية الأمنية", "أسلاك شائكة حلزونية أعلى السور", "Razor wire topping on boundary wall", "م.ط", (G, S, O) => O.sec ? ceil(G.sitePer) : 0, "محيط الموقع", "team", "sec");
+  add("ex_xray", "ext", "الحماية الأمنية", "بوابة كشف معادن وجهاز فحص حقائب عند المدخل الرئيسي", "Walk-through metal detector and baggage X-ray at main entrance", "طقم", (G, S, O) => O.sec && G.beds >= 50 ? 1 : 0, "المدخل الرئيسي للزوار", "team", "sec");
+  // ---- pre-design investigations
+  add("pre_geo", "pre", "الدراسات الأولية", "جسات التربة حتى عمق 15 م مع الاختبارات المعملية وتقرير التربة", "Geotechnical boreholes to 15 m with lab tests and report", "جسة", (G) => max(3, ceil(G.A0 / 400)), "جسة لكل 400 م² من المسقط، ثلاث جسات على الأقل (SBC 303)", "sbc301");
+  add("pre_topo", "pre", "الدراسات الأولية", "الرفع المساحي الطبوغرافي للموقع", "Topographic survey of the site", "م²", (G) => ceil(G.site), "مساحة الموقع", "team");
+  add("pre_hydro", "pre", "الدراسات الأولية", "دراسة هيدروجيولوجية وتحليل مياه البئر", "Hydrogeological study and water quality testing", "دراسة", (G, S, O) => O.well ? 1 : 0, "قبل حفر البئر", "who", "well");
+
   // ---- preliminaries (percent of the works of the building and the site)
   add("pre_site", "pre", "متطلبات عامة", "تجهيز الموقع ومكاتب المهندسين والخدمات المؤقتة وإزالتها", "Site establishment and temporary facilities", "%", (G) => [2.5, 3, 4.5][G.lv], "2.5% و3% و4.5% من قيمة الأعمال حسب المستوى", "team");
   add("pre_ins", "pre", "متطلبات عامة", "التأمينات والضمانات البنكية", "Insurances and bonds", "%", (G) => [1.2, 1.5, 2][G.lv], "1.2% و1.5% و2% من قيمة الأعمال حسب المستوى", "team");
@@ -2600,6 +2635,8 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     G.lifts = 0;
     G.sf = Math.max(0.35, Math.min(1, G.gfa / 5000));                  // capacity factor for central plant in small buildings
     if (!(ov.opt && ov.opt.chill != null) && G.gfa > 20000) O.chill = 1;   // large hospitals: central chilled water plant
+    if (!(ov.opt && ov.opt.stp != null) && G.beds < 50) O.stp = 0;          // small facilities: septic tank and soakaway
+    if (!(ov.opt && ov.opt.wtu != null) && G.beds < 50) O.wtu = 0;
     G.gens = stdGen(G.essKva);
     const S = struct(G);
     const rates = (A && A.works && A.works.rates) || {};
@@ -3948,7 +3985,8 @@ const WK_GEO = [
   ["rock", "نسبة الحفر الصخري (%)", 1, 0, "من تقرير التربة"],
   ["soilrep", "سماكة إحلال التربة (م)", 0.1, 0, "صفر إذا لم يطلبها تقرير التربة"],
   ["impfill", "ردم مورد لرفع المنسوب (م)", 0.1, 0, "ارتفاع رفع الأرضية عن الطبيعي"],
-  ["depth", "عمق التأسيس (م)", 0.1, 1, "من منسوب الأرض الطبيعية"]
+  ["depth", "عمق التأسيس (م)", 0.1, 1, "من منسوب الأرض الطبيعية"],
+  ["wellDepth", "عمق البئر (م)", 5, 0, "من الدراسة الهيدروجيولوجية"]
 ];
 function wkOv() {
   const t = A.types[inp.type];
@@ -4025,7 +4063,7 @@ function renderWorks() {
     </tbody><tfoot><tr class="total"><td colspan="3">مجموع القيمة المتوقعة للمخاطر</td><td class="n">${fmt(SIM.evTot)}</td></tr></tfoot></table></div>
     <h3 style="margin-top:12px">المقارنة بالمشاريع المرجعية</h3>${sim.length ? `<p class="hint">مشاريع سابقة قريبة من هذا المشروع:</p><ul class="hint">${sim.map(o => `<li>${similarText(o)}</li>`).join("")}</ul>` : ""}${regHtml}${refAdminHtml()}`;
   // design inputs
-  const go = ov.geo || {}, gv = { floors: G.F, fh: G.fh, rock: Math.round(G.rock * 100), soilrep: G.soilrep, impfill: G.impfill, depth: G.depth };
+  const go = ov.geo || {}, gv = { floors: G.F, fh: G.fh, rock: Math.round(G.rock * 100), soilrep: G.soilrep, impfill: G.impfill, depth: G.depth, wellDepth: G.wellDepth };
   $("wk-geo-in").innerHTML = WK_GEO.map(([k, lab, st, , hint]) => {
     const ed = go[k] != null;
     return `<label class="field bq-d ${ed ? "ed" : ""}"><span>${esc(lab)}</span><span class="bq-d-in"><input type="number" min="0" step="${st}" value="${gv[k]}" data-k="geo:${k}" data-f="geo">${ed ? `<button type="button" class="linkbtn" data-act="georeset" data-key="${k}">↺</button>` : ""}</span><small class="hint">${esc(hint)}</small></label>`;
