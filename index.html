@@ -2736,14 +2736,18 @@ function computeProject(inp, A) {
 function rangeOf(R) { return R && R.wk ? [0.85, 1.25, "−15% / +25%", "−15%", "+25%"] : [0.7, 1.5, "−30% / +50%", "−30%", "+50%"]; }
 // works bill of quantities: applies where the server has unit rates for the country (Yemen for now)
 function worksOn(A, C) { return !!(window.HFCE_WORKS && A.works && A.works.rates && (A.works.countries || ["YE"]).includes(C.id)); }
+// detailed works apply to hospitals and medical centres with a planning programme, from 1,500 m2;
+// relief, prefabricated and mobile facilities and smaller buildings keep the rate per m2
+const WK_SKIP = ["Field / Prefabricated Hospital", "Ambulance Station", "Mobile Clinic", "Isolation / Epidemic Treatment Centre", "Therapeutic Feeding Centre"];
+function worksFits(t, area) { const B = window.HFCE_BOQ; return !!(B && B.TYPE[t.en]) && !WK_SKIP.includes(t.en) && area >= 1500; }
 function worksOf(t, n, area, inp, A, C, lv) {
-  if (!worksOn(A, C) || !(area > 0)) return null;
+  if (!worksOn(A, C) || !(area > 0) || !worksFits(t, area)) return null;
   const ov = inp && inp.works && inp.works.t === t.en ? inp.works : null;
   return window.HFCE_WORKS.build(t, n, area, lv != null ? lv : inp.level, A, ov);
 }
 const _refWorks = new Map();
 function refWorks(t, C, j, A) {
-  if (!worksOn(A, C)) return null;
+  if (!worksOn(A, C) || !worksFits(t, refUnits(t) * t.gfa * C.area)) return null;
   const key = t.en + "|" + C.id + "|" + j + "|" + t.gfa + "|" + C.area;
   if (!_refWorks.has(key)) { const n = refUnits(t), area = n * t.gfa * C.area, w = window.HFCE_WORKS.build(t, n, area, j, A, null); _refWorks.set(key, { b: w.b / n, x: w.x / n }); }
   return _refWorks.get(key);
@@ -3969,7 +3973,8 @@ function renderWorks() {
   $("wk-desc").textContent = `${t.ar} — ${fmt(R.n)} ${t.unit} — ${fmt(R.area)} م² — ${R.C.name} — مستوى ${R.lvl.name}`;
   if (!W) {
     $("wk-none-why").textContent = !worksOn(A, R.C) ? "تفصيل الأعمال الإنشائية متاح حالياً لمشاريع اليمن، وتُسعَّر بقية الدول بسعر المتر المربع كما في السابق."
-      : "أدخل عدد الوحدات أو المساحة في الحاسبة ليظهر الجدول.";
+      : !(R.area > 0) ? "أدخل عدد الوحدات أو المساحة في الحاسبة ليظهر الجدول."
+      : "التفصيل متاح للمستشفيات والمراكز الطبية من 1,500 م² فأكثر. هذا النوع أو هذا الحجم يُسعَّر بسعر المتر المربع كما في السابق.";
     return;
   }
   const lf = R.loc.f, col = R.cols[inp.scope] || R.cols[0], tot = (W.b + W.x) * lf, area = R.area;
