@@ -5169,7 +5169,7 @@ let TB_CACHE = {};
 async function tbGetTpl(key) {
   if (TB_CACHE[key]) return TB_CACHE[key];
   const K = A.tpl && A.tpl[key]; if (!K || !K.k || !(window.crypto && crypto.subtle) || typeof DecompressionStream !== "function") throw new Error("no_template");
-  const res = await fetch(`tpl/${key}.bin?v=${encodeURIComponent(K.v || 1)}`, { cache: "no-cache" }); if (!res.ok) throw new Error("no_template");
+  const res = await fetch(`tpl/t-${key}.bin?v=${encodeURIComponent(K.v || 1)}`, { cache: "no-cache" }); if (!res.ok) throw new Error("no_template");
   const buf = new Uint8Array(await res.arrayBuffer()), raw = Uint8Array.from(atob(K.k), c => c.charCodeAt(0));
   const ck = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
   const gz = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, ck, buf.slice(12));
@@ -6321,7 +6321,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.30.1";
+  const APP_VER = "2.30.2";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
