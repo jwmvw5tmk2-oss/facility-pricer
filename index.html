@@ -5221,7 +5221,14 @@ function eqBuild(T, M, priced) {
     const pre = mc ? mc.replace(/\d+$/, "") : kind === "MF" ? "FRM" : kind === "GF" ? "FRN" : kind === "IT" ? "ITM" : kind === "INS" ? "INS" : (EQ_PRE[l.dep] || "GMD");
     const code = pre + (cnt[pre] = (cnt[pre] || 0) + 1), dep = BQ.D[l.dep], g = X.grp[kind];
     const desc = sp ? sp.d : `${l.ar}\n${String(l.en || "").toUpperCase()}`;
-    const rows = sp ? sp.rows : [[X.item, desc], X.todo].concat(X.gen[kind]);
+    let rows = sp ? sp.rows.slice() : [[X.item, desc], X.todo].concat(X.gen[kind]);
+    const md = sp && X.mod && X.mod[l.id];
+    if (md) {                                   // owner-side review of a partial match: drop or add clauses
+      const key = r => String(r[0]).split("\n").pop().trim().toUpperCase();
+      rows = rows.filter(r => !(md.drop || []).includes(key(r)));
+      const at = rows.findIndex(r => /CERTIFICATION|COMPLIANCE|POWER SUPPLY|SUPPLY/.test(key(r)));
+      rows.splice(at < 0 ? rows.length : at, 0, ...(md.add || []));
+    }
     return { code, desc, kind, rows, grp: `${g[0]}\n${dep[0]}\n${pre}\n${g[1]}\n${dep[1]}`, q: Math.round(l.q * 100) / 100, p: Math.round(l.up), lib: !!sp };
   });
   const N = items.length, files = [], sheets = [], put = (n, v) => files.push({ name: n, v });
@@ -6416,7 +6423,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.31.0";
+  const APP_VER = "2.31.1";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
