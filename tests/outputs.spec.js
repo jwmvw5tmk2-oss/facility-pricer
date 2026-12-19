@@ -120,6 +120,37 @@ test("indicative quotation totals match the calculator summary", async ({ page }
   expect(errors).toEqual([]);
 });
 
+// every work package and scope of the calculator: the quotation equals the calculator total, and medical equipment
+// without furnishing never brings the furnishing into the equipping package
+test("quotation equals the calculator total for every package and scope", async ({ page }) => {
+  const c = JSON.parse(JSON.stringify(cfg));
+  c.packages = c.packages.concat([{ name: "تجهيز وتأثيث فقط", w: 0, e: 1, f: 1 }]);
+  const errors = await openApp(page, { cfg: c, works: true });
+  const total = page.locator("#k-total");
+  await expect(total).not.toBeEmpty();
+  const calcTotal = async () => { let v = -1, n = 0; await expect.poll(async () => { const t = num(await total.textContent()); n = t === v ? n + 1 : 0; v = t; return n; }).toBeGreaterThanOrEqual(2); return v; };
+  for (let p = 0; p < c.packages.length; p++) {
+    for (let sc = 0; sc < 4; sc++) {
+      await page.click("#t-calc");
+      await page.locator(`#pkg-${p}`).check({ force: true });
+      // a scope the calculator does not offer with this package is not a case to compare
+      if (!(await page.locator("#in-scope label.chip").nth(sc).isVisible())) continue;
+      await page.locator(`#scope-${sc}`).check({ force: true });
+      const calc = await calcTotal();
+      expect(calc, `package ${p} scope ${sc}`).toBeGreaterThan(0);
+      await page.click("#t-out");
+      await expect(page.locator("#q-sheet")).toBeVisible();
+      expect(await quoteTotal(page), `package ${p} scope ${sc}`).toBe(calc);
+      const foot = num(await page.locator("#q-sheet .q-table tfoot td.n").first().textContent());
+      expect(foot, `package ${p} scope ${sc}`).toBe(calc);
+      const furn = await page.locator("#q-sheet .q-table").first().getByText("التأثيث وتقنية المعلومات").count();
+      expect(furn > 0, `package ${p} scope ${sc}: furnishing line`).toBe(!!c.packages[p].f);
+      if (c.packages[p].e && !c.packages[p].f) await expect(page.locator("#out-pk")).toContainText("أجهزة طبية بدون تأثيث");
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
 test("bills of quantities workbook downloads as a valid right-to-left Excel file", async ({ page }, info) => {
   const errors = await openOut(page);
   await page.fill('#p-out [data-o="name"]', "مشروع تجريبي");
