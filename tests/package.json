@@ -2,6 +2,12 @@
   "name": "hfce-tests",
   "private": true,
   "description": "Smoke tests for the facility pricer, run with a fake configuration only.",
-  "scripts": { "test": "playwright test" },
-  "devDependencies": { "@playwright/test": "1.63.0" }
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "exceljs": "4.4.0",
+    "jszip": "3.10.1"
+  }
 }

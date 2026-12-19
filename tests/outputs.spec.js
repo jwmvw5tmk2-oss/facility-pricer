@@ -1,0 +1,238 @@
+// Outputs screen («المخرجات»): package selection, the indicative quotation, the bills of quantities workbook and the construction booklet.
+// Fake configuration only. The construction booklet is tested with an invented template built here in memory and encrypted with a
+// throwaway key; the real encrypted templates in tpl/ are never read or decrypted by these tests.
+const { test, expect } = require("@playwright/test");
+const crypto = require("crypto");
+const zlib = require("zlib");
+const ExcelJS = require("exceljs");
+const JSZip = require("jszip");
+const { openApp, cfg } = require("./helpers");
+
+test.use({ reducedMotion: "reduce", acceptDownloads: true });
+
+const num = s => Number(String(s || "").replace(/[^\d.]/g, "")) || 0;
+const AR = /[\u0600-\u06FF]/;
+
+// an invented one-page booklet with the same placeholders the app fills
+function fakeTemplate() {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const p = t => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+  const parts = {
+    "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p("نموذج تجريبي {{TITLE}}")}${p("{{PLACE}}")}${p("{{OBJ}}")}${p("{{EL}}")}${p("{{SC}}")}${p("{{IFEQP}}بند التجهيز")}${p("المدة {{DUR}}")}<w:sectPr/></w:body></w:document>`
+  };
+  const key = crypto.randomBytes(32), iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const enc = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(parts)))), c.final(), c.getAuthTag()]);
+  return { key: key.toString("base64"), bin: Buffer.concat([iv, enc]) };
+}
+
+// serve tpl/t-con.bin from the test (fake bytes, or a 404), never the file in the repository
+async function routeTemplate(page, body) {
+  await page.route(/\/tpl\/t-[a-z]+\.bin/, r => body ? r.fulfill({ status: 200, contentType: "application/octet-stream", body }) : r.fulfill({ status: 404, body: "" }));
+}
+
+async function openOut(page, c) {
+  const errors = await openApp(page, c ? { cfg: c, works: true } : { works: true });
+  await expect(page.locator("#k-total")).not.toBeEmpty();
+  await page.click("#t-out");
+  await expect(page.locator("#p-out")).toBeVisible();
+  return errors;
+}
+const pk = (page, k) => page.locator(`#out-pk input[data-o="${k}"]`);
+const quoteTotal = async page => num(await page.locator("#q-sheet .q-total strong .num").textContent());
+
+test("package selection drives the quotation and the document buttons", async ({ page }) => {
+  const errors = await openOut(page);
+  await expect(page.locator("#out-pk .out-pk")).toHaveCount(4);
+  // the fake configuration has no operation data, so operation is offered but disabled
+  await expect(pk(page, "ops")).toBeDisabled();
+  await expect(pk(page, "con")).toBeChecked();
+  await expect(pk(page, "eqp")).toBeChecked();
+  await expect(page.locator("#q-sheet")).toBeVisible();
+  // construction and rehabilitation exclude each other
+  await pk(page, "reh").check();
+  await expect(pk(page, "con")).not.toBeChecked();
+  await expect(page.locator("#out-reh")).toBeVisible();
+  await pk(page, "con").check();
+  await expect(pk(page, "reh")).not.toBeChecked();
+  await expect(page.locator("#out-reh")).toBeHidden();
+  // nothing selected: no quotation and no downloads
+  await pk(page, "con").uncheck();
+  await pk(page, "eqp").uncheck();
+  await expect(page.locator("#q-sheet")).toHaveCount(0);
+  await expect(page.locator("#q-wrap")).toContainText("اختر حزمة واحدة على الأقل");
+  await expect(page.locator("#out-quote")).toBeDisabled();
+  await expect(page.locator("#out-boq")).toBeDisabled();
+  await pk(page, "eqp").check();
+  await expect(page.locator("#out-boq")).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test("indicative quotation totals match the calculator summary", async ({ page }) => {
+  const errors = await openApp(page, { works: true });
+  const total = page.locator("#k-total");
+  await expect(total).not.toBeEmpty();
+  // the outputs offer equipment with furnishing only, so the calculator is set to the integrated package first
+  await page.locator("#pkg-0").check({ force: true });
+  await expect.poll(async () => num(await total.textContent())).toBeGreaterThan(0);
+  const calcAll = num(await total.textContent());
+  expect(calcAll).toBeGreaterThan(0);
+  await page.click("#t-out");
+  const sheet = page.locator("#q-sheet");
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute("dir", "rtl");
+  // integrated package: the quotation equals the calculator total
+  expect(await quoteTotal(page)).toBe(calcAll);
+  const check = async () => page.evaluate(() => {
+    const n = s => Number(String(s || "").replace(/[^\d.]/g, "")) || 0;
+    const rows = [...document.querySelectorAll("#q-sheet .q-table")[0].querySelectorAll("tbody tr")];
+    const grp = rows.filter(r => r.classList.contains("grp")).map(r => n(r.cells[2].textContent));
+    const lines = rows.filter(r => !r.classList.contains("grp")).map(r => n(r.cells[2].textContent));
+    const foot = n(document.querySelector("#q-sheet .q-table tfoot td.n").textContent);
+    return { grp, lines: lines.reduce((a, b) => a + b, 0), foot, sum: grp.reduce((a, b) => a + b, 0) };
+  });
+  let r = await check();
+  expect(r.grp.length).toBe(2);
+  expect(r.foot).toBe(calcAll);
+  // rounding of each displayed figure may move the sum by a few riyals, never more
+  expect(Math.abs(r.sum - r.foot)).toBeLessThanOrEqual(r.grp.length);
+  expect(Math.abs(r.lines - r.sum)).toBeLessThanOrEqual(12);
+  // construction only in the outputs equals the construction-only package in the calculator
+  await pk(page, "eqp").uncheck();
+  await expect.poll(async () => (await check()).grp.length).toBe(1);
+  const qCon = await quoteTotal(page);
+  expect(qCon).toBeGreaterThan(0);
+  expect(qCon).toBeLessThan(calcAll);
+  await page.click("#t-calc");
+  await page.locator("#pkg-1").check({ force: true });
+  await expect.poll(async () => num(await total.textContent())).toBe(qCon);
+  // the capacity entered in the calculator flows into the quotation
+  await page.fill("#in-units", "150");
+  await page.locator("#in-units").dispatchEvent("input");
+  await page.locator("#in-units").dispatchEvent("change");
+  await expect.poll(async () => num(await total.textContent())).toBeGreaterThan(qCon);
+  const k2 = num(await total.textContent());
+  await page.click("#t-out");
+  await expect.poll(() => quoteTotal(page)).toBe(k2);
+  await expect(page.locator("#q-sheet .q-grid")).toContainText("150");
+  expect(errors).toEqual([]);
+});
+
+test("bills of quantities workbook downloads as a valid right-to-left Excel file", async ({ page }, info) => {
+  const errors = await openOut(page);
+  await page.fill('#p-out [data-o="name"]', "مشروع تجريبي");
+  await page.locator('#p-out [data-o="name"]').dispatchEvent("change");
+  const grand = await quoteTotal(page);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-boq")]);
+  expect(dl.suggestedFilename()).toMatch(/^جداول الكميات - مشروع تجريبي - \d{4}-\d{2}-\d{2}\.xlsx$/);
+  const file = info.outputPath("boq.xlsx");
+  await dl.saveAs(file);
+  await expect(page.locator("#export-status")).toContainText("تم حفظ ملف Excel");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(file);
+  const names = wb.worksheets.map(s => s.name);
+  expect(names[0]).toBe("عرض السعر");
+  expect(names.length).toBe(3); // quotation, construction works, equipment
+  expect(new Set(names).size).toBe(names.length);
+  for (const ws of wb.worksheets) {
+    expect(ws.views[0] && ws.views[0].rightToLeft, ws.name).toBe(true);
+    expect(ws.actualRowCount, ws.name).toBeGreaterThan(5);
+    expect(AR.test(ws.name), ws.name).toBe(true);
+  }
+  // quotation sheet: every value in column C below the header is a number, and the total equals the screen
+  const q = wb.worksheets[0];
+  let totalRow = null, values = 0;
+  q.eachRow((row, i) => {
+    if (i <= 5 || row.getCell(3).isMerged) return;   // merged rows are titles and notes
+    const lab = String(row.getCell(2).value || ""), v = row.getCell(3).value;
+    if (v !== null && v !== undefined && v !== "") { expect(typeof v, `row ${i} ${lab}`).toBe("number"); values++; }
+    if (lab === "الإجمالي") totalRow = v;
+  });
+  expect(values).toBeGreaterThan(4);
+  expect(totalRow).toBe(grand);
+  // detail sheets carry numeric amounts
+  for (const ws of wb.worksheets.slice(1)) {
+    let nums = 0;
+    ws.eachRow(row => row.eachCell(c => { if (typeof c.value === "number" && c.value > 0) nums++; }));
+    expect(nums, ws.name).toBeGreaterThan(10);
+  }
+  // construction only: the workbook drops the equipment sheet
+  await pk(page, "eqp").uncheck();
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#out-boq")]);
+  const f2 = info.outputPath("boq-con.xlsx");
+  await dl2.saveAs(f2);
+  const wb2 = new ExcelJS.Workbook();
+  await wb2.xlsx.readFile(f2);
+  expect(wb2.worksheets.map(s => s.name)).toEqual(names.slice(0, 2));
+  expect(errors).toEqual([]);
+});
+
+test("construction booklet is unavailable with a clear reason when there is no template", async ({ page }) => {
+  await routeTemplate(page, null);
+  const errors = await openOut(page);
+  const b = page.locator("#out-tender");
+  await expect(b).toBeDisabled();
+  await expect(b).toHaveAttribute("title", "نموذج الكراسة غير متاح");
+  await expect(page.locator("#out-eqb")).toBeDisabled();
+  await expect(page.locator("#out-eqb")).toHaveAttribute("title", "نموذج جدول الكميات غير متاح");
+  expect(errors).toEqual([]);
+});
+
+test("construction booklet reports a missing template file", async ({ page }) => {
+  await routeTemplate(page, null);
+  const errors = await openOut(page, Object.assign({}, cfg, { tpl: { con: { k: crypto.randomBytes(32).toString("base64"), v: "test" } } }));
+  const b = page.locator("#out-tender");
+  await expect(b).toBeEnabled();
+  let downloads = 0; page.on("download", () => downloads++);
+  await b.click();
+  await expect(page.locator("#out-tender-st")).toHaveText("نموذج الكراسة غير متاح حالياً.");
+  await expect(b).toBeEnabled();
+  // a template that cannot be opened gives a message too, and no file
+  await page.unroute(/\/tpl\/t-[a-z]+\.bin/);
+  await routeTemplate(page, crypto.randomBytes(200));
+  await b.click();
+  await expect(page.locator("#out-tender-st")).toHaveText("تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة.");
+  // without the construction package the button explains what to choose
+  await pk(page, "con").uncheck();
+  await expect(b).toBeDisabled();
+  await expect(b).toHaveAttribute("title", "اختر حزمة إنشاء المستشفى");
+  expect(downloads).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("construction booklet downloads as a valid Word file from a template", async ({ page }, info) => {
+  const T = fakeTemplate();
+  await routeTemplate(page, T.bin);
+  const errors = await openOut(page, Object.assign({}, cfg, { tpl: { con: { k: T.key, v: "test" } } }));
+  for (const [k, v] of [["name", "مستشفى تجريبي"], ["gov", "محافظة تجريبية"], ["dist", "مديرية تجريبية"], ["dur", "18"]]) {
+    await page.fill(`#p-out [data-o="${k}"]`, v);
+    await page.locator(`#p-out [data-o="${k}"]`).dispatchEvent("change");
+  }
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-tender")]);
+  expect(dl.suggestedFilename()).toBe("كراسة الشروط والمواصفات - مستشفى تجريبي.docx");
+  await expect(page.locator("#out-tender-st")).toHaveText("تم تنزيل الكراسة.");
+  const file = info.outputPath("booklet.docx");
+  await dl.saveAs(file);
+  const zip = await JSZip.loadAsync(require("fs").readFileSync(file));
+  expect(Object.keys(zip.files).sort()).toEqual(["[Content_Types].xml", "_rels/.rels", "word/document.xml"]);
+  const xml = await zip.file("word/document.xml").async("string");
+  expect(xml).not.toMatch(/\{\{[A-Z0-9]+\}\}/);
+  expect(xml).toContain("مشروع إنشاء وتجهيز وتأثيث مستشفى تجريبي");
+  expect(xml).toContain("محافظة تجريبية");
+  expect(xml).toContain("المدة 18");
+  expect(xml).toContain("بند التجهيز");
+  // well-formed XML: the browser's parser opens it without an error
+  const bad = await page.evaluate(x => !!new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"), xml);
+  expect(bad).toBe(false);
+  // construction only removes the equipment paragraph
+  await pk(page, "eqp").uncheck();
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#out-tender")]);
+  const f2 = info.outputPath("booklet-con.docx");
+  await dl2.saveAs(f2);
+  const x2 = await (await JSZip.loadAsync(require("fs").readFileSync(f2))).file("word/document.xml").async("string");
+  expect(x2).not.toContain("بند التجهيز");
+  expect(x2).toContain("مشروع إنشاء مستشفى تجريبي");
+  expect(errors).toEqual([]);
+});

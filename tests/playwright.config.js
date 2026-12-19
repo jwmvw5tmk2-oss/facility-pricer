@@ -7,6 +7,7 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: 1,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: "http://127.0.0.1:8765", serviceWorkers: "block", locale: "ar" },
+  // the browser runs with a UTF-8 locale so Arabic download file names are kept as they are
+  use: { baseURL: "http://127.0.0.1:8765", serviceWorkers: "block", locale: "ar", launchOptions: { env: { ...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8" } } },
   webServer: { command: "python3 -m http.server 8765 --bind 127.0.0.1 --directory ..", url: "http://127.0.0.1:8765/index.html", reuseExistingServer: !process.env.CI, timeout: 30000 }
 });

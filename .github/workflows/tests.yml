@@ -1,5 +1,6 @@
 name: tests
-# Smoke tests for the web app on every push and pull request. Uses a fake configuration only; the database is never contacted.
+# Tests for the web app on every push and pull request: smoke, outputs, my projects and static checks, with a fake configuration only;
+# the database is never contacted and the encrypted templates are never decrypted. The desktop job checks the installer configuration without building it.
 on:
   push:
   pull_request:
@@ -34,3 +35,21 @@ jobs:
           name: playwright-report
           path: tests/playwright-report
           retention-days: 7
+  desktop-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Validate desktop/package.json, NSIS assets and license.rtf (no installer build)
+        run: npx playwright test desktop.spec.js
+        env:
+          CI: "1"

@@ -1,7 +1,8 @@
 // Shared helpers: start the app with the fake configuration and collect page errors.
 const cfg = require("./fake-config.js");
 
-async function openApp(page, { en = false } = {}) {
+// works: true adds an invented flat rate to every works item, so the detailed works bill is built (these numbers are not prices)
+async function openApp(page, { en = false, cfg: c0 = cfg, works = false } = {}) {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   // only the local test server is reachable: the database, fonts and every other host are blocked
@@ -9,7 +10,9 @@ async function openApp(page, { en = false } = {}) {
   await page.addInitScript(lang => { try { localStorage.clear(); localStorage.setItem("hcp-lang", lang); } catch (e) {} }, en ? "en" : "ar");
   await page.goto("/index.html");
   await page.waitForFunction(() => typeof window.__startApp === "function" && !!window.__i18n);
-  await page.evaluate(c => {
+  await page.evaluate(([c0, works]) => {
+    const c = JSON.parse(JSON.stringify(c0));
+    if (works) c.works = { rates: Object.fromEntries(window.HFCE_WORKS.IT.map(it => [it.id, [10, 15, 20]])) };
     window.__i18n.addData(c);
     document.getElementById("gate").hidden = true;
     document.querySelector(".app").hidden = false;
@@ -18,7 +21,7 @@ async function openApp(page, { en = false } = {}) {
     window.__me = { role: "user" };
     window.__startApp(c);
     window.__i18n.afterStart();
-  }, cfg);
+  }, [c0, works]);
   return errors;
 }
 
