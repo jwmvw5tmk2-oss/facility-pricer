@@ -4848,7 +4848,7 @@ function renderOut() {
   { const ok = !!(A.tpl && A.tpl.con && A.tpl.con.k), b = $("out-tender");
     b.disabled = !(ok && o.con); b.title = !ok ? "نموذج الكراسة غير متاح" : !o.con ? "اختر حزمة إنشاء المستشفى" : "";
     $("out-tender-hint").textContent = o.reh ? "كراسة التأهيل تضاف بعد وصول نموذجها من البرنامج، والمتاح حالياً كراسة الإنشاء."
-      : "كراسة الإنشاء بنموذج البرنامج: تعبأ من بيانات المشروع، والحقول المعبأة مظللة بالأصفر لمراجعتها قبل الإصدار. كراسات التأهيل والتجهيز والتشغيل تضاف بعد وصول نماذجها."; }
+      : "كراسة الإنشاء بنموذج البرنامج، تعبأ من بيانات المشروع. كراسات التأهيل والتجهيز والتشغيل تضاف بعد وصول نماذجها."; }
   $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
   { const B = A.brand || {}; [["out-org", B.org], ["out-unit", B.unit]].forEach(([id, v]) => { const el = $(id); if (el !== act && !el.dataset.t) { el.value = v || ""; } }); }
   $("q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2><p class="hint">حدد ما يشمله المشروع من الإنشاء أو التأهيل أو التجهيز أو التشغيل ليظهر عرض السعر.</p></div>`;
@@ -4984,7 +4984,7 @@ function outReport() {
 })();
 
 // tender booklets (كراسات الشروط والمواصفات): the programme's own Word templates, kept on the server, filled with the project data.
-// every filled field is highlighted yellow in the document so the engineer reviews it before issue.
+// the filled fields are marked in the template only; the issued document carries no highlight.
 const TB_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function tbZip(files, mime) {          // files: [{ name, data: Uint8Array }], stored without compression
   const enc = new TextEncoder(), parts = [], central = [], crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = TB_CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -5026,7 +5026,7 @@ function tbFill(xml, F, L, C) {
     xml = C[k] ? xml.replace(`{{${k}}}`, "") : xml.slice(0, r[0]) + xml.slice(r[1]);
   });
   Object.keys(F).forEach(k => { xml = xml.split(`{{${k}}}`).join(tbX(F[k])); });
-  return xml;
+  return xml.replace(/<w:highlight w:val="yellow"\/>/g, "");
 }
 function tbDocx(parts, xml) {
   const enc = new TextEncoder(), files = [];
@@ -5092,7 +5092,7 @@ async function tbConBooklet(btn) {
     const blob = tbDocx(T, tbFill(T["word/document.xml"], D.F, D.L, D.C));
     const fn = ("كراسة الشروط والمواصفات - " + D.name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx";
     saveBlob(blob, fn);
-    st.textContent = "تم تنزيل الكراسة. الحقول المعبأة من التطبيق مظللة بالأصفر للمراجعة.";
+    st.textContent = "تم تنزيل الكراسة.";
   } catch (e) {
     st.textContent = String(e && e.message).includes("no_template") ? "نموذج الكراسة غير متاح حالياً." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة.";
   } finally { btn.disabled = false; }
