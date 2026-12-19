@@ -824,6 +824,78 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .wk-geo b{font-size:.92rem;color:var(--ink)}
 .wk-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin-top:12px}
 .wk-src{font-size:.7rem;color:var(--muted);display:block;max-width:64ch;line-height:1.45}
+.out-pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:10px 0}
+.out-pk{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line-2);border-radius:12px;background:var(--card);cursor:pointer}
+.out-pk.on{border-color:var(--pine);background:var(--pine-soft)}
+.out-pk.dis{opacity:.55;cursor:not-allowed}
+.out-pk input{margin-top:4px;accent-color:var(--pine)}
+.out-pk b{display:block}
+.out-pk small{color:var(--muted);font-size:.74rem}
+.out-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
+#q-wrap{margin-top:14px;overflow-x:auto}
+.q-sheet{--q1:#1B4644;--q2:#2E6B68;--q3:#C79B57;--qi:#16302E;--qm:#5C6F6D;--ql:#D9E2E0;--qs:#F3F7F6;
+  box-sizing:border-box;width:210mm;max-width:100%;margin:0 auto;padding:14mm 13mm;background:#fff;color:var(--qi);border:1px solid var(--ql);box-shadow:0 18px 40px -24px rgba(0,0,0,.45);font-size:10.5pt;line-height:1.6;text-align:start}
+.q-sheet .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.q-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:10px;border-bottom:3px solid var(--q1);position:relative}
+.q-head::after{content:"";position:absolute;inset-inline:0;bottom:-7px;height:1.5px;background:var(--q3)}
+.q-brand{display:flex;align-items:center;gap:12px;min-height:54px}
+.q-brand img{height:58px;width:auto;display:block}
+.q-brand b{display:block;font-size:12.5pt;color:var(--q1)}
+.q-brand span{display:block;font-size:9pt;color:var(--qm)}
+.q-title{text-align:end}
+.q-title h1{font-size:21pt;font-weight:700;color:var(--q1);margin:0;line-height:1.2}
+.q-title p{margin:2px 0 0;color:var(--q3);font-weight:600;font-size:10.5pt}
+.q-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 4px}
+.q-meta div,.q-grid div{display:flex;flex-direction:column;padding:6px 10px;background:var(--qs);border-inline-start:3px solid var(--q3)}
+.q-meta span,.q-grid span{font-size:8pt;color:var(--qm)}
+.q-meta b,.q-grid b{font-weight:600;font-size:10pt}
+.q-grid i{font-style:normal;color:#A3B0AE;font-weight:400}
+.q-sec{margin-top:14px}
+.q-sec h2{font-size:11.5pt;color:var(--q1);margin:0 0 6px;padding-inline-start:9px;border-inline-start:4px solid var(--q3);line-height:1.3}
+.q-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.q-grid div{border-inline-start-color:var(--q2)}
+.q-total{margin-top:14px;background:var(--q1);color:#fff;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:center;border-bottom:4px solid var(--q3)}
+.q-total>div span{display:block;font-size:9.5pt;color:#CFE0DD}
+.q-total strong{font-size:23pt;font-weight:700;line-height:1.15;display:block}
+.q-total strong small{font-size:10pt;font-weight:500;color:#E9D3A8}
+.q-total ul{list-style:none;margin:0;padding:0 14px 0 0;border-inline-start:1px solid rgba(255,255,255,.25);font-size:9pt;color:#E4EFED}
+.q-table{width:100%;border-collapse:collapse;font-size:9.5pt}
+.q-table th{background:var(--q2);color:#fff;font-weight:600;padding:5px 8px;text-align:start}
+.q-table td{padding:4px 8px;border-bottom:1px solid var(--ql)}
+.q-table .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.q-table .c{text-align:center;width:11mm;color:var(--qm)}
+.q-table tr.grp td{background:var(--qs);font-weight:700;color:var(--q1);border-top:1px solid var(--q2)}
+.q-table tfoot td{font-weight:700;background:var(--q1);color:#fff;border:0}
+.q-note{font-size:8.5pt;color:var(--qm);margin:5px 0 0}
+.q-basis{margin:0;padding-inline-start:18px;font-size:9pt;color:#2F4543}
+.q-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px;break-inside:avoid}
+.q-sign div{display:flex;flex-direction:column;gap:3px}
+.q-sign span{font-size:8.5pt;color:var(--qm)}
+.q-sign b{min-height:16px;font-weight:600;font-size:10pt}
+.q-sign i{display:block;height:26px;border-bottom:1px solid var(--qi)}
+.q-sheet h1,.q-sheet h2{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;letter-spacing:0!important}
+.q-sheet h1{color:var(--q1)!important;font-size:21pt!important}
+.q-sheet h2{color:var(--q1)!important;font-size:11.5pt!important}
+.q-sheet h2::before,.q-sheet h2::after{content:none!important}
+.q-sheet .num{font-size:inherit!important;color:inherit!important;font-weight:inherit!important;font-family:inherit!important}
+.q-sheet .q-table th{background:var(--q2)!important;color:#fff!important;border:0!important}
+.q-sheet .q-table td{color:var(--qi);background:#fff}
+.q-sheet .q-table tr.grp td{background:var(--qs)!important;color:var(--q1)!important}
+.q-sheet .q-table tfoot td{background:var(--q1)!important;color:#fff!important}
+.q-sheet .q-total strong{font-size:23pt!important;color:#fff!important}
+.q-sheet .q-total strong small{font-size:10pt!important}
+.q-sheet b,.q-sheet span,.q-sheet li{text-shadow:none!important}
+:root[data-theme] .q-sheet .q-title h1{color:#1B4644!important}
+.q-basis li{overflow-wrap:anywhere;max-width:100%}
+@media print{
+  html:has(body.print-quote),body.print-quote{background:#fff!important;background-image:none!important}
+  body.print-quote .top,body.print-quote main>*:not(#p-out),body.print-quote #p-out>*:not(#q-wrap){display:none!important}
+  body.print-quote #q-wrap{margin:0;overflow:visible}
+  body.print-quote .q-sheet{width:auto;max-width:none;border:0;box-shadow:none;padding:0 2mm;margin:0}
+  .q-sec{break-inside:avoid-page}
+  .q-table tr{break-inside:avoid}
+  .q-total{break-inside:avoid}
+}
 .wk-risk{padding:14px 16px;margin-bottom:12px}
 .wk-risk h3{margin:0 0 4px;font-size:.98rem}
 .wk-rq{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px;margin:10px 0}
@@ -1111,6 +1183,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     <button class="tab" role="tab" id="t-dash" data-tab="dash" aria-selected="false">لوحة المؤشرات</button>
     <button class="tab" role="tab" id="t-boq" data-tab="boq" aria-selected="false">جدول الكميات</button>
     <button class="tab" role="tab" id="t-wk" data-tab="wk" aria-selected="false">الأعمال الإنشائية</button>
+    <button class="tab" role="tab" id="t-out" data-tab="out" aria-selected="false">المخرجات</button>
     <button class="tab" role="tab" id="t-ops" data-tab="ops" aria-selected="false">جدول التشغيل</button>
     <button class="tab" role="tab" id="t-trk" data-tab="trk" aria-selected="false">متابعة المستخلصات</button>
     <button class="tab" role="tab" id="t-ref" data-tab="ref" aria-selected="false">جدول سعر السرير</button>
@@ -1370,6 +1443,43 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
         <span class="hint" id="wk-count"></span>
       </div>
       <div class="card bq-card" id="wk-card"><div class="tablewrap"><table class="bq-table" id="wk-table"></table></div></div>
+    </section>
+
+    <!-- ================= DELIVERABLES ================= -->
+    <section id="p-out" role="tabpanel" aria-labelledby="t-out" hidden>
+      <div class="page-head"><div><h2>مخرجات المشروع</h2><p>اختر ما يشمله المشروع، ثم أصدر عرض السعر الاسترشادي وجداول الكميات وكراسات الشروط والمواصفات.</p></div></div>
+      <div class="card">
+        <h2>ما يشمله المشروع</h2>
+        <div class="out-pks" id="out-pk"></div>
+        <label class="field" id="out-reh" hidden style="max-width:320px"><span>مستوى التأهيل</span><select id="out-rehlv" data-o="rehLv"></select></label>
+        <p class="hint">الإنشاء والتأهيل لا يجتمعان في تقدير واحد للمبنى نفسه. بقية بيانات المشروع (النوع والسعة والموقع والمستوى) تؤخذ من الحاسبة.</p>
+      </div>
+      <div class="card">
+        <h2>بيانات المستند</h2>
+        <div class="bq-drv">
+          <label class="field"><span>اسم المشروع</span><input type="text" data-o="name" maxlength="200" autocomplete="off"></label>
+          <label class="field"><span>رقم المرجع</span><input type="text" data-o="ref" maxlength="60" autocomplete="off"></label>
+          <label class="field"><span>اسم المعد</span><input type="text" data-o="by" maxlength="120" autocomplete="off"></label>
+          <label class="field"><span>صلاحية التقدير (يوم)</span><input type="number" data-o="valid" min="0" step="1"></label>
+        </div>
+        <div class="out-docs">
+          <button type="button" class="btn" id="out-quote">عرض السعر الاسترشادي (طباعة أو PDF)</button>
+          <button type="button" class="btn" id="out-boq">جداول الكميات (Excel)</button>
+          <button type="button" class="btn ghost" id="out-tender" disabled>كراسات الشروط والمواصفات (Word)</button>
+        </div>
+        <p class="hint">كراسات الشروط والمواصفات وجداول الكميات بنماذج البرنامج تضاف بعد اعتماد النماذج.</p>
+        <details class="bq-drv-box" id="out-brand" hidden style="margin-top:10px">
+          <summary>الجهة المصدرة والشعار</summary>
+          <div class="bq-drv">
+            <label class="field"><span>اسم الجهة</span><input type="text" id="out-org" maxlength="200" autocomplete="off"></label>
+            <label class="field"><span>الإدارة أو الوحدة</span><input type="text" id="out-unit" maxlength="200" autocomplete="off"></label>
+            <label class="field"><span>الشعار (PNG أو JPG)</span><input type="file" id="out-logo" accept="image/png,image/jpeg"></label>
+          </div>
+          <div class="bq-actions" style="margin-top:8px"><button type="button" class="btn" id="out-brand-save">حفظ</button><button type="button" class="btn ghost" id="out-brand-clear">إزالة الشعار</button><span class="hint" id="out-brand-st" role="status"></span></div>
+          <p class="hint">يحفظ الاسم والشعار في قاعدة بيانات التطبيق المحمية، ويظهران في عرض السعر لكل المستخدمين.</p>
+        </details>
+      </div>
+      <div id="q-wrap"></div>
     </section>
 
     <!-- ================= OPERATION ITEMS TABLE ================= -->
@@ -2874,6 +2984,7 @@ function migrateA(a) {
     if (DEFAULTS.ops) a.ops = clone(DEFAULTS.ops); else delete a.ops;   // operation rates always come from the server
     if (DEFAULTS.opsC) a.opsC = clone(DEFAULTS.opsC); else delete a.opsC;
     if (DEFAULTS.works) a.works = clone(DEFAULTS.works); else delete a.works;   // works unit rates always come from the server
+    if (DEFAULTS.brand) a.brand = clone(DEFAULTS.brand); else delete a.brand;
     return validA(a) ? a : null;
   } catch (e) { return null; }
 }
@@ -2910,9 +3021,10 @@ const numSpan = v => `<span class="num">${fmt(v)}</span>`;
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
 function showTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-  ["calc", "dash", "boq", "wk", "ops", "trk", "ref", "brk", "as", "meth", "users"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
+  ["calc", "dash", "boq", "wk", "out", "ops", "trk", "ref", "brk", "as", "meth", "users"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
   if (name === "boq") { renderBoq(); window.scrollTo({ top: 0 }); }
   if (name === "wk") { renderWorks(); window.scrollTo({ top: 0 }); }
+  if (name === "out") { renderOut(); window.scrollTo({ top: 0 }); }
   if (name === "ops") { renderOpx(); window.scrollTo({ top: 0 }); }
   if (name === "trk") { renderTrk(); window.scrollTo({ top: 0 }); }
   if (name === "dash") { renderDash(); window.scrollTo({ top: 0 }); }
@@ -3785,6 +3897,7 @@ function renderCalc() {
   renderDash();
   renderBoq();
   renderWorks();
+  renderOut();
   renderOpx();
 }
 
@@ -4259,6 +4372,194 @@ function refAdminHtml() {
   pw.addEventListener("change", ev => { if (ev.target.closest && ev.target.closest("#wk-reg")) ev.stopPropagation(); }, true);
 })();
 
+/* OUT-BEGIN */
+/* ---------------- deliverables (المخرجات): package selection, indicative quotation, bills of quantities ---------------- */
+const Q_PK = [["con", "إنشاء المستشفى", "بناء جديد بكامل أعماله"], ["reh", "تأهيل المستشفى", "إعادة تأهيل مبنى قائم"], ["eqp", "تجهيز المستشفى", "أجهزة طبية وأثاث وتقنية معلومات"], ["ops", "تشغيل المستشفى", "إدارة وتشغيل وصيانة"]];
+function outSel() {
+  if (!inp.out || typeof inp.out !== "object") inp.out = {};
+  const o = inp.out;
+  if (o.init !== 1) {
+    const R0 = computeProject(inp, A);
+    o.init = 1; o.reh = inp.scope > 0 && R0.pk.w ? 1 : 0; o.con = inp.scope > 0 ? 0 : (R0.pk.w ? 1 : 0); o.rehLv = inp.scope > 0 ? inp.scope : 2;
+    o.eqp = (R0.pk.e || R0.pk.f) ? 1 : 0; o.ops = R0.ops && R0.ops.on ? 1 : 0;
+    o.name = ""; o.ref = ""; o.by = ""; o.valid = "90";
+  }
+  return o;
+}
+// the calculator inputs with the selected packages applied, so the documents and the calculator share one engine
+function outInp() {
+  const o = outSel(), d = clone(inp), w = (o.con || o.reh) ? 1 : 0, e = o.eqp ? 1 : 0;
+  d.scope = o.reh ? Math.min(3, Math.max(1, Number(o.rehLv) || 2)) : 0;
+  const pi = A.packages.findIndex(p => !!p.w === !!w && !!p.e === !!(e || !w) && !!p.f === !!(e || !w));
+  d.pkg = pi >= 0 ? pi : inp.pkg;
+  if (o.ops) { d.ops = Number(inp.ops) > 0 ? inp.ops : 3; d.opsOnly = !w && !e; } else { d.ops = 0; d.opsOnly = false; }
+  return d;
+}
+function outModel() {
+  const o = outSel(), d = outInp(), R = computeProject(d, A), k = d.scope, c = R.cols[k], S = A.scope;
+  const works = !!(o.con || o.reh), eq = !!o.eqp, ops = !!(o.ops && R.ops && R.ops.on), cap = works || eq;
+  const escOf = v => c.base > 0 ? c.escv * v / c.base : 0, G = [];
+  if (works) {
+    const cw = (c.b + c.x + c.s) * S.cont[k], sub = c.b + c.x + c.s + cw;
+    G.push({ id: o.reh ? "reh" : "con", title: o.reh ? `تأهيل المستشفى (${A.scopes[k]})` : "إنشاء المستشفى", lines: [["أعمال المبنى بكامل أنظمته", c.b], ["أعمال الموقع العام", c.x], ["التصميم والإشراف", c.s], [`الاحتياطي (${pct(S.cont[k])})`, cw]].concat(c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(sub)]] : []) });
+  }
+  if (eq) {
+    const se = c.e + c.ad + c.ff, ce = se * S.cont[0];
+    G.push({ id: "eqp", title: "تجهيز المستشفى", lines: [["الأجهزة الطبية", c.e + c.ad], ["التأثيث وتقنية المعلومات", c.ff], [`الاحتياطي (${pct(S.cont[0])})`, ce]].concat(c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(se + ce)]] : []) });
+  }
+  if (ops) G.push({ id: "ops", title: `تشغيل المستشفى (${OPS_LVN[R.ops.lv]})`, lines: [[`التشغيل لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} بتكلفة سنوية ${fmt(R.ops.cur.annual)} ر.س`, R.ops.cur.total]] });
+  G.forEach(g => { g.total = g.lines.reduce((s, l) => s + l[1], 0); });
+  const capex = cap && !(R.ops && R.ops.only) ? c.total : 0, opTot = ops ? R.ops.cur.total : 0;
+  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : null) };
+}
+function outRef() { const o = outSel(); return o.ref || ("HFCE-" + todayISO().replace(/-/g, "") + "-" + String(Math.round(computeProject(outInp(), A).cols[0].total) % 9973).padStart(4, "0")); }
+
+function renderOut() {
+  const po = $("p-out"); if (!po || po.hidden) return;
+  const act = document.activeElement, keep = act && act.dataset && act.dataset.o ? act.dataset.o : null;
+  const M = outModel(), o = M.o, R = M.R, hasOps = !!(R.t.unit === "سرير" && opsSrc(A, R.C));
+  $("out-pk").innerHTML = Q_PK.map(([k, lab, sub]) => {
+    const dis = k === "ops" && !hasOps;
+    return `<label class="out-pk ${o[k] ? "on" : ""} ${dis ? "dis" : ""}"><input type="checkbox" data-o="${k}" ${o[k] ? "checked" : ""} ${dis ? "disabled" : ""}><span><b>${lab}</b><small>${dis ? "غير متاح لهذا النوع أو هذه الدولة" : sub}</small></span></label>`;
+  }).join("");
+  $("out-reh").hidden = !o.reh;
+  $("out-rehlv").innerHTML = A.scopes.slice(1).map((s, i) => `<option value="${i + 1}" ${i + 1 === Number(o.rehLv) ? "selected" : ""}>${esc(s)}</option>`).join("");
+  [["name", o.name], ["ref", o.ref], ["by", o.by], ["valid", o.valid]].forEach(([k, v]) => { const el = po.querySelector(`[data-o="${k}"]`); if (el && el !== act) el.value = v || ""; });
+  po.querySelector('[data-o="ref"]').placeholder = outRef();
+  ["out-quote", "out-boq"].forEach(id => { $(id).disabled = !M.any; });
+  $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
+  { const B = A.brand || {}; [["out-org", B.org], ["out-unit", B.unit]].forEach(([id, v]) => { const el = $(id); if (el !== act && !el.dataset.t) { el.value = v || ""; } }); }
+  $("q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2><p class="hint">حدد ما يشمله المشروع من الإنشاء أو التأهيل أو التجهيز أو التشغيل ليظهر عرض السعر.</p></div>`;
+  if (keep) { const el = po.querySelector(`[data-o="${CSS.escape(keep)}"]`); if (el && el !== document.activeElement && el.type !== "checkbox") el.focus(); }
+}
+
+function quoteHtml(M) {
+  const { o, d, R, k, c, G } = M, t = R.t, B = A.brand || {}, lf = R.loc.f, S = A.scope;
+  const dt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" }).format(new Date());
+  const row = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`;
+  const money = v => `<span class="num">${fmt(v)}</span>`;
+  let h = `<article class="q-sheet" id="q-sheet" dir="rtl" lang="ar">
+  <header class="q-head">
+    <div class="q-brand">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org && !B.logo ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    <div class="q-title"><h1>عرض سعر استرشادي</h1><p>القيمة التقديرية للمشروع</p></div>
+  </header>
+  <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef())}</span>`)}${row("التاريخ", esc(dt))}${row("صلاحية التقدير", o.valid ? `${esc(o.valid)} يوماً` : "غير محددة")}</div>
+  <section class="q-sec"><h2>بيانات المشروع</h2><div class="q-grid">
+    ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(t.ar))}
+    ${row("السعة", R.n > 0 ? `${money(R.n)} ${esc(t.unit)}` : "غير محددة")}${row("المساحة الإجمالية للبناء", `${money(R.area)} م²`)}
+    ${row("الموقع", `${esc(R.C.name)}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc(R.lvl.name))}
+    ${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}${row("سنة التنفيذ المتوقعة", `<span class="num">${esc(d.year || A.baseYear)}</span>`)}
+  </div></section>
+  <section class="q-total"><div><span>القيمة التقديرية الإجمالية</span><strong><span class="num">${fmt(M.grand)}</span> <small>ريال سعودي</small></strong></div>
+    <ul>${M.capex > 0 ? `<li>ما يعادل <span class="num">${fmt(M.capex / A.fx + M.opTot / A.fx)}</span> دولار أمريكي</li>` : ""}${M.capex > 0 && R.n > 0 ? `<li>التكلفة الرأسمالية للوحدة <span class="num">${fmt(M.capex / R.n)}</span> ر.س لكل ${esc(t.unit)}</li>` : ""}${M.capex > 0 ? `<li>المدى المتوقع للتكلفة الرأسمالية من <span class="num">${fmt(M.capex * M.RG[0])}</span> إلى <span class="num">${fmt(M.capex * M.RG[1])}</span> ر.س</li>` : ""}</ul></section>
+  <section class="q-sec"><h2>ملخص القيمة التقديرية</h2><table class="q-table"><thead><tr><th class="c">م</th><th>البيان</th><th class="n">القيمة (ر.س)</th></tr></thead><tbody>`;
+  G.forEach((g, gi) => {
+    h += `<tr class="grp"><td class="c">${gi + 1}</td><td>${esc(g.title)}</td><td class="n">${fmt(g.total)}</td></tr>`;
+    g.lines.forEach((l, li) => { h += `<tr><td class="c">${gi + 1}.${li + 1}</td><td>${esc(l[0])}</td><td class="n">${fmt(l[1])}</td></tr>`; });
+  });
+  h += `</tbody><tfoot><tr><td></td><td>الإجمالي</td><td class="n">${fmt(M.grand)}</td></tr></tfoot></table></section>`;
+  // works by discipline
+  if (M.works && R.wk) {
+    const W = R.wk, tot = W.DORD || WK.DORD;
+    h += `<section class="q-sec"><h2>تفصيل ${o.reh ? "أعمال التأهيل" : "أعمال الإنشاء"} حسب التخصص</h2><table class="q-table"><thead><tr><th class="c">م</th><th>التخصص</th><th class="n">عدد البنود</th><th class="n">القيمة (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
+    let i = 0; const sum = c.b + c.x;
+    tot.filter(dk => W.tot[dk] > 0).forEach(dk => {
+      const v = W.tot[dk] * lf * (WK.DISC[dk].grp === "x" ? S.ext[k] : S.bld[k]);
+      h += `<tr><td class="c">${++i}</td><td>${esc(WK.DISC[dk].ar)}</td><td class="n">${W.lines.filter(l => l.d === dk && !l.off).length}</td><td class="n">${fmt(v)}</td><td class="n">${pct1(sum ? v / sum : 0)}</td></tr>`;
+    });
+    h += `</tbody><tfoot><tr><td></td><td>إجمالي أعمال المبنى والموقع</td><td></td><td class="n">${fmt(sum)}</td><td class="n">100%</td></tr></tfoot></table>${o.reh ? `<p class="q-note">أعمال التأهيل مقدرة بنسبة ${pct(S.bld[k])} من جدول كميات البناء الجديد للمنشأة نفسها، وتُراجع بعد المعاينة الفنية للمبنى القائم.</p>` : ""}</section>`;
+  }
+  // equipment by category
+  if (M.eq && R.bq) {
+    const BQ = window.HFCE_BOQ, cat = {}, cnt = {};
+    R.bq.r.lines.forEach(l => { if (l.off) return; cat[l.cat] = (cat[l.cat] || 0) + l.tot * (BQ.CATS[l.cat].grp === "e" ? S.eq[k] : S.ffe[k]); cnt[l.cat] = (cnt[l.cat] || 0) + 1; });
+    const sum = Object.values(cat).reduce((a, b) => a + b, 0) + c.ad;
+    h += `<section class="q-sec"><h2>تفصيل التجهيز حسب الفئة</h2><table class="q-table"><thead><tr><th class="c">م</th><th>الفئة</th><th class="n">عدد البنود</th><th class="n">القيمة (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
+    let i = 0;
+    Object.keys(BQ.CATS).filter(ck => cat[ck] > 0).forEach(ck => { h += `<tr><td class="c">${++i}</td><td>${esc(BQ.CATS[ck].ar)}</td><td class="n">${cnt[ck]}</td><td class="n">${fmt(cat[ck])}</td><td class="n">${pct1(sum ? cat[ck] / sum : 0)}</td></tr>`; });
+    if (c.ad > 0) h += `<tr><td class="c">${++i}</td><td>تجهيزات إضافية مختارة</td><td class="n"></td><td class="n">${fmt(c.ad)}</td><td class="n">${pct1(c.ad / sum)}</td></tr>`;
+    h += `</tbody><tfoot><tr><td></td><td>إجمالي التجهيز قبل الاحتياطي</td><td></td><td class="n">${fmt(sum)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
+  }
+  // operation by item
+  if (M.ops) {
+    const O = R.ops, f = O.cur.baseY > 0 ? O.cur.annual / O.cur.baseY : 1;
+    h += `<section class="q-sec"><h2>تفصيل تكلفة التشغيل السنوية</h2><table class="q-table"><thead><tr><th class="c">م</th><th>البند</th><th class="n">التكلفة السنوية (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
+    O.cur.items.filter(it => it.m > 0).forEach((it, i) => { h += `<tr><td class="c">${i + 1}</td><td>${esc(it.ar)}</td><td class="n">${fmt(it.m * 12 * f)}</td><td class="n">${pct1(O.cur.m ? it.m / O.cur.m : 0)}</td></tr>`; });
+    h += `</tbody><tfoot><tr><td></td><td>التكلفة السنوية للتشغيل</td><td class="n">${fmt(O.cur.annual)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
+  }
+  const basis = [
+    "هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً ولا يغني عن التسعير التفصيلي عند الطرح.",
+    `الأسعار بالريال السعودي بأسعار سنة ${A.baseYear}` + (c.escv > 0 ? `، مع تصعيد سنوي ${pct(A.esc)} حتى سنة التنفيذ ${d.year}.` : "."),
+    `معامل موقع المشروع ${lf.toFixed(2)} (${R.loc.name}).`
+  ];
+  if (M.works) basis.push(R.wk ? "قيمة الأعمال محسوبة من جدول كميات تفصيلي، كمياته مشتقة من البرنامج الوظيفي للمنشأة وفق كود البناء السعودي ومعايير FGI ومنظمة الصحة العالمية، وتستبدل بكميات المخططات المعتمدة عند توفرها." : "قيمة الأعمال محسوبة بسعر المتر المربع المرجعي لنوع المنشأة ومستوى التسعير.");
+  if (M.eq) basis.push(R.bq ? "قيمة التجهيز محسوبة من جدول كميات الأجهزة الطبية والأثاث وتقنية المعلومات، وكمياته وفق معايير وزارة الصحة السعودية." : "قيمة التجهيز محسوبة بمعدل مرجعي للوحدة حسب نوع المنشأة.");
+  if (M.ops) basis.push(`تكلفة التشغيل محسوبة لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} وفق بنود التشغيل الأساسية${R.ops.adj ? `، بنسبة تعديل ${Math.round(R.ops.adj * 100)}%` + (R.ops.why ? ` (${R.ops.why})` : "") : ""}.`);
+  basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
+  h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+  <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
+  </article>`;
+  return h;
+}
+
+// Excel: bills of quantities for the selected packages, with the quotation summary first
+function outReport() {
+  const M = outModel(), R = M.R, keepInp = inp;
+  const sh = sheetBuilder("عرض السعر", [8, 58, 24]);
+  sh.full("عرض سعر استرشادي — القيمة التقديرية للمشروع", "title", 28);
+  sh.full(`${M.o.name ? M.o.name + " — " : ""}${R.t.ar} — ${fmt(R.n)} ${R.t.unit} — ${fmt(R.area)} م² — ${R.C.name}، ${R.loc.name} — مستوى ${R.lvl.name}`, "subtitle", 30);
+  sh.full(`رقم المرجع ${outRef()} — التاريخ ${todayISO()}`, "note", 20);
+  sh.blank();
+  sh.add([["م", "hdr"], ["البيان", "hdr"], ["القيمة (ر.س)", "hdr"]], 24);
+  M.G.forEach((g, gi) => {
+    sh.add([[gi + 1, "lbl_b"], [g.title, "lbl_b"], [Math.round(g.total), "num_b"]]);
+    g.lines.forEach((l, li) => sh.add([[`${gi + 1}.${li + 1}`, "txt_c"], [l[0], "lbl"], [Math.round(l[1]), "num"]]));
+  });
+  sh.add([[null, "lbl_tot"], ["الإجمالي", "lbl_tot"], [Math.round(M.grand), "num_tot"]], 22);
+  sh.blank();
+  sh.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً.", "note", 22);
+  let sheets;
+  try { inp = M.d; sheets = [sh, M.works ? worksSheet(R) : null, M.eq ? boqSheet(R) : null, M.ops ? opxSheet(R) : null, M.ops ? opsSheet(R) : null].filter(Boolean); }
+  finally { inp = keepInp; }
+  return { filename: `جداول الكميات - ${M.o.name || R.t.ar} - ${todayISO()}.xlsx`, title: `جداول الكميات — ${M.o.name || R.t.ar}`, sheets };
+}
+
+(() => {
+  const po = $("p-out"); if (!po) return;
+  const commit = () => { save(KEY_I, inp); renderOut(); };
+  po.addEventListener("change", ev => {
+    const el = ev.target, k = el.dataset && el.dataset.o; if (!k) return;
+    const o = outSel();
+    if (el.type === "checkbox") { o[k] = el.checked ? 1 : 0; if (k === "con" && el.checked) o.reh = 0; if (k === "reh" && el.checked) o.con = 0; }
+    else o[k] = k === "valid" ? String(Math.max(0, Math.round(Number(el.value) || 0)) || "") : el.value.trim().slice(0, 200);
+    commit();
+  });
+  $("out-quote").addEventListener("click", () => {
+    const st = document.createElement("style"); st.id = "q-page"; st.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(st);
+    document.body.classList.add("print-quote");
+    const done = () => { document.body.classList.remove("print-quote"); st.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
+  });
+  $("out-boq").addEventListener("click", () => { exportMaker = outReport; try { $("btn-export").click(); } finally { exportMaker = null; } });
+  // admin: issuer name and logo, saved with the protected configuration
+  $("out-brand-save").addEventListener("click", async () => {
+    const st = $("out-brand-st"), f = $("out-logo").files[0], B = Object.assign({ org: "", unit: "", logo: "" }, A.brand || {});
+    B.org = $("out-org").value.trim(); B.unit = $("out-unit").value.trim();
+    try {
+      if (f) B.logo = await new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(f);
+        im.onload = () => { const s = Math.min(1, 640 / im.width), cv = document.createElement("canvas"); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); res(cv.toDataURL("image/png")); };
+        im.onerror = () => rej(new Error("img")); im.src = u; });
+      st.textContent = "جارٍ الحفظ…";
+      await window.__rpc("admin_set_brand", { p: B });
+      A.brand = B; if (typeof DEFAULTS === "object" && DEFAULTS) DEFAULTS.brand = clone(B);
+      st.textContent = "تم الحفظ."; renderOut();
+    } catch (e) { st.textContent = "تعذر الحفظ. استخدم صورة PNG أو JPG أصغر، وتحقق من الاتصال."; }
+  });
+  $("out-brand-clear").addEventListener("click", async () => {
+    try { const B = { org: $("out-org").value.trim(), unit: $("out-unit").value.trim(), logo: "" }; await window.__rpc("admin_set_brand", { p: B }); A.brand = B; $("out-brand-st").textContent = "أزيل الشعار."; renderOut(); } catch (e) { $("out-brand-st").textContent = "تعذر الحفظ."; }
+  });
+})();
+/* OUT-END */
 /* ---------------- dashboard (لوحة المؤشرات) ---------------- */
 const PARTS = [
   { name: "المبنى والموقع", v: c => c.b + c.x },
