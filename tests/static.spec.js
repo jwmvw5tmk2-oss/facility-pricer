@@ -1,4 +1,4 @@
-// Static checks on the repository files: version pairing, hidden characters, long dashes in Arabic text, and secrets.
+// Static checks on the repository files: version pairing, hidden characters, no long dashes in Arabic text, and secrets.
 const { test, expect } = require("@playwright/test");
 const fs = require("fs");
 const path = require("path");
@@ -9,9 +9,8 @@ const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
 // zero-width, bidi embedding, override and isolate marks, Arabic letter mark, byte order mark and soft hyphen
 const HIDDEN = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 const AR = /[\u0600-\u06FF]/;
-// Arabic text that still carries a long dash. These are already in the app and are listed in the checklist for the UI work;
-// the number may only go down. Lower it when they are fixed, never raise it.
-const LONG_DASH_KNOWN = { "index.html": 101, "manifest.webmanifest": 1, "sw.js": 0 };
+// Arabic text never carries a long dash: a comma or a new sentence takes its place.
+const LONG_DASH_FILES = ["index.html", "manifest.webmanifest", "sw.js"];
 
 test("service worker cache name follows APP_VER", () => {
   const ver = (read("index.html").match(/const APP_VER = "([\d.]+)"/) || [])[1];
@@ -31,14 +30,15 @@ test("no hidden direction or zero-width characters in the web files", () => {
 function arabicWithLongDash(src) {
   // comments are not shown to users
   const s = src.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'\\])\/\/[^\n]*/g, "$1");
-  return [...s.matchAll(/[^"'`<>\n]*[\u2014\u2015][^"'`<>\n]*/g)].map(m => m[0].trim()).filter(t => AR.test(t));
+  // an Arabic string with a long dash, or a long dash between template values (they hold Arabic names and figures)
+  return [...s.matchAll(/[^"'`<>\n]*[\u2014\u2015][^"'`<>\n]*/g)].map(m => m[0].trim())
+    .filter(t => AR.test(t) || /\$\{[^}]*\}\s*[\u2014\u2015]|[\u2014\u2015]\s*\$\{/.test(t));
 }
 
-test("no new long dashes in Arabic strings", () => {
-  for (const [f, known] of Object.entries(LONG_DASH_KNOWN)) {
+test("no long dashes in Arabic strings", () => {
+  for (const f of LONG_DASH_FILES) {
     const hits = arabicWithLongDash(read(f));
-    test.info().annotations.push({ type: "arabic long dashes", description: `${f}: ${hits.length}` });
-    expect(hits.length, `${f}: Arabic strings with a long dash (use a comma, a colon or a short hyphen)`).toBeLessThanOrEqual(known);
+    expect(hits, `${f}: Arabic strings with a long dash (use a comma or a new sentence)`).toEqual([]);
   }
 });
 
