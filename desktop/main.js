@@ -5,8 +5,21 @@ const path = require("path");
 const HOME = "https://jwmvw5tmk2-oss.github.io/facility-pricer/";
 let win = null;
 
-if (!app.requestSingleInstanceLock()) { app.quit(); }
-app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+// one copy only: a second launch brings the open window to the front and exits at once
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+} else {
+  app.setAppUserModelId("sa.walaa.hfce");   // same id as the installer shortcuts, so Windows treats every launch as one app
+  app.on("second-instance", () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) win.show();
+    win.focus();
+  });
+  Menu.setApplicationMenu(null);
+  app.whenReady().then(start);
+  app.on("window-all-closed", () => app.quit());
+}
 
 function create() {
   win = new BrowserWindow({
@@ -16,10 +29,11 @@ function create() {
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false }
   });
   win.once("ready-to-show", () => { win.maximize(); win.show(); });
-  // links that leave the app open in the default browser
+  win.on("closed", () => { win = null; });
+  // the app never opens a second window: its own links load in place, outside links open in the default browser
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(HOME)) return { action: "allow" };
-    shell.openExternal(url); return { action: "deny" };
+    if (url.startsWith(HOME)) win.loadURL(url); else shell.openExternal(url);
+    return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => {
     if (!url.startsWith(HOME) && !url.startsWith("file:")) { e.preventDefault(); shell.openExternal(url); }
@@ -37,7 +51,3 @@ async function start() {
   try { await session.defaultSession.clearCache(); } catch (e) {}
   create();
 }
-
-Menu.setApplicationMenu(null);
-app.whenReady().then(start);
-app.on("window-all-closed", () => app.quit());
