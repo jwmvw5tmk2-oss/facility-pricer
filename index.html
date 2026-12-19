@@ -3288,6 +3288,23 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 <script>
 window.__startApp = function (DEFAULTS) {
 // ENGINE START
+/* equipment price calibration: each priced reference project (kept in the protected database, data.eqcal) counts with the same
+   weight as the base price, so no single project sets the price; prices far outside the band are treated as a different scope and skipped */
+(function eqCal(c) {
+  const B = window.HFCE_BOQ; if (!B) return;
+  Object.keys(B.I).forEach(id => { const it = B.I[id]; if (it.p00 == null) it.p00 = it[3]; it[3] = it.p00; });
+  B.CAL = null;
+  if (!c || !Array.isArray(c.refs) || !c.refs.length) return;
+  const band = Array.isArray(c.band) ? c.band : [0.5, 2], wb = Number(c.wBase) > 0 ? Number(c.wBase) : 1;
+  let n = 0;
+  Object.keys(B.I).forEach(id => {
+    const it = B.I[id], p0 = Number(it.p00); if (!(p0 > 0)) return;
+    const ps = c.refs.map(r => Number(r && r.p && r.p[id])).filter(p => p > 0 && p / p0 >= band[0] && p / p0 <= band[1]);
+    if (!ps.length) return;
+    it[3] = Math.round((wb * p0 + ps.reduce((a, p) => a + p, 0)) / (wb + ps.length)); n++;
+  });
+  B.CAL = n ? { items: n, refs: c.refs.length } : null;
+})(DEFAULTS && DEFAULTS.eqcal);
 /* pricing data (DEFAULTS) is loaded from the server after sign-in */
 const CATS = ["المدن الطبية والمستشفيات العامة", "المستشفيات التخصصية", "المراكز التخصصية", "الطوارئ والأوبئة والإغاثة", "الرعاية الصحية الأولية والخدمات الطرفية", "الخدمات الصحية المساندة"];
 
@@ -4422,10 +4439,10 @@ function renderBoq() {
   const std = BQ.STD[R.C.id] || BQ.STD.YE;
   $("bq-basis").innerHTML = EN ? `Quantities follow: ${esc(std[2])}. Prices include supply, installation, commissioning and training at ${A.baseYear} prices, ` +
     `multiplied by the level factor ${R.lvl.eq.toFixed(2)} and the country factor ${(std[1] || 1).toFixed(2)}. ` +
-    `The estimate adds to this schedule an equipment contingency of ${pct(A.scope.cont[0])} and escalation to the execution year, and the scope-of-work factor in rehabilitation projects. Major add-on equipment in the calculator is counted on top of this schedule.` :
+    `The estimate adds to this schedule an equipment contingency of ${pct(A.scope.cont[0])} and escalation to the execution year, and the scope-of-work factor in rehabilitation projects. Major add-on equipment in the calculator is counted on top of this schedule.${BQ.CAL ? ` Unit prices of ${BQ.CAL.items} items are calibrated on ${BQ.CAL.refs} priced reference project(s): the price used is the average of the base price and the project prices with equal weights, and prices far from the base are left out as a different scope.` : ""}` :
     `مرجع الكميات: ${esc(std[0])}. الأسعار شاملة التوريد والتركيب والتشغيل والتدريب بأسعار ${A.baseYear}، ` +
     `مضروبة في معامل المستوى ${R.lvl.eq.toFixed(2)} ومعامل الدولة ${(std[1] || 1).toFixed(2)}. ` +
-    `يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الأجهزة الكبرى الإضافية في الحاسبة تُحتسب فوق هذا الجدول.`;
+    `يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الأجهزة الكبرى الإضافية في الحاسبة تُحتسب فوق هذا الجدول.${BQ.CAL ? ` أسعار ${BQ.CAL.items} بنداً معايرة على عدد ${BQ.CAL.refs} من المشاريع المرجعية المسعرة، والسعر المعتمد متوسط السعر الأساسي وأسعار هذه المشاريع بأوزان متساوية، ويستبعد السعر البعيد جداً عن الأساسي لاختلاف نطاقه.` : ""}`;
 
   // planning inputs
   const ov = inp.boq && inp.boq.t === t.en ? inp.boq : {}, drvOv = ov.drv || {};
@@ -6684,7 +6701,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.33.1";
+  const APP_VER = "2.33.2";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
