@@ -297,6 +297,23 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .gate .btn{padding:11px 14px;font-size:.95rem}
 .code-in{letter-spacing:.18em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 
+/* ---------- my projects ---------- */
+.prj-save{display:grid;gap:10px;margin-bottom:16px}
+.prj-save input{font-size:16px}
+.prj-btns{display:flex;gap:8px;flex-wrap:wrap}
+.prj-st:empty,#prj-cur:empty{display:none}
+.prj-st.err{color:var(--warn)}
+.prj-msg{margin-bottom:16px;border-inline-start:4px solid var(--brass)}
+.prj-table .pn{font-weight:600}
+.prj-table tr.open td{background:var(--brass-soft)!important}
+.prj-table input[type=checkbox]{width:18px;height:18px}
+.prj-cmp-t td.pos{color:var(--warn)}
+.prj-cmp-t td.neg{color:var(--pine)}
+.prj-cmp-t tr.grp td{background:var(--pine-soft)!important;font-weight:700}
+.prj-cmp-t tr.total td{font-weight:700}
+.prj-cmp-t tr.diff td:not(:first-child){font-weight:600}
+@media (max-width:640px){.prj-cmp-t{font-size:.78rem}.prj-cmp-t th,.prj-cmp-t td{padding:6px 7px}}
+
 /* ---------- users ---------- */
 .users-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px;align-items:start}
 .u-form,.u-invite{display:grid;gap:12px}
@@ -1497,6 +1514,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 
   <nav class="tabs" role="tablist" aria-label="أقسام البرنامج">
     <button class="tab" role="tab" id="t-calc" data-tab="calc" aria-selected="true">الحاسبة</button>
+    <button class="tab" role="tab" id="t-prj" data-tab="prj" aria-selected="false">مشاريعي</button>
     <button class="tab" role="tab" id="t-dash" data-tab="dash" aria-selected="false">لوحة المؤشرات</button>
     <button class="tab" role="tab" id="t-boq" data-tab="boq" aria-selected="false">جدول الكميات</button>
     <button class="tab" role="tab" id="t-wk" data-tab="wk" aria-selected="false">الأعمال الإنشائية</button>
@@ -1955,6 +1973,37 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
     <!-- ================= METHODOLOGY ================= -->
     <section id="p-meth" role="tabpanel" aria-labelledby="t-meth" hidden>
     </section>
+    <!-- ================= MY PROJECTS ================= -->
+    <section id="p-prj" role="tabpanel" aria-labelledby="t-prj" hidden>
+      <div class="page-head">
+        <div>
+          <h2>مشاريعي</h2>
+          <p>احفظ التقدير الحالي باسم، وارجع إليه لاحقاً، وقارن بين مشروعين. تحفظ المشاريع في حسابك على الخادم المحمي ولا يطلع عليها غيرك.</p>
+        </div>
+        <div class="bq-actions"><button type="button" class="btn ghost" id="prj-refresh">تحديث القائمة</button></div>
+      </div>
+      <div class="card prj-msg" id="prj-off" role="status" hidden></div>
+      <form class="card prj-save" id="prj-form" autocomplete="off">
+        <label class="field"><span>اسم المشروع</span><input type="text" id="prj-name" maxlength="120" placeholder="مثال: مستشفى عام 100 سرير"></label>
+        <div class="prj-btns">
+          <button type="submit" class="btn" id="prj-save">حفظ كمشروع جديد</button>
+          <button type="button" class="btn ghost" id="prj-upd" hidden>حفظ التعديلات على المشروع المفتوح</button>
+        </div>
+        <p class="hint" id="prj-cur"></p>
+        <p class="hint prj-st" id="prj-st" role="status"></p>
+      </form>
+      <div class="card">
+        <div class="u-head"><h2>المشاريع المحفوظة</h2><span class="hint" id="prj-count"></span><button type="button" class="btn" id="prj-cmp-btn" disabled>مقارنة المشروعين المحددين</button></div>
+        <div class="tablewrap"><table class="u-table prj-table"><thead><tr><th scope="col">مقارنة</th><th scope="col">المشروع</th><th scope="col">نوع المنشأة</th><th scope="col" class="n">الوحدات</th><th scope="col" class="n">المساحة (م²)</th><th scope="col" class="n">الإجمالي (ر.س)</th><th scope="col">آخر تعديل</th><th scope="col">إجراءات</th></tr></thead><tbody id="prj-rows"></tbody></table></div>
+        <p class="hint" style="margin-top:10px">حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه.</p>
+      </div>
+      <div class="card" id="prj-cmp" hidden>
+        <div class="u-head"><h2>مقارنة مشروعين</h2><button type="button" class="btn ghost" id="prj-cmp-close">إغلاق المقارنة</button></div>
+        <div class="tablewrap"><table class="prj-cmp-t" id="prj-cmp-t"></table></div>
+        <p class="hint" style="margin-top:10px">الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.</p>
+      </div>
+    </section>
+
     <section id="p-users" role="tabpanel" aria-labelledby="t-users" hidden>
       <div class="users-grid">
         <form class="card u-form" id="u-form" autocomplete="off">
@@ -3418,13 +3467,14 @@ const numSpan = v => `<span class="num">${fmt(v)}</span>`;
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
 function showTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-  ["calc", "dash", "boq", "wk", "out", "ops", "trk", "ref", "brk", "as", "meth", "users"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
+  ["calc", "dash", "boq", "wk", "out", "ops", "trk", "ref", "brk", "as", "meth", "users", "prj"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
   if (name === "boq") { renderBoq(); window.scrollTo({ top: 0 }); }
   if (name === "wk") { renderWorks(); window.scrollTo({ top: 0 }); }
   if (name === "out") { renderOut(); window.scrollTo({ top: 0 }); }
   if (name === "ops") { renderOpx(); window.scrollTo({ top: 0 }); }
   if (name === "trk") { renderTrk(); window.scrollTo({ top: 0 }); }
   if (name === "dash") { renderDash(); window.scrollTo({ top: 0 }); }
+  if (name === "prj") { renderPrj(true); window.scrollTo({ top: 0 }); }
   try { localStorage.setItem("hcp-yemen-tab", name); } catch (e) {}
 }
 
@@ -6267,6 +6317,204 @@ $("btn-print").addEventListener("click", () => {
   window.print(); d.open = was;
 });
 
+/* ---------------- my projects ----------------
+   Saved estimates live in the protected database, one list per signed-in user, through the *_my_project functions.
+   Each record keeps the calculator inputs and a snapshot of the totals for the list and the comparison. */
+let PRJ = [], prjCur = null, prjBusy = false, prjLoaded = false;
+const prjT = s => (window.__trText || (x => x))(s);
+const prjDF = new Intl.DateTimeFormat(window.__i18n && window.__i18n.EN ? "en-GB" : "ar-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+const prjDate = v => { try { return v ? prjDF.format(new Date(v)) : ""; } catch (e) { return ""; } };
+const prjKeys = ["b", "x", "e", "ad", "ff", "s", "c", "base", "escv", "total", "perUnit"];
+function prjSnap() {
+  const R = computeProject(inp, A), k = inp.scope, col = R.cols[k] || R.cols[0], O = R.ops && R.ops.on ? R.ops : null, cap = !(O && O.only);
+  const lines = cap ? prjKeys.filter(key => R.pk.w || !["b", "x", "s"].includes(key)).map(key => {
+    const row = ROWS.find(r => r[1] === key); return { k: key, ar: key === "perUnit" ? `سعر الوحدة (ر.س)` : row[0], v: Math.round(col[key] || 0) }; }) : [];
+  if (O) lines.push({ k: "opA", ar: "تكلفة التشغيل السنوية (ر.س)", v: Math.round(O.cur.annual) }, { k: "op", ar: "تكلفة التشغيل للمدة كاملة (ر.س)", v: Math.round(O.cur.total) });
+  if (O) lines.push({ k: "grand", ar: "الإجمالي شامل التشغيل (ر.س)", v: Math.round(col.grand) });
+  return { v: 1, type: R.t.ar, typeEn: R.t.en, unit: R.t.unit, units: Math.round(R.n * 100) / 100, area: Math.round(R.area), country: R.C.name,
+    scope: (scopeNames(R.pk)[k] || ""), pkg: R.pk.name, level: R.lvl.name, loc: R.loc.name, year: Number(inp.year) || A.baseYear,
+    ops: O ? `${opsName(O)} لمدة ${yrsTxt(O.years)}` : "بدون تشغيل", total: Math.round(col.grand), lines };
+}
+function prjErr(e) {
+  if (!e) return "تعذر تنفيذ العملية.";
+  if (e.code === "offline" || e.code === "network" || e.status === 0) return "لا يوجد اتصال بالإنترنت. مشاريعي تحتاج الاتصال بالخادم، وتبقى الحاسبة تعمل كالمعتاد.";
+  if (e.code === "no_session" || e.status === 401) return "سجّل الدخول لاستخدام مشاريعي.";
+  const m = String(e.message || "");
+  if (e.code === "PGRST202" || e.status === 404) return "خدمة مشاريعي غير مفعلة في الخادم بعد.";
+  if (/not_allowed/.test(m)) return "حسابك لا يملك صلاحية استخدام مشاريعي.";
+  if (/not_found/.test(m)) return "المشروع غير موجود، ربما حذف من جهاز آخر.";
+  if (/bad_name/.test(m)) return "اكتب اسماً للمشروع لا يزيد على 120 حرفاً.";
+  if (/too_large/.test(m)) return "بيانات المشروع أكبر من الحد المسموح للحفظ.";
+  if (/too_many/.test(m)) return "وصلت إلى الحد الأعلى وهو 200 مشروع. احذف بعض المشاريع القديمة ثم احفظ.";
+  return "تعذر تنفيذ العملية. حاول مرة أخرى.";
+}
+async function prjCall(fn, args) {
+  if (!window.__rpc) { const e = new Error("no session"); e.code = "no_session"; throw e; }
+  if (navigator.onLine === false) { const e = new Error("offline"); e.code = "offline"; throw e; }
+  return window.__rpc(fn, args);
+}
+function prjSay(msg, err) { const st = $("prj-st"); st.textContent = msg ? prjT(msg) : ""; st.classList.toggle("err", !!err); }
+function prjOff(msg) { const o = $("prj-off"); o.hidden = !msg; o.textContent = msg ? prjT(msg) : ""; }
+async function prjLoad() {
+  try { const r = await prjCall("list_my_projects"); PRJ = Array.isArray(r) ? r : []; prjLoaded = true; prjOff(""); }
+  catch (e) { PRJ = []; prjLoaded = false; prjOff(prjErr(e)); }
+  if (prjCur && !PRJ.some(p => p.id === prjCur.id) && prjLoaded) prjCur = null;
+  prjDraw();
+}
+function prjDraw() {
+  const sel = new Set([...document.querySelectorAll("#prj-rows input[type=checkbox]:checked")].map(c => +c.value));
+  $("prj-rows").innerHTML = PRJ.length ? PRJ.map(p => {
+    const id = Number(p.id), units = Number(p.units) || 0, area = Number(p.area) || 0;
+    return `<tr class="${prjCur && prjCur.id === id ? "open" : ""}">
+      <td><input type="checkbox" value="${id}" aria-label="تحديد للمقارنة" ${sel.has(id) ? "checked" : ""}></td>
+      <td class="pn" data-no-tr>${esc(p.name || "")}</td>
+      <td>${esc(p.type || "")}</td>
+      <td class="n">${fmt(units)} <span class="hint">${esc(p.unit || "")}</span></td>
+      <td class="n">${area ? fmt(area) : ""}</td>
+      <td class="n">${fmt(Number(p.total) || 0)}</td>
+      <td>${esc(prjDate(p.updated_at))}</td>
+      <td><div class="acts"><button type="button" class="btn" data-pa="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pa="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pa="del" data-id="${id}">حذف</button></div></td>
+    </tr>`; }).join("") : `<tr><td colspan="8" class="hint">${prjLoaded ? "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى." : ""}</td></tr>`;
+  $("prj-count").textContent = PRJ.length ? `عدد المشاريع: ${PRJ.length}` : "";
+  $("prj-upd").hidden = !prjCur;
+  $("prj-cur").textContent = prjCur ? "المشروع المفتوح في الحاسبة: " : "";
+  if (prjCur) { const b = document.createElement("b"); b.setAttribute("data-no-tr", ""); b.textContent = prjCur.name; $("prj-cur").appendChild(b); }
+  prjSel();
+}
+function prjSel() {
+  const n = document.querySelectorAll("#prj-rows input[type=checkbox]:checked").length;
+  $("prj-cmp-btn").disabled = n !== 2;
+}
+function renderPrj(fetchList) {
+  if (!$("prj-name").value && !prjCur) $("prj-name").value = prjDefName();
+  prjDraw();
+  if (fetchList) prjLoad();
+}
+function prjDefName() { try { const R = lastR || computeProject(inp, A); return `${R.t.ar} ${fmt(R.n)} ${R.t.unit}`.slice(0, 120); } catch (e) { return ""; } }
+async function prjSave(asNew) {
+  if (prjBusy) return;
+  const name = $("prj-name").value.trim();
+  if (!name || name.length > 120) { prjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); $("prj-name").focus(); return; }
+  prjBusy = true; prjSay("جارٍ الحفظ…");
+  try {
+    const r = await prjCall("save_my_project", { p_id: asNew ? null : prjCur.id, p_name: name, p_inputs: clone(inp), p_totals: prjSnap() });
+    prjCur = { id: Number(r && r.id), name };
+    prjSay(asNew ? "تم حفظ المشروع." : "تم حفظ التعديلات على المشروع.");
+    await prjLoad();
+  } catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+// inputs from a saved record: same checks as the inputs restored on start, and the facility type is found by its English key first
+function prjInputs(s, typeEn) {
+  if (!s || typeof s !== "object" || !Array.isArray(s.addons)) return null;
+  const o = Object.assign(clone(EXAMPLE), clone(s));
+  const ti = typeEn ? A.types.findIndex(t => t.en === typeEn) : -1;
+  if (ti >= 0) o.type = ti;
+  if (!(Number.isInteger(o.type) && o.type >= 0 && o.type < A.types.length)) return null;
+  if (!(Number.isInteger(o.country) && o.country >= 0 && o.country < A.countries.length)) o.country = 0;
+  if (!(Number.isInteger(o.loc) && o.loc >= 0 && o.loc < 3)) o.loc = 0;
+  ["pkg", "scope", "level"].forEach(k => { if (!Number.isInteger(o[k]) || o[k] < 0) o[k] = EXAMPLE[k]; });
+  if (o.pkg >= A.packages.length) o.pkg = EXAMPLE.pkg;
+  if (o.level > 2) o.level = EXAMPLE.level;
+  if (o.scope > 3) o.scope = 0;
+  o.addons = A.addons.map((a, i) => Math.max(0, Number(o.addons[i]) || 0));
+  return fixLabUnits(o);
+}
+async function prjOpen(id) {
+  if (prjBusy) return;
+  const p = PRJ.find(x => Number(x.id) === id);
+  if (!confirm(prjT("فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟") + "\n\n" + (p ? p.name : ""))) return;
+  prjBusy = true; prjSay("جارٍ فتح المشروع…");
+  try {
+    const r = await prjCall("get_my_project", { p_id: id });
+    const o = prjInputs(r && r.inputs, r && r.totals && r.totals.typeEn);
+    if (!o) throw new Error("bad_inputs");
+    inp = o; prjCur = { id, name: r.name };
+    $("prj-name").value = r.name;
+    syncInputs(); save(KEY_I, inp); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
+    prjSay("");
+    prjBusy = false;
+    showTab("calc");
+    return;
+  } catch (e) { prjSay(/bad_inputs/.test(e && e.message) ? "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار." : prjErr(e), true); }
+  prjBusy = false;
+}
+async function prjRename(id) {
+  const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
+  const v = prompt(prjT("الاسم الجديد للمشروع:"), p.name);
+  if (v == null) return;
+  const name = v.trim();
+  if (!name || name.length > 120) { prjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); return; }
+  prjBusy = true;
+  try { await prjCall("rename_my_project", { p_id: id, p_name: name }); if (prjCur && prjCur.id === id) { prjCur.name = name; $("prj-name").value = name; } prjSay("تمت إعادة التسمية."); await prjLoad(); }
+  catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+async function prjDelete(id) {
+  const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
+  if (!confirm(prjT("حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.") + "\n\n" + p.name)) return;
+  prjBusy = true;
+  try { await prjCall("delete_my_project", { p_id: id }); if (prjCur && prjCur.id === id) prjCur = null; prjSay("تم حذف المشروع."); $("prj-cmp").hidden = true; await prjLoad(); }
+  catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+async function prjCompare() {
+  const ids = [...document.querySelectorAll("#prj-rows input[type=checkbox]:checked")].map(c => +c.value);
+  if (ids.length !== 2 || prjBusy) return;
+  prjBusy = true; prjSay("جارٍ تجهيز المقارنة…");
+  try {
+    const [a, b] = await Promise.all(ids.map(id => prjCall("get_my_project", { p_id: id })));
+    prjCmpDraw(a, b); prjSay("");
+  } catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+function prjCmpDraw(a, b) {
+  const ta = (a && a.totals) || {}, tb = (b && b.totals) || {};
+  const txt = v => v == null || v === "" ? "" : String(v);
+  const info = [["الدولة", "country"], ["نوع المنشأة", "type"], ["عدد الوحدات", "units", 1], ["المساحة المعتمدة (م²)", "area", 1], ["نطاق العمل", "pkg"],
+    ["نوع العمل", "scope"], ["مستوى التسعير", "level"], ["الموقع", "loc"], ["سنة التنفيذ", "year"], ["التشغيل", "ops"]];
+  const diff = (x, y) => {
+    if (!(isFinite(x) && isFinite(y))) return ["", ""];
+    const d = y - x, cls = d > 0 ? "pos" : d < 0 ? "neg" : "";
+    const pc = x ? (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(Math.round(d / x * 1000) / 10) + "%" : "";
+    return [`<td class="n ${cls}"><span dir="ltr">${d > 0 ? "+" : d < 0 ? "−" : ""}${fmt(Math.abs(d))}</span></td>`, `<td class="n ${cls}"><span dir="ltr">${pc}</span></td>`];
+  };
+  let h = `<thead><tr><th scope="col">البند</th><th scope="col" data-no-tr>${esc(a.name)}</th><th scope="col" data-no-tr>${esc(b.name)}</th><th scope="col" class="n">الفرق</th><th scope="col" class="n">نسبة الفرق</th></tr></thead><tbody>`;
+  h += `<tr class="grp"><td colspan="5">المدخلات الرئيسية</td></tr>`;
+  info.forEach(([lab, key, num]) => {
+    const x = ta[key], y = tb[key];
+    if (num) { const [d, p] = diff(Number(x) || 0, Number(y) || 0); h += `<tr><td>${esc(lab)}</td><td class="n">${fmt(Number(x) || 0)}</td><td class="n">${fmt(Number(y) || 0)}</td>${d}${p}</tr>`; }
+    else { const same = txt(x) === txt(y); h += `<tr class="${same ? "" : "diff"}"><td>${esc(lab)}</td><td>${esc(txt(x))}</td><td>${esc(txt(y))}</td><td class="n">${same ? "مطابق" : "مختلف"}</td><td></td></tr>`; }
+  });
+  h += `<tr class="grp"><td colspan="5">بنود التكلفة (ر.س)</td></tr>`;
+  const la = Array.isArray(ta.lines) ? ta.lines : [], lb = Array.isArray(tb.lines) ? tb.lines : [];
+  const keys = [...new Set(la.map(l => l.k).concat(lb.map(l => l.k)))];
+  const order = prjKeys.concat(["opA", "op", "grand"]);
+  keys.sort((p, q) => order.indexOf(p) - order.indexOf(q));
+  keys.forEach(key => {
+    const x = la.find(l => l.k === key), y = lb.find(l => l.k === key), row = ROWS.find(r => r[1] === key);
+    const lab = key === "perUnit" ? "سعر الوحدة (ر.س)" : row ? row[0] : ((x || y).ar || key);
+    const xv = x ? Number(x.v) || 0 : 0, yv = y ? Number(y.v) || 0 : 0, [d, p] = diff(xv, yv);
+    h += `<tr class="${key === "grand" || key === "total" ? "total" : ""}"><td>${esc(lab)}</td><td class="n">${x ? fmt(xv) : "غير مشمول"}</td><td class="n">${y ? fmt(yv) : "غير مشمول"}</td>${d}${p}</tr>`;
+  });
+  $("prj-cmp-t").innerHTML = h + "</tbody>";
+  $("prj-cmp").hidden = false;
+  $("prj-cmp").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("prj-form").addEventListener("submit", e => { e.preventDefault(); prjSave(true); });
+$("prj-upd").addEventListener("click", () => { if (prjCur) prjSave(false); });
+$("prj-refresh").addEventListener("click", () => { prjSay(""); prjLoad(); });
+$("prj-cmp-btn").addEventListener("click", prjCompare);
+$("prj-cmp-close").addEventListener("click", () => { $("prj-cmp").hidden = true; });
+$("prj-rows").addEventListener("change", e => { if (e.target.matches("input[type=checkbox]")) prjSel(); });
+$("prj-rows").addEventListener("click", e => {
+  const b = e.target.closest("button[data-pa]"); if (!b) return;
+  const id = +b.dataset.id, act = b.dataset.pa;
+  if (act === "open") prjOpen(id); else if (act === "ren") prjRename(id); else if (act === "del") prjDelete(id);
+});
+window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
+window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
+
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
 buildInputs(); syncInputs(); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
@@ -6289,7 +6537,8 @@ const UI3 = {"محاكاة مونت كارلو لأربعة آلاف حالة: �
 const UI4 = {"غير متاح لهذا النوع أو هذه الدولة": "Not available for this facility type or country",
   "قيمة الأعمال محسوبة بسعر المتر المربع المرجعي لنوع المنشأة ومستوى التسعير.": "The works value is calculated from the reference rate per m² for the facility type and pricing level.",
   "قيمة التجهيز محسوبة بمعدل مرجعي للوحدة حسب نوع المنشأة.": "The equipment value is calculated from a reference rate per unit for the facility type."};
-let DICT = Object.assign({}, UI3, UI, UI2, UI4), RX = null;
+const UI5 = {"مشاريعي": "My projects", "احفظ التقدير الحالي باسم، وارجع إليه لاحقاً، وقارن بين مشروعين. تحفظ المشاريع في حسابك على الخادم المحمي ولا يطلع عليها غيرك.": "Save the current estimate under a name, return to it later and compare two projects. Projects are kept in your account on the protected server and no one else can see them.", "تحديث القائمة": "Refresh list", "اسم المشروع": "Project name", "مثال: مستشفى عام 100 سرير": "Example: general hospital, 100 beds", "حفظ كمشروع جديد": "Save as a new project", "حفظ التعديلات على المشروع المفتوح": "Save changes to the open project", "المشاريع المحفوظة": "Saved projects", "مقارنة المشروعين المحددين": "Compare the two selected projects", "مقارنة": "Compare", "المشروع": "Project", "نوع المنشأة": "Facility type", "الوحدات": "Units", "المساحة (م²)": "Area (m²)", "الإجمالي (ر.س)": "Total (SAR)", "آخر تعديل": "Last modified", "إجراءات": "Actions", "حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه.": "Select two projects to compare. Figures in the list are as they were when saved, and update when the project is opened and its changes saved.", "مقارنة مشروعين": "Comparison of two projects", "إغلاق المقارنة": "Close comparison", "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.": "The difference is the second project's value minus the first, and the percentage is relative to the first project. Costs are for the scope of work chosen in each project when it was saved.", "لا يوجد اتصال بالإنترنت. مشاريعي تحتاج الاتصال بالخادم، وتبقى الحاسبة تعمل كالمعتاد.": "No internet connection. My projects needs the server, and the calculator keeps working as usual.", "سجّل الدخول لاستخدام مشاريعي.": "Sign in to use My projects.", "خدمة مشاريعي غير مفعلة في الخادم بعد.": "My projects is not enabled on the server yet.", "حسابك لا يملك صلاحية استخدام مشاريعي.": "Your account is not allowed to use My projects.", "المشروع غير موجود، ربما حذف من جهاز آخر.": "The project was not found; it may have been deleted from another device.", "اكتب اسماً للمشروع لا يزيد على 120 حرفاً.": "Enter a project name of up to 120 characters.", "بيانات المشروع أكبر من الحد المسموح للحفظ.": "The project data is larger than the allowed limit.", "وصلت إلى الحد الأعلى وهو 200 مشروع. احذف بعض المشاريع القديمة ثم احفظ.": "You have reached the limit of 200 projects. Delete some older projects, then save.", "تعذر تنفيذ العملية. حاول مرة أخرى.": "The operation could not be completed. Please try again.", "تعذر تنفيذ العملية.": "The operation could not be completed.", "تحديد للمقارنة": "Select for comparison", "فتح": "Open", "إعادة تسمية": "Rename", "حذف": "Delete", "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى.": "No saved projects yet. Save the current estimate above.", "عدد المشاريع": "Projects", "المشروع المفتوح في الحاسبة": "Project open in the calculator", "جارٍ الحفظ…": "Saving…", "تم حفظ المشروع.": "Project saved.", "تم حفظ التعديلات على المشروع.": "Project changes saved.", "فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟": "Opening the project replaces the current inputs in the calculator. Continue?", "جارٍ فتح المشروع…": "Opening the project…", "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار.": "The project could not be opened because its data does not match this version.", "الاسم الجديد للمشروع:": "New project name:", "تمت إعادة التسمية.": "Renamed.", "حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.": "Delete this project permanently? This cannot be undone.", "تم حذف المشروع.": "Project deleted.", "جارٍ تجهيز المقارنة…": "Preparing the comparison…", "البند": "Item", "الفرق": "Difference", "نسبة الفرق": "Difference %", "المدخلات الرئيسية": "Main inputs", "بنود التكلفة (ر.س)": "Cost lines (SAR)", "الدولة": "Country", "عدد الوحدات": "Number of units", "المساحة المعتمدة (م²)": "Area used (m²)", "نطاق العمل": "Scope of work", "نوع العمل": "Type of work", "مستوى التسعير": "Pricing level", "الموقع": "Location", "سنة التنفيذ": "Year of execution", "التشغيل": "Operation", "مطابق": "Same", "مختلف": "Different", "غير مشمول": "Not included", "بدون تشغيل": "No operation", "سعر الوحدة (ر.س)": "Unit price (SAR)", "تكلفة التشغيل السنوية (ر.س)": "Annual operating cost (SAR)", "تكلفة التشغيل للمدة كاملة (ر.س)": "Operating cost for the full period (SAR)", "الإجمالي شامل التشغيل (ر.س)": "Total including operation (SAR)"};
+let DICT = Object.assign({}, UI5, UI3, UI, UI2, UI4), RX = null;
 // unit names are plural after a number ("100 beds") and singular after "per", "—" or "(" ("per bed")
 const SG = { "beds": "bed", "emergency beds": "emergency bed", "day beds": "day bed", "clinics": "clinic", "mobile clinics": "mobile clinic",
   "operating rooms": "operating room", "dental chairs": "dental chair", "dialysis chairs": "dialysis chair", "stations": "station",
@@ -6434,7 +6683,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.32.0";
+  const APP_VER = "2.33.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
