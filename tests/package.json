@@ -1,0 +1,7 @@
+{
+  "name": "hfce-tests",
+  "private": true,
+  "description": "Smoke tests for the facility pricer, run with a fake configuration only.",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.63.0" }
+}
