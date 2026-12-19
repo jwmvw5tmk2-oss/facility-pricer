@@ -307,6 +307,43 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .prj-table .pn{font-weight:600}
 .prj-table tr.open td{background:var(--brass-soft)!important}
 .prj-table input[type=checkbox]{width:18px;height:18px}
+.prj-note{min-height:64px;resize:vertical;font-size:.9rem;line-height:1.7}
+.prj-tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+@media (max-width:640px){.prj-tools{grid-template-columns:1fr}}
+.prj-table .pnote{display:block;font-weight:400;font-size:.78rem;color:var(--muted);margin-top:3px;white-space:pre-line;max-width:44ch}
+.prj-cmp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
+.prj-cmp-acts .btn{margin-inline-start:0}
+#prj-print{display:none}
+@media print{
+  body.prj-printing>:not(#prj-print){display:none!important}
+  body.prj-printing #prj-print{display:block!important}
+  html:has(body.prj-printing),body.prj-printing{background:#fff!important}
+  body.prj-printing::before,body.prj-printing::after{display:none!important}
+  @page prjp{size:A4 portrait;margin:12mm}
+  body.prj-printing #prj-print{page:prjp}
+}
+.pp{font-family:inherit;color:#1d2a29;background:#fff;font-size:11px}
+.pp-band{background:#1B4644;color:#fff;padding:14px 16px;border-bottom:4px solid #C79B57}
+.pp-h{margin:0;font-size:18px;font-weight:700;color:#fff}
+.pp-band p{margin:4px 0 0;font-size:11px;color:#E9DCC3!important}
+.pp-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.pp-meta div{border:1px solid #D8E2E1;border-inline-start:4px solid #2E6B68;padding:6px 9px}
+.pp-meta b{display:block;font-size:12px;color:#1B4644}
+.pp-meta span{white-space:pre-line;color:#55605F}
+.pp table{width:100%;border-collapse:collapse;font-size:10.5px}
+.pp th{background:#2E6B68!important;color:#fff!important;padding:6px 7px;border:1px solid #2E6B68;text-align:start;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.pp td{color:#1d2a29!important;background:#fff!important}
+.pp tr.grp td{background:#1B4644!important;color:#fff!important}
+.pp tr.total td{background:#F6EEDF!important}
+.pp tr.diff td{background:#E6EFEE!important}
+.pp td.pos{color:#9A3B1E!important}
+.pp td{padding:5px 7px;border:1px solid #D8E2E1;vertical-align:top}
+.pp td.n,.pp th.n{text-align:center;font-variant-numeric:tabular-nums}
+.pp tr.grp td{background:#1B4644;color:#fff;font-weight:700}
+.pp tr.total td{background:#F6EEDF;font-weight:700}
+.pp tr.diff td{background:#E6EFEE}
+.pp td.pos{color:#9A3B1E}.pp td.neg{color:#1B4644!important}
+.pp-foot{margin-top:10px;color:#55605F;font-size:10px;border-top:2px solid #C79B57;padding-top:6px}
 .prj-cmp-t td.pos{color:var(--warn)}
 .prj-cmp-t td.neg{color:var(--pine)}
 .prj-cmp-t tr.grp td{background:var(--pine-soft)!important;font-weight:700}
@@ -1985,6 +2022,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
       <div class="card prj-msg" id="prj-off" role="status" hidden></div>
       <form class="card prj-save" id="prj-form" autocomplete="off">
         <label class="field"><span>اسم المشروع</span><input type="text" id="prj-name" maxlength="120" placeholder="مثال: مستشفى عام 100 سرير"></label>
+        <label class="field"><span>ملاحظة اختيارية</span><textarea id="prj-note" class="prj-note" maxlength="500" rows="2" placeholder="مثال: بديل بعدد أسرة أقل لتقليل التكلفة"></textarea></label>
         <div class="prj-btns">
           <button type="submit" class="btn" id="prj-save">حفظ كمشروع جديد</button>
           <button type="button" class="btn ghost" id="prj-upd" hidden>حفظ التعديلات على المشروع المفتوح</button>
@@ -1994,11 +2032,16 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
       </form>
       <div class="card">
         <div class="u-head"><h2>المشاريع المحفوظة</h2><span class="hint" id="prj-count"></span><button type="button" class="btn" id="prj-cmp-btn" disabled>مقارنة المشروعين المحددين</button></div>
+        <div class="prj-tools">
+          <label class="field"><span>بحث بالاسم أو الملاحظة</span><input type="text" id="prj-q" maxlength="120" placeholder="اكتب جزءاً من اسم المشروع"></label>
+          <label class="field"><span>ترتيب القائمة</span><select id="prj-sort"><option value="new">الأحدث تعديلاً</option><option value="old">الأقدم تعديلاً</option><option value="name">الاسم أبجدياً</option><option value="hi">الإجمالي من الأعلى</option><option value="lo">الإجمالي من الأقل</option></select></label>
+          <label class="field"><span>نوع المنشأة</span><select id="prj-type"><option value="">كل الأنواع</option></select></label>
+        </div>
         <div class="tablewrap"><table class="u-table prj-table"><thead><tr><th scope="col">مقارنة</th><th scope="col">المشروع</th><th scope="col">نوع المنشأة</th><th scope="col" class="n">الوحدات</th><th scope="col" class="n">المساحة (م²)</th><th scope="col" class="n">الإجمالي (ر.س)</th><th scope="col">آخر تعديل</th><th scope="col">إجراءات</th></tr></thead><tbody id="prj-rows"></tbody></table></div>
-        <p class="hint" style="margin-top:10px">حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه.</p>
+        <p class="hint" style="margin-top:10px">حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه. زر النسخة البديلة يحفظ المشروع باسم جديد لتجربة بديل دون تغيير الأصل.</p>
       </div>
       <div class="card" id="prj-cmp" hidden>
-        <div class="u-head"><h2>مقارنة مشروعين</h2><button type="button" class="btn ghost" id="prj-cmp-close">إغلاق المقارنة</button></div>
+        <div class="u-head"><h2>مقارنة مشروعين</h2><div class="prj-cmp-acts"><button type="button" class="btn" id="prj-xl">تنزيل المقارنة Excel</button><button type="button" class="btn" id="prj-pdf">طباعة المقارنة أو حفظها PDF</button><button type="button" class="btn ghost" id="prj-cmp-close">إغلاق المقارنة</button></div></div>
         <div class="tablewrap"><table class="prj-cmp-t" id="prj-cmp-t"></table></div>
         <p class="hint" style="margin-top:10px">الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.</p>
       </div>
@@ -6195,10 +6238,12 @@ function buildReport() {
 const XL = (() => {
   const font = (b, i, sz, color) => `<font>${b ? "<b/>" : ""}${i ? "<i/>" : ""}<sz val="${sz}"/>${color ? `<color rgb="${color}"/>` : ""}<name val="Arial"/><family val="2"/></font>`;
   const fonts = [font(0, 0, 10), font(1, 0, 14, "FF0E4A36"), font(0, 1, 10, "FF595959"), font(1, 0, 11, "FFFFFFFF"), font(1, 0, 10, "FFFFFFFF"),
-    font(1, 0, 10, "FF2E2406"), font(1, 0, 10, "FF10251C"), font(1, 0, 10), font(1, 0, 10, "FF0E4A36"), font(1, 0, 11), font(1, 0, 12, "FF0E4A36"), font(0, 1, 9, "FF595959")];
+    font(1, 0, 10, "FF2E2406"), font(1, 0, 10, "FF10251C"), font(1, 0, 10), font(1, 0, 10, "FF0E4A36"), font(1, 0, 11), font(1, 0, 12, "FF0E4A36"), font(0, 1, 9, "FF595959"),
+    font(1, 0, 15, "FF1B4644"), font(1, 0, 10, "FF1B4644")];
   const solid = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
   const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
-    solid("FF0E4A36"), solid("FFC9A227"), solid("FFE1EDE6"), solid("FFF2F2F2"), solid("FFF8EFD2"), solid("FFEBD48A"), solid("FFE8F0EB")];
+    solid("FF0E4A36"), solid("FFC9A227"), solid("FFE1EDE6"), solid("FFF2F2F2"), solid("FFF8EFD2"), solid("FFEBD48A"), solid("FFE8F0EB"),
+    solid("FF1B4644"), solid("FF2E6B68"), solid("FFC79B57"), solid("FFF6EEDF"), solid("FFE6EFEE")];
   const side = s => `<${s} style="thin"><color rgb="FFA6A6A6"/></${s}>`;
   const borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>", `<border>${side("left")}${side("right")}${side("top")}${side("bottom")}<diagonal/></border>`];
   // name: [font, fill, border, numFmt, align, wrap]
@@ -6211,7 +6256,12 @@ const XL = (() => {
     pct1: [0, 0, 1, 165, "center", 0], dec2: [0, 0, 1, 2, "center", 0], dec3: [0, 0, 1, 164, "center", 0], int: [0, 0, 1, 1, "center", 0],
     cat: [8, 8, 1, 0, "right", 0], kpi_lbl: [9, 6, 1, 0, "right", 1], kpi: [10, 6, 1, 3, "center", 0], kpi_txt: [9, 6, 1, 0, "center", 0],
     note: [11, 0, 0, 0, "right", 1], num_mid: [7, 6, 1, 3, "center", 0],
-    num2: [0, 0, 1, 4, "center", 0], num2_b: [7, 5, 1, 4, "center", 0], num2_tot: [8, 8, 1, 4, "center", 0]
+    num2: [0, 0, 1, 4, "center", 0], num2_b: [7, 5, 1, 4, "center", 0], num2_tot: [8, 8, 1, 4, "center", 0],
+    // programme colours for the comparison of two projects
+    c_title: [12, 0, 0, 0, "right", 0], c_sec: [3, 9, 1, 0, "right", 0], c_hdr: [4, 10, 1, 0, "center", 1], c_gold: [5, 11, 1, 0, "center", 1],
+    c_lbl: [0, 0, 1, 0, "right", 1], c_txt: [0, 0, 1, 0, "right", 1], c_num: [0, 0, 1, 3, "center", 0], c_dif: [0, 0, 1, 166, "center", 0],
+    c_pct: [0, 0, 1, 167, "center", 0], c_tl: [13, 12, 1, 0, "right", 1], c_tn: [13, 12, 1, 3, "center", 0], c_td: [13, 12, 1, 166, "center", 0],
+    c_tp: [13, 12, 1, 167, "center", 0], c_dl: [13, 13, 1, 0, "right", 1], c_dt: [13, 13, 1, 0, "right", 1], c_dc: [13, 13, 1, 0, "center", 0], c_same: [0, 0, 1, 0, "center", 0]
   };
   const order = Object.keys(defs), idx = Object.fromEntries(order.map((n, i) => [n, i]));
   const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
@@ -6221,7 +6271,7 @@ const XL = (() => {
   function styles() {
     const xfs = order.map(n => { const [f, fl, b, nf, al, w] = defs[n];
       return `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${al}" vertical="center"${w ? ' wrapText="1"' : ""}${al === "right" ? ' readingOrder="2"' : ""}/></xf>`; }).join("");
-    return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>` +
+    return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="167" formatCode="+0.0%;-0.0%;0.0%"/></numFmts>` +
       `<fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="2">${borders.join("")}</borders>` +
       `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${order.length}">${xfs}</cellXfs>` +
       `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>`;
@@ -6338,20 +6388,27 @@ $("btn-print").addEventListener("click", () => {
 /* ---------------- my projects ----------------
    Saved estimates live in the protected database, one list per signed-in user, through the *_my_project functions.
    Each record keeps the calculator inputs and a snapshot of the totals for the list and the comparison. */
-let PRJ = [], prjCur = null, prjBusy = false, prjLoaded = false;
+let PRJ = [], prjCur = null, prjBusy = false, prjLoaded = false, prjPick = [], prjPair = null;
+const PRJ_NOTE_MAX = 500;
+const prjEN = () => !!(window.__i18n && window.__i18n.EN);
 const prjT = s => (window.__trText || (x => x))(s);
 const prjDF = new Intl.DateTimeFormat(window.__i18n && window.__i18n.EN ? "en-GB" : "ar-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
 const prjDate = v => { try { return v ? prjDF.format(new Date(v)) : ""; } catch (e) { return ""; } };
 const prjKeys = ["b", "x", "e", "ad", "ff", "s", "c", "base", "escv", "total", "perUnit"];
+// a note is plain text: control characters other than line breaks are dropped, and it is cut at the size limit
+const prjNote = v => String(v == null ? "" : v).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, PRJ_NOTE_MAX);
 function prjSnap() {
   const R = computeProject(inp, A), k = inp.scope, col = R.cols[k] || R.cols[0], O = R.ops && R.ops.on ? R.ops : null, cap = !(O && O.only);
   const lines = cap ? prjKeys.filter(key => R.pk.w || !["b", "x", "s"].includes(key)).map(key => {
     const row = ROWS.find(r => r[1] === key); return { k: key, ar: key === "perUnit" ? `سعر الوحدة (ر.س)` : row[0], v: Math.round(col[key] || 0) }; }) : [];
   if (O) lines.push({ k: "opA", ar: "تكلفة التشغيل السنوية (ر.س)", v: Math.round(O.cur.annual) }, { k: "op", ar: "تكلفة التشغيل للمدة كاملة (ر.س)", v: Math.round(O.cur.total) });
   if (O) lines.push({ k: "grand", ar: "الإجمالي شامل التشغيل (ر.س)", v: Math.round(col.grand) });
-  return { v: 1, type: R.t.ar, typeEn: R.t.en, unit: R.t.unit, units: Math.round(R.n * 100) / 100, area: Math.round(R.area), country: R.C.name,
+  const snap = { v: 1, type: R.t.ar, typeEn: R.t.en, unit: R.t.unit, units: Math.round(R.n * 100) / 100, area: Math.round(R.area), country: R.C.name,
     scope: (scopeNames(R.pk)[k] || ""), pkg: R.pk.name, level: R.lvl.name, loc: R.loc.name, year: Number(inp.year) || A.baseYear,
     ops: O ? `${opsName(O)} لمدة ${yrsTxt(O.years)}` : "بدون تشغيل", total: Math.round(col.grand), lines };
+  const note = prjNote($("prj-note").value);
+  if (note) snap.note = note;
+  return snap;
 }
 function prjErr(e) {
   if (!e) return "تعذر تنفيذ العملية.";
@@ -6362,6 +6419,7 @@ function prjErr(e) {
   if (/not_allowed/.test(m)) return "حسابك لا يملك صلاحية استخدام مشاريعي.";
   if (/not_found/.test(m)) return "المشروع غير موجود، ربما حذف من جهاز آخر.";
   if (/bad_name/.test(m)) return "اكتب اسماً للمشروع لا يزيد على 120 حرفاً.";
+  if (/bad_note/.test(m)) return "الملاحظة لا تزيد على 500 حرف.";
   if (/too_large/.test(m)) return "بيانات المشروع أكبر من الحد المسموح للحفظ.";
   if (/too_many/.test(m)) return "وصلت إلى الحد الأعلى وهو 200 مشروع. احذف بعض المشاريع القديمة ثم احفظ.";
   return "تعذر تنفيذ العملية. حاول مرة أخرى.";
@@ -6376,33 +6434,55 @@ function prjOff(msg) { const o = $("prj-off"); o.hidden = !msg; o.textContent = 
 async function prjLoad() {
   try { const r = await prjCall("list_my_projects"); PRJ = Array.isArray(r) ? r : []; prjLoaded = true; prjOff(""); }
   catch (e) { PRJ = []; prjLoaded = false; prjOff(prjErr(e)); }
-  if (prjCur && !PRJ.some(p => p.id === prjCur.id) && prjLoaded) prjCur = null;
+  if (prjCur && !PRJ.some(p => Number(p.id) === prjCur.id) && prjLoaded) prjCur = null;
+  prjPick = prjPick.filter(id => PRJ.some(p => Number(p.id) === id));
+  prjTypes();
   prjDraw();
 }
+// facility type filter: the types found in the saved list
+function prjTypes() {
+  const sel = $("prj-type"), cur = sel.value, seen = new Map();
+  PRJ.forEach(p => { const v = String(p.type || ""); if (v && !seen.has(v)) seen.set(v, p); });
+  const opts = [...seen.keys()].sort((x, y) => x.localeCompare(y, "ar"));
+  sel.innerHTML = `<option value="">كل الأنواع</option>` + opts.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  sel.value = opts.includes(cur) ? cur : "";
+}
+const prjFold = s => String(s || "").toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه");
+function prjView() {
+  const q = prjFold($("prj-q").value.trim()), ty = $("prj-type").value, so = $("prj-sort").value;
+  const t = p => Date.parse(p.updated_at || p.created_at || 0) || 0, tot = p => Number(p.total) || 0;
+  const list = PRJ.filter(p => (!ty || String(p.type || "") === ty) && (!q || prjFold(p.name).includes(q) || prjFold(p.note).includes(q)));
+  const cmp = {
+    new: (x, y) => t(y) - t(x) || Number(y.id) - Number(x.id),
+    old: (x, y) => t(x) - t(y) || Number(x.id) - Number(y.id),
+    name: (x, y) => String(x.name || "").localeCompare(String(y.name || ""), prjEN() ? "en" : "ar", { numeric: true, sensitivity: "base" }),
+    hi: (x, y) => tot(y) - tot(x), lo: (x, y) => tot(x) - tot(y)
+  }[so] || (() => 0);
+  return list.sort(cmp);
+}
 function prjDraw() {
-  const sel = new Set([...document.querySelectorAll("#prj-rows input[type=checkbox]:checked")].map(c => +c.value));
-  $("prj-rows").innerHTML = PRJ.length ? PRJ.map(p => {
-    const id = Number(p.id), units = Number(p.units) || 0, area = Number(p.area) || 0;
+  const view = prjView(), pick = new Set(prjPick);
+  $("prj-rows").innerHTML = view.length ? view.map(p => {
+    const id = Number(p.id), units = Number(p.units) || 0, area = Number(p.area) || 0, note = typeof p.note === "string" ? p.note : "";
     return `<tr class="${prjCur && prjCur.id === id ? "open" : ""}">
-      <td><input type="checkbox" value="${id}" aria-label="تحديد للمقارنة" ${sel.has(id) ? "checked" : ""}></td>
-      <td class="pn" data-no-tr>${esc(p.name || "")}</td>
+      <td><input type="checkbox" value="${id}" aria-label="تحديد للمقارنة" ${pick.has(id) ? "checked" : ""}></td>
+      <td class="pn" data-no-tr>${esc(p.name || "")}${note ? `<span class="pnote">${esc(note)}</span>` : ""}</td>
       <td>${esc(p.type || "")}</td>
       <td class="n">${fmt(units)} <span class="hint">${esc(p.unit || "")}</span></td>
       <td class="n">${area ? fmt(area) : ""}</td>
       <td class="n">${fmt(Number(p.total) || 0)}</td>
       <td>${esc(prjDate(p.updated_at))}</td>
-      <td><div class="acts"><button type="button" class="btn" data-pa="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pa="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pa="del" data-id="${id}">حذف</button></div></td>
-    </tr>`; }).join("") : `<tr><td colspan="8" class="hint">${prjLoaded ? "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى." : ""}</td></tr>`;
-  $("prj-count").textContent = PRJ.length ? `عدد المشاريع: ${PRJ.length}` : "";
+      <td><div class="acts"><button type="button" class="btn" data-pa="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pa="dup" data-id="${id}">نسخة بديلة</button><button type="button" class="btn ghost" data-pa="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pa="del" data-id="${id}">حذف</button></div></td>
+    </tr>`; }).join("")
+    : `<tr><td colspan="8" class="hint">${!prjLoaded ? "" : PRJ.length ? "لا توجد مشاريع مطابقة للبحث أو التصفية." : "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى."}</td></tr>`;
+  const filtered = view.length !== PRJ.length;
+  $("prj-count").textContent = !PRJ.length ? "" : filtered ? (prjEN() ? `Showing ${view.length} of ${PRJ.length}` : `المعروض ${view.length} من ${PRJ.length}`) : `عدد المشاريع: ${PRJ.length}`;
   $("prj-upd").hidden = !prjCur;
   $("prj-cur").textContent = prjCur ? "المشروع المفتوح في الحاسبة: " : "";
   if (prjCur) { const b = document.createElement("b"); b.setAttribute("data-no-tr", ""); b.textContent = prjCur.name; $("prj-cur").appendChild(b); }
   prjSel();
 }
-function prjSel() {
-  const n = document.querySelectorAll("#prj-rows input[type=checkbox]:checked").length;
-  $("prj-cmp-btn").disabled = n !== 2;
-}
+function prjSel() { $("prj-cmp-btn").disabled = prjPick.length !== 2; }
 function renderPrj(fetchList) {
   if (!$("prj-name").value && !prjCur) $("prj-name").value = prjDefName();
   prjDraw();
@@ -6413,6 +6493,7 @@ async function prjSave(asNew) {
   if (prjBusy) return;
   const name = $("prj-name").value.trim();
   if (!name || name.length > 120) { prjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); $("prj-name").focus(); return; }
+  if (prjNote($("prj-note").value).length > PRJ_NOTE_MAX || $("prj-note").value.length > PRJ_NOTE_MAX + 50) { prjSay("الملاحظة لا تزيد على 500 حرف.", true); $("prj-note").focus(); return; }
   prjBusy = true; prjSay("جارٍ الحفظ…");
   try {
     const r = await prjCall("save_my_project", { p_id: asNew ? null : prjCur.id, p_name: name, p_inputs: clone(inp), p_totals: prjSnap() });
@@ -6449,11 +6530,30 @@ async function prjOpen(id) {
     if (!o) throw new Error("bad_inputs");
     inp = o; prjCur = { id, name: r.name };
     $("prj-name").value = r.name;
+    $("prj-note").value = r.totals && typeof r.totals.note === "string" ? r.totals.note : "";
     syncInputs(); save(KEY_I, inp); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
     prjSay("");
     prjBusy = false;
     showTab("calc");
     return;
+  } catch (e) { prjSay(/bad_inputs/.test(e && e.message) ? "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار." : prjErr(e), true); }
+  prjBusy = false;
+}
+// copy of a saved project under a new name, to try an alternative without changing the original
+async function prjDuplicate(id) {
+  const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
+  const def = ((prjEN() ? "Copy of " : "نسخة من ") + p.name).slice(0, 120);
+  const v = prompt(prjT("اسم النسخة الجديدة:"), def);
+  if (v == null) return;
+  const name = v.trim();
+  if (!name || name.length > 120) { prjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); return; }
+  prjBusy = true; prjSay("جارٍ حفظ النسخة…");
+  try {
+    const r = await prjCall("get_my_project", { p_id: id });
+    if (!r || !r.inputs || typeof r.inputs !== "object" || !r.totals || typeof r.totals !== "object") throw new Error("bad_inputs");
+    await prjCall("save_my_project", { p_id: null, p_name: name, p_inputs: r.inputs, p_totals: r.totals });
+    prjSay("تم حفظ نسخة من المشروع باسم جديد. افتحها وعدّل عليها لتجربة البديل.");
+    await prjLoad();
   } catch (e) { prjSay(/bad_inputs/.test(e && e.message) ? "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار." : prjErr(e), true); }
   prjBusy = false;
 }
@@ -6472,13 +6572,15 @@ async function prjDelete(id) {
   const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
   if (!confirm(prjT("حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.") + "\n\n" + p.name)) return;
   prjBusy = true;
-  try { await prjCall("delete_my_project", { p_id: id }); if (prjCur && prjCur.id === id) prjCur = null; prjSay("تم حذف المشروع."); $("prj-cmp").hidden = true; await prjLoad(); }
+  try { await prjCall("delete_my_project", { p_id: id }); if (prjCur && prjCur.id === id) prjCur = null; prjPick = prjPick.filter(x => x !== id); prjSay("تم حذف المشروع."); $("prj-cmp").hidden = true; prjPair = null; await prjLoad(); }
   catch (e) { prjSay(prjErr(e), true); }
   prjBusy = false;
 }
 async function prjCompare() {
-  const ids = [...document.querySelectorAll("#prj-rows input[type=checkbox]:checked")].map(c => +c.value);
-  if (ids.length !== 2 || prjBusy) return;
+  if (prjPick.length !== 2 || prjBusy) return;
+  // the two projects in the order they appear in the full list (newest first), whatever the current filter
+  const ids = PRJ.map(p => Number(p.id)).filter(id => prjPick.includes(id));
+  if (ids.length !== 2) return;
   prjBusy = true; prjSay("جارٍ تجهيز المقارنة…");
   try {
     const [a, b] = await Promise.all(ids.map(id => prjCall("get_my_project", { p_id: id })));
@@ -6486,49 +6588,130 @@ async function prjCompare() {
   } catch (e) { prjSay(prjErr(e), true); }
   prjBusy = false;
 }
-function prjCmpDraw(a, b) {
+// one model of the comparison, used by the screen, the Excel file and the print page
+function prjModel(a, b) {
   const ta = (a && a.totals) || {}, tb = (b && b.totals) || {};
   const txt = v => v == null || v === "" ? "" : String(v);
   const info = [["الدولة", "country"], ["نوع المنشأة", "type"], ["عدد الوحدات", "units", 1], ["المساحة المعتمدة (م²)", "area", 1], ["نطاق العمل", "pkg"],
     ["نوع العمل", "scope"], ["مستوى التسعير", "level"], ["الموقع", "loc"], ["سنة التنفيذ", "year"], ["التشغيل", "ops"]];
-  const diff = (x, y) => {
-    if (!(isFinite(x) && isFinite(y))) return ["", ""];
-    const d = y - x, cls = d > 0 ? "pos" : d < 0 ? "neg" : "";
-    const pc = x ? (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(Math.round(d / x * 1000) / 10) + "%" : "";
-    return [`<td class="n ${cls}"><span dir="ltr">${d > 0 ? "+" : d < 0 ? "−" : ""}${fmt(Math.abs(d))}</span></td>`, `<td class="n ${cls}"><span dir="ltr">${pc}</span></td>`];
+  const num = (lab, x, y, has, total) => {
+    const d = (isFinite(x) && isFinite(y)) ? y - x : null;
+    return { lab, num: true, x, y, hx: has[0], hy: has[1], d, pc: d != null && x ? d / x : null, total: !!total };
   };
-  let h = `<thead><tr><th scope="col">البند</th><th scope="col" data-no-tr>${esc(a.name)}</th><th scope="col" data-no-tr>${esc(b.name)}</th><th scope="col" class="n">الفرق</th><th scope="col" class="n">نسبة الفرق</th></tr></thead><tbody>`;
-  h += `<tr class="grp"><td colspan="5">المدخلات الرئيسية</td></tr>`;
-  info.forEach(([lab, key, num]) => {
-    const x = ta[key], y = tb[key];
-    if (num) { const [d, p] = diff(Number(x) || 0, Number(y) || 0); h += `<tr><td>${esc(lab)}</td><td class="n">${fmt(Number(x) || 0)}</td><td class="n">${fmt(Number(y) || 0)}</td>${d}${p}</tr>`; }
-    else { const same = txt(x) === txt(y); h += `<tr class="${same ? "" : "diff"}"><td>${esc(lab)}</td><td>${esc(txt(x))}</td><td>${esc(txt(y))}</td><td class="n">${same ? "مطابق" : "مختلف"}</td><td></td></tr>`; }
-  });
-  h += `<tr class="grp"><td colspan="5">بنود التكلفة (ر.س)</td></tr>`;
+  const inRows = info.map(([lab, key, isNum]) => isNum ? num(lab, Number(ta[key]) || 0, Number(tb[key]) || 0, [1, 1])
+    : { lab, num: false, x: txt(ta[key]), y: txt(tb[key]), same: txt(ta[key]) === txt(tb[key]) });
   const la = Array.isArray(ta.lines) ? ta.lines : [], lb = Array.isArray(tb.lines) ? tb.lines : [];
   const keys = [...new Set(la.map(l => l.k).concat(lb.map(l => l.k)))];
   const order = prjKeys.concat(["opA", "op", "grand"]);
   keys.sort((p, q) => order.indexOf(p) - order.indexOf(q));
-  keys.forEach(key => {
+  const costRows = keys.map(key => {
     const x = la.find(l => l.k === key), y = lb.find(l => l.k === key), row = ROWS.find(r => r[1] === key);
-    const lab = key === "perUnit" ? "سعر الوحدة (ر.س)" : row ? row[0] : ((x || y).ar || key);
-    const xv = x ? Number(x.v) || 0 : 0, yv = y ? Number(y.v) || 0 : 0, [d, p] = diff(xv, yv);
-    h += `<tr class="${key === "grand" || key === "total" ? "total" : ""}"><td>${esc(lab)}</td><td class="n">${x ? fmt(xv) : "غير مشمول"}</td><td class="n">${y ? fmt(yv) : "غير مشمول"}</td>${d}${p}</tr>`;
+    const lab = key === "perUnit" ? "سعر الوحدة (ر.س)" : row ? row[0] : String((x || y).ar || key);
+    return num(lab, x ? Number(x.v) || 0 : 0, y ? Number(y.v) || 0 : 0, [!!x, !!y], key === "grand" || key === "total");
   });
-  $("prj-cmp-t").innerHTML = h + "</tbody>";
+  return { a: { name: String((a && a.name) || ""), note: typeof ta.note === "string" ? ta.note : "" },
+           b: { name: String((b && b.name) || ""), note: typeof tb.note === "string" ? tb.note : "" }, inRows, costRows };
+}
+const prjSign = d => d > 0 ? "+" : d < 0 ? "−" : "";
+const prjPc = pc => pc == null ? "" : prjSign(pc) + Math.abs(Math.round(pc * 1000) / 10) + "%";
+function prjRowsHtml(M) {
+  const row = r => {
+    if (!r.num) return `<tr class="${r.same ? "" : "diff"}"><td>${esc(r.lab)}</td><td>${esc(r.x)}</td><td>${esc(r.y)}</td><td class="n">${r.same ? "مطابق" : "مختلف"}</td><td></td></tr>`;
+    const cls = r.d > 0 ? "pos" : r.d < 0 ? "neg" : "";
+    return `<tr class="${r.total ? "total" : ""}"><td>${esc(r.lab)}</td><td class="n">${r.hx ? fmt(r.x) : "غير مشمول"}</td><td class="n">${r.hy ? fmt(r.y) : "غير مشمول"}</td>` +
+      `<td class="n ${cls}"><span dir="ltr">${r.d == null ? "" : prjSign(r.d) + fmt(Math.abs(r.d))}</span></td><td class="n ${cls}"><span dir="ltr">${prjPc(r.pc)}</span></td></tr>`;
+  };
+  let h = `<thead><tr><th scope="col">البند</th><th scope="col" data-no-tr>${esc(M.a.name)}</th><th scope="col" data-no-tr>${esc(M.b.name)}</th><th scope="col" class="n">الفرق</th><th scope="col" class="n">نسبة الفرق</th></tr></thead><tbody>`;
+  h += `<tr class="grp"><td colspan="5">المدخلات الرئيسية</td></tr>` + M.inRows.map(row).join("");
+  if (M.a.note || M.b.note) h += `<tr><td>ملاحظة</td><td data-no-tr style="white-space:pre-line">${esc(M.a.note)}</td><td data-no-tr style="white-space:pre-line">${esc(M.b.note)}</td><td></td><td></td></tr>`;
+  h += `<tr class="grp"><td colspan="5">بنود التكلفة (ر.س)</td></tr>` + M.costRows.map(row).join("");
+  return h + "</tbody>";
+}
+function prjCmpDraw(a, b) {
+  prjPair = [a, b];
+  $("prj-cmp-t").innerHTML = prjRowsHtml(prjModel(a, b));
   $("prj-cmp").hidden = false;
   $("prj-cmp").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const PRJ_FOOT = "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.";
+const prjSub = () => prjEN() ? `Healthcare Facility Cost Estimator, issued ${todayISO()}, amounts in Saudi riyals` : `مسعّر المنشآت الصحية، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
+const prjFile = (M, ext) => ((prjEN() ? `Comparison ${M.a.name} vs ${M.b.name} ` : `مقارنة ${M.a.name} مع ${M.b.name} `) + todayISO())
+  .replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 140) + ext;
+// Excel: built in the browser from the two saved records only
+function prjCmpReport(M) {
+  const sh = sheetBuilder("مقارنة مشروعين", [38, 26, 26, 18, 14]), keep = [];
+  const own = (v, st) => { const c = [v, st]; keep.push([c, v]); return c; };   // user text, never translated
+  sh.full("مقارنة مشروعين", "c_title", 30);
+  sh.full(prjSub(), "subtitle", 22);
+  sh.blank();
+  sh.add([["البند", "c_hdr"], own(M.a.name, "c_hdr"), own(M.b.name, "c_hdr"), ["الفرق", "c_gold"], ["نسبة الفرق", "c_gold"]], 34);
+  const put = r => {
+    if (!r.num) { const st = r.same ? ["c_lbl", "c_txt", "c_same"] : ["c_dl", "c_dt", "c_dc"];
+      sh.add([[r.lab, st[0]], [r.x, st[1]], [r.y, st[1]], [r.same ? "مطابق" : "مختلف", st[2]], [null, st[2]]]); return; }
+    const st = r.total ? ["c_tl", "c_tn", "c_td", "c_tp"] : ["c_lbl", "c_num", "c_dif", "c_pct"];
+    sh.add([[r.lab, st[0]], [r.hx ? r.x : "غير مشمول", r.hx ? st[1] : "c_same"], [r.hy ? r.y : "غير مشمول", r.hy ? st[1] : "c_same"], [r.d, st[2]], [r.pc, st[3]]]);
+  };
+  sh.full("المدخلات الرئيسية", "c_sec", 22);
+  M.inRows.forEach(put);
+  if (M.a.note || M.b.note) sh.add([["ملاحظة", "c_lbl"], own(M.a.note, "c_txt"), own(M.b.note, "c_txt"), [null, "c_same"], [null, "c_same"]], 36);
+  sh.full("بنود التكلفة (ر.س)", "c_sec", 22);
+  M.costRows.forEach(put);
+  sh.blank();
+  sh.full(PRJ_FOOT, "note", 30);
+  sh.landscape = false;
+  return { rep: { filename: prjFile(M, ".xlsx"), title: "مقارنة مشروعين", sheets: [sh] }, keep };
+}
+function prjExcel() {
+  if (!prjPair) return;
+  try {
+    const M = prjModel(prjPair[0], prjPair[1]), { rep, keep } = prjCmpReport(M);
+    const out = (window.__trReport || (x => x))(rep);
+    keep.forEach(([c, v]) => { c[0] = v; });
+    saveBlob(XL.build(out), out.filename);
+    prjSay("تم حفظ ملف Excel للمقارنة.");
+  } catch (e) { console.error("HFCE: comparison workbook failed", e); prjSay("تعذر إنشاء ملف Excel للمقارنة.", true); }
+}
+// print page: an A4 sheet in the programme colours, printed from the browser (Save as PDF)
+function prjPrintHtml(M) {
+  return `<div class="pp"><div class="pp-band"><div class="pp-h" role="heading" aria-level="1">مقارنة مشروعين</div><p>${esc(prjSub())}</p></div>
+    <div class="pp-meta"><div><b data-no-tr>${esc(M.a.name)}</b><span data-no-tr>${esc(M.a.note)}</span></div><div><b data-no-tr>${esc(M.b.name)}</b><span data-no-tr>${esc(M.b.note)}</span></div></div>
+    <table>${prjRowsHtml(M)}</table><p class="pp-foot">${esc(PRJ_FOOT)}</p></div>`;
+}
+function prjPrint() {
+  if (!prjPair) return;
+  let box = $("prj-print");
+  if (!box) { box = document.createElement("div"); box.id = "prj-print"; document.body.appendChild(box); }
+  box.setAttribute("dir", prjEN() ? "ltr" : "rtl");
+  box.innerHTML = prjPrintHtml(prjModel(prjPair[0], prjPair[1]));
+  const done = () => { document.body.classList.remove("prj-printing"); window.removeEventListener("afterprint", done); };
+  document.body.classList.add("prj-printing");
+  window.addEventListener("afterprint", done);
+  // print on the next task, after the English translation of the new box has run; mobile print does not block, so the fallback is long
+  setTimeout(() => { try { window.print(); } finally { setTimeout(done, 60000); } }, 50);
 }
 $("prj-form").addEventListener("submit", e => { e.preventDefault(); prjSave(true); });
 $("prj-upd").addEventListener("click", () => { if (prjCur) prjSave(false); });
 $("prj-refresh").addEventListener("click", () => { prjSay(""); prjLoad(); });
 $("prj-cmp-btn").addEventListener("click", prjCompare);
 $("prj-cmp-close").addEventListener("click", () => { $("prj-cmp").hidden = true; });
-$("prj-rows").addEventListener("change", e => { if (e.target.matches("input[type=checkbox]")) prjSel(); });
+$("prj-xl").addEventListener("click", prjExcel);
+$("prj-note").placeholder = prjT("مثال: بديل بعدد أسرة أقل لتقليل التكلفة");   // the translator skips textarea attributes
+$("prj-pdf").addEventListener("click", prjPrint);
+$("prj-q").addEventListener("input", prjDraw);
+$("prj-sort").addEventListener("change", prjDraw);
+$("prj-type").addEventListener("change", prjDraw);
+$("prj-rows").addEventListener("change", e => {
+  if (!e.target.matches("input[type=checkbox]")) return;
+  const id = +e.target.value;
+  prjPick = prjPick.filter(x => x !== id);
+  if (e.target.checked) { prjPick.push(id); if (prjPick.length > 2) prjPick.shift(); }
+  document.querySelectorAll("#prj-rows input[type=checkbox]").forEach(c => { c.checked = prjPick.includes(+c.value); });
+  prjSel();
+});
 $("prj-rows").addEventListener("click", e => {
   const b = e.target.closest("button[data-pa]"); if (!b) return;
   const id = +b.dataset.id, act = b.dataset.pa;
-  if (act === "open") prjOpen(id); else if (act === "ren") prjRename(id); else if (act === "del") prjDelete(id);
+  if (act === "open") prjOpen(id); else if (act === "dup") prjDuplicate(id); else if (act === "ren") prjRename(id); else if (act === "del") prjDelete(id);
 });
 window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
@@ -6555,8 +6738,9 @@ const UI3 = {"محاكاة مونت كارلو لأربعة آلاف حالة: �
 const UI4 = {"غير متاح لهذا النوع أو هذه الدولة": "Not available for this facility type or country",
   "قيمة الأعمال محسوبة بسعر المتر المربع المرجعي لنوع المنشأة ومستوى التسعير.": "The works value is calculated from the reference rate per m² for the facility type and pricing level.",
   "قيمة التجهيز محسوبة بمعدل مرجعي للوحدة حسب نوع المنشأة.": "The equipment value is calculated from a reference rate per unit for the facility type."};
-const UI5 = {"مشاريعي": "My projects", "احفظ التقدير الحالي باسم، وارجع إليه لاحقاً، وقارن بين مشروعين. تحفظ المشاريع في حسابك على الخادم المحمي ولا يطلع عليها غيرك.": "Save the current estimate under a name, return to it later and compare two projects. Projects are kept in your account on the protected server and no one else can see them.", "تحديث القائمة": "Refresh list", "اسم المشروع": "Project name", "مثال: مستشفى عام 100 سرير": "Example: general hospital, 100 beds", "حفظ كمشروع جديد": "Save as a new project", "حفظ التعديلات على المشروع المفتوح": "Save changes to the open project", "المشاريع المحفوظة": "Saved projects", "مقارنة المشروعين المحددين": "Compare the two selected projects", "مقارنة": "Compare", "المشروع": "Project", "نوع المنشأة": "Facility type", "الوحدات": "Units", "المساحة (م²)": "Area (m²)", "الإجمالي (ر.س)": "Total (SAR)", "آخر تعديل": "Last modified", "إجراءات": "Actions", "حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه.": "Select two projects to compare. Figures in the list are as they were when saved, and update when the project is opened and its changes saved.", "مقارنة مشروعين": "Comparison of two projects", "إغلاق المقارنة": "Close comparison", "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.": "The difference is the second project's value minus the first, and the percentage is relative to the first project. Costs are for the scope of work chosen in each project when it was saved.", "لا يوجد اتصال بالإنترنت. مشاريعي تحتاج الاتصال بالخادم، وتبقى الحاسبة تعمل كالمعتاد.": "No internet connection. My projects needs the server, and the calculator keeps working as usual.", "سجّل الدخول لاستخدام مشاريعي.": "Sign in to use My projects.", "خدمة مشاريعي غير مفعلة في الخادم بعد.": "My projects is not enabled on the server yet.", "حسابك لا يملك صلاحية استخدام مشاريعي.": "Your account is not allowed to use My projects.", "المشروع غير موجود، ربما حذف من جهاز آخر.": "The project was not found; it may have been deleted from another device.", "اكتب اسماً للمشروع لا يزيد على 120 حرفاً.": "Enter a project name of up to 120 characters.", "بيانات المشروع أكبر من الحد المسموح للحفظ.": "The project data is larger than the allowed limit.", "وصلت إلى الحد الأعلى وهو 200 مشروع. احذف بعض المشاريع القديمة ثم احفظ.": "You have reached the limit of 200 projects. Delete some older projects, then save.", "تعذر تنفيذ العملية. حاول مرة أخرى.": "The operation could not be completed. Please try again.", "تعذر تنفيذ العملية.": "The operation could not be completed.", "تحديد للمقارنة": "Select for comparison", "فتح": "Open", "إعادة تسمية": "Rename", "حذف": "Delete", "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى.": "No saved projects yet. Save the current estimate above.", "عدد المشاريع": "Projects", "المشروع المفتوح في الحاسبة": "Project open in the calculator", "جارٍ الحفظ…": "Saving…", "تم حفظ المشروع.": "Project saved.", "تم حفظ التعديلات على المشروع.": "Project changes saved.", "فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟": "Opening the project replaces the current inputs in the calculator. Continue?", "جارٍ فتح المشروع…": "Opening the project…", "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار.": "The project could not be opened because its data does not match this version.", "الاسم الجديد للمشروع:": "New project name:", "تمت إعادة التسمية.": "Renamed.", "حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.": "Delete this project permanently? This cannot be undone.", "تم حذف المشروع.": "Project deleted.", "جارٍ تجهيز المقارنة…": "Preparing the comparison…", "البند": "Item", "الفرق": "Difference", "نسبة الفرق": "Difference %", "المدخلات الرئيسية": "Main inputs", "بنود التكلفة (ر.س)": "Cost lines (SAR)", "الدولة": "Country", "عدد الوحدات": "Number of units", "المساحة المعتمدة (م²)": "Area used (m²)", "نطاق العمل": "Scope of work", "نوع العمل": "Type of work", "مستوى التسعير": "Pricing level", "الموقع": "Location", "سنة التنفيذ": "Year of execution", "التشغيل": "Operation", "مطابق": "Same", "مختلف": "Different", "غير مشمول": "Not included", "بدون تشغيل": "No operation", "سعر الوحدة (ر.س)": "Unit price (SAR)", "تكلفة التشغيل السنوية (ر.س)": "Annual operating cost (SAR)", "تكلفة التشغيل للمدة كاملة (ر.س)": "Operating cost for the full period (SAR)", "الإجمالي شامل التشغيل (ر.س)": "Total including operation (SAR)"};
-let DICT = Object.assign({}, UI5, UI3, UI, UI2, UI4), RX = null;
+const UI5 = {"مشاريعي": "My projects", "احفظ التقدير الحالي باسم، وارجع إليه لاحقاً، وقارن بين مشروعين. تحفظ المشاريع في حسابك على الخادم المحمي ولا يطلع عليها غيرك.": "Save the current estimate under a name, return to it later and compare two projects. Projects are kept in your account on the protected server and no one else can see them.", "تحديث القائمة": "Refresh list", "اسم المشروع": "Project name", "مثال: مستشفى عام 100 سرير": "Example: general hospital, 100 beds", "حفظ كمشروع جديد": "Save as a new project", "حفظ التعديلات على المشروع المفتوح": "Save changes to the open project", "المشاريع المحفوظة": "Saved projects", "مقارنة المشروعين المحددين": "Compare the two selected projects", "مقارنة": "Compare", "المشروع": "Project", "نوع المنشأة": "Facility type", "الوحدات": "Units", "المساحة (م²)": "Area (m²)", "الإجمالي (ر.س)": "Total (SAR)", "آخر تعديل": "Last modified", "إجراءات": "Actions", "حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه. زر النسخة البديلة يحفظ المشروع باسم جديد لتجربة بديل دون تغيير الأصل.": "Select two projects to compare. Figures in the list are as they were when saved, and update when the project is opened and its changes saved. The Duplicate button saves the project under a new name so you can try an alternative without changing the original.", "مقارنة مشروعين": "Comparison of two projects", "إغلاق المقارنة": "Close comparison", "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.": "The difference is the second project's value minus the first, and the percentage is relative to the first project. Costs are for the scope of work chosen in each project when it was saved.", "لا يوجد اتصال بالإنترنت. مشاريعي تحتاج الاتصال بالخادم، وتبقى الحاسبة تعمل كالمعتاد.": "No internet connection. My projects needs the server, and the calculator keeps working as usual.", "سجّل الدخول لاستخدام مشاريعي.": "Sign in to use My projects.", "خدمة مشاريعي غير مفعلة في الخادم بعد.": "My projects is not enabled on the server yet.", "حسابك لا يملك صلاحية استخدام مشاريعي.": "Your account is not allowed to use My projects.", "المشروع غير موجود، ربما حذف من جهاز آخر.": "The project was not found; it may have been deleted from another device.", "اكتب اسماً للمشروع لا يزيد على 120 حرفاً.": "Enter a project name of up to 120 characters.", "بيانات المشروع أكبر من الحد المسموح للحفظ.": "The project data is larger than the allowed limit.", "وصلت إلى الحد الأعلى وهو 200 مشروع. احذف بعض المشاريع القديمة ثم احفظ.": "You have reached the limit of 200 projects. Delete some older projects, then save.", "تعذر تنفيذ العملية. حاول مرة أخرى.": "The operation could not be completed. Please try again.", "تعذر تنفيذ العملية.": "The operation could not be completed.", "تحديد للمقارنة": "Select for comparison", "فتح": "Open", "إعادة تسمية": "Rename", "حذف": "Delete", "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى.": "No saved projects yet. Save the current estimate above.", "عدد المشاريع": "Projects", "المشروع المفتوح في الحاسبة": "Project open in the calculator", "جارٍ الحفظ…": "Saving…", "تم حفظ المشروع.": "Project saved.", "تم حفظ التعديلات على المشروع.": "Project changes saved.", "فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟": "Opening the project replaces the current inputs in the calculator. Continue?", "جارٍ فتح المشروع…": "Opening the project…", "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار.": "The project could not be opened because its data does not match this version.", "الاسم الجديد للمشروع:": "New project name:", "تمت إعادة التسمية.": "Renamed.", "حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.": "Delete this project permanently? This cannot be undone.", "تم حذف المشروع.": "Project deleted.", "جارٍ تجهيز المقارنة…": "Preparing the comparison…", "البند": "Item", "الفرق": "Difference", "نسبة الفرق": "Difference %", "المدخلات الرئيسية": "Main inputs", "بنود التكلفة (ر.س)": "Cost lines (SAR)", "الدولة": "Country", "عدد الوحدات": "Number of units", "المساحة المعتمدة (م²)": "Area used (m²)", "نطاق العمل": "Scope of work", "نوع العمل": "Type of work", "مستوى التسعير": "Pricing level", "الموقع": "Location", "سنة التنفيذ": "Year of execution", "التشغيل": "Operation", "مطابق": "Same", "مختلف": "Different", "غير مشمول": "Not included", "بدون تشغيل": "No operation", "سعر الوحدة (ر.س)": "Unit price (SAR)", "تكلفة التشغيل السنوية (ر.س)": "Annual operating cost (SAR)", "تكلفة التشغيل للمدة كاملة (ر.س)": "Operating cost for the full period (SAR)", "الإجمالي شامل التشغيل (ر.س)": "Total including operation (SAR)"};
+const UI6 = {"ملاحظة اختيارية": "Optional note", "مثال: بديل بعدد أسرة أقل لتقليل التكلفة": "Example: alternative with fewer beds to reduce the cost", "بحث بالاسم أو الملاحظة": "Search by name or note", "اكتب جزءاً من اسم المشروع": "Type part of the project name", "ترتيب القائمة": "Sort by", "الأحدث تعديلاً": "Most recently modified", "الأقدم تعديلاً": "Least recently modified", "الاسم أبجدياً": "Name, alphabetical", "الإجمالي من الأعلى": "Total, highest first", "الإجمالي من الأقل": "Total, lowest first", "كل الأنواع": "All types", "تنزيل المقارنة Excel": "Download comparison (Excel)", "طباعة المقارنة أو حفظها PDF": "Print comparison or save as PDF", "نسخة بديلة": "Duplicate", "اسم النسخة الجديدة:": "Name of the new copy:", "جارٍ حفظ النسخة…": "Saving the copy…", "تم حفظ نسخة من المشروع باسم جديد. افتحها وعدّل عليها لتجربة البديل.": "A copy of the project was saved under a new name. Open it and edit it to try the alternative.", "لا توجد مشاريع مطابقة للبحث أو التصفية.": "No projects match the search or filter.", "الملاحظة لا تزيد على 500 حرف.": "The note can be up to 500 characters.", "ملاحظة": "Note", "تم حفظ ملف Excel للمقارنة.": "Comparison Excel file saved.", "تعذر إنشاء ملف Excel للمقارنة.": "The comparison Excel file could not be created."};
+let DICT = Object.assign({}, UI6, UI5, UI3, UI, UI2, UI4), RX = null;
 // unit names are plural after a number ("100 beds") and singular after "per", "—" or "(" ("per bed")
 const SG = { "beds": "bed", "emergency beds": "emergency bed", "day beds": "day bed", "clinics": "clinic", "mobile clinics": "mobile clinic",
   "operating rooms": "operating room", "dental chairs": "dental chair", "dialysis chairs": "dialysis chair", "stations": "station",
@@ -6701,7 +6885,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.33.2";
+  const APP_VER = "2.34.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;

@@ -1,6 +1,7 @@
 // «مشاريعي»: save, list, open, rename, delete and compare, through the real sign-in path.
 // The database is never contacted: every call to the server is answered by an in-memory fake below.
 const { test, expect } = require("@playwright/test");
+const fs = require("fs");
 const cfg = require("./fake-config.js");
 
 const SB = /^https:\/\/[a-z0-9]+\.supabase\.co\//;
@@ -22,9 +23,10 @@ async function start(page, { en = false, enabled = true } = {}) {
     if (fn === "list_ref_projects") return ok([]);
     if (!enabled && /my_project/.test(fn)) return fail(404, "Could not find the function", "PGRST202");
     const find = id => db.rows.find(x => x.id === id);
-    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, created_at: p.at, updated_at: p.at })));
+    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, note: p.totals.note, created_at: p.at, updated_at: p.at })));
     if (fn === "save_my_project") {
       if (!body.p_name || body.p_name.length > 120) return fail(400, "bad_name", "22023");
+      if (body.p_totals && body.p_totals.note != null && (typeof body.p_totals.note !== "string" || body.p_totals.note.length > 500)) return fail(400, "bad_note", "22023");
       if (body.p_id == null) { const p = { id: ++db.seq, name: body.p_name, inputs: body.p_inputs, totals: body.p_totals, at: new Date().toISOString() }; db.rows.push(p); return ok({ id: p.id }); }
       const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002");
       Object.assign(p, { name: body.p_name, inputs: body.p_inputs, totals: body.p_totals }); return ok({ id: p.id });
@@ -153,5 +155,168 @@ test("my projects screen has no Arabic left in English mode", async ({ page }) =
     return out;
   });
   expect(bad).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// helpers for the 2.34 features
+const saveAs = async (page, name, note) => {
+  await page.click("#t-prj");
+  await page.fill("#prj-name", name);
+  await page.fill("#prj-note", note || "");
+  await page.click("#prj-save");
+  await expect(page.locator("#prj-rows tr", { hasText: name }).first()).toBeVisible();
+};
+const rowNames = page => page.locator("#prj-rows td.pn").evaluateAll(tds => tds.map(td => td.firstChild ? td.firstChild.nodeValue : ""));
+
+test("duplicate, note, search, sort and filter by facility type", async ({ page }) => {
+  const { errors, db } = await start(page);
+  await setUnits(page, 100);
+  await saveAs(page, "مستشفى ألف", "الخيار الأساسي");
+  await page.click("#t-calc"); await page.selectOption("#in-type", { label: "وحدة صحية" }); await setUnits(page, 3);
+  await saveAs(page, "وحدة باء");
+  await page.click("#t-calc"); await page.selectOption("#in-type", { label: "مستشفى عام" }); await setUnits(page, 300);
+  await saveAs(page, "مستشفى جيم كبير", "بديل بأسرة أكثر");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(3);
+  // the note is kept in the same record and shown under the name
+  expect(db.rows.find(r => r.name === "مستشفى ألف").totals.note).toBe("الخيار الأساسي");
+  await expect(page.locator("#prj-rows tr", { hasText: "مستشفى ألف" })).toContainText("الخيار الأساسي");
+  // a note over the limit is refused before reaching the server
+  await page.locator("#prj-note").evaluate(el => { el.removeAttribute("maxlength"); el.value = "س".repeat(600); });
+  await page.fill("#prj-name", "طويل");
+  await page.click("#prj-save");
+  await expect(page.locator("#prj-st")).toHaveText("الملاحظة لا تزيد على 500 حرف.");
+  expect(db.rows.length).toBe(3);
+  await page.fill("#prj-note", "");
+  // duplicate under a new name: same inputs and note, new record, original unchanged
+  page.__promptValue = "مستشفى ألف بديل";
+  await page.locator("#prj-rows tr", { hasText: "مستشفى ألف" }).locator("button[data-pa=dup]").click();
+  await expect(page.locator("#prj-st")).toContainText("تم حفظ نسخة من المشروع");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(4);
+  const src = db.rows.find(r => r.name === "مستشفى ألف"), cp = db.rows.find(r => r.name === "مستشفى ألف بديل");
+  expect(cp.id).not.toBe(src.id);
+  expect(cp.inputs).toEqual(src.inputs);
+  expect(cp.totals).toEqual(src.totals);
+  // search by name and by note (Arabic letter forms folded)
+  await page.fill("#prj-q", "الف");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(2);
+  await expect(page.locator("#prj-count")).toHaveText("المعروض 2 من 4");
+  await page.fill("#prj-q", "بأسرة أكثر");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(1);
+  await expect(page.locator("#prj-rows")).toContainText("مستشفى جيم كبير");
+  await page.fill("#prj-q", "لا يوجد");
+  await expect(page.locator("#prj-rows")).toContainText("لا توجد مشاريع مطابقة");
+  await page.fill("#prj-q", "");
+  await expect(page.locator("#prj-count")).toHaveText("عدد المشاريع: 4");
+  // sort
+  await page.selectOption("#prj-sort", "hi");
+  let totals = (await page.locator("#prj-rows tr").evaluateAll(trs => trs.map(tr => tr.children[5].textContent))).map(num);
+  expect(totals).toEqual([...totals].sort((x, y) => y - x));
+  await page.selectOption("#prj-sort", "lo");
+  totals = (await page.locator("#prj-rows tr").evaluateAll(trs => trs.map(tr => tr.children[5].textContent))).map(num);
+  expect(totals).toEqual([...totals].sort((x, y) => x - y));
+  await page.selectOption("#prj-sort", "name");
+  const names = await rowNames(page);
+  expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, "ar", { numeric: true, sensitivity: "base" })));
+  await page.selectOption("#prj-sort", "old");
+  expect((await rowNames(page))[0]).toBe("مستشفى ألف");
+  await page.selectOption("#prj-sort", "new");
+  expect((await rowNames(page))[0]).toBe("مستشفى ألف بديل");
+  // filter by facility type
+  await page.selectOption("#prj-type", "وحدة صحية");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(1);
+  await expect(page.locator("#prj-rows")).toContainText("وحدة باء");
+  await page.selectOption("#prj-type", "");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(4);
+  // the selection for comparison survives a filter
+  await page.locator("#prj-rows tr", { hasText: "وحدة باء" }).locator("input[type=checkbox]").check();
+  await page.selectOption("#prj-type", "مستشفى عام");
+  await page.locator("#prj-rows tr", { hasText: "مستشفى جيم كبير" }).locator("input[type=checkbox]").check();
+  await expect(page.locator("#prj-cmp-btn")).toBeEnabled();
+  await page.click("#prj-cmp-btn");
+  await expect(page.locator("#prj-cmp-t")).toContainText("وحدة باء");
+  await expect(page.locator("#prj-cmp-t")).toContainText("بديل بأسرة أكثر");
+  // a note opens back into the form
+  await page.selectOption("#prj-type", "");
+  await page.locator("#prj-rows tr", { hasText: "مستشفى جيم كبير" }).locator("button[data-pa=open]").click();
+  await page.click("#t-prj");
+  await expect(page.locator("#prj-note")).toHaveValue("بديل بأسرة أكثر");
+  expect(errors).toEqual([]);
+});
+
+test("comparison exports to Excel and to a print page from the browser only", async ({ page }) => {
+  const { errors, calls } = await start(page);
+  await setUnits(page, 120);
+  await saveAs(page, "خيار أول", "ملاحظة الخيار الأول");
+  await page.click("#t-calc"); await setUnits(page, 180);
+  await saveAs(page, "خيار ثان");
+  const boxes = page.locator("#prj-rows input[type=checkbox]");
+  await boxes.nth(0).check(); await boxes.nth(1).check();
+  await page.click("#prj-cmp-btn");
+  await expect(page.locator("#prj-cmp")).toBeVisible();
+  const before = calls.length;
+  // Excel
+  // headless Chromium reports Arabic download names as "download", so the name is read from the link itself
+  await page.evaluate(() => { const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__dlName = this.download; return c.call(this); }; });
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#prj-xl")]);
+  const dlName = await page.evaluate(() => window.__dlName);
+  expect(dlName).toMatch(/\.xlsx$/);
+  expect(dlName).toContain("خيار ثان");
+  const raw = fs.readFileSync(await dl.path());
+  expect(raw.slice(0, 2).toString()).toBe("PK");
+  const xml = raw.toString("utf8");   // the workbook is stored without compression
+  expect(xml).toContain('rightToLeft="1"');
+  for (const c of ["FF1B4644", "FF2E6B68", "FFC79B57"]) expect(xml).toContain(c);
+  for (const t of ["مقارنة مشروعين", "خيار أول", "خيار ثان", "ملاحظة الخيار الأول", "المدخلات الرئيسية", "بنود التكلفة (ر.س)", "نسبة الفرق", "مطابق"]) expect(xml).toContain(t);
+  // units 180 (newest, first column) against 120: difference -60 and -33.3%
+  const sheet = xml.slice(xml.indexOf("<worksheet"), xml.indexOf("</worksheet>"));
+  const unitsRow = sheet.split("<row ").find(r => r.includes("عدد الوحدات"));
+  expect(unitsRow).toMatch(/<v>180<\/v>.*<v>120<\/v>.*<v>-60<\/v>.*<v>-0\.333/);
+  await expect(page.locator("#prj-st")).toHaveText("تم حفظ ملف Excel للمقارنة.");
+  // print page
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; window.__printCls = document.body.classList.contains("prj-printing"); }; });
+  await page.click("#prj-pdf");
+  await expect.poll(() => page.evaluate(() => [window.__printed, window.__printCls])).toEqual([1, true]);
+  const pp = page.locator("#prj-print");
+  await expect(pp).toContainText("خيار أول");
+  await expect(pp).toContainText("ملاحظة الخيار الأول");
+  await expect(pp.locator("tr.grp")).toHaveCount(2);
+  await page.evaluate(() => document.body.classList.add("prj-printing"));
+  await page.emulateMedia({ media: "print" });
+  await expect(pp).toBeVisible();
+  await expect(page.locator(".app")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await page.evaluate(() => document.body.classList.remove("prj-printing"));
+  await expect(pp).toBeHidden();
+  // exporting and printing made no server call
+  expect(calls.length).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test("English comparison export keeps project names as typed", async ({ page }) => {
+  const { errors } = await start(page, { en: true });
+  await page.click("#t-prj");
+  await page.fill("#prj-name", "مستشفى عام A"); await page.click("#prj-save");
+  await page.click("#t-calc"); await setUnits(page, 220); await page.click("#t-prj");
+  await page.fill("#prj-name", "Option B"); await page.click("#prj-save");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(2);
+  const boxes = page.locator("#prj-rows input[type=checkbox]");
+  await boxes.nth(0).check(); await boxes.nth(1).check();
+  await page.click("#prj-cmp-btn");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#prj-xl")]);
+  const xml = fs.readFileSync(await dl.path()).toString("utf8");
+  expect(xml).toContain("مستشفى عام A");
+  expect(xml).toContain("Main inputs");
+  expect(xml).not.toContain('rightToLeft="1"');
+  // new controls are translated
+  await expect(page.locator("#prj-sort option").first()).toHaveText("Most recently modified");
+  await expect(page.locator("#prj-xl")).toHaveText("Download comparison (Excel)");
+  await expect(page.locator("#prj-rows button[data-pa=dup]").first()).toHaveText("Duplicate");
+  await expect(page.locator("#prj-note")).toHaveAttribute("placeholder", /^Example/);
+  // the print page is translated before printing
+  await page.evaluate(() => { window.print = () => { window.__printTxt = document.getElementById("prj-print").innerText; }; });
+  await page.click("#prj-pdf");
+  await expect.poll(() => page.evaluate(() => window.__printTxt || "")).toContain("Main inputs");
+  const ptxt = await page.evaluate(() => window.__printTxt.replace(/مستشفى عام A/g, ""));
+  expect(/[\u0600-\u06FF]/.test(ptxt)).toBe(false);
   expect(errors).toEqual([]);
 });
