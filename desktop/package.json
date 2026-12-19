@@ -1,6 +1,6 @@
 {
   "name": "hfce-desktop",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "HFCE Healthcare Facility Cost Estimator",
   "main": "main.js",
   "author": "WALAA",
@@ -52,7 +52,14 @@
       "uninstallDisplayName": "مسعر المنشآت الصحية HFCE",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "warningsAsErrors": false
+      "warningsAsErrors": false,
+      "installerIcon": "build/installerIcon.ico",
+      "uninstallerIcon": "build/uninstallerIcon.ico",
+      "installerHeaderIcon": "build/installerHeaderIcon.ico",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "include": "build/installer.nsh"
     }
   }
 }
