@@ -1075,6 +1075,61 @@ thead th{border-bottom:2px solid var(--gold)!important}
 .theme-btn::before{content:"";width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;
   background:linear-gradient(135deg,#225553 0 50%,#ECE9E6 50% 100%)}
 
+/* ============ الثيم الأبيض: «الورق الرسمي والشهادة» من دليل الهوية (5.3 و5.8)
+   ورق أبيض، علامة مائية باهتة في المنتصف، شريط برونزي على حافة الصفحة يحمل الشكل القمري الذهبي، خطوط ذهبية رفيعة، بطاقات بلا ظلال. ============ */
+:root[data-theme="light"]{
+  --paper:#FBFAF8; --panel:#FFFFFF; --panel-solid:#FFFFFF; --panel-2:#F7F5F1; --panel-edge:#E7E1D7;
+  --field:#FFFFFF; --field-line:#D9D2C6; --line:#EEE9E2; --line-2:#E0D9CD;
+  --ink:#1D3F3E; --muted:#5D6F6D; --faint:#8A9694;
+  --pine:#225553; --pine-2:#1B4644; --on-pine:#FFFFFF; --pine-soft:#EDF2F1;
+  --brass:#956E47; --brass-2:#A9805A; --brass-ink:#FFFFFF; --brass-soft:#F5EEE6; --brass-line:rgba(149,110,71,.42);
+  --thead:#FFFFFF; --thead-ink:#225553;
+  --shadow:none; --shadow-sm:none; --blur:none;
+  --r-panel:8px; --r-field:6px; --r-chip:6px;
+  --spot:rgba(149,110,71,.05); --d-mute:#E6E0D6; --d-line:#225553; --d-wash:rgba(34,85,83,.06);
+  --hdr:#FFFFFF; --strip:#956E47;
+}
+:root[data-theme="light"] body::before{background:
+  url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2230%2030%20111%20111%22%3E%3Cpath%20d%3D%22M114.8%2069.2C114.7%2064.8%20114.7%2060.3%20114.6%2055.8C110.7%2055.8%20106.8%2055.8%20102.8%2055.8L102.8%2047L123.3%2047L123.3%2069.2ZM114.8%2069.2M41.1%2085.3L47.9%2091.8L47.7%20101.6L30.8%2085.5L47.6%2069L47.9%2078.9ZM41.1%2085.3M85.5%2040.6L78.9%2047.2L69.1%2047L85.5%2030.1L101.8%2047L91.9%2047.2ZM85.5%2040.6M92.2%20124.1L101.8%20124.4L85.7%20140.9L69.3%20124.4L78.7%20124L85.8%20130.7ZM92.2%20124.1M123.2%2091.7L130.1%2085.5L123.2%2078.7L123.5%2069.2L140.2%2085.5L123.7%20101.6ZM123.2%2091.7M80.8%2084L66.4%2084.5L56.6%2073.7L71.5%2073.4ZM80.8%2084M83.9%2081.1L73.2%2071.6L73.6%2056.6L84.2%2066.6ZM83.9%2081.1M114.9%2098L99.8%2098.2L90.5%2087.6L104.8%2087.2ZM114.9%2098M71.6%2098.2L56.5%2098.1L66.6%2087.1L81.1%2087.4ZM71.6%2098.2M73.5%20115.4L73.1%20100.3L84%2090.6L84.3%20104.9ZM73.5%20115.4M104.9%2084.3L90.3%2084.2L99.9%2073.5L114.8%2073.6ZM104.9%2084.3M87.4%2080.9L87.1%2066.6L97.6%2056.6L98%2071.6ZM87.4%2080.9M97.7%20115.1L87.1%20105L87.3%2090.7L97.8%2099.8ZM97.7%20115.1M56.2%2069.2C56.2%2064.8%2056.2%2060.3%2056.3%2055.8C60.2%2055.8%2064.2%2055.8%2068.1%2055.8L68.1%2047L47.6%2047L47.6%2069.2ZM56.2%2069.2M56.2%20101.6C56.2%20106.1%2056.2%20110.6%2056.3%20115.1C60.2%20115.1%2064.2%20115.1%2068.1%20115L68.1%20123.8L47.6%20123.8L47.6%20101.6ZM56.2%20101.6M114.8%20101.6C114.7%20106.1%20114.7%20110.6%20114.6%20115.1C110.7%20115.1%20106.8%20115.1%20102.8%20115L102.8%20123.8L123.3%20123.8L123.3%20101.6ZM114.8%20101.6%22%20fill%3D%22%23225553%22%20fill-opacity%3D%220.035%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E") no-repeat 50% 56%/min(78vh,760px) min(78vh,760px),
+  #FBFAF8!important}
+:root[data-theme="light"] body::after{content:"";position:fixed;z-index:0;pointer-events:none;inset-block:0;inset-inline-start:0;width:10px;
+  background:var(--strip)}
+@media (min-width:1560px){:root[data-theme="light"] body::after{width:56px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2230%2030%20111%20111%22%3E%3Cpath%20d%3D%22M129%2088.3C128.8%2056.3%2095%2032.9%2081.6%2037.1C59.2%2044%2043%2063.3%2042%2087.2L41.7%20140L36.2%20140L36.4%2088.2C36.5%2064.1%2051.9%2043.2%2073.9%2034.1L85.5%2030.1C100.2%2034.1%20113.2%2041.7%20122.4%2054C129.9%2063.9%20134.5%2075.7%20134.5%2088.2L134.8%20140L129.2%20140ZM129%2088.3M82.1%2080.8L68.6%2060.4C66.8%2057.7%2068.1%2054.3%2070.8%2053.1C73.6%2051.9%2076.6%2053.6%2077.5%2056.9ZM82.1%2080.8M85.3%2079.2L80.7%2053.1C80.1%2050%2082.5%2047.4%2085.2%2047.3C88.2%2047.1%2090.4%2049.8%2090.2%2053.1ZM85.3%2079.2M88.6%2080.5L93.3%2056.6C93.7%2054.4%2096%2052.7%2098.1%2052.7C100.1%2052.8%20101.5%2054.2%20102.1%2055.4C103%2057.2%20102.8%2059.3%20101.8%2060.9ZM88.6%2080.5M80.5%2085.2L61.8%2076.3C58.6%2074.8%2057.9%2070.9%2059.7%2068.3C60.7%2067%2061.9%2066.3%2063.4%2066.2C64.8%2066.1%2066.1%2066.9%2067.3%2068.1ZM80.5%2085.2M90.7%2085.1L103%2068.5C104.3%2067.2%20105.5%2066.2%20107%2066.2C108.6%2066.2%20110.1%2066.9%20111.1%2068.4C112.9%2071.4%20111.8%2074.8%20108.8%2076.4ZM90.7%2085.1M79.9%2088.7L59.6%2090C56.8%2090.1%2055.8%2085.9%2056.5%2084C57.5%2081.2%2060%2079.5%2062.9%2080.3ZM79.9%2088.7M111.2%2089.7L91%2088.7L107.2%2080.6C109.9%2079.3%20112.6%2080.7%20113.9%2083C115%2085.1%20114.5%2089.9%20111.2%2089.7M109.2%20139.6L101.7%20132.5L109.1%20125.2L116%20132.4ZM109.2%20139.6M62.2%20139.6L55%20132.4L62.1%20125.3L69.3%20132.4ZM62.2%20139.6M65.6%20113.4L85.5%20133.3L105.4%20113.4L85.5%2093.5ZM85.5%20140.9L58%20113.4L85.4%2085.9L112.9%20113.4ZM85.5%20140.9M80.6%20113.4L85.5%20118.3L90.4%20113.4L85.5%20108.5ZM85.5%20125.9L73%20113.4L85.5%20100.9L98%20113.4ZM85.5%20125.9M109.2%20110.7L132%20110.7L132%20116L109.2%20116ZM109.2%20110.7M40.8%20110.7L63.6%20110.7L63.6%20116L40.8%20116ZM40.8%20110.7%22%20fill%3D%22%23D9B26F%22%20fill-opacity%3D%221%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E") no-repeat 50% calc(100% + 34px)/100px 100px,var(--strip)}}
+:root[data-theme="light"] .card,:root[data-theme="light"] .gate-card{border:1px solid var(--panel-edge)!important;box-shadow:none!important;background-image:none}
+:root[data-theme="light"] .card>h2{padding-bottom:9px;border-bottom:1px solid var(--line)}
+:root[data-theme="light"] .card>h2::before{background:var(--brass)}
+:root[data-theme="light"] .summary::after{background:var(--strip)}
+:root[data-theme="light"] .summary::before,:root[data-theme="light"] .d-tile.hero::before{display:none}
+
+/* header: letterhead, white with a gold double rule under it */
+:root[data-theme="light"] .top{background:#FFFFFF!important;color:var(--ink)!important;border:1px solid var(--panel-edge)!important;border-bottom:0!important}
+:root[data-theme="light"] .top::after{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2230%2030%20111%20111%22%3E%3Cpath%20d%3D%22M114.8%2069.2C114.7%2064.8%20114.7%2060.3%20114.6%2055.8C110.7%2055.8%20106.8%2055.8%20102.8%2055.8L102.8%2047L123.3%2047L123.3%2069.2ZM114.8%2069.2M41.1%2085.3L47.9%2091.8L47.7%20101.6L30.8%2085.5L47.6%2069L47.9%2078.9ZM41.1%2085.3M85.5%2040.6L78.9%2047.2L69.1%2047L85.5%2030.1L101.8%2047L91.9%2047.2ZM85.5%2040.6M92.2%20124.1L101.8%20124.4L85.7%20140.9L69.3%20124.4L78.7%20124L85.8%20130.7ZM92.2%20124.1M123.2%2091.7L130.1%2085.5L123.2%2078.7L123.5%2069.2L140.2%2085.5L123.7%20101.6ZM123.2%2091.7M80.8%2084L66.4%2084.5L56.6%2073.7L71.5%2073.4ZM80.8%2084M83.9%2081.1L73.2%2071.6L73.6%2056.6L84.2%2066.6ZM83.9%2081.1M114.9%2098L99.8%2098.2L90.5%2087.6L104.8%2087.2ZM114.9%2098M71.6%2098.2L56.5%2098.1L66.6%2087.1L81.1%2087.4ZM71.6%2098.2M73.5%20115.4L73.1%20100.3L84%2090.6L84.3%20104.9ZM73.5%20115.4M104.9%2084.3L90.3%2084.2L99.9%2073.5L114.8%2073.6ZM104.9%2084.3M87.4%2080.9L87.1%2066.6L97.6%2056.6L98%2071.6ZM87.4%2080.9M97.7%20115.1L87.1%20105L87.3%2090.7L97.8%2099.8ZM97.7%20115.1M56.2%2069.2C56.2%2064.8%2056.2%2060.3%2056.3%2055.8C60.2%2055.8%2064.2%2055.8%2068.1%2055.8L68.1%2047L47.6%2047L47.6%2069.2ZM56.2%2069.2M56.2%20101.6C56.2%20106.1%2056.2%20110.6%2056.3%20115.1C60.2%20115.1%2064.2%20115.1%2068.1%20115L68.1%20123.8L47.6%20123.8L47.6%20101.6ZM56.2%20101.6M114.8%20101.6C114.7%20106.1%20114.7%20110.6%20114.6%20115.1C110.7%20115.1%20106.8%20115.1%20102.8%20115L102.8%20123.8L123.3%20123.8L123.3%20101.6ZM114.8%20101.6%22%20fill%3D%22%23956E47%22%20fill-opacity%3D%221%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E") no-repeat center/contain;opacity:.07;width:260px}
+:root[data-theme="light"] .top h1{color:var(--pine)}
+:root[data-theme="light"] .top p,:root[data-theme="light"] .top .who,:root[data-theme="light"] .top #export-status{color:var(--muted)}
+:root[data-theme="light"] .top .lang-btn,:root[data-theme="light"] .top .btn.ghost{background:#FFFFFF!important;border:1px solid var(--line-2)!important;color:var(--pine)!important}
+:root[data-theme="light"] .top .lang-btn:hover,:root[data-theme="light"] .top .btn.ghost:hover{border-color:var(--pine)!important;background:var(--pine-soft)!important}
+:root[data-theme="light"] .top .theme-btn{color:var(--brass)!important}
+:root[data-theme="light"] h1 .abbr{color:var(--brass);border-color:var(--brass-line);background:var(--brass-soft)}
+:root[data-theme="light"] .mark{background:#956E47!important;box-shadow:none!important;border-radius:6px}
+:root[data-theme="light"] .tabs{border:1px solid var(--panel-edge)!important;border-top:3px double #C79B57!important;box-shadow:none!important}
+:root[data-theme="light"] .tab{color:var(--muted)}
+:root[data-theme="light"] .tab[aria-selected="true"]{color:var(--pine)}
+
+/* tables: white header, green text, gold rule (the letterhead's data block) */
+:root[data-theme="light"] thead th{font-weight:700}
+:root[data-theme="light"] tbody tr:nth-child(even) td{background-color:#FCFBF9}
+
+/* actions: bronze, as in the certificate */
+:root[data-theme="light"] #btn-export,:root[data-theme="light"] #out-quote,:root[data-theme="light"] #out-boq,:root[data-theme="light"] .gate .btn[type="submit"]{
+  background:#956E47!important;border-radius:6px!important;box-shadow:none!important}
+:root[data-theme="light"] #btn-export:hover,:root[data-theme="light"] #out-quote:hover,:root[data-theme="light"] #out-boq:hover,:root[data-theme="light"] .gate .btn[type="submit"]:hover{background:#7F5C3A!important;filter:none}
+:root[data-theme="light"] .btn{border-radius:6px}
+
+/* sign-in: a certificate on white paper */
+:root[data-theme="light"] .gate{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2230%2030%20111%20111%22%3E%3Cpath%20d%3D%22M114.8%2069.2C114.7%2064.8%20114.7%2060.3%20114.6%2055.8C110.7%2055.8%20106.8%2055.8%20102.8%2055.8L102.8%2047L123.3%2047L123.3%2069.2ZM114.8%2069.2M41.1%2085.3L47.9%2091.8L47.7%20101.6L30.8%2085.5L47.6%2069L47.9%2078.9ZM41.1%2085.3M85.5%2040.6L78.9%2047.2L69.1%2047L85.5%2030.1L101.8%2047L91.9%2047.2ZM85.5%2040.6M92.2%20124.1L101.8%20124.4L85.7%20140.9L69.3%20124.4L78.7%20124L85.8%20130.7ZM92.2%20124.1M123.2%2091.7L130.1%2085.5L123.2%2078.7L123.5%2069.2L140.2%2085.5L123.7%20101.6ZM123.2%2091.7M80.8%2084L66.4%2084.5L56.6%2073.7L71.5%2073.4ZM80.8%2084M83.9%2081.1L73.2%2071.6L73.6%2056.6L84.2%2066.6ZM83.9%2081.1M114.9%2098L99.8%2098.2L90.5%2087.6L104.8%2087.2ZM114.9%2098M71.6%2098.2L56.5%2098.1L66.6%2087.1L81.1%2087.4ZM71.6%2098.2M73.5%20115.4L73.1%20100.3L84%2090.6L84.3%20104.9ZM73.5%20115.4M104.9%2084.3L90.3%2084.2L99.9%2073.5L114.8%2073.6ZM104.9%2084.3M87.4%2080.9L87.1%2066.6L97.6%2056.6L98%2071.6ZM87.4%2080.9M97.7%20115.1L87.1%20105L87.3%2090.7L97.8%2099.8ZM97.7%20115.1M56.2%2069.2C56.2%2064.8%2056.2%2060.3%2056.3%2055.8C60.2%2055.8%2064.2%2055.8%2068.1%2055.8L68.1%2047L47.6%2047L47.6%2069.2ZM56.2%2069.2M56.2%20101.6C56.2%20106.1%2056.2%20110.6%2056.3%20115.1C60.2%20115.1%2064.2%20115.1%2068.1%20115L68.1%20123.8L47.6%20123.8L47.6%20101.6ZM56.2%20101.6M114.8%20101.6C114.7%20106.1%20114.7%20110.6%20114.6%20115.1C110.7%20115.1%20106.8%20115.1%20102.8%20115L102.8%20123.8L123.3%20123.8L123.3%20101.6ZM114.8%20101.6%22%20fill%3D%22%23225553%22%20fill-opacity%3D%220.035%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E") no-repeat 50% 50%/min(86vh,820px) min(86vh,820px),#FBFAF8}
+:root[data-theme="light"] .gate-card{background:#FFFFFF!important;color:var(--ink);border-radius:4px;border-inline-start:12px solid #956E47!important;
+  padding-inline-start:30px;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-theme="light"] .gate .mark{background:#956E47!important}
 @media print{
   body::before{display:none!important}
   .top{background:none!important;color:#183B3A!important}
