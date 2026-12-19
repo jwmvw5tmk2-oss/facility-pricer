@@ -801,6 +801,11 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .wk-d .sh{font-size:.72rem;color:var(--muted)}
 .wk-d .br{height:4px;border-radius:2px;background:var(--line-2);overflow:hidden}
 .wk-d .br i{display:block;height:100%;background:var(--pine)}
+.upd-bar{position:fixed;inset-inline:0;bottom:18px;margin-inline:auto;width:max-content;max-width:calc(100vw - 24px);z-index:9999;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px 12px 10px 16px;border-radius:999px;background:var(--panel-solid,#fff);color:var(--ink);border:1px solid var(--line-2);box-shadow:0 18px 40px -18px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.upd-bar span{font-size:.88rem;font-weight:600}
+.upd-bar .btn{border-radius:999px}
+@media print{.upd-bar{display:none!important}}
 /* review mode: one discipline, department or group at a time */
 .d-tile.kt{-webkit-appearance:none;appearance:none;font:inherit;color:inherit;text-align:start;cursor:pointer;width:100%;margin:0}
 .d-tile.kt:hover{border-color:var(--pine)!important}
@@ -6222,6 +6227,39 @@ const escH = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
+// update notice: an open copy checks the published version and offers to reload when a newer one is out
+(() => {
+  if (location.protocol === "file:") return;
+  const APP_VER = "2.28.2";
+  let shown = false, last = 0;
+  const show = v => {
+    if (shown) return; shown = true;
+    const bar = document.createElement("div"); bar.className = "upd-bar"; bar.setAttribute("role", "status");
+    bar.innerHTML = `<span>يتوفر إصدار جديد من التطبيق (${escH(v)}).</span><button type="button" class="btn">تحديث الآن</button><button type="button" class="btn ghost" aria-label="لاحقاً">لاحقاً</button>`;
+    const [go, later] = bar.querySelectorAll("button");
+    go.addEventListener("click", async () => {
+      go.disabled = true; go.textContent = "جارٍ التحديث…";
+      try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+      try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {}
+      location.replace(location.pathname + "?v=" + encodeURIComponent(v) + location.hash);
+    });
+    later.addEventListener("click", () => bar.remove());
+    document.body.appendChild(bar);
+  };
+  const check = async () => {
+    if (shown || Date.now() - last < 60000) return; last = Date.now();
+    try {
+      const r = await fetch("sw.js?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+      const m = /hcp-([\d.]+)/.exec(await r.text()), v = m && m[1];
+      const n = x => x.split(".").map(Number), a = v && n(v), c = n(APP_VER);
+      if (a && (a[0] - c[0] || a[1] - c[1] || (a[2] || 0) - (c[2] || 0)) > 0) show(v);
+    } catch (e) {}
+  };
+  window.addEventListener("load", () => setTimeout(check, 8000));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  window.addEventListener("focus", check);
+  setInterval(check, 10 * 60 * 1000);
+})();
 
 /* ---------- network ---------- */
 class ApiError extends Error { constructor(msg, status, code) { super(msg); this.status = status; this.code = code; } }
