@@ -801,6 +801,37 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .wk-d .sh{font-size:.72rem;color:var(--muted)}
 .wk-d .br{height:4px;border-radius:2px;background:var(--line-2);overflow:hidden}
 .wk-d .br i{display:block;height:100%;background:var(--pine)}
+/* review mode: one discipline, department or group at a time */
+.d-tile.kt{-webkit-appearance:none;appearance:none;font:inherit;color:inherit;text-align:start;cursor:pointer;width:100%;margin:0}
+.d-tile.kt:hover{border-color:var(--pine)!important}
+.d-tile.kt:focus-visible{outline:2px solid var(--brass-2);outline-offset:2px}
+.d-tile.kt[aria-pressed="true"]{border-color:var(--brass-2)!important}
+.d-tile.kt .go{font-size:.72rem;color:var(--brass);font-weight:600;margin-top:2px}
+.rv-hide{}
+.rv-on .rv-hide{display:none!important}
+.rv-on .wk-disc{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:2px 2px 6px;margin-bottom:10px;scrollbar-width:thin}
+.rv-on .wk-d{flex:0 0 auto;flex-direction:row;align-items:baseline;gap:8px;padding:8px 14px;border-radius:999px}
+.rv-on .wk-d .br,.rv-on .wk-d .sh{display:none}
+.rv-on .wk-d .am{font-size:.84rem}
+.rv-bar{display:grid;gap:14px;padding:16px 18px;margin-bottom:12px}
+.rv-bar[hidden]{display:none!important}
+.rv-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 28px}
+.rv-eb{font-size:.76rem;color:var(--brass);font-weight:700}
+.rv-bar h3{margin:2px 0 4px;font-size:1.4rem;color:var(--ink)}
+.rv-bar .hint{margin:0}
+.rv-st{display:flex;flex-wrap:wrap;gap:10px 28px}
+.rv-st div{display:flex;flex-direction:column;gap:2px}
+.rv-st span{font-size:.74rem;color:var(--muted)}
+.rv-st b{font-size:1.15rem;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.rv-st b .num{font-size:inherit!important;color:inherit;font-weight:inherit}
+.rv-st div:first-child b{font-size:1.6rem;color:var(--pine)}
+.rv-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rv-nav .sp{flex:1 1 auto}
+.wk-sub td{font-weight:700;font-size:.82rem;border-top:1px solid var(--line-2)}
+.wk-all td{color:var(--muted);font-size:.82rem}
+.rv-on .wk-src{font-size:.8rem;line-height:1.55}
+@media (max-width:640px){.rv-nav .btn{flex:1 1 auto}.rv-st div:first-child b{font-size:1.3rem}}
+@media print{.rv-nav,.rv-on .wk-disc{display:none!important}.rv-bar{border:0!important;box-shadow:none!important;padding:0 0 8px!important}}
 .wk-geo{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px 14px;margin:0 0 12px;padding:10px 16px}
 .wk-geo div{display:flex;flex-direction:column;font-size:.74rem;color:var(--muted)}
 .wk-geo b{font-size:.92rem;color:var(--ink)}
@@ -1664,13 +1695,15 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
         <h2>لا يوجد جدول كميات لنوع <span id="bq-none-type"></span></h2>
         <p class="hint">يُسعَّر هذا النوع بطريقة سعر الوحدة كما في السابق. جداول الكميات متاحة حالياً للمستشفيات والمراكز الطبية، وتُضاف بقية الأنواع تباعاً.</p>
       </div>
-      <div class="d-kpis bq-kpis" id="bq-kpis"></div>
-      <p class="bq-basis" id="bq-basis"></p>
-      <details class="card bq-drv-box" id="bq-drv-box">
+      <div class="d-kpis bq-kpis rv-hide" id="bq-kpis"></div>
+      <div class="wk-disc" id="bq-nav" role="group" aria-label="الأقسام"></div>
+      <p class="bq-basis rv-hide" id="bq-basis"></p>
+      <details class="card bq-drv-box rv-hide" id="bq-drv-box">
         <summary>مدخلات التخطيط (أعداد الأقسام والغرف التي تُبنى عليها الكميات)</summary>
         <p class="hint">محسوبة من عدد الوحدات بنسب وزارة الصحة السعودية وFGI. عدّل أي رقم ليتغير الجدول كله تلقائياً.</p>
         <div class="bq-drv" id="bq-drv"></div>
       </details>
+      <div class="card rv-bar" id="bq-rv" hidden aria-live="polite"></div>
       <div class="card bq-tools" id="bq-tools">
         <label class="field"><span>بحث في البنود</span><input type="text" id="bq-search" placeholder="مثال: جهاز تنفس" autocomplete="off"></label>
         <label class="field"><span>الفئة</span><select id="bq-cat"></select></label>
@@ -1698,17 +1731,18 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
         <h2>تفصيل الأعمال غير متاح لهذا الاختيار</h2>
         <p class="hint" id="wk-none-why"></p>
       </div>
-      <div class="d-kpis bq-kpis" id="wk-kpis"></div>
+      <div class="d-kpis bq-kpis rv-hide" id="wk-kpis"></div>
       <div class="wk-disc" id="wk-disc" role="group" aria-label="التخصصات"></div>
-      <p class="bq-basis" id="wk-basis"></p>
-      <div class="card wk-geo" id="wk-geo"></div>
-      <div class="card wk-risk" id="wk-risk"></div>
-      <details class="card bq-drv-box" id="wk-in-box">
+      <p class="bq-basis rv-hide" id="wk-basis"></p>
+      <div class="card wk-geo rv-hide" id="wk-geo"></div>
+      <div class="card wk-risk rv-hide" id="wk-risk"></div>
+      <details class="card bq-drv-box rv-hide" id="wk-in-box">
         <summary>مدخلات التصميم (الأدوار والتربة والأنظمة الاختيارية)</summary>
         <p class="hint">القيم الافتراضية مبنية على المساحة وعدد الوحدات. عدّل أي قيمة لتتغير الكميات كلها تلقائياً، وتنعكس على السعر في الحاسبة.</p>
         <div class="bq-drv" id="wk-geo-in"></div>
         <div class="wk-opts" id="wk-opts"></div>
       </details>
+      <div class="card rv-bar" id="wk-rv" hidden aria-live="polite"></div>
       <div class="card bq-tools" id="wk-tools">
         <label class="field"><span>بحث في البنود</span><input type="text" id="wk-search" placeholder="مثال: حديد التسليح" autocomplete="off"></label>
         <label class="field"><span>التخصص</span><select id="wk-dsel"></select></label>
@@ -1785,8 +1819,10 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
         <h2>اختر مستوى التشغيل</h2>
         <p class="hint">اختر مستوى التشغيل من القائمة أعلاه ليظهر جدول البنود.</p>
       </div>
-      <div class="d-kpis bq-kpis" id="ox-kpis"></div>
-      <p class="bq-basis" id="ox-basis"></p>
+      <div class="d-kpis bq-kpis rv-hide" id="ox-kpis"></div>
+      <div class="wk-disc" id="ox-nav" role="group" aria-label="مجموعات التشغيل"></div>
+      <p class="bq-basis rv-hide" id="ox-basis"></p>
+      <div class="card rv-bar" id="ox-rv" hidden aria-live="polite"></div>
       <div class="card bq-card" id="ox-card"><div class="tablewrap"><table class="bq-table ox-table" id="ox-table"></table></div></div>
     </section>
 
@@ -3535,7 +3571,7 @@ function opxOv() {
 }
 function opxEdited() { const o = inp.opx; if (!o) return 0;
   return Object.keys(o.q || {}).length + Object.keys(o.p || {}).length + (o.off || []).length + (o.offD || []).length + (o.add || []).length; }
-let oxInv = false, oxFilter = "";
+let oxInv = false, oxFilter = "", oxRv = "";
 
 function renderOpx() {
   const po = $("p-ops"); if (!po || po.hidden) return;
@@ -3544,7 +3580,8 @@ function renderOpx() {
   $("ox-desc").textContent = `${t.ar} — ${fmt(R.n)} ${t.unit} — ${R.C.name}` + (on ? ` — ${opsName(O)} لمدة ${yrsTxt(O.years)}` : "");
   $("ox-none").hidden = !!O; $("ox-none-type").textContent = `${t.ar} — ${R.C.name}`;
   $("ox-tools").hidden = !O; $("ox-off").hidden = !(O && !tb);
-  ["ox-kpis", "ox-basis", "ox-card"].forEach(id => { $(id).hidden = !tb; });
+  ["ox-kpis", "ox-nav", "ox-basis", "ox-card"].forEach(id => { $(id).hidden = !tb; });
+  if (!tb) { po.classList.remove("rv-on"); $("ox-rv").hidden = true; }
   ["ox-reset", "ox-print", "ox-export"].forEach(id => { $(id).disabled = !tb; });
   $("ox-scope-f").hidden = !(O && O.hasSc);
   if (O) { $("ox-scope").value = O.sc; $("ox-level").value = O.lv; if (document.activeElement !== $("ox-years")) $("ox-years").value = O.years; $("ox-inv").checked = oxInv; }
@@ -3554,20 +3591,44 @@ function renderOpx() {
   const tile = (lab, v, sub, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${fmt(v)}</span><small>ر.س</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
   $("ox-kpis").innerHTML =
     tile("القيمة الشهرية لبنود التشغيل", tb.m, `${numSpan(active)} بنداً — ${numSpan(n > 0 ? tb.m / n : 0)} ر.س للسرير شهرياً`, "hero") +
-    tile("القوى العاملة شهرياً", staffM, `${numSpan(tb.heads)} موظفاً — ${pct(tb.m ? staffM / tb.m : 0)} من القيمة الشهرية`) +
-    tile("البنود الأخرى شهرياً", otherM, `${pct(tb.m ? otherM / tb.m : 0)} من القيمة الشهرية`) +
+    rvTile("القوى العاملة شهرياً", fmt(staffM), `${numSpan(tb.heads)} موظفاً — ${pct(tb.m ? staffM / tb.m : 0)} من القيمة الشهرية`, "s:staff", oxRv === "s:staff") +
+    rvTile("البنود الأخرى شهرياً", fmt(otherM), `${pct(tb.m ? otherM / tb.m : 0)} من القيمة الشهرية`, "s:other", oxRv === "s:other") +
     tile("تكلفة التشغيل السنوية", L.annual, `${numSpan(L.perBed)} ر.س للسرير سنوياً` + (O.adj ? ` — بعد تعديل التكلفة ${adjTxt(O.adj)}` : "")) +
     (inv ? tile("المستحق عن الشهر", tb.due, `الحسم ${numSpan(tb.m - tb.due)} ر.س — نسبة الإنجاز ${tb.m ? (tb.due / tb.m * 100).toFixed(1) : "0"}%`)
          : tile("لمدة " + yrsTxt(O.years), L.total, R.ops.only ? "تشغيل فقط" : `الإجمالي شامل التشغيل ${numSpan(R.cols[inp.scope].grand)} ر.س`));
   $("ox-basis").textContent = "كل بند يُحسب بالكمية المخططة شهرياً × سعر الوحدة، كما في جداول العقد. أعداد القوى العاملة مقيسة بعدد الأسرّة ومستوى التشغيل، وبقية البنود بوحدات قياسها التعاقدية. " +
     "في وضع المستخلص يُصرف لكل بند بنسبة الكمية الفعلية إلى المخططة، ولا يتجاوز المستحق قيمة البند. عدّل أي كمية أو سعر، واحذف أو أضف بنوداً، فيتغير تقدير التشغيل في الحاسبة مباشرة.";
 
+  // groups strip and review
+  const gT = g => tb.lines.filter(l => l.grp === g.id).reduce((a, l) => a + l.tot, 0), mxG = Math.max(1, ...tb.groups.map(gT));
+  if (oxRv && !(oxRv === "s:staff" || oxRv === "s:other" || tb.groups.some(g => "g:" + g.id === oxRv))) oxRv = "";
+  const rv = oxRv, gIn = g => !rv || (rv === "s:staff" ? !!g.staff : rv === "s:other" ? !g.staff : "g:" + g.id === rv);
+  const rvName = rv === "s:staff" ? "القوى العاملة" : rv === "s:other" ? "بنود التشغيل الأخرى" : rv ? (tb.groups.find(g => "g:" + g.id === rv) || {}).ar : "";
+  po.classList.toggle("rv-on", !!rv);
+  $("ox-nav").innerHTML = tb.groups.map(g => { const v = gT(g), rows = tb.lines.filter(l => l.grp === g.id && !l.off), hc = rows.reduce((a, l) => a + l.q, 0);
+    return `<button type="button" class="wk-d" data-act="rvgo" data-rv="g:${esc(g.id)}" aria-pressed="${rv === "g:" + g.id}" title="مراجعة بنود ${esc(g.ar)}">
+    <span class="nm">${esc(g.ar)}</span><span class="am num">${fmt(v)}</span><span class="br"><i style="width:${(v / mxG * 100).toFixed(1)}%"></i></span>
+    <span class="sh">${pct(tb.m ? v / tb.m : 0)} — ${g.staff ? `${numSpan(hc)} موظفاً` : `${numSpan(rows.length)} بنداً`}</span></button>`; }).join("");
+  const rvM = rv ? tb.lines.filter(l => gIn(tb.groups.find(g => g.id === l.grp) || {})).reduce((a, l) => a + l.tot, 0) : 0;
+  const rvD = rv ? tb.lines.filter(l => gIn(tb.groups.find(g => g.id === l.grp) || {})).reduce((a, l) => a + l.due, 0) : 0;
+  if (rv) {
+    const rl = tb.lines.filter(l => gIn(tb.groups.find(g => g.id === l.grp) || {})), edN = rl.filter(l => l.edited || l.added || l.off).length;
+    const staffOnly = rl.length && rl.every(l => (tb.groups.find(g => g.id === l.grp) || {}).staff), hc = rl.filter(l => !l.off).reduce((a, l) => a + l.q, 0);
+    const list = rv[0] === "s" ? [{ k: "s:staff", name: "القوى العاملة" }, { k: "s:other", name: "بنود التشغيل الأخرى" }] : tb.groups.map(g => ({ k: "g:" + g.id, name: g.ar }));
+    $("ox-rv").innerHTML = rvBar(Object.assign({
+      eb: rv[0] === "s" ? "مراجعة مجموعة" : "مراجعة قسم", name: rvName, all: "كل البنود", what: rv[0] === "s" ? "المجموعة" : "القسم",
+      info: (staffOnly ? `${numSpan(hc)} موظفاً في ${numSpan(rl.filter(l => !l.off).length)} مسمى` : `${numSpan(rl.filter(l => !l.off).length)} بنداً`) + (edN ? ` — ${numSpan(edN)} تعديلاً` : "") + (inv ? ` — المستحق عن الشهر <span class="num">${fmt(rvD)}</span> ر.س` : ""),
+      stats: [["القيمة الشهرية (ر.س)", `<span class="num">${fmt(rvM)}</span>`], ["من القيمة الشهرية", pct(tb.m ? rvM / tb.m : 0)], ["سنوياً (ر.س)", `<span class="num">${fmt(rvM * 12)}</span>`]]
+    }, rvNav(list, rv)));
+  }
+  $("ox-rv").hidden = !rv;
   const needle = oxFilter.trim().toLowerCase(), span = inv ? 10 : 7;
   let h = `<thead><tr><th class="n">م</th><th>البند</th><th>وحدة القياس</th><th class="n">الكمية المخططة شهرياً</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">القيمة الشهرية (ر.س)</th>` +
     (inv ? `<th class="n">الكمية الفعلية</th><th class="n">نسبة الإنجاز</th><th class="n">المستحق (ر.س)</th>` : "") + `<th></th></tr></thead><tbody>`;
   let no = 0, shown = 0, sec = "";
   tb.groups.forEach(g => {
     const rows = tb.lines.filter(l => l.grp === g.id), vis = rows.filter(l => !needle || l.ar.toLowerCase().includes(needle));
+    if (!gIn(g)) { no += rows.length; return; }
     if (!vis.length && needle) { no += rows.length; return; }
     const secName = g.staff ? "القوى العاملة" : "بنود التشغيل الأخرى";
     if (g.staff && sec !== secName) { sec = secName; h += `<tr class="ox-sec"><td colspan="${span}">${esc(secName)} — ${numSpan(tb.heads)} موظفاً — ${numSpan(staffM)} ر.س شهرياً</td></tr>`; }
@@ -3599,7 +3660,7 @@ function renderOpx() {
     });
   });
   const foot = (lab, v, d, cls) => `<tr class="${cls || ""}"><td></td><td colspan="4">${esc(lab)}</td><td class="n">${fmt(v)}</td>${inv ? `<td></td><td class="n">${d == null || !v ? "" : (d / v * 100).toFixed(1) + "%"}</td><td class="n">${d == null ? "" : fmt(d)}</td>` : ""}<td></td></tr>`;
-  h += `</tbody><tfoot>` + foot("إجمالي القيمة الشهرية (ر.س)", tb.m, tb.due, "total") +
+  h += `</tbody><tfoot>` + (rv ? foot(`إجمالي ${rvName} شهرياً (ر.س)`, rvM, rvD, "total") : "") + foot("إجمالي القيمة الشهرية (ر.س)", tb.m, tb.due, rv ? "wk-all" : "total") +
     (O.adj ? foot(`تعديل التكلفة ${adjTxt(O.adj)}` + (O.why ? ` — ${O.why}` : "") + " (شهرياً)", L.adjV / 12, null) : "") +
     (L.escV > 0.5 ? foot("التصعيد حتى سنة بدء التشغيل (شهرياً)", L.escV / 12, null) : "") +
     foot("تكلفة التشغيل السنوية (ر.س)", L.annual, null, "total") + foot(`تكلفة التشغيل لمدة ${yrsTxt(O.years)} (ر.س)`, L.total, null, "total") + `</tfoot>`;
@@ -3625,6 +3686,9 @@ function renderOpx() {
   });
   po.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !po.contains(b)) return;
+    if (b.dataset.act === "rvgo") { oxRv = oxRv === b.dataset.rv ? "" : b.dataset.rv; renderOpx(); rvScroll("p-ops"); return; }
+    if (b.dataset.act === "rvall") { oxRv = ""; renderOpx(); rvScroll("p-ops"); return; }
+    if (b.dataset.act === "rvprint") { $("ox-print").click(); return; }
     const o = opxOv(), key = b.dataset.key, g = b.dataset.g;
     switch (b.dataset.act) {
       case "off": if (!o.off.includes(key)) o.off.push(key); break;
@@ -3644,6 +3708,12 @@ function renderOpx() {
   $("ox-scope").addEventListener("change", e => { inp.opsScope = +e.target.value; syncInputs(); changed(); });
   $("ox-years").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 30) { inp.opsYears = v; syncInputs(); changed(); } });
   $("ox-inv").addEventListener("change", e => { oxInv = e.target.checked; renderOpx(); });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || "")) return;
+    if (!$("p-wk").hidden && wkFilter.d) { wkFilter.d = ""; renderWorks(); }
+    else if (!$("p-boq").hidden && bqFilter.rv) { bqFilter.rv = ""; renderBoq(); }
+    else if (!$("p-ops").hidden && oxRv) { oxRv = ""; renderOpx(); }
+  });
   $("ox-search").addEventListener("input", e => { oxFilter = e.target.value; renderOpx(); });
   $("ox-reset").addEventListener("click", () => { inp.opx = null; changed(); });
   $("ox-print").addEventListener("click", () => { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); });
@@ -4178,7 +4248,8 @@ function renderCalc() {
 const BQ = window.HFCE_BOQ;
 const bqEN = () => { const a = document.querySelector(".app"); return !!(a && a.getAttribute("dir") === "ltr"); };
 const bqName = l => (bqEN() && l.en ? l.en : l.ar);
-let bqFilter = { q: "", cat: "", ed: false };
+let bqFilter = { q: "", cat: "", ed: false, rv: "" };
+const BQ_CG = { med: ["الأجهزة الطبية", l => l.cat === "me" || l.cat === "mm"], mf: ["الأثاث الطبي", l => l.cat === "mf"], gen: ["الأثاث العام وتقنية المعلومات", l => BQ.CATS[l.cat].grp === "f"] };
 function bqOv() {
   const t = A.types[inp.type];
   if (!inp.boq || inp.boq.t !== t.en) inp.boq = { t: t.en, drv: {}, q: {}, p: {}, off: [], add: [] };
@@ -4196,7 +4267,8 @@ function renderBoq() {
   const pb = $("p-boq"); if (!pb || pb.hidden) return;
   const act = document.activeElement, keep = act && act.dataset && act.dataset.k ? [act.dataset.k, act.dataset.f] : null;
   const R = computeProject(inp, A), t = R.t, bq = R.bq, EN = bqEN();
-  $("bq-none").hidden = !!bq; ["bq-kpis", "bq-basis", "bq-drv-box", "bq-tools", "bq-card"].forEach(id => { $(id).hidden = !bq; });
+  $("bq-none").hidden = !!bq; ["bq-kpis", "bq-nav", "bq-basis", "bq-drv-box", "bq-tools", "bq-card"].forEach(id => { $(id).hidden = !bq; });
+  if (!bq) { pb.classList.remove("rv-on"); $("bq-rv").hidden = true; }
   $("bq-desc").textContent = `${t.ar} — ${fmt(R.n)} ${t.unit} — ${R.C.name} — مستوى ${R.lvl.name}`;
   if (!bq) { $("bq-none-type").textContent = t.ar; return; }
   const L = bq.r.lines, sum = f => L.filter(f).reduce((s, l) => s + l.tot, 0), grp = g => sum(l => BQ.CATS[l.cat].grp === g);
@@ -4205,9 +4277,9 @@ function renderBoq() {
   const tile = (lab, v, sub, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${esc(v)}</span><small>ر.س</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
   $("bq-kpis").innerHTML =
     tile("إجمالي التجهيزات", fmt(all), `${numSpan(active)} بنداً — ${numSpan(R.n > 0 ? all / R.n : 0)} ر.س لكل ${esc(t.unit)}`, "hero") +
-    tile("الأجهزة الطبية", fmt(med), `${pct(all ? med / all : 0)} من التجهيزات`) +
-    tile("الأثاث الطبي", fmt(mfur), `${pct(all ? mfur / all : 0)} من التجهيزات`) +
-    tile("الأثاث العام وتقنية المعلومات", fmt(gen), `${pct(all ? gen / all : 0)} من التجهيزات`) +
+    rvTile("الأجهزة الطبية", fmt(med), `${pct(all ? med / all : 0)} من التجهيزات`, "c:med", bqFilter.rv === "c:med") +
+    rvTile("الأثاث الطبي", fmt(mfur), `${pct(all ? mfur / all : 0)} من التجهيزات`, "c:mf", bqFilter.rv === "c:mf") +
+    rvTile("الأثاث العام وتقنية المعلومات", fmt(gen), `${pct(all ? gen / all : 0)} من التجهيزات`, "c:gen", bqFilter.rv === "c:gen") +
     tile("طريقة سعر الوحدة السابقة", fmt(old), `${dv >= 0 ? "جدول الكميات أعلى بنسبة" : "جدول الكميات أقل بنسبة"} ${pct(Math.abs(dv))}`);
   const std = BQ.STD[R.C.id] || BQ.STD.YE;
   $("bq-basis").innerHTML = `مرجع الكميات: ${esc(EN ? std[2] : std[0])}. الأسعار شاملة التوريد والتركيب والتشغيل والتدريب بأسعار ${A.baseYear}، ` +
@@ -4224,9 +4296,31 @@ function renderBoq() {
       ${note ? `<small class="hint">${esc(note)}</small>` : ""}</label>`;
   }).join("");
 
+  // departments strip and review
+  const deps = BQ.ord.filter(dk => L.some(l => l.dep === dk) || (ov.add || []).some(a => a && a.dep === dk));
+  const depT = dk => L.filter(l => l.dep === dk).reduce((s, l) => s + l.tot, 0), depName = dk => EN ? BQ.D[dk][1] : BQ.D[dk][0];
+  if (bqFilter.rv && !(bqFilter.rv[0] === "c" ? BQ_CG[bqFilter.rv.slice(2)] : deps.includes(bqFilter.rv.slice(2)))) bqFilter.rv = "";
+  const rv = bqFilter.rv, rk = rv.slice(2), mxD = Math.max(1, ...deps.map(depT));
+  const inRv = l => !rv || (rv[0] === "c" ? BQ_CG[rk][1](l) : l.dep === rk), rvName = rv ? (rv[0] === "c" ? BQ_CG[rk][0] : depName(rk)) : "";
+  pb.classList.toggle("rv-on", !!rv);
+  $("bq-nav").innerHTML = deps.map(dk => { const v = depT(dk), n = L.filter(l => l.dep === dk && !l.off).length;
+    return `<button type="button" class="wk-d" data-act="rvgo" data-rv="d:${dk}" aria-pressed="${rv === "d:" + dk}" title="مراجعة بنود ${esc(BQ.D[dk][0])}">
+    <span class="nm">${esc(depName(dk))}</span><span class="am num">${fmt(v)}</span><span class="br"><i style="width:${(v / mxD * 100).toFixed(1)}%"></i></span>
+    <span class="sh">${pct(all ? v / all : 0)} — ${numSpan(n)} بنداً</span></button>`; }).join("");
+  if (rv) {
+    const rl = L.filter(inRv), rt = rl.reduce((s, l) => s + l.tot, 0), edN = rl.filter(l => l.edited || l.added || l.off).length, actN = rl.filter(l => !l.off && l.q > 0).length;
+    const nd = new Set(rl.map(l => l.dep)).size, list = rv[0] === "c" ? Object.keys(BQ_CG).map(k => ({ k: "c:" + k, name: BQ_CG[k][0] })) : deps.map(dk => ({ k: "d:" + dk, name: depName(dk) }));
+    $("bq-rv").innerHTML = rvBar(Object.assign({
+      eb: rv[0] === "c" ? "مراجعة فئة" : "مراجعة قسم", name: rvName, all: "كل الأقسام", what: rv[0] === "c" ? "الفئة" : "القسم",
+      info: `${numSpan(actN)} بنداً` + (rv[0] === "c" ? ` في ${numSpan(nd)} ${nd > 10 ? "قسماً" : "أقسام"}` : "") + (edN ? ` — ${numSpan(edN)} تعديلاً` : ""),
+      stats: [[rv[0] === "c" ? "إجمالي الفئة (ر.س)" : "إجمالي القسم (ر.س)", `<span class="num">${fmt(rt)}</span>`], ["من التجهيزات", pct(all ? rt / all : 0)], [`لكل ${t.unit} (ر.س)`, `<span class="num">${fmt(R.n > 0 ? rt / R.n : 0)}</span>`]]
+    }, rvNav(list, rv)));
+  }
+  $("bq-rv").hidden = !rv;
+
   // table
   const f = bqFilter, needle = f.q.trim().toLowerCase();
-  const pass = l => (!f.cat || l.cat === f.cat) && (!f.ed || l.edited || l.added || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
+  const pass = l => inRv(l) && (!f.cat || l.cat === f.cat) && (!f.ed || l.edited || l.added || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
   const catOpts = sel => Object.keys(BQ.CATS).map(c => `<option value="${c}" ${c === sel ? "selected" : ""}>${esc(EN ? BQ.CATS[c].en : BQ.CATS[c].ar)}</option>`).join("");
   let html = `<thead><tr><th class="n">م</th><th>البند</th><th>الفئة</th><th class="n">الكمية</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">الإجمالي (ر.س)</th><th></th></tr></thead><tbody>`;
   let no = 0, shownN = 0;
@@ -4235,7 +4329,8 @@ function renderBoq() {
     if (!rows.length && !(ov.add || []).some(a => a && a.dep === dk)) return;
     const vis = rows.filter(pass);
     const depTot = rows.reduce((s, l) => s + l.tot, 0);
-    if (!vis.length && (needle || f.cat || f.ed)) { no += rows.length; return; }
+    if (rv && rv[0] === "d" && dk !== rk) { no += rows.length; return; }
+    if (!vis.length && (needle || f.cat || f.ed || rv)) { no += rows.length; return; }
     html += `<tr class="bq-dep"><td colspan="5"><b>${esc(EN ? BQ.D[dk][1] : BQ.D[dk][0])}</b> <span class="hint">${numSpan(rows.filter(l => !l.off).length)} بنداً</span></td>
       <td class="n"><b>${fmt(depTot)}</b></td><td><button type="button" class="linkbtn" data-act="add" data-dep="${dk}">+ إضافة بند</button></td></tr>`;
     rows.forEach(l => {
@@ -4261,7 +4356,8 @@ function renderBoq() {
       }
     });
   });
-  html += `</tbody><tfoot><tr class="total"><td></td><td colspan="4">إجمالي التجهيزات (ر.س)</td><td class="n">${fmt(all)}</td><td></td></tr></tfoot>`;
+  html += `</tbody><tfoot>` + (rv ? `<tr class="total"><td></td><td colspan="4">إجمالي ${esc(rvName)} (ر.س)</td><td class="n">${fmt(L.filter(inRv).reduce((s, l) => s + l.tot, 0))}</td><td></td></tr>` : "") +
+    `<tr class="${rv ? "wk-all" : "total"}"><td></td><td colspan="4">إجمالي التجهيزات (ر.س)</td><td class="n">${fmt(all)}</td><td></td></tr></tfoot>`;
   $("bq-table").innerHTML = html;
   $("bq-count").textContent = `${shownN} / ${L.length} بنداً` + (bqEdited() ? ` — ${bqEdited()} تعديلاً` : "");
   $("bq-cat").innerHTML = `<option value="">كل الفئات</option>` + catOpts(f.cat);
@@ -4284,6 +4380,9 @@ function renderBoq() {
   });
   pb.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !pb.contains(b)) return;
+    if (b.dataset.act === "rvgo") { bqFilter.rv = bqFilter.rv === b.dataset.rv ? "" : b.dataset.rv; renderBoq(); rvScroll("p-boq"); return; }
+    if (b.dataset.act === "rvall") { bqFilter.rv = ""; renderBoq(); rvScroll("p-boq"); return; }
+    if (b.dataset.act === "rvprint") { $("bq-print").click(); return; }
     const o = bqOv(), key = b.dataset.key;
     switch (b.dataset.act) {
       case "off": if (!o.off.includes(key)) o.off.push(key); break;
@@ -4387,6 +4486,25 @@ function similarText(o) {
   return `${esc(o.name)} (${fmt(Number(r.units) || 0)} ${esc(A.types.find(t => t.en === r.type) ? A.types.find(t => t.en === r.type).unit : "")}، ${fmt(Number(r.area))} م²، سنة ${r.year}): ${esc(o.basis)} <span class="num">${fmt(o.ref)}</span> ر.س بعد التصعيد ومعامل الموقع، وتقديرك <span class="num">${fmt(o.mine)}</span> ر.س، ${Math.abs(o.dv) < 0.005 ? "مطابق" : (o.dv > 0 ? "أعلى بنسبة " : "أقل بنسبة ") + pct(Math.abs(o.dv))}`;
 }
 let wkFilter = { q: "", d: "", ed: false };
+// review mode: one discipline, department or group at a time, so the engineer can review its lines alone
+function rvBar(o) {
+  const nb = (x, lab) => x ? `<button type="button" class="btn ghost" data-act="rvgo" data-rv="${esc(x.k)}">${lab}: ${esc(x.name)}</button>` : "";
+  return `<div class="rv-top"><div class="rv-tt"><div class="rv-eb">${esc(o.eb)}</div><h3>${esc(o.name)}</h3><p class="hint">${o.info}</p></div>
+    <div class="rv-st">${o.stats.map(([l, v]) => `<div><span>${esc(l)}</span><b>${v}</b></div>`).join("")}</div></div>
+    <div class="rv-nav">${nb(o.prev, "السابق")}${nb(o.next, "التالي")}<span class="sp"></span>
+      <button type="button" class="btn ghost" data-act="rvall">${esc(o.all)}</button><button type="button" class="btn ghost" data-act="rvprint">طباعة ${esc(o.what)}</button></div>`;
+}
+function rvNav(list, k) { const i = list.findIndex(x => x.k === k); return { prev: i > 0 ? list[i - 1] : null, next: i >= 0 && i < list.length - 1 ? list[i + 1] : null }; }
+function rvScroll(id) {
+  const el = $(id); if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY - 84, rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (Math.abs(window.scrollY - top) > 4) window.scrollTo({ top: Math.max(0, top), behavior: rm ? "auto" : "smooth" });
+}
+// a summary tile that opens the review of its lines
+function rvTile(lab, v, sub, rv, on, cur) {
+  return `<button type="button" class="card d-tile kt" data-act="rvgo" data-rv="${esc(rv)}" aria-pressed="${on}"><span class="lab">${esc(lab)}</span><span class="val"><span class="num">${esc(v)}</span><small>${cur || "ر.س"}</small></span>${sub ? `<span class="sub">${sub}</span>` : ""}<span class="go">${on ? "معروضة الآن" : "مراجعة البنود"}</span></button>`;
+}
+const WK_GRP = { "@b": "أعمال المبنى", "@x": "أعمال الموقع العام" };
 const WK_GEO = [
   ["floors", "عدد الأدوار", 1, 1, "الافتراضي دوران: أرضي وأول"],
   ["fh", "ارتفاع الدور (م)", 0.1, 3, "من منسوب البلاطة إلى البلاطة"],
@@ -4429,13 +4547,16 @@ function renderWorks() {
   const active = W.lines.filter(l => !l.off && l.amt > 0).length;
   $("wk-kpis").innerHTML =
     tile("إجمالي الأعمال الإنشائية والموقع", fmt(tot), `${numSpan(active)} بنداً — ${numSpan(tot / area)} ر.س لكل م²` + (lf !== 1 ? `<br>شامل معامل الموقع ${lf.toFixed(2)}` : ""), "hero") +
-    tile("أعمال المبنى", fmt(W.b * lf), `${numSpan(W.b * lf / area)} ر.س لكل م²`) +
-    tile("أعمال الموقع العام", fmt(W.x * lf), `${pct(tot ? W.x * lf / tot : 0)} من الأعمال`) +
+    rvTile("أعمال المبنى", fmt(W.b * lf), `${numSpan(W.b * lf / area)} ر.س لكل م²`, "@b", wkFilter.d === "@b") +
+    rvTile("أعمال الموقع العام", fmt(W.x * lf), `${pct(tot ? W.x * lf / tot : 0)} من الأعمال`, "@x", wkFilter.d === "@x") +
     tile("سعر الوحدة للأعمال", fmt(R.n > 0 ? tot / R.n : 0), `لكل ${esc(t.unit)}`) +
     tile("في الحاسبة بعد نطاق العمل", fmt(col.b + col.x), "المبلغ المستخدم في التقدير الكلي");
   // discipline indicators
   const ds = WK.DORD.filter(k => W.tot[k] > 0 || W.lines.some(l => l.d === k)), mx = Math.max(...ds.map(k => W.tot[k]));
-  $("wk-disc").innerHTML = ds.map(k => `<button type="button" class="wk-d" data-act="disc" data-d="${k}" aria-pressed="${wkFilter.d === k}">
+  if (wkFilter.d && !(WK_GRP[wkFilter.d] || ds.includes(wkFilter.d))) wkFilter.d = "";
+  const rv = wkFilter.d, dName = k => WK_GRP[k] || (EN ? WK.DISC[k].en : WK.DISC[k].ar);
+  pw.classList.toggle("rv-on", !!rv);
+  $("wk-disc").innerHTML = ds.map(k => `<button type="button" class="wk-d" data-act="rvgo" data-rv="${k}" aria-pressed="${rv === k}" title="مراجعة بنود ${esc(WK.DISC[k].ar)}">
     <span class="nm">${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</span><span class="am num">${fmt(W.tot[k] * lf)}</span>
     <span class="br"><i style="width:${(mx ? W.tot[k] / mx * 100 : 0).toFixed(1)}%"></i></span>
     <span class="sh">${pct(tot ? W.tot[k] * lf / tot : 0)} — <span class="num">${fmt(W.tot[k] * lf / area)}</span> ر.س/م²</span></button>`).join("");
@@ -4484,19 +4605,34 @@ function renderWorks() {
   }).join("");
   // table
   const f = wkFilter, needle = f.q.trim().toLowerCase();
-  const pass = l => (!f.d || l.d === f.d) && (!f.ed || l.edited || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
+  const inRv = l => !f.d || (WK_GRP[f.d] ? WK.DISC[l.d].grp === f.d.slice(1) : l.d === f.d);
+  const pass = l => inRv(l) && (!f.ed || l.edited || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
+  // review bar
+  if (rv) {
+    const rl = W.lines.filter(inRv), rt = rl.filter(l => !l.off).reduce((a, l) => a + l.amt, 0), secs = new Set(rl.map(l => l.d + "|" + l.s)).size;
+    const edN = rl.filter(l => l.edited || l.off).length, actN = rl.filter(l => !l.off && l.amt > 0).length;
+    const list = WK_GRP[rv] ? Object.keys(WK_GRP).map(k => ({ k, name: WK_GRP[k] })) : ds.map(k => ({ k, name: dName(k) }));
+    $("wk-rv").innerHTML = rvBar(Object.assign({
+      eb: WK_GRP[rv] ? "مراجعة مجموعة" : "مراجعة تخصص", name: dName(rv), all: "كل التخصصات", what: WK_GRP[rv] ? "المجموعة" : "التخصص",
+      info: `${numSpan(actN)} بنداً في ${numSpan(secs)} ${secs > 10 ? "قسماً" : "أقسام"}` + (edN ? ` — ${numSpan(edN)} تعديلاً` : "") + (lf !== 1 ? ` — بعد معامل الموقع ${lf.toFixed(2)}: <span class="num">${fmt(rt * lf)}</span> ر.س` : ""),
+      stats: [[WK_GRP[rv] ? "إجمالي المجموعة (ر.س)" : "إجمالي التخصص (ر.س)", `<span class="num">${fmt(rt)}</span>`], ["من الأعمال", pct(W.total ? rt / W.total : 0)], ["ر.س لكل م²", `<span class="num">${fmt(area ? rt * lf / area : 0)}</span>`]]
+    }, rvNav(list, rv)));
+  }
+  $("wk-rv").hidden = !rv;
   let html = `<thead><tr><th class="n">م</th><th>البند</th><th>الوحدة</th><th class="n">الكمية</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">الإجمالي (ر.س)</th><th>أساس الكمية والمرجع</th><th></th></tr></thead><tbody>`;
   let no = 0, shownN = 0;
   ds.forEach(dk => {
     const rows = W.lines.filter(l => l.d === dk), vis = rows.filter(pass);
     if (!vis.length) { no += rows.length; return; }
     html += `<tr class="bq-dep"><td colspan="5"><b>${esc(EN ? WK.DISC[dk].en : WK.DISC[dk].ar)}</b> <span class="hint">${numSpan(rows.filter(l => !l.off).length)} بنداً</span></td><td class="n"><b>${fmt(W.tot[dk])}</b></td><td colspan="2"></td></tr>`;
-    let sec = "";
+    let sec = "", secT = 0, secN = 0;
+    const subRow = () => rv && secN ? `<tr class="wk-sub"><td></td><td colspan="4">إجمالي ${esc(sec)}</td><td class="n">${fmt(secT)}</td><td colspan="2"></td></tr>` : "";
     rows.forEach(l => {
       no++;
       if (!pass(l)) return;
       shownN++;
-      if (l.s !== sec) { sec = l.s; html += `<tr class="wk-sec"><td></td><td colspan="7">${esc(sec)}</td></tr>`; }
+      if (l.s !== sec) { html += subRow(); sec = l.s; secT = 0; secN = 0; html += `<tr class="wk-sec"><td></td><td colspan="7">${esc(sec)}</td></tr>`; }
+      secN++; if (!l.off) secT += l.amt;
       const pc = l.u === "%", cls = (l.off ? "off " : "") + (l.edited ? "ed " : "");
       html += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(EN ? l.en : l.ar)}${!EN ? `<span class="en">${esc(l.en)}</span>` : ""}${l.missing ? `<small class="bq-was" style="text-decoration:none">لا يوجد سعر معتمد لهذا البند</small>` : ""}</td>
         <td>${esc(l.u)}</td>
@@ -4506,11 +4642,14 @@ function renderWorks() {
         <td><span class="wk-src">${esc(l.basis)}<br>${esc(wkRef(l.ref))}<br>السعر: ${esc(A.works.srcDefault || "")}${A.works.src && A.works.src[l.id] ? `؛ للمقارنة ${esc(A.works.src[l.id])}` : ""}</span></td>
         <td>${l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.id}">استعادة</button>` : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.id}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.id}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
     });
+    html += subRow();
   });
-  html += `</tbody><tfoot><tr class="total"><td></td><td colspan="4">إجمالي الأعمال قبل معامل الموقع (ر.س)</td><td class="n">${fmt(W.total)}</td><td colspan="2"></td></tr></tfoot>`;
+  const rvT = rv ? W.lines.filter(l => inRv(l) && !l.off).reduce((a, l) => a + l.amt, 0) : 0;
+  html += `</tbody><tfoot>` + (rv ? `<tr class="total"><td></td><td colspan="4">إجمالي ${esc(dName(rv))} قبل معامل الموقع (ر.س)</td><td class="n">${fmt(rvT)}</td><td colspan="2"></td></tr>` : "") +
+    `<tr class="${rv ? "wk-all" : "total"}"><td></td><td colspan="4">إجمالي الأعمال قبل معامل الموقع (ر.س)</td><td class="n">${fmt(W.total)}</td><td colspan="2"></td></tr></tfoot>`;
   $("wk-table").innerHTML = html;
   $("wk-count").textContent = `${shownN} / ${W.lines.length} بنداً` + (wkEdited() ? ` — ${wkEdited()} تعديلاً` : "");
-  $("wk-dsel").innerHTML = `<option value="">كل التخصصات</option>` + ds.map(k => `<option value="${k}" ${k === f.d ? "selected" : ""}>${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</option>`).join("");
+  $("wk-dsel").innerHTML = `<option value="">كل التخصصات</option>` + Object.keys(WK_GRP).map(k => `<option value="${k}" ${k === f.d ? "selected" : ""}>${esc(WK_GRP[k])}</option>`).join("") + ds.map(k => `<option value="${k}" ${k === f.d ? "selected" : ""}>${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</option>`).join("");
   $("wk-reset").disabled = !wkEdited();
   if (keep) { const el = pw.querySelector(`[data-k="${CSS.escape(keep[0])}"][data-f="${keep[1]}"]`); if (el) { el.focus(); if (el.select && el.type === "number") try { el.select(); } catch (e) {} } }
 }
@@ -4540,7 +4679,9 @@ function renderWorks() {
   pw.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !pw.contains(b)) return;
     const key = b.dataset.key;
-    if (b.dataset.act === "disc") { wkFilter.d = wkFilter.d === b.dataset.d ? "" : b.dataset.d; renderWorks(); return; }
+    if (b.dataset.act === "rvgo") { wkFilter.d = wkFilter.d === b.dataset.rv ? "" : b.dataset.rv; renderWorks(); rvScroll("p-wk"); return; }
+    if (b.dataset.act === "rvall") { wkFilter.d = ""; renderWorks(); rvScroll("p-wk"); return; }
+    if (b.dataset.act === "rvprint") { $("wk-print").click(); return; }
     const o = wkOv();
     switch (b.dataset.act) {
       case "off": if (!o.off.includes(key)) o.off.push(key); break;
@@ -4552,7 +4693,7 @@ function renderWorks() {
     wkCommit();
   });
   $("wk-search").addEventListener("input", e => { wkFilter.q = e.target.value; renderWorks(); });
-  $("wk-dsel").addEventListener("change", e => { wkFilter.d = e.target.value; renderWorks(); });
+  $("wk-dsel").addEventListener("change", e => { wkFilter.d = e.target.value; renderWorks(); rvScroll("p-wk"); });
   $("wk-edonly").addEventListener("change", e => { wkFilter.ed = e.target.checked; renderWorks(); });
   $("wk-reset").addEventListener("click", () => { inp.works = null; wkCommit(); });
   $("wk-print").addEventListener("click", () => { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); });
