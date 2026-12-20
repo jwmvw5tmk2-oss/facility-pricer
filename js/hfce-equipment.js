@@ -119,7 +119,7 @@
     us_gen: ["جهاز موجات صوتية عام متقدم", "General ultrasound, high-end", "me", 0],
     us_mid: ["جهاز موجات صوتية متوسط", "Ultrasound, mid-range", "me", 0],
     echo: ["جهاز إيكو القلب", "Echocardiography system", "me", 0],
-    ct: ["جهاز أشعة مقطعية 64–128 شريحة", "CT scanner, 64–128 slice", "me", 0],
+    ct: ["جهاز أشعة مقطعية 64 إلى 128 شريحة", "CT scanner, 64–128 slice", "me", 0],
     mri: ["جهاز رنين مغناطيسي 1.5 تسلا", "MRI 1.5T", "me", 0],
     mammo: ["جهاز ماموجرام رقمي مع توموسنثيسيس", "Digital mammography with tomosynthesis", "me", 0],
     fluoro: ["جهاز أشعة تلفزيونية (فلوروسكوبي)", "Fluoroscopy system", "me", 0],

@@ -1,5 +1,17 @@
 window.__startApp = function (DEFAULTS) {
 // ENGINE START
+/* input limits (decision 2026-12-20): a value outside the range is not applied and the field explains the allowed range */
+const LIM = { units: 5000, unitsArea: 500000, area: 500000, yearLo: 2000, yearHi: 2100, pctHi: 100, valid: [1, 365], big: 1e9 };
+const unitsMax = () => { const t = A.types[inp.type]; return t && t.eqByArea ? LIM.unitsArea : LIM.units; };
+function limCheck(el, lo, hi) {
+  const raw = el.value, v = +raw, empty = raw === "", ok = !empty && !isNaN(v) && v >= lo && v <= hi;
+  const f = x => Number(x).toLocaleString("en-US");
+  el.setCustomValidity(ok || empty ? "" : (window.__i18n && window.__i18n.EN ? `Allowed range: ${f(lo)} to ${f(hi)}` : `القيمة المسموحة من ${f(lo)} إلى ${f(hi)}`));
+  if (!ok && !empty) el.reportValidity();
+  if (!ok && !empty) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+  return ok;
+}
+
 /* equipment price calibration: each priced reference project (kept in the protected database, data.eqcal) counts with the same
    weight as the base price, so no single project sets the price; prices far outside the band are treated as a different scope and skipped */
 (function eqCal(c) {
@@ -257,9 +269,9 @@ function buildInputs() {
     changed();
   });
   $("in-loc").addEventListener("change", e => { inp.loc = +e.target.value; changed(); });
-  $("in-units").addEventListener("input", e => { inp.units = e.target.value === "" ? 0 : Math.max(0, +e.target.value); changed(); });
-  $("in-area").addEventListener("input", e => { inp.area = e.target.value === "" ? "" : Math.max(0, +e.target.value); changed(); });
-  $("in-year").addEventListener("input", e => { const v = +e.target.value; if (v >= 2000 && v <= 2100) { inp.year = v; changed(); } });
+  $("in-units").addEventListener("input", e => { if (e.target.value !== "" && !limCheck(e.target, 0, unitsMax())) return; limCheck(e.target, 0, unitsMax()); inp.units = e.target.value === "" ? 0 : Math.max(0, +e.target.value); changed(); });
+  $("in-area").addEventListener("input", e => { if (e.target.value !== "" && !limCheck(e.target, 0, LIM.area)) return; inp.area = e.target.value === "" ? "" : Math.max(0, +e.target.value); changed(); });
+  $("in-year").addEventListener("input", e => { if (!limCheck(e.target, LIM.yearLo, LIM.yearHi)) return; inp.year = +e.target.value; changed(); });
   ["pkg", "scope", "level"].forEach(name => {
     document.querySelectorAll(`input[name=${name}]`).forEach(r => r.addEventListener("change", e => {
       if (name === "scope" && +e.target.value === 4) {
@@ -1096,7 +1108,7 @@ function renderCalc() {
     ["الدولة", R.C.name],
     ["المساحة القياسية لكل وحدة (م²)", fmt(R.gfaC)],
     ["المساحة المعتمدة في الحساب (م²)", fmt(R.area)],
-    ["معامل التعقيد", R.t.cf.toFixed(2)],
+    ["معامل نوع المنشأة", R.t.cf.toFixed(2)],
     ["سعر البناء (ر.س / م²)", fmt(R.rate)],
     ["معامل الأجهزة الطبية (المستوى)", R.lvl.eq.toFixed(2)],
     ["معامل الأجهزة الطبية (الدولة)", R.C.eq.toFixed(2)],
@@ -1698,7 +1710,7 @@ function outSel() {
     const R0 = computeProject(inp, A);
     o.reh = inp.scope > 0 && R0.pk.w ? 1 : 0; o.con = inp.scope > 0 ? 0 : (R0.pk.w ? 1 : 0); o.rehLv = inp.scope > 0 ? inp.scope : 2;
     o.eqp = (R0.pk.e || R0.pk.f) ? 1 : 0; o.at = at;
-    if (o.init !== 1) { o.init = 1; o.ops = R0.ops && R0.ops.on ? 1 : 0; o.name = ""; o.ref = ""; o.by = ""; o.valid = "90"; o.gov = ""; o.dist = ""; o.dur = ""; }
+    if (o.init !== 1) { o.init = 1; o.ops = R0.ops && R0.ops.on ? 1 : 0; o.name = ""; o.ref = ""; o.by = ""; o.valid = ""; o.gov = ""; o.dist = ""; o.dur = ""; }
   }
   return o;
 }
@@ -1771,7 +1783,7 @@ function quoteHtml(M) {
     <div class="q-brand">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org && !B.logo ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
     <div class="q-title"><h1>عرض سعر استرشادي</h1><p>القيمة التقديرية للمشروع</p></div>
   </header>
-  <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef())}</span>`)}${row("التاريخ", esc(dt))}${row("صلاحية التقدير", o.valid ? `${esc(o.valid)} يوماً` : "غير محددة")}</div>
+  <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef())}</span>`)}${row("التاريخ", esc(dt))}${o.valid ? row("صلاحية التقدير", `${esc(o.valid)} يوماً`) : ""}</div>
   <section class="q-sec"><h2>بيانات المشروع</h2><div class="q-grid">
     ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(t.ar))}
     ${row("السعة", R.n > 0 ? `${money(R.n)} ${esc(t.unit)}` : "غير محددة")}${row("المساحة الإجمالية للبناء", `${money(R.area)} م²`)}
@@ -1859,7 +1871,8 @@ function outReport() {
     const el = ev.target, k = el.dataset && el.dataset.o; if (!k) return;
     const o = outSel();
     if (el.type === "checkbox") { o[k] = el.checked ? 1 : 0; if (k === "con" && el.checked) o.reh = 0; if (k === "reh" && el.checked) o.con = 0; }
-    else o[k] = k === "valid" || k === "dur" ? String(Math.max(0, Math.round(Number(el.value) || 0)) || "") : el.value.trim().slice(0, 200);
+    else if (k === "valid") { if (el.value !== "" && !limCheck(el, LIM.valid[0], LIM.valid[1])) return; o[k] = el.value === "" ? "" : String(Math.round(+el.value)); }
+    else o[k] = k === "dur" ? String(Math.max(0, Math.round(Number(el.value) || 0)) || "") : el.value.trim().slice(0, 200);
     commit();
   });
   $("out-quote").addEventListener("click", () => {
@@ -2215,7 +2228,7 @@ function renderDash() {
     }).join("");
     countUp($("d-m2-val"), dashWasHidden ? 0 : dashPrevM2, bldM2); dashPrevM2 = bldM2;
     $("d-m2-sub").textContent = `${R.t.ar}، ${R.C.name}، مستوى ${R.lvl.name}، ${R.loc.name}، ${R.pk.w ? SC[k] : "بناء جديد"}`;
-    $("d-m2-note").innerHTML = `سعر البناء المرجعي ${numSpan(R.rate)} ر.س/م² × معامل التعقيد ${R.t.cf.toFixed(2)}` +
+    $("d-m2-note").innerHTML = `سعر البناء المرجعي ${numSpan(R.rate)} ر.س/م² × معامل نوع المنشأة ${R.t.cf.toFixed(2)}` +
       (S.bld[kb] !== 1 && !R.wk ? ` × معامل نطاق العمل ${S.bld[kb].toFixed(2)}` : "") + (kb && R.wk ? "، والتأهيل محسوب من جدول بنود التأهيل التفصيلي" : "") + (R.loc.f !== 1 ? ` × معامل الموقع ${R.loc.f.toFixed(2)}` : "") +
       `. بأسعار سنة الأساس ${A.baseYear}` + (R.escF > 1 ? `، ويعادل ${numSpan(bldM2 * R.escF)} ر.س/م² في سنة التنفيذ ${inp.year}` : "") + "." +
       (kb ? ` سعر البناء الجديد لنفس المنشأة ${numSpan(R.rate * R.t.cf * S.bld[0] * R.loc.f)} ر.س/م².` : "") +
@@ -2538,8 +2551,8 @@ function hideTip() { dTip.hidden = true; }
   pd.addEventListener("click", ev => { const el = ev.target.closest && ev.target.closest("[data-act]"); if (el) act(el); });
   pd.addEventListener("keydown", ev => { if (ev.key !== "Enter" && ev.key !== " ") return; const el = ev.target.closest && ev.target.closest("[data-act]");
     if (el) { ev.preventDefault(); const a = el.dataset.act; act(el); setTimeout(() => { const n = pd.querySelector(`[data-act="${a}"]`); if (n) n.focus(); }, 0); } });
-  const num = (id, key, lo, hi) => $(id).addEventListener("input", e => { const v = e.target.value === "" ? 0 : +e.target.value; if (v >= lo && v <= hi) { inp[key] = v; syncInputs(); changed(); } });
-  num("d-units", "units", 0, 1e6); num("d-year", "year", 2000, 2100);
+  const num = (id, key, lo, hi) => $(id).addEventListener("input", e => { if (e.target.value === "") return; if (!limCheck(e.target, lo, typeof hi === "function" ? hi() : hi)) return; inp[key] = +e.target.value; syncInputs(); changed(); });
+  num("d-units", "units", 0, unitsMax); num("d-year", "year", LIM.yearLo, LIM.yearHi);
   $("d-country").addEventListener("change", e => setCountry(+e.target.value));
   $("d-type").addEventListener("change", e => { const s = $("in-type"); s.value = e.target.value; s.dispatchEvent(new Event("change")); syncInputs(); });
   $("d-pkg").addEventListener("change", e => { const wasBuild = A.packages[inp.pkg] && A.packages[inp.pkg].w; inp.pkg = +e.target.value; if (wasBuild && !A.packages[inp.pkg].w) inp.scope = 0; syncInputs(); changed(); });
@@ -2674,6 +2687,7 @@ function renderBrk() {
 /* ---------------- assumptions editor ---------------- */
 function getPath(o, p) { return p.split(".").reduce((a, k) => a[k], o); }
 function setPath(o, p, v) { const ks = p.split("."); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
+
 function numInput(path, opts = {}) {
   const v = getPath(A, path);
   const shown = opts.pct ? +(v * 100).toFixed(2) : v;
@@ -2714,8 +2728,8 @@ function renderAssumptions() {
     A.packages.map((p, i) => `<tr><td>${esc(p.name)}</td>` + ["w", "e", "f"].map(f =>
       `<td><input type="checkbox" id="as-pk-${i}-${f}" data-pk="${i}" data-f="${f}" ${p[f] ? "checked" : ""} aria-label="${esc(p.name)}"></td>`).join("") + `</tr>`).join("") +
     `</tbody></table></div></div>`;
-  h += `<div class="card as-sec"><h2>معايير المنشآت</h2><div class="tablewrap"><table><thead><tr><th>م</th><th>نوع المنشأة</th><th>الوحدة</th><th>المساحة لكل وحدة (م²)، المعيار الأساسي</th><th>معامل التعقيد</th><th>الأجهزة الطبية لكل وحدة (ر.س)، المعيار الأساسي</th></tr></thead><tbody>` +
-    typeOrder().map((i, pos) => { const t = A.types[i]; return `<tr><td>${pos + 1}</td><td>${esc(t.ar)}</td><td>${esc(t.unit)}</td><td>${numInput(`types.${i}.gfa`, { step: 5, label: "المساحة " + t.ar })}</td><td>${numInput(`types.${i}.cf`, { step: 0.05, label: "معامل التعقيد " + t.ar })}</td><td>${numInput(`types.${i}.eq`, { step: 10000, label: "الأجهزة " + t.ar })}</td></tr>`; }).join("") +
+  h += `<div class="card as-sec"><h2>معايير المنشآت</h2><div class="tablewrap"><table><thead><tr><th>م</th><th>نوع المنشأة</th><th>الوحدة</th><th>المساحة لكل وحدة (م²)، المعيار الأساسي</th><th>معامل نوع المنشأة</th><th>الأجهزة الطبية لكل وحدة (ر.س)، المعيار الأساسي</th></tr></thead><tbody>` +
+    typeOrder().map((i, pos) => { const t = A.types[i]; return `<tr><td>${pos + 1}</td><td>${esc(t.ar)}</td><td>${esc(t.unit)}</td><td>${numInput(`types.${i}.gfa`, { step: 5, label: "المساحة " + t.ar })}</td><td>${numInput(`types.${i}.cf`, { step: 0.05, label: "معامل نوع المنشأة " + t.ar })}</td><td>${numInput(`types.${i}.eq`, { step: 10000, label: "الأجهزة " + t.ar })}</td></tr>`; }).join("") +
     `</tbody></table></div></div>`;
   const OS = opsSrc(A, curC());
   if (OS && Array.isArray(OS.items)) { const its = OS.items, T = its.reduce((s2, it) => s2 + it.u, 0) || 1, hs = its.some(it => it.g === "clin");
@@ -2725,8 +2739,10 @@ function renderAssumptions() {
       `</tbody></table></div><p class="hint" style="margin-top:8px">${OS.note ? esc(OS.note) : "مبنية على تكلفة تشغيل فعلية لمستشفى مرجعي يعمل بتشغيل كامل. نسب المستوى المتوسط مأخوذة من تسعير تعاقدي لنصف حجم المراجعين، ونسب الوضع الحالي تقديرية. تُحسب التكلفة بعدد الأسرّة، ويُعالج اختلاف المستشفى بنسبة تعديل التكلفة في الحاسبة."}</p></div>`; }
   $("as-grid").innerHTML = h;
   $("as-grid").querySelectorAll("input[type=number]").forEach(el => el.addEventListener("input", () => {
-    if (el.value === "" || isNaN(+el.value) || +el.value < 0) return;
-    const v = el.dataset.pct === "1" ? +el.value / 100 : +el.value;
+    if (el.value === "") return;
+    const pctF = el.dataset.pct === "1", yr = /(^|\.)baseYear$/.test(el.dataset.path);
+    if (!limCheck(el, yr ? LIM.yearLo : 0, yr ? LIM.yearHi : pctF ? LIM.pctHi : LIM.big)) return;
+    const v = pctF ? +el.value / 100 : +el.value;
     setPath(A, el.dataset.path, v); assumptionsChanged();
   }));
   $("as-grid").querySelectorAll("input[type=checkbox]").forEach(el => el.addEventListener("change", () => {
@@ -2830,7 +2846,7 @@ function buildReport() {
     ["وحدة التسعير", unit, "txt"],
     ["المساحة القياسية لكل وحدة (م²)", R.gfaC, "num"],
     ["المساحة المعتمدة في الحساب (م²)", R.area, "num"],
-    ["معامل التعقيد", R.t.cf, "dec2"],
+    ["معامل نوع المنشأة", R.t.cf, "dec2"],
     ["سعر البناء (ر.س / م²)", R.rate, "num"],
     ["معامل الأجهزة الطبية (المستوى)", R.lvl.eq, "dec2"],
     ["معامل الأجهزة الطبية (الدولة)", C.eq, "dec2"],
@@ -2843,7 +2859,7 @@ function buildReport() {
     ["قيمة الأجهزة الكبرى الإضافية (ر.س)", R.addTotal, "num"]
   ].forEach(([l, v, st]) => s1.kv(l, v, "lbl", st));
   s1.blank();
-  s1.full("أُعدّ هذا التقدير ببرنامج «مسعّر المنشآت الصحية». الأسعار استرشادية لمرحلة دراسة الاحتياج والجدوى، ولا تشمل قيمة الأرض وتكاليف التشغيل، ولا تغني عن التقدير التفصيلي بجداول الكميات بعد اكتمال التصميم.", "note", 34);
+  s1.full("أُعدّ هذا التقدير ببرنامج Facility Pricer. الأسعار استرشادية لمرحلة دراسة الاحتياج والجدوى، ولا تشمل قيمة الأرض وتكاليف التشغيل، ولا تغني عن التقدير التفصيلي بجداول الكميات بعد اكتمال التصميم.", "note", 34);
 
   // ---- sheet 2: reference table with the current assumptions
   const s2 = sheetBuilder("جدول سعر السرير", [5, 40, 11, 24, 11, 14, 15, 14, 13, 13, 13]);
@@ -2915,7 +2931,7 @@ function buildReport() {
   A.addons.forEach(a => s3.add([[`${a.name} (${a.en})`, "lbl"], [a.price, "num"]]));
   s3.blank();
   s3.full("معايير المنشآت", "section", 22);
-  s3.add([["نوع المنشأة", "hdr"], ["الوحدة", "hdr"], ["المساحة لكل وحدة (م²)", "hdr"], ["معامل التعقيد", "hdr"], ["الأجهزة الطبية لكل وحدة (ر.س)", "hdr"]], 30);
+  s3.add([["نوع المنشأة", "hdr"], ["الوحدة", "hdr"], ["المساحة لكل وحدة (م²)", "hdr"], ["معامل نوع المنشأة", "hdr"], ["الأجهزة الطبية لكل وحدة (ر.س)", "hdr"]], 30);
   typeOrder().forEach(i => { const t = A.types[i]; s3.add([[t.ar, "lbl"], [t.unit, "txt_c"], [t.gfa, "num"], [t.cf, "dec2"], [t.eq, "num"]]); });
 
   return {
@@ -3325,7 +3341,7 @@ function prjCmpDraw(a, b) {
   $("prj-cmp").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 const PRJ_FOOT = "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.";
-const prjSub = () => prjEN() ? `Healthcare Facility Cost Estimator, issued ${todayISO()}, amounts in Saudi riyals` : `مسعّر المنشآت الصحية، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
+const prjSub = () => prjEN() ? `Facility Pricer, issued ${todayISO()}, amounts in Saudi riyals` : `Facility Pricer، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
 const prjFile = (M, ext) => ((prjEN() ? `Comparison ${M.a.name} vs ${M.b.name} ` : `مقارنة ${M.a.name} مع ${M.b.name} `) + todayISO())
   .replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 140) + ext;
 // Excel: built in the browser from the two saved records only

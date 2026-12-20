@@ -32,7 +32,7 @@ if (!app.requestSingleInstanceLock()) {
 function create() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 620,
-    title: "مسعر المنشآت الصحية", icon: path.join(__dirname, "icon.png"),
+    title: "Facility Pricer", icon: path.join(__dirname, "icon.png"),
     backgroundColor: "#07130E", autoHideMenuBar: true, show: false,
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false }
   });
