@@ -29,6 +29,11 @@ test("quantities and quotations uploaded through the templates confirm the final
   await page.setInputFiles("#cf-file", fill(q, "q"));
   await expect(card.locator(".cf-res.ok")).toContainText("رفعت كميات");
   await expect(card.locator("#cf-st")).toContainText("مكتب التصميم");
+  // quantities alone confirm about half the value: still detailed, on its way to final
+  await page.click("#t-calc");
+  await expect(page.locator("#cls-note")).toContainText("في طريقه للنهائي");
+  await expect(page.locator("#k-range")).toContainText("−15% / +25%");
+  await page.click("#t-out");
 
   const p = await grab(page, "#cf-tp", "p.xlsx");
   await page.setInputFiles("#cf-file", fill(p, "p"));
@@ -51,6 +56,7 @@ test("quantities and quotations uploaded through the templates confirm the final
   await expect(page.locator("#cls-note")).toContainText("البنود المؤكدة 100%");
   await expect(page.locator("#k-range")).toContainText("−5% / +10%");
   await expect(page.locator("#cls-note")).toContainText("احتياطي التصميم 0%");
+  await expect(page.locator("#cls-note")).not.toContainText("في طريقه للنهائي");
 
   // a hand edit after the upload drops that line's confirmation
   await page.click("#t-boq");

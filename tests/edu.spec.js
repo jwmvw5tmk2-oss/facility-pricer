@@ -55,7 +55,8 @@ test("colleges: the generator is included by default and the estimate levels cha
   await page.locator('label.chip:has(input[name="edu-cls"][value="1"])').click();
   await expect(page.locator("#edu-range")).toContainText("−30% / +50%");
   await page.locator('label.chip:has(input[name="edu-cls"][value="3"])').click();
-  await expect(page.locator("#edu-warn")).toContainText("التقدير النهائي يحتاج");
+  await expect(page.locator("#edu-warn")).toContainText("حتى تتأكد 60%");
+  await expect(page.locator("#edu-range")).toContainText("−15% / +25%");
   expect(errors).toEqual([]);
 });
 

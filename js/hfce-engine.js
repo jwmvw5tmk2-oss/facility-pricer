@@ -72,7 +72,10 @@ function computeProject(inp, A) {
   // design contingency on the building and site works by estimate level (GSA P120 table 2): programme and planning 10%,
   // concept design 7% to 10%, design development 5% to 7.5%, construction documents 2% to 5% and 0% when final.
   // It sits on top of the construction contingency (scope.cont); a final estimate releases it as lines are confirmed.
-  const DC = Array.isArray(S.dcont) ? S.dcont : DCONT, dcr = cls === 3 ? (DC[3] || 0) * (1 - conf) : (DC[cls] || 0);
+  // a final estimate takes effect once sources confirm 60% of the value (decision 2026-12-20): until then it is priced and
+  // labelled as detailed, on its way to final. At 60% the design contingency starts at 5% and falls to 0% when all is confirmed.
+  const pend = cls === 3 && conf < CF_FIN, eff = pend ? 2 : cls;
+  const DC = Array.isArray(S.dcont) ? S.dcont : DCONT, dcr = eff === 3 ? (DC[3] || 0) * Math.max(0, Math.min(1, (1 - conf) / (1 - CF_FIN))) : (DC[eff] || 0);
   const cols = [0, 1, 2, 3].map(k => {
     const b = (wk ? (k ? rh[k].b : wk.b) : Bn * S.bld[k]) * loc.f * pk.w * cap;
     const x = (wk ? (k ? rh[k].x : wk.x) : Bn * A.ext * S.ext[k]) * loc.f * pk.w * cap;
@@ -87,20 +90,21 @@ function computeProject(inp, A) {
     return { b, x, e, ad, ff, s, c, dc, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
   });
   cols.forEach(cl => { cl.ratio = cols[0].total > 0 ? cl.total / cols[0].total : 0; });
-  return { cls, conf, dcr, t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
+  return { cls, eff, pend, conf, dcr, t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
 }
 
 // accuracy range: a detailed works bill of quantities narrows the estimate from AACE class 5 to class 4
-const DCONT = [0, 0.1, 0.07, 0.05];
+const DCONT = [0, 0.1, 0.07, 0.05], CF_FIN = 0.6;
 const CLS = [null, { ar: "مبدئي", en: "preliminary", aace: "Class 5" }, { ar: "تفصيلي", en: "detailed", aace: "Class 4" }, { ar: "نهائي", en: "final", aace: "Class 2" }];
 const pctTxt = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
 function rangeOf(R) {
   let r;
   if (R && R.wk) { const m = typeof refRange === "function" ? refRange() : null; r = m || [0.85, 1.25, "−15% / +25%", "−15%", "+25%"]; }
   else r = [0.7, 1.5, "−30% / +50%", "−30%", "+50%"];
-  if (R && R.cls === 3) {   // final: the band narrows toward AACE class 2 (−5% / +10%) as confirmed lines cover the value
-    const s = Math.max(0, Math.min(1, R.conf || 0)), lo = r[0] + (Math.max(r[0], 0.95) - r[0]) * s, hi = r[1] + (Math.min(r[1], 1.1) - r[1]) * s;
-    r = [lo, hi, `${pctTxt(lo)} / ${pctTxt(hi)}، بنود مؤكدة ${Math.floor(s * 100 + 1e-9)}% من القيمة`, pctTxt(lo), pctTxt(hi)];
+  if (R && (R.eff || R.cls) === 3) {   // final (AACE class 2): −15% / +20% at 60% confirmed, narrowing to −5% / +10% at 100%
+    const c = Math.max(0, Math.min(1, R.conf || 0)), s = Math.max(0, Math.min(1, (c - CF_FIN) / (1 - CF_FIN)));
+    const a0 = Math.max(r[0], 0.85), b0 = Math.min(r[1], 1.2), lo = a0 + (Math.max(r[0], 0.95) - a0) * s, hi = b0 + (Math.min(r[1], 1.1) - b0) * s;
+    r = [lo, hi, `${pctTxt(lo)} / ${pctTxt(hi)}، بنود مؤكدة ${Math.floor(c * 100 + 1e-9)}% من القيمة`, pctTxt(lo), pctTxt(hi)];
   }
   return r;
 }
@@ -117,7 +121,7 @@ function clsBars() {
   document.querySelectorAll("[data-clsbar]").forEach((el, j) => {
     el.innerHTML = `<span class="cls-l">مستوى التقدير</span><div class="seg">${["مبدئي", "تفصيلي", "نهائي"].map((n, i) =>
       `<label class="chip"><input type="radio" name="clsb-${j}" data-cls="${i + 1}" ${c === i + 1 ? "checked" : ""}><span>${n}</span></label>`).join("")}</div>
-      <span class="cls-n">${esc(CLS_NOTE[c])}${RG ? ` المدى ${esc(RG[3])} / ${esc(RG[4])}.` : ""}</span>`;
+      <span class="cls-n">${R && R.pend ? esc(`تفصيلي، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%.`) + " " : ""}${esc(CLS_NOTE[c])}${RG ? ` المدى ${esc(RG[3])} / ${esc(RG[4])}.` : ""}</span>`;
     el.classList.toggle("pre", c === 1);
   });
 }
@@ -126,7 +130,7 @@ document.addEventListener("change", ev => {
   inp.cls = +el.dataset.cls; syncInputs(); changed(); clsBars();
   if (typeof renderWorks === "function") renderWorks(); renderBoq(); if (typeof renderOut === "function") renderOut();
 });
-const clsTxt = R => { const c = CLS[R && R.cls || 2]; return `تقدير ${c.ar} (${c.aace})`; };
+const clsTxt = R => { const c = CLS[R && (R.eff || R.cls) || 2]; return `تقدير ${c.ar} (${c.aace})` + (R && R.pend ? `، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%` : ""); };
 // works bill of quantities: applies where the server has unit rates for the country (Yemen for now)
 function worksOn(A, C) { return !!(window.HFCE_WORKS && A.works && A.works.rates && (A.works.countries || ["YE"]).includes(C.id)); }
 // detailed works apply to hospitals and medical centres with a planning programme, from 1,500 m2;
@@ -1107,9 +1111,10 @@ function renderCalc() {
   const RG = rangeOf(R);
   $("cls-note").textContent = R.cls === 1 ? "سعر المتر المربع وتكلفة التجهيز للوحدة، لمرحلة الاحتياج والجدوى."
     : R.cls === 2 ? "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي."
+    : R.pend ? `تفصيلي، في طريقه للنهائي: يحسب السعر والمدى بالمستوى التفصيلي حتى تتأكد 60% من القيمة بمصادرها. البنود المؤكدة ${Math.floor(R.conf * 100 + 1e-9)}% من القيمة.`
     : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.floor(R.conf * 100 + 1e-9)}% من القيمة، ويضيق المدى كلما زادت.`
   if (R.cls > 1 && !R.wk && R.pk.w) $("cls-note").textContent += " " + WK_PM;
-  if (R.pk.w && R.dcr != null) $("cls-note").textContent += ` احتياطي التصميم ${pct(R.dcr)} على الأعمال الإنشائية وفق GSA P120${R.cls === 3 ? "، ويقل حتى صفر كلما زادت البنود المؤكدة" : ""}.`;
+  if (R.pk.w && R.dcr != null) $("cls-note").textContent += ` احتياطي التصميم ${pct(R.dcr)} على الأعمال الإنشائية وفق GSA P120${R.eff === 3 ? "، ويقل حتى صفر كلما زادت البنود المؤكدة" : ""}.`;
   $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} – ${numSpan(grand * RG[1])} ر.س`;
   { const sc = document.querySelector(".rule-scale"); if (sc) { sc.querySelector(".lo").textContent = RG[3]; sc.querySelector(".hi").textContent = RG[4]; } }
   { const sm = typeof similarRefs === "function" && !capOff ? similarRefs(R) : [], kr = $("k-ref");
@@ -1122,7 +1127,7 @@ function renderCalc() {
     .map(([l, on]) => `<span class="pill ${on ? "on" : "off"}">${on ? "يشمل" : "لا يشمل"} ${l}</span>`).join("");
   const warns = [];
   if (R.n <= 0) warns.push("أدخل عدد الوحدات لحساب التكلفة.");
-  if (R.cls === 3 && R.conf < 0.6 && !capOff) warns.push("التقدير النهائي يحتاج تأكيد كميات وأسعار 60% من القيمة على الأقل من المخططات أو العروض، عدلها في جدول الكميات والأعمال الإنشائية.");
+  if (R.pend && !capOff) warns.push("التقدير محسوب بالمستوى التفصيلي حتى تتأكد 60% من القيمة بمصادرها. ارفع قوالب الكميات والأسعار من شاشة المخرجات.");
   if (R.addTotal > 0 && !R.pk.e) warns.push("الأجهزة الكبرى الإضافية غير محتسبة لأن نطاق العمل لا يشمل التجهيز الطبي.");
   if (O && O.adj && !O.why) warns.push("اكتب سبب تعديل تكلفة التشغيل.");
   if (!R.pk.w && !R.pk.e && !R.pk.f) warns.push("نطاق العمل المختار لا يشمل أي بند. راجع إعدادات «نطاق العمل» في الافتراضات.");
@@ -2363,7 +2368,7 @@ function outModel() {
   if (ops) G.push({ id: "ops", title: `تشغيل المستشفى (${OPS_LVN[R.ops.lv]})`, lines: [[`التشغيل لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} بتكلفة سنوية ${fmt(R.ops.cur.annual)} ر.س`, R.ops.cur.total]] });
   G.forEach(g => { g.total = g.lines.reduce((s, l) => s + l[1], 0); });
   const capex = cap && !(R.ops && R.ops.only) ? c.total : 0, opTot = ops ? R.ops.cur.total : 0;
-  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : { cls: R.cls, conf: R.conf }) };
+  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : { cls: R.cls, eff: R.eff, conf: R.conf }) };
 }
 function outRef() { const o = outSel(); return o.ref || ("HFCE-" + todayISO().replace(/-/g, "") + "-" + String(Math.round(computeProject(outInp(), A).cols[0].total) % 9973).padStart(4, "0")); }
 
@@ -3832,7 +3837,7 @@ function prjSnap() {
   if (O) lines.push({ k: "grand", ar: "الإجمالي شامل التشغيل (ر.س)", v: Math.round(col.grand) });
   const snap = { v: 1, type: R.t.ar, typeEn: R.t.en, unit: R.t.unit, units: Math.round(R.n * 100) / 100, area: Math.round(R.area), country: R.C.name,
     scope: (scopeNames(R.pk)[k] || ""), pkg: R.pk.name, level: R.lvl.name, loc: R.loc.name, year: Number(inp.year) || A.baseYear,
-    ops: O ? `${opsName(O)} لمدة ${yrsTxt(O.years)}` : "بدون تشغيل", total: Math.round(col.grand), cls: R.cls, lines };
+    ops: O ? `${opsName(O)} لمدة ${yrsTxt(O.years)}` : "بدون تشغيل", total: Math.round(col.grand), cls: R.eff || R.cls, lines };
   { const old = prjCur && PRJ.find(p => Number(p.id) === prjCur.id); if (old && Number(old.actual) > 0) { snap.actual = Number(old.actual); snap.actualAt = old.actualAt || null; } }
   const note = prjNote($("prj-note").value);
   if (note) snap.note = note;

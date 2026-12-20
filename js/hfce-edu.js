@@ -479,15 +479,17 @@
     const conf = all > 0 ? ok / all : 0;
     // design contingency on the building works by estimate level (GSA P120 table 2), on top of the construction contingency
     const S = A.scope || { soft: [0.1], cont: [0.1] }, DC = Array.isArray(S.dcont) ? S.dcont : [0, 0.1, 0.07, 0.05];
-    const dcr = cls === 3 ? (DC[3] || 0) * (1 - conf) : (DC[cls] || 0);
+    // a final estimate takes effect once sources confirm 60% of the value; until then it is priced as detailed
+    const FIN = 0.6, pend = cls === 3 && conf < FIN, eff = pend ? 2 : cls;
+    const dcr = eff === 3 ? (DC[3] || 0) * Math.max(0, Math.min(1, (1 - conf) / (1 - FIN))) : (DC[eff] || 0);
     const soft = wk * S.soft[0], dc = wk * dcr, cont = (wk + soft) * S.cont[0] + dc + ffe * S.cont[0];
     const IX = H().idxState(A), yr = Number(E.year) || A.baseYear;
     const fwd = Math.pow(1 + A.esc, Math.max(0, yr - (IX.on ? Math.floor(IX.y) : A.baseYear))), k = (IX.on ? IX.cci : 1) * fwd;
     const base = wk + ffe + soft + cont, total = base * k;
     let rg = cls === 1 ? [0.7, 1.5] : [0.85, 1.25];
-    if (cls === 3) rg = [rg[0] + (0.95 - rg[0]) * conf, rg[1] + (1.1 - rg[1]) * conf];
+    if (eff === 3) { const sf = Math.max(0, Math.min(1, (conf - FIN) / (1 - FIN))); rg = [0.85 + 0.1 * sf, 1.2 - 0.1 * sf]; }
     const alt = cls === 1 ? (W.b + W.x) * (loc.f || 1) + W.f : W.G.gfa * rB * (loc.f || 1) + W.P.S * rF;
-    return { W, W0, rB, rF, cls, wk, ffe, soft, cont, dc, dcr, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe, pk, yr };
+    return { W, W0, rB, rF, cls, eff, pend, wk, ffe, soft, cont, dc, dcr, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe, pk, yr };
   }
 
   // ---------------------------------------------------------------- form
@@ -537,9 +539,9 @@
     const lvN = (R.A.levels[E.lv] || {}).name || "";
     $("edu-desc").textContent = EN()
       ? (sc ? `${nm(Lb.STAGE[E.stage] || Lb.STAGE.sec)}, ${W.P.n} classrooms, ${fmt(W.P.S)} students, ${nm(Lb.GENDER[E.gender])}` : `${nm(Lb.CTYPE[E.ctype] || Lb.CTYPE.th)}, ${fmt(W.P.S)} students`) +
-        `, ${fmt(W.G.gfa)} m² on ${W.G.F} floor${W.G.F > 1 ? "s" : ""}, ${["low", "medium", "high"][E.lv] || ""} tier, ${CLSN[R.cls][1]} estimate, location factor ${(R.loc.f || 1).toFixed(2)}`
+        `, ${fmt(W.G.gfa)} m² on ${W.G.F} floor${W.G.F > 1 ? "s" : ""}, ${["low", "medium", "high"][E.lv] || ""} tier, ${CLSN[R.eff][1]} estimate${R.pend ? " on its way to final" : ""}, location factor ${(R.loc.f || 1).toFixed(2)}`
       : (sc ? `${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}، ${W.P.n} فصلا، ${fmt(W.P.S)} طالبا، ${Lb.GENDER[E.gender] ? Lb.GENDER[E.gender].ar : ""}`
-      : `${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}، ${fmt(W.P.S)} طالب`) + `، ${fmt(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دوران" : "دور"}، مستوى ${lvN}، تقدير ${CLSN[R.cls][0]}، ${R.loc.name}`;
+      : `${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}، ${fmt(W.P.S)} طالب`) + `، ${fmt(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دوران" : "دور"}، مستوى ${lvN}، تقدير ${CLSN[R.eff][0]}${R.pend ? " في طريقه للنهائي" : ""}، ${R.loc.name}`;
     $("edu-total").textContent = fmt(R.total);
     $("edu-m2").textContent = fmt(R.total / W.G.gfa);
     $("edu-ps").textContent = fmt(R.total / W.P.S);
@@ -548,7 +550,7 @@
     $("edu-pc-c").textContent = sc ? T("ر.س", "SAR") : "$";
     $("edu-range").innerHTML = `${T("المدى المتوقع للتقدير", "Expected estimate range")} (${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}${R.cls === 3 ? T(`، بنود مؤكدة ${Math.floor(R.conf * 100 + 1e-9)}% من القيمة`, `, confirmed lines ${Math.floor(R.conf * 100 + 1e-9)}% of the value`) : ""}): <span class="num">${fmt(R.total * R.rg[0])}</span> ${T("إلى", "to")} <span class="num">${fmt(R.total * R.rg[1])}</span> ${T("ر.س", "SAR")}`;
     const warn = [];
-    if (R.cls === 3 && R.conf < 0.6) warn.push(T("التقدير النهائي يحتاج تأكيد كميات وأسعار 60% من القيمة على الأقل من المخططات أو العروض، عدلها في جدول الكميات أدناه.", "A final estimate needs quantities and prices confirmed for at least 60% of the value from drawings or quotations. Edit them in the bill of quantities below."));
+    if (R.pend) warn.push(T("التقدير محسوب بالمستوى التفصيلي حتى تتأكد 60% من القيمة بمصادرها. ارفع قوالب الكميات والأسعار من شاشة المخرجات.", "The estimate uses the detailed level until sources confirm 60% of the value. Upload the quantity and price templates on the deliverables page."));
     const miss = W.lines.filter(l => l.missing && !l.off).length;
     if (miss) warn.push(T(`${miss} بنود بلا سعر في قاعدة البيانات.`, `${miss} lines have no price in the database.`));
     $("edu-warn").hidden = !warn.length; $("edu-warn").textContent = warn.join(" ");
@@ -576,7 +578,7 @@
     document.querySelectorAll("[data-eclsbar]").forEach((el, j) => {
       el.innerHTML = `<span class="cls-l">${T("مستوى التقدير", "Estimate level")}</span><div class="seg">${[[1, T("مبدئي", "Preliminary")], [2, T("تفصيلي", "Detailed")], [3, T("نهائي", "Final")]].map(([v, n]) =>
         `<label class="chip"><input type="radio" name="ecls-${j}" data-ecls="${v}" ${R.cls === v ? "checked" : ""}><span>${n}</span></label>`).join("")}</div>
-        <span class="cls-n" data-no-tr>${esc(T(ENOTE[R.cls][0], ENOTE[R.cls][1]))} ${T("المدى", "Range")} ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}.</span>`;
+        <span class="cls-n" data-no-tr>${R.pend ? esc(T(`تفصيلي، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%.`, `Detailed, on its way to final, ${Math.floor(R.conf * 100 + 1e-9)}% confirmed.`)) + " " : ""}${esc(T(ENOTE[R.eff][0], ENOTE[R.eff][1]))} ${T("المدى", "Range")} ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}.</span>`;
       el.classList.toggle("pre", R.cls === 1);
     });
   }
@@ -686,7 +688,7 @@
       ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(typ))}
       ${row("السعة", sc ? `${money(W.P.n)} فصلا، ${money(W.P.S)} طالبا` : `${money(W.P.S)} طالب`)}${row("المساحة الإجمالية للبناء", `${money(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دورين" : "دور"}`)}
       ${row("الموقع", `${esc([o.dist, o.gov ? "محافظة " + o.gov.replace(/^محافظة\s+/, "") : ""].filter(Boolean).join("، ") || "اليمن")}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc((R.A.levels[E.lv] || {}).name || ""))}
-      ${row("مستوى التقدير", `تقدير ${CLSN[R.cls][0]} (${["", "Class 5", "Class 4", "Class 2"][R.cls]})، المدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`)}${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}
+      ${row("مستوى التقدير", `تقدير ${CLSN[R.eff][0]} (${["", "Class 5", "Class 4", "Class 2"][R.eff]})${R.pend ? `، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%` : ""}، المدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`)}${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}
       ${row("سنة التنفيذ المتوقعة", `<span class="num">${esc(R.yr)}</span>`)}
     </div></section>
     <section class="q-total"><div><span>القيمة التقديرية الإجمالية</span><strong><span class="num">${fmt(M.grand)}</span> <small>ريال سعودي</small></strong></div>
@@ -820,7 +822,7 @@
     const s1 = h.sheetBuilder("الملخص", [8, 60, 22]);
     s1.full(`${NAME[E.kind]}: القيمة التقديرية`, "title", 28);
     s1.full($("edu-desc").textContent, "subtitle", 30);
-    s1.full(`التاريخ ${date}، المبالغ بالريال السعودي، تقدير ${["", "مبدئي (Class 5)", "تفصيلي (Class 4)", "نهائي (Class 2)"][R.cls]} بمدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`, "note", 20);
+    s1.full(`التاريخ ${date}، المبالغ بالريال السعودي، تقدير ${["", "مبدئي (Class 5)", "تفصيلي (Class 4)", "نهائي (Class 2)"][R.eff]}${R.pend ? `، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%` : ""} بمدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`, "note", 20);
     s1.blank();
     s1.add([["م", "hdr"], ["البيان", "hdr"], ["القيمة (ر.س)", "hdr"]], 24);
     let i = 0;

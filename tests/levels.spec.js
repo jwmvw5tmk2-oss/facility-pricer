@@ -18,8 +18,11 @@ test("three estimate levels: preliminary widens the range, final narrows it with
   await expect(page.locator("#k-range")).toContainText("−30% / +50%");
   await expect(page.locator("#sum-desc")).toContainText("تقدير مبدئي");
   await page.locator("#in-cls .chip").nth(2).click();
+  await expect(page.locator("#cls-note")).toContainText("في طريقه للنهائي");
   await expect(page.locator("#cls-note")).toContainText("البنود المؤكدة 0%");
-  await expect(page.locator("#sum-warn")).toContainText("التقدير النهائي يحتاج");
+  await expect(page.locator("#sum-warn")).toContainText("حتى تتأكد 60%");
+  // until 60% is confirmed a final estimate keeps the detailed range
+  await expect(page.locator("#k-range")).toContainText("−15% / +25%");
   expect(errors).toEqual([]);
 });
 
@@ -96,7 +99,7 @@ test("a final estimate below the works bill area keeps the building per m2 value
   expect(errors).toEqual([]);
 });
 
-test("each level carries its own design contingency, so the detailed and final prices differ", async ({ page }) => {
+test("each level carries its own design contingency, and an unconfirmed final keeps the detailed price", async ({ page }) => {
   const errors = await openApp(page, { works: true });
   const at = async i => { await page.locator("#in-cls .chip").nth(i).click(); await page.waitForTimeout(150); return settled(page); };
   const pre = await at(0);
@@ -104,9 +107,9 @@ test("each level carries its own design contingency, so the detailed and final p
   const det = await at(1);
   await expect(page.locator("#cls-note")).toContainText("احتياطي التصميم 7%");
   const fin = await at(2);
-  await expect(page.locator("#cls-note")).toContainText("احتياطي التصميم 5%");
+  // a final estimate without 60% confirmed is still priced as detailed; the confirmation test covers the final price
+  await expect(page.locator("#cls-note")).toContainText("احتياطي التصميم 7%");
   expect(pre).toBeGreaterThan(0);
-  expect(fin).toBeLessThan(det);
-  expect(det).not.toEqual(fin);
+  expect(fin).toEqual(det);
   expect(errors).toEqual([]);
 });
