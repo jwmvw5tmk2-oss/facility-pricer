@@ -1506,6 +1506,17 @@ body.hub-open{overflow:hidden}
 @media (max-width:520px){.hub-hero{gap:14px}.hub-logo{width:74px;height:74px}.hub-t{padding:12px;gap:10px}.hub-b{width:44px;height:44px}.hub-d{padding:18px 16px}}
 @media (max-width:380px){.hub-grid{grid-template-columns:1fr}}
 @media print{.hub{display:none!important}}
+/* tab bar: every tab visible, the bar wraps to a second row instead of scrolling sideways */
+.tabs{flex-wrap:wrap;overflow:visible;row-gap:4px;padding-top:4px;padding-bottom:4px}
+.tabs .tab{padding-inline:9px;font-size:.84rem}
+@media (max-width:1400px) and (min-width:761px){.tabs{padding-inline:6px;gap:0}.tabs .tab{padding-inline:7px;font-size:.79rem}.tab-hub img{width:18px;height:18px}}
+:root[data-theme="light"] .tabs,:root[data-theme="dark"] .tabs{border-radius:22px!important}
+.tab-hub{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:700}
+.tab-hub img{display:block;width:20px;height:20px}
+.tabs .tab-hub{margin-inline-end:6px;border-inline-end:1px solid var(--line-2)!important;border-radius:0}
+:root[data-theme="light"] .tabs .tab-hub,:root[data-theme="dark"] .tabs .tab-hub{border-radius:999px 0 0 999px}
+@media (max-width:760px){.tabs{position:static}.tabs .tab{padding:7px 10px;font-size:.82rem}}
+
 .hub[dir="ltr"] .hub-hero .en{display:none}
 :root .mark.mark-app,:root[data-theme] .mark.mark-app,:root[data-theme] .gate .mark.mark-app{background:none!important;box-shadow:none!important;border-radius:0!important;width:52px;height:52px;filter:drop-shadow(0 6px 10px rgba(18,48,47,.4))}:root .mark.mark-app::before{display:none!important}.mark.mark-app img{display:block;width:100%;height:100%}
 </style>
@@ -1614,7 +1625,6 @@ body.hub-open{overflow:hidden}
       <span class="who" id="who"></span>
       <button type="button" class="lang-btn theme-btn" data-theme-toggle></button>
       <button type="button" class="lang-btn" data-lang-toggle aria-label="English / عربي">EN</button>
-      <button type="button" class="btn ghost" id="btn-hub" title="العودة إلى صفحة الأقسام">الأقسام</button>
       <button type="button" class="btn ghost" id="btn-logout">خروج</button>
       <button type="button" class="btn ghost" id="btn-print">طباعة</button>
       <button type="button" class="btn" id="btn-export">تصدير إلى Excel</button>
@@ -1622,6 +1632,7 @@ body.hub-open{overflow:hidden}
   </header>
 
   <nav class="tabs" role="tablist" aria-label="أقسام البرنامج">
+    <button class="tab tab-hub" type="button" id="btn-hub" title="العودة إلى صفحة الأقسام"><img src="logo.svg" alt="" width="20" height="20">الأقسام</button>
     <button class="tab" role="tab" id="t-calc" data-tab="calc" aria-selected="true">الحاسبة</button>
     <button class="tab" role="tab" id="t-prj" data-tab="prj" aria-selected="false">مشاريعي</button>
     <button class="tab" role="tab" id="t-dash" data-tab="dash" aria-selected="false">لوحة المؤشرات</button>
@@ -2312,7 +2323,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.39.0";
+  const APP_VER = "2.39.1";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -2765,7 +2776,7 @@ boot();
     if (!k) { k = document.createElement("span"); k.className = "tab-ink"; k.setAttribute("aria-hidden", "true"); tabs.appendChild(k); }
     const t = tabs.querySelector('.tab[aria-selected="true"]');
     if (!t || !t.offsetWidth) { k.style.opacity = "0"; tabs.classList.remove("has-ink"); return; }
-    tabs.classList.add("has-ink"); k.style.opacity = "1"; k.style.width = t.offsetWidth + "px"; k.style.transform = `translateX(${t.offsetLeft}px)`;
+    tabs.classList.add("has-ink"); k.style.opacity = "1"; k.style.width = t.offsetWidth + "px"; k.style.bottom = "auto"; k.style.top = (t.offsetTop + t.offsetHeight - 3) + "px"; k.style.transform = `translateX(${t.offsetLeft}px)`;
   }
   // ظهور الصفحة (انتقال ضبابي) وظهور البطاقات تباعاً عند وصولها للشاشة
   let io = null, ioT = 0;
@@ -2867,8 +2878,8 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.39.0"></script>
-<script defer src="js/hfce-works.js?v=2.39.0"></script>
-<script defer src="js/hfce-engine.js?v=2.39.0"></script>
+<script defer src="js/hfce-equipment.js?v=2.39.1"></script>
+<script defer src="js/hfce-works.js?v=2.39.1"></script>
+<script defer src="js/hfce-engine.js?v=2.39.1"></script>
 </body>
 </html>
