@@ -12,7 +12,10 @@ async function openApp(page, { en = false, cfg: c0 = cfg, works = false } = {}) 
   await page.waitForFunction(() => typeof window.__startApp === "function" && !!window.__i18n);
   await page.evaluate(([c0, works]) => {
     const c = JSON.parse(JSON.stringify(c0));
-    if (works) c.works = { rates: Object.fromEntries(window.HFCE_WORKS.IT.map(it => [it.id, [10, 15, 20]])) };
+    if (works) c.works = { rates: Object.fromEntries(window.HFCE_WORKS.IT.map(it => [it.id, [10, 15, 20]])),
+      cat: Object.fromEntries(window.HFCE_WORKS.IT.map((it, i) => [it.id, 1 + (i % 3)])), gs: Object.fromEntries(window.HFCE_WORKS.IT.map(it => [it.id, 30])),
+      src: Object.fromEntries(window.HFCE_WORKS.IT.map(it => [it.id, "دليل تجريبي 2024"])), catTxt: { 2: "تكلفة أنظمة تجريبية", 3: "تقدير تجريبي معاير" },
+      yf: { f: [0.5, 0.6, 0.7], method: "طريقة معامل تجريبية", comp: [["أدنى", "0.5", "تجريبي"], ["متوسط", "0.6", "تجريبي"], ["أعلى", "0.7", "تجريبي"]], parts: [["العمالة", "قيمة تجريبية"]] } };
     window.__i18n.addData(c);
     document.getElementById("gate").hidden = true;
     document.querySelector(".app").hidden = false;

@@ -1708,7 +1708,7 @@ function renderWorks() {
           : `<input type="number" min="0" step="${pc ? 0.1 : "any"}" value="${l.q}" data-k="${l.id}" data-f="q" aria-label="الكمية" ${l.off ? "disabled" : ""}>${l.q !== l.q0 ? `<small class="bq-was">${l.q0}</small>` : ""}`}</td>
         <td class="n">${pc ? `<span class="hint">${l.rhx ? esc(l.basis) : "من قيمة الأعمال"}</span>` : `<input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.id}" data-f="p" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>${l.p !== l.p0 ? `<small class="bq-was">${fmt(l.p0)}</small>` : ""}`}</td>
         <td class="n">${fmt(l.amt)}</td>
-        <td><span class="wk-src">${esc(l.basis)}<br>${esc(wkRef(l.ref))}<br>السعر: ${esc(A.works.srcDefault || "")}${A.works.src && A.works.src[l.id] ? `؛ للمقارنة ${esc(A.works.src[l.id])}` : ""}</span></td>
+        <td><span class="wk-src">${esc(l.basis)}<br>${esc(wkRef(l.ref))}<br>السعر: ${esc(wkPrice(l.id, W.lv))}</span></td>
         <td>${l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.id}">استعادة</button>` : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.id}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.id}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
     });
     html += subRow();
@@ -1814,7 +1814,7 @@ function boqSections(R, k) {
       if (rows.length) push({ title: EN ? WK.DISC[dk].en : WK.DISC[dk].ar, lines: rows.map(l => ({
         ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, p: l.u === "%" ? null : l.p, amt: l.amt,
         basis: (l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + src((k ? "r:" : "w:") + l.id, l.q, l.p) + (l.cs ? "حصة التجديد من تقييم الحالة، " : "") + (l.edited ? "معدل في المشروع، " : "") + (l.basis || ""),
-        ref: wkRef(l.ref) + (A.works.src && A.works.src[l.id] ? `، سعر المقارنة: ${A.works.src[l.id]}` : "") })) });
+        ref: wkRef(l.ref) })) });
     });
     else {
       const ar = Math.round(R.area) || 1, b0 = R.Bn * S.bld[k], x0 = R.Bn * A.ext * S.ext[k];
@@ -2277,7 +2277,16 @@ const DX = (() => {
 // the evidence behind each line: quantity (drawing, published standard, team allowance) and price (quotation, published
 // cost guide, calibrated equipment library, team estimate); values at base prices before the location factor
 const BOE_Q = { drw: "من مخططات المشروع (قالب الكميات)", std: "معيار أو دليل تصميم منشور", team: "تقدير تصميمي للفريق" };
-const BOE_P = { quote: "عروض أسعار مقاولين أو موردين (قالب الأسعار)", guide: "دليل تكلفة منشور ومؤرخ", lib: "مكتبة أسعار التجهيز في التطبيق", libc: "مكتبة أسعار التجهيز معايرة على جدول كميات مسعر لمشروع مرجعي", pct: "نسبة من قيمة الأعمال (أعمال عامة وتمهيدية)", team: "تقدير الفريق معاير على سعر المتر المربع المعتمد للمستوى" };
+// price source of a works item: published guide, system cost in a guide, or team estimate calibrated on guides; the Saudi price and the Yemen factor of the level
+function wkPrice(id, lv) {
+  const W = A.works || {}, c = W.cat && W.cat[id], g = W.gs && W.gs[id], f = W.yf && W.yf.f ? W.yf.f[lv] : null;
+  if (!c) return W.src && W.src[id] ? W.src[id] : (W.srcDefault || "");
+  const name = c === 1 && W.src && W.src[id] ? W.src[id] : (W.catTxt && W.catTxt[c]) || "";
+  return `${name}: ${fmt(g)} ر.س في السعودية${f != null ? ` × معامل اليمن ${f}` : ""}`;
+}
+const BOE_P = { quote: "عروض أسعار مقاولين أو موردين (قالب الأسعار)", guide: "دليل تكلفة منشور ومؤرخ", lib: "مكتبة أسعار التجهيز في التطبيق", libc: "مكتبة أسعار التجهيز معايرة على جدول كميات مسعر لمشروع مرجعي", pct: "نسبة من قيمة الأعمال (أعمال عامة وتمهيدية)", sys: "تكلفة الأنظمة الكهروميكانيكية في دليل منشور موزعة على البنود بالكميات", teamg: "تقدير الفريق معاير على أسعار الأدلة المنشورة", team: "تقدير الفريق" };
+// evidence class of a works item price: 1 guide, 2 system cost in a guide, 3 team estimate calibrated on guides
+function wkCat(id) { const W = A.works || {}, c = W.cat && W.cat[id]; return c === 1 ? "guide" : c === 2 ? "sys" : c === 3 ? "teamg" : W.src && W.src[id] ? "guide" : "team"; }
 function boeLines(RB, k) {
   const CF = inp.cf && inp.cf.t === RB.t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {}, out = [];
   const qOk = (key, q) => !!(CF && CF.qs[key] && Math.abs(Number(CF.qs[key].v) - q) < 1e-6), pOk = (key, p) => live[key] != null && Math.abs(live[key] - p) < 0.005;
@@ -2286,7 +2295,7 @@ function boeLines(RB, k) {
     const key = pre + l.id, pc = l.u === "%";
     out.push({ g: "w", ar: l.ar, d: WK.DISC[l.d] ? WK.DISC[l.d].ar : "", u: l.u, q: l.q, p: l.p, v: l.amt,
       qb: pc ? "std" : qOk(key, l.q) ? "drw" : l.ref && l.ref !== "team" ? "std" : "team", qr: pc ? "" : wkRef(l.ref),
-      pb: pc ? "pct" : pOk(key, l.p) ? "quote" : A.works.src && A.works.src[l.id] ? "guide" : "team", pr: A.works.src && A.works.src[l.id] || "" }); });
+      pb: pc ? "pct" : pOk(key, l.p) ? "quote" : wkCat(l.id), pr: pc ? "" : wkPrice(l.id, W.lv) }); });
   if (RB.bq && (RB.pk.e || RB.pk.f)) RB.bq.r.lines.forEach(l => { const g = BQ.CATS[l.cat].grp; if (l.off || !(l.tot > 0) || !((RB.pk.e && g === "e") || (RB.pk.f && g === "f"))) return;
     const key = "e:" + l.key;
     out.push({ g, ar: l.ar, d: BQ.D[l.dep] ? BQ.D[l.dep][0] : "", u: "عدد", q: l.q, p: l.up, v: l.tot,
@@ -2349,11 +2358,17 @@ function boeBlob() {
   // 4 cost basis
   body.push(D.h2("4. أساس الأسعار"));
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.works && A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل.`));
-  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير الفريق"}. البنود التي لها سعر في دليل تكلفة منشور مذكورة أدناه بمصدرها وسنتها.`));
+  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير الفريق"}. البنود المسعرة من دليل منشور مذكورة أدناه بمصدرها وسنتها وسعرها في السعودية.`));
+  { const Y = A.works && A.works.yf;
+    if (Y && Y.f && R.lvl && RB.wk) {
+      body.push(D.p(`${Y.method}. معامل المستوى المختار (${R.lvl.name}) هو ${Y.f[RB.wk.lv]}.`));
+      body.push(D.table(["المستوى", "المعامل", "ما يمثله"], Y.comp, [1838, 1200, 6600], [1]));
+      body.push(D.table(["مكون المعامل", "الأساس والمصدر"], Y.parts, [2638, 7000]));
+    } }
   body.push(D.li(BQ.CAL ? `أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)، معايرة على ${BQ.CAL.refs} جدول كميات مسعر لمشروع مرجعي بوزن متساو مع السعر الأساسي، في ${fmt(BQ.CAL.items)} بندا.` : "أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)."));
   { const g = {}; L.filter(l => l.pb === "guide").forEach(l => { (g[l.pr] = g[l.pr] || []).push(l); });
     const gs = Object.keys(g);
-    if (gs.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور للمقارنة"], gs.flatMap(s => g[s].map(l => [l.ar, fmt(l.p), s])).slice(0, 40), [3638, 1800, 4200], [1])); }
+    if (gs.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور والسعر في السعودية"], gs.flatMap(s => g[s].map(l => [l.ar, fmt(l.p), s])).slice(0, 40), [3438, 1800, 4400], [1])); }
   { const Q = (inp.cf && inp.cf.t === t.en ? inp.cf.offers : []) || [];
     if (Q.length) body.push(D.table(["عرض السعر", "المقدم", "التاريخ", "الحالة"], Q.map(q => [q.ref, q.by, q.at || "", cfLive(q) ? "ساري" : "منتهي، لا يدخل"]), [2238, 3600, 1800, 2000], [2])); }
   // 5 indices and factors
