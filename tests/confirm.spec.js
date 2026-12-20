@@ -109,3 +109,42 @@ test("schools take the same templates, and a school template cannot be uploaded 
   await expect(page.locator("#cf-card .cf-res.bad")).toContainText("القالب لمشروع آخر");
   expect(errors).toEqual([]);
 });
+
+test("rehabilitation: a condition survey sets each discipline's renewal share, and its quantities go through the templates", async ({ page }) => {
+  test.setTimeout(150000);
+  const errors = await openApp(page, { works: true });
+  await page.locator("#in-scope label.chip").nth(2).click();   // medium rehabilitation
+  await page.locator("#in-cls .chip").nth(2).click();
+  await page.click("#t-wk");
+  const cs = page.locator("#wk-cs");
+  await expect(cs).toBeVisible();
+  await expect(cs).toContainText("NHS Estatecode");
+  const tot = async () => Number((await page.locator("#wk-kpis .d-tile").nth(1).locator(".num").first().textContent()).replace(/[^\d]/g, ""));
+  const before = await tot();
+  // grade the architecture C with 30% below B, and structure A (no work)
+  await cs.locator('select[data-k="cs:arc"]').selectOption("C");
+  await expect(cs.locator('p.cf-exp')).toContainText("اكتب نسبة");
+  await cs.locator('input[data-k="cs:arc"]').fill("30"); await cs.locator('input[data-k="cs:arc"]').dispatchEvent("change");
+  await cs.locator('select[data-k="cs:str"]').selectOption("A");
+  await expect(cs).toContainText("التخصصات المقيمة 2");
+  const after = await tot();
+  expect(after).not.toEqual(before);
+  await expect(cs).toContainText("(FCI)");
+  await cs.locator('input[data-f="csx"]').check();
+  await page.click("#t-calc");
+  await expect(page.locator("#sum-warn")).toContainText("إعادة البناء أو النقل (X)");
+
+  // the rehabilitation quantities template, filled and uploaded
+  await page.click("#t-out");
+  const q = await grab(page, "#cf-tq", "rq.xlsx");
+  await page.setInputFiles("#cf-file", fill(q, "q"));
+  await expect(page.locator("#cf-card .cf-res.ok")).toContainText("رفعت كميات");
+  await expect(page.locator("#cf-card #cf-st")).not.toContainText("بمصادر 0%");
+  // a rehabilitation template does not fit a new-build project
+  await page.click("#t-calc");
+  await page.locator("#in-scope label.chip").nth(0).click();
+  await page.click("#t-out");
+  await page.setInputFiles("#cf-file", fill(q, "q"));
+  await expect(page.locator("#cf-card .cf-res.bad")).toContainText("لنوع مشروع آخر");
+  expect(errors).toEqual([]);
+});

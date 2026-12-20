@@ -619,21 +619,29 @@
       basis: "نسبة من قيمة أعمال التأهيل", ref: "team" }
   ];
   const rhShare = (l, k, srv) => { const t = srv || RH, v = t[l.d + "|" + l.s] || t[l.d]; return v ? Number(v[k - 1]) || 0 : 0; };
-  // W: result of build(); k: 1 light, 2 medium, 3 comprehensive; ov: project edits ({ rh: { k: { id: share } } })
+  // condition survey of the existing building (NHS Estatecode physical condition, facet 1; facility condition assessment):
+  // each discipline gets a grade A to D and the share below condition B. Bringing that share up to B is costed as renewing
+  // it at the new-building cost of the discipline, as the FCA deficiency cost does (replacement cost x share deficient).
+  const CS_G = ["A", "B", "C", "D"];
+  const csOf = ov => (ov && ov.cs && typeof ov.cs === "object" ? ov.cs : null);
+  const csOn = (cs, d) => !!(cs && cs[d] && CS_G.includes(cs[d].g));
+  const csShare = (cs, d) => { const c = cs[d]; return c.g === "C" || c.g === "D" ? Math.max(0, Math.min(100, Number(c.p) || 0)) / 100 : 0; };
+  // W: result of build(); k: 1 light, 2 medium, 3 comprehensive; ov: project edits ({ rh: { k: { id: share } }, cs: { d: { g, p } } })
   function rehab(W, k, A, ov) {
     k = Math.max(1, Math.min(3, k | 0));
-    const srv = A && A.works && A.works.rehab, ed = (ov && ov.rh && ov.rh[k]) || {}, lines = [];
+    const srv = A && A.works && A.works.rehab, ed = (ov && ov.rh && ov.rh[k]) || {}, lines = [], cs = csOf(ov);
     W.lines.filter(l => l.u !== "%").forEach(l => {
-      const sh0 = rhShare(l, k, srv), sh = ed[l.id] != null ? Math.max(0, Math.min(1, Number(ed[l.id]) || 0)) : sh0;
+      const byCs = csOn(cs, l.d), sh0 = byCs ? csShare(cs, l.d) : rhShare(l, k, srv), sh = ed[l.id] != null ? Math.max(0, Math.min(3, Number(ed[l.id]) || 0)) : sh0;
       if (!(sh0 > 0) && ed[l.id] == null) return;
       const q = l.q * sh, R1 = v => Math.round(v * 10) / 10;
       lines.push(Object.assign({}, l, { qn: l.q, sh, sh0, q: l.u === "طن" || l.u.startsWith("م") || l.u.startsWith("ك") || l.u === "لتر" ? R1(q) : Math.round(q * 10) / 10,
-        amt: l.off ? 0 : q * l.p, edited: l.edited || sh !== sh0 }));
+        amt: l.off ? 0 : q * l.p, edited: l.edited || sh !== sh0, cs: byCs }));
     });
     const sum = f => lines.filter(f).reduce((s, l) => s + l.amt, 0), base = sum(() => true);
     const renew = sum(l => l.d !== "str" && l.d !== "ext"), strNew = W.tot.str || 0;
     const xp = (srv && srv.extras) || {};
     RHX.forEach(x => {
+      if (x.id === "rh_struct" && csOn(cs, "str") && ed[x.id] == null) return;   // a surveyed structure is costed by its own share
       const pc0 = Number((xp[x.id] || x.pct)[k - 1]) || 0, pc = ed[x.id] != null ? Number(ed[x.id]) || 0 : pc0;
       const on = x.on === "renew" ? renew : x.on === "str" ? strNew : base;
       if (!(pc0 > 0) && ed[x.id] == null) return;
@@ -646,8 +654,9 @@
     });
     const tot = {}; DORD.forEach(d => tot[d] = 0); lines.forEach(l => { tot[l.d] += l.amt; });
     const b = DORD.filter(d => DISC[d].grp === "b").reduce((s, d) => s + tot[d], 0), x = tot.ext;
-    return { lines, tot, b, x, total: b + x, k, G: W.G, S: W.S, O: W.O, lv: W.lv, rehab: true };
+    const csd = DORD.filter(d => d !== "rh" && d !== "pre" && W.tot[d] > 0), done = csd.filter(d => csOn(cs, d));
+    return { lines, tot, b, x, total: b + x, k, G: W.G, S: W.S, O: W.O, lv: W.lv, rehab: true, cs: { all: csd, done, x: !!(cs && cs.x) } };
   }
 
-  window.HFCE_WORKS = { DISC, PAR, DORD, REFS, OPTS, IT, ITEM, geom, struct, build, options, simulate, regress, RISKS, SPREAD, RH, RHX, rehab };
+  window.HFCE_WORKS = { DISC, PAR, DORD, REFS, OPTS, IT, ITEM, geom, struct, build, options, simulate, regress, RISKS, SPREAD, RH, RHX, rehab, CS_G };
 })();

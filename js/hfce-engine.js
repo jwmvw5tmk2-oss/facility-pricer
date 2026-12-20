@@ -63,7 +63,8 @@ function computeProject(inp, A) {
   let cAll = 0, cOk = 0;
   // a line is confirmed by its sources only (quantity from a drawing, price from a valid quotation), see the confirmation templates
   const CF = inp.cf && inp.cf.t === t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {};
-  if (wk && pk.w) wk.lines.forEach(l => { if (l.off || l.u === "%") return; cAll += l.amt; cOk += l.amt * cfShare(CF, live, "w:" + l.id, l.q, l.p); });
+  const kS = Number(inp.scope) | 0, wkL = wk && pk.w ? (kS && rh && rh[kS] ? rh[kS].lines.map(l => [l, "r:"]) : wk.lines.map(l => [l, "w:"])) : [];
+  wkL.forEach(([l, pre]) => { if (l.off || l.u === "%") return; cAll += l.amt; cOk += l.amt * cfShare(CF, live, pre + l.id, l.q, l.p); });
   if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { const g = window.HFCE_BOQ.CATS[l.cat].grp; if (l.off || !((pk.e && g === "e") || (pk.f && g === "f"))) return;
     cAll += l.tot; cOk += l.tot * cfShare(CF, live, "e:" + l.key, l.q, l.up); });
   // without a works bill the building is priced by the rate per m2: its value counts as unconfirmed
@@ -1127,6 +1128,7 @@ function renderCalc() {
     .map(([l, on]) => `<span class="pill ${on ? "on" : "off"}">${on ? "يشمل" : "لا يشمل"} ${l}</span>`).join("");
   const warns = [];
   if (R.n <= 0) warns.push("أدخل عدد الوحدات لحساب التكلفة.");
+  { const kS = Number(inp.scope) | 0, rw = kS && R.rh && R.rh[kS]; if (rw && rw.cs && rw.cs.x && !capOff) warns.push("تقييم حالة المبنى القائم يشير إلى أنه لا يصلح إلا بإعادة البناء أو النقل (X). قارن بتكلفة البناء الجديد قبل اعتماد التأهيل."); }
   if (R.pend && !capOff) warns.push("التقدير محسوب بالمستوى التفصيلي حتى تتأكد 60% من القيمة بمصادرها. ارفع قوالب الكميات والأسعار من شاشة المخرجات.");
   if (R.addTotal > 0 && !R.pk.e) warns.push("الأجهزة الكبرى الإضافية غير محتسبة لأن نطاق العمل لا يشمل التجهيز الطبي.");
   if (O && O.adj && !O.why) warns.push("اكتب سبب تعديل تكلفة التشغيل.");
@@ -1548,7 +1550,7 @@ const WK_GEO = [
 function wkOv() {
   const t = A.types[inp.type];
   if (!inp.works || inp.works.t !== t.en) inp.works = { t: t.en, geo: {}, opt: {}, q: {}, p: {}, off: [] };
-  ["geo", "opt", "q", "p", "rh"].forEach(k => { if (!inp.works[k] || typeof inp.works[k] !== "object") inp.works[k] = {}; });
+  ["geo", "opt", "q", "p", "rh", "cs"].forEach(k => { if (!inp.works[k] || typeof inp.works[k] !== "object") inp.works[k] = {}; });
   if (!Array.isArray(inp.works.off)) inp.works.off = [];
   return inp.works;
 }
@@ -1559,6 +1561,28 @@ function wkEdited() {
 function wkCommit() { save(KEY_I, inp); changed(); renderWorks(); }
 const wkRef = id => (WK.REFS[id] || ["", ""])[bqEN() ? 1 : 0];
 
+// condition survey of the existing building on the works page (rehabilitation tables): NHS Estatecode grades A to D per
+// discipline and the share below condition B; the facility condition index (FCI) is the renewal cost over the replacement value
+const CS_TXT = { A: "A: ممتاز، كالجديد", B: "B: سليم مع تآكل بسيط", C: "C: يعمل ويحتاج إصلاحا كبيرا أو استبدالا قريبا", D: "D: خطر عطل وشيك" };
+function wkCsRender(R, md, W, WN) {
+  const box = $("wk-cs"); if (!box) return;
+  box.hidden = !(md && W && W.cs);
+  if (box.hidden) return;
+  const cs = (inp.works && inp.works.t === R.t.en && inp.works.cs) || {}, EN = bqEN(), lf = R.loc.f;
+  const fci = WN.total > 0 ? W.total / WN.total : 0, miss = W.cs.done.filter(d => /[CD]/.test(cs[d].g) && !(Number(cs[d].p) > 0));
+  box.innerHTML = `<h2>تقييم حالة المبنى القائم</h2>
+    <p class="hint">يزور المهندس المبنى ويقيم كل تخصص بدرجة من A إلى D ونسبة الجزء الذي حالته أقل من B، وفق منهجية NHS Estatecode لتقييم الحالة المادية، وتحسب تكلفة رفعه إلى B بتكلفة تجديده في جدول البناء الجديد كما في تقييم حالة المنشأة (FCA). التخصص غير المقيم يبقى بنسب التجديد الافتراضية لمستوى التأهيل.</p>
+    <div class="wk-cs-l" data-no-tr>${W.cs.all.map(d => {
+      const c = cs[d] || {}, g = WK.CS_G.includes(c.g) ? c.g : "", cd = /[CD]/.test(g);
+      return `<div class="wk-cs-r"><b>${esc(EN ? WK.DISC[d].en : WK.DISC[d].ar)}</b>
+        <select data-k="cs:${d}" data-f="csg" aria-label="${esc(TT("درجة الحالة", "Condition grade"))}"><option value="">${TT("لم يقيم، نسبة افتراضية", "Not surveyed, default share")}</option>${WK.CS_G.map(x => `<option value="${x}" ${x === g ? "selected" : ""}>${esc(TT(CS_TXT[x], CS_TXT[x].replace(/:.*/, "")))}</option>`).join("")}</select>
+        <label class="wk-cs-p"><span>${TT("الجزء الأقل من B", "Share below B")}</span><input type="number" min="0" max="100" step="1" data-k="cs:${d}" data-f="csp" value="${cd && c.p !== "" && c.p != null ? esc(c.p) : ""}" ${cd ? "" : "disabled"}> %</label>
+        <span class="wk-cs-c">${TT("تكلفة التأهيل", "Rehabilitation cost")} <span class="num">${fmt((W.tot[d] || 0) * lf)}</span></span></div>`; }).join("")}</div>
+    <label class="bq-chk"><input type="checkbox" data-k="cs:x" data-f="csx" ${cs.x ? "checked" : ""}> ${TT("المبنى لا يصلح إلا بإعادة البناء أو النقل (X)", "Only a rebuild or relocation will do (X)")}</label>
+    <p class="cf-st" data-no-tr>${TT(`التخصصات المقيمة ${W.cs.done.length} من ${W.cs.all.length}. مؤشر حالة المنشأة (FCI)، أي تكلفة التأهيل إلى قيمة الاستبدال: <b>${pct(fci)}</b>.`, `Surveyed disciplines ${W.cs.done.length} of ${W.cs.all.length}. Facility condition index (FCI), rehabilitation cost over replacement value: <b>${pct(fci)}</b>.`)}</p>
+    ${miss.length ? `<p class="cf-exp" data-no-tr>${TT("اكتب نسبة الجزء الأقل من B للتخصصات بدرجة C أو D: ", "Enter the share below B for the C or D disciplines: ")}${esc(miss.map(d => EN ? WK.DISC[d].en : WK.DISC[d].ar).join("، "))}</p>` : ""}
+    ${cs.x ? `<p class="cf-exp" data-no-tr>${TT("قرر المقيم أن المبنى لا يصلح إلا بإعادة البناء أو النقل. قارن بتكلفة البناء الجديد قبل اعتماد التأهيل.", "The surveyor found that only a rebuild or relocation will do. Compare with the new-building cost before approving the rehabilitation.")}</p>` : ""}`;
+}
 function renderWorks() {
   const pw = $("p-wk"); if (!pw || pw.hidden) return;
   const act = document.activeElement, keep = act && act.dataset && act.dataset.k ? [act.dataset.k, act.dataset.f] : null;
@@ -1577,6 +1601,7 @@ function renderWorks() {
   const ov = inp.works && inp.works.t === t.en ? inp.works : {}, tiers = (A.works.tiers || [])[W.lv] || {};
   const SCN = A.scopes || ["بناء جديد", "إعادة تأهيل خفيف", "إعادة تأهيل متوسط", "إعادة تأهيل شامل"];
   $("wk-mode").innerHTML = SCN.map((nm, i) => `<label class="chip"><input type="radio" name="wk-md" value="${i}" ${i === md ? "checked" : ""}><span>${esc(i ? nm : "جدول البناء الجديد")}${i === (inp.scope | 0) ? " ✓" : ""}</span></label>`).join("");
+  wkCsRender(R, md, W, WN);
   const tile = (lab, v, sub, cls, cur) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${esc(v)}</span><small>${cur || "ر.س"}</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
   const active = W.lines.filter(l => !l.off && l.amt > 0).length;
   $("wk-kpis").innerHTML = (md ? tile("أعمال التأهيل إلى البناء الجديد", pct(WN.total ? W.total / WN.total : 0), `أعمال المبنى ${pct(WN.b ? W.b / WN.b : 0)}، الموقع ${pct(WN.x ? W.x / WN.x : 0)}`, "", " ") : "") +
@@ -1703,6 +1728,13 @@ function renderWorks() {
   pw.addEventListener("change", ev => {
     const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
     const o = wkOv(), R = detR(), md = R.wk ? wkMd() : 0, W = md ? R.rh[md] : R.wk; if (!W) return;
+    if (fld === "csg" || fld === "csp" || fld === "csx") {   // condition survey of the existing building
+      if (fld === "csx") { if (el.checked) o.cs.x = 1; else delete o.cs.x; return wkCommit(); }
+      const d = k.slice(3), c = o.cs[d] = Object.assign({}, o.cs[d]);
+      if (fld === "csg") { if (!el.value) delete o.cs[d]; else { c.g = el.value; if (!/[CD]/.test(c.g)) delete c.p; } }
+      else { const v = el.value === "" ? null : Math.max(0, Math.min(100, Math.round(Number(el.value) || 0))); if (v == null) delete c.p; else c.p = v; }
+      return wkCommit();
+    }
     if (fld === "geo") {
       const gk = k.slice(4); let v = Math.max(0, Number(el.value) || 0);
       if (gk === "floors") v = Math.max(1, Math.min(12, Math.round(v)) );
@@ -1781,7 +1813,7 @@ function boqSections(R, k) {
         if (!par || par.id !== P) { par = { id: P, title: EN ? WK.PAR[P].en : WK.PAR[P].ar, sub: [] }; sec.groups.push(par); } par.sub.push(g); };
       if (rows.length) push({ title: EN ? WK.DISC[dk].en : WK.DISC[dk].ar, lines: rows.map(l => ({
         ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, p: l.u === "%" ? null : l.p, amt: l.amt,
-        basis: (l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + (k ? "" : src("w:" + l.id, l.q, l.p)) + (l.edited ? "معدل في المشروع، " : "") + (l.basis || ""),
+        basis: (l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + src((k ? "r:" : "w:") + l.id, l.q, l.p) + (l.cs ? "حصة التجديد من تقييم الحالة، " : "") + (l.edited ? "معدل في المشروع، " : "") + (l.basis || ""),
         ref: wkRef(l.ref) + (A.works.src && A.works.src[l.id] ? `، سعر المقارنة: ${A.works.src[l.id]}` : "") })) });
     });
     else {
@@ -2195,13 +2227,14 @@ function cfState() {
 // the template lines: new-building works by discipline (not in a rehabilitation estimate) and equipment by department
 function cfLines(R) {
   const out = [], EN = bqEN();
-  if (R.pk.w && R.wk && !Number(inp.scope)) WK.DORD.forEach(dk => R.wk.lines.filter(l => l.d === dk && !l.off && l.u !== "%" && l.q > 0)
-    .forEach(l => out.push({ key: "w:" + l.id, ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, q0: l.q0, grp: EN ? WK.DISC[dk].en : WK.DISC[dk].ar })));
+  const kS = Number(inp.scope) | 0, RW = kS && R.rh ? R.rh[kS] : R.wk, pre = kS ? "r:" : "w:";
+  if (R.pk.w && RW) WK.DORD.forEach(dk => RW.lines.filter(l => l.d === dk && !l.off && l.u !== "%" && l.q > 0)
+    .forEach(l => out.push({ key: pre + l.id, ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, q0: kS ? Math.round(l.qn * l.sh0 * 10) / 10 : l.q0, qn: l.qn, grp: EN ? WK.DISC[dk].en : WK.DISC[dk].ar })));
   if (R.bq && (R.pk.e || R.pk.f)) BQ.ord.forEach(dk => R.bq.r.lines.filter(l => l.dep === dk && !l.off && !l.added && l.q > 0 && ((R.pk.e && BQ.CATS[l.cat].grp === "e") || (R.pk.f && BQ.CATS[l.cat].grp === "f")))
     .forEach(l => out.push({ key: "e:" + l.key, ar: l.ar, en: l.en || l.ar, u: EN ? "No." : "عدد", q: l.q, q0: l.q0, grp: EN ? BQ.D[dk][1] : BQ.D[dk][0] })));
   return out;
 }
-const cfOvOf = (key, f) => (key[0] === "w" ? wkOv() : bqOv())[f];
+const cfOvOf = (key, f) => (key[0] === "w" || key[0] === "r" ? wkOv() : bqOv())[f];
 // prices from the valid quotations go into the bills; a price edited by hand afterwards is kept
 function cfApplyPrices() {
   const S = cfState(), live = cfPriceMap(S), prev = S.applied || {};
@@ -2215,12 +2248,16 @@ async function cfUpload(file) {
   try { res = cfParse(await cfReadXlsx(await file.arrayBuffer()), { t: R.t.en, sector: "hc" }); }
   catch (e) { res = { err: [TT("تعذرت قراءة الملف. احفظه بصيغة Excel (xlsx) ثم ارفعه.", "The file could not be read. Save it as an Excel workbook (xlsx) and upload it again.")] }; }
   if (res.err && res.err.length) return res;
-  const S = cfState(), warn = []; let skip = 0, n = 0;
+  const S = cfState(), warn = [], kS = Number(inp.scope) | 0; let skip = 0, n = 0;
+  if ((res.k || 0) !== kS && res.rows.some(r => r.key[0] === "w" || r.key[0] === "r"))
+    return { err: [TT(`القالب منزل لنوع مشروع آخر (${A.scopes[res.k || 0]}) والمشروع الآن ${A.scopes[kS]}. نزل قالبا جديدا.`, `The template was made for another project type (${A.scopes[res.k || 0]}) and the project is now ${A.scopes[kS]}. Download a new template.`)] };
   if (res.kind === "q") {
     res.rows.forEach(r => {
       const l = map[r.key]; if (!l) { skip++; return; }
-      const v = r.key[0] === "e" ? Math.round(r.q) : Math.round(r.q * 1000) / 1000;
-      cfOvOf(r.key, "q")[r.key.slice(2)] = v; n++;
+      let v = r.key[0] === "e" ? Math.round(r.q) : Math.round(r.q * 1000) / 1000;
+      if (r.key[0] === "r") { const o = wkOv(), m = o.rh[kS] = o.rh[kS] || {}; m[r.key.slice(2)] = l.qn > 0 ? v / l.qn : 0; v = Math.round(v * 10) / 10; }
+      else cfOvOf(r.key, "q")[r.key.slice(2)] = v;
+      n++;
       S.qs[r.key] = { v, d: r.dwg, r: r.rev, by: res.head.by, eng: res.head.eng, at: todayISO() };
       if (l.q0 > 0 && (v > l.q0 * 2 || v < l.q0 / 2)) warn.push(TT(`${r.code} ${r.name}: ${fmt1(v)} مقابل ${fmt1(l.q0)}`, `${r.code} ${r.name}: ${fmt1(v)} against ${fmt1(l.q0)}`));
     });
@@ -2243,16 +2280,15 @@ function cfRender() {
   $("cf-tq").disabled = !lines.length; $("cf-tp").disabled = !lines.length;
   const m = $("cf-meth"); if (!m.options.length) m.innerHTML = CF_METH.map(([k2, a]) => `<option value="${k2}">${esc(a)}</option>`).join(""); m.value = S.meth || "avg";
   $("cf-res").innerHTML = cfResultHtml(cfLast);
-  $("cf-st").innerHTML = (lines.length ? cfStatusHtml(S, R.conf, lines.length) : `<p class="hint">${TT("لا توجد بنود تفصيلية لهذا المشروع. القوالب متاحة عندما يكون للمشروع جدول أعمال أو جدول تجهيز تفصيلي.", "This project has no detailed lines. The templates are available when the project has a detailed works or equipment bill.")}</p>`)
-    + (Number(inp.scope) && R.pk.w ? `<p class="hint">${TT("في التأهيل تشمل القوالب التجهيز فقط، وكميات أعمال التأهيل تعدل من شاشة الأعمال الإنشائية.", "In a rehabilitation estimate the templates hold the equipment only; rehabilitation works are edited on the works page.")}</p>` : "");
+  $("cf-st").innerHTML = (lines.length ? cfStatusHtml(S, R.conf, lines.length) : `<p class="hint">${TT("لا توجد بنود تفصيلية لهذا المشروع. القوالب متاحة عندما يكون للمشروع جدول أعمال أو جدول تجهيز تفصيلي.", "This project has no detailed lines. The templates are available when the project has a detailed works or equipment bill.")}</p>`);
 }
 (() => {
   const box = $("cf-card"); if (!box) return;
   const dl = kind => {
     const R = detR(), lines = cfLines(R); if (!lines.length) return;
     const tn = R.t.ar.replace(/[\\/:*?"<>|]+/g, " ").trim();
-    const sheets = cfBook(kind, lines, { t: R.t.en, sector: "hc",
-      title: `${kind === "q" ? "قالب حصر الكميات من المخططات" : "قالب تسعير البنود"}، ${R.t.ar}`,
+    const sheets = cfBook(kind, lines, { t: R.t.en, sector: "hc", k: Number(inp.scope) | 0,
+      title: `${kind === "q" ? (Number(inp.scope) ? "قالب حصر كميات التأهيل من مخططات المسح" : "قالب حصر الكميات من المخططات") : "قالب تسعير البنود"}، ${R.t.ar}${Number(inp.scope) ? "، " + A.scopes[Number(inp.scope)] : ""}`,
       sub: `${R.C.full}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²، التاريخ ${todayISO()}` });
     const name = `${kind === "q" ? "قالب الكميات" : "قالب الأسعار"} ${tn}.xlsx`;
     saveBlob(XL.build({ title: name, sheets }), name);
@@ -2267,7 +2303,9 @@ function cfRender() {
     const b = e.target.closest && e.target.closest("[data-cfx]"); if (!b) return;
     const S = cfState(), a = b.dataset.cfx;
     if (a.startsWith("del:")) { S.offers = S.offers.filter(o => String(o.id) !== a.slice(4)); cfApplyPrices(); }
-    else if (a === "clearq") { Object.keys(S.qs).forEach(k => { const o = cfOvOf(k, "q"), id = k.slice(2); if (o[id] === S.qs[k].v) delete o[id]; }); S.qs = {}; }
+    else if (a === "clearq") { const kS = Number(inp.scope) | 0;
+      Object.keys(S.qs).forEach(k => { const id = k.slice(2);
+        if (k[0] === "r") { const m = (wkOv().rh || {})[kS]; if (m) delete m[id]; } else { const o = cfOvOf(k, "q"); if (o[id] === S.qs[k].v) delete o[id]; } }); S.qs = {}; }
     cfLast = null; save(KEY_I, inp); changed(); cfRender();
   });
 })();
