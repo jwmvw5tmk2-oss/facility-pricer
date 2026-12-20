@@ -279,8 +279,12 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .pct-wrap{display:inline-flex;align-items:center;gap:4px}
 .reset-box{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .saved{font-size:.8rem;color:var(--muted)}
-.method{display:grid;gap:16px;max-width:920px}
-.method p,.method li{max-width:75ch}
+.method{display:grid;gap:16px}
+/* methodology: on wide screens the cards flow in two balanced columns across the full page width */
+@media (min-width:1100px){
+  .method{display:block;columns:2;column-gap:16px}
+  .method>*{break-inside:avoid;-webkit-column-break-inside:avoid;margin:0 0 16px;display:inline-block;width:100%}
+}
 .formula{background:var(--panel-2);border:1px solid var(--line-2);border-inline-start:3px solid var(--brass);border-radius:var(--r-field);padding:12px 14px;font-size:.88rem;display:grid;gap:4px}
 .method ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:4px}
 
@@ -2352,7 +2356,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.40.0";
+  const APP_VER = "2.40.1";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -2912,8 +2916,8 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.40.0"></script>
-<script defer src="js/hfce-works.js?v=2.40.0"></script>
-<script defer src="js/hfce-engine.js?v=2.40.0"></script>
+<script defer src="js/hfce-equipment.js?v=2.40.1"></script>
+<script defer src="js/hfce-works.js?v=2.40.1"></script>
+<script defer src="js/hfce-engine.js?v=2.40.1"></script>
 </body>
 </html>
