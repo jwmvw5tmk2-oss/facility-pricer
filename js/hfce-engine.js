@@ -1442,6 +1442,53 @@ function renderVal(R) {
     <li>عند الترسية سجل السعر الفعلي في صفحة مشاريعي، فيقاس خطأ التطبيق على مشاريعك الحقيقية.</li>
     <li>أضف المشاريع المنفذة إلى سجل المشاريع المرجعية، فتدخل في الانحدار وتضيق مدى التقدير.</li></ol>`;
 }
+/* uncertainty card: plain answer first, then a chart whose bars can be tapped to read each cost band */
+let RK = null, rkSel = null;
+const mil = v => (v / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function rkHtml() {
+  const { SIM, cont, EN } = RK, T = (a, e) => EN ? e : a, h = SIM.hist, nb = h.length, hm = Math.max(...h), span = (SIM.max - SIM.min) || 1;
+  const pos = v => Math.max(0, Math.min(100, (v - SIM.min) / span * 100)), edge = i => SIM.min + span * i / nb;
+  const withC = SIM.base * (1 + cont), cov = SIM.le(withC), need = SIM.base ? SIM.p80 / SIM.base - 1 : 0, ok = cov >= 0.8;
+  if (rkSel == null || rkSel >= nb) rkSel = Math.min(nb - 1, Math.floor(pos(SIM.p80) / 100 * nb));
+  const tile = (lab, v, sub, cls) => `<div class="rk-t ${cls || ""}"><span>${lab}</span><b><span class="num">${fmt(v)}</span> ${T("ر.س", "SAR")}</b><small>${sub}</small></div>`;
+  const bars = h.map((c, i) => { const mid = edge(i + 0.5), inn = mid >= SIM.p10 && mid <= SIM.p90;
+    return `<button type="button" class="rk-b ${inn ? "in" : ""} ${i === rkSel ? "sel" : ""}" data-rk="${i}" style="height:${Math.max(2, c / hm * 100).toFixed(1)}%" aria-label="${mil(edge(i))} - ${mil(edge(i + 1))}"></button>`; }).join("");
+  const mk = (v, cls, lab) => `<i class="rk-m ${cls}" style="left:${pos(v).toFixed(2)}%"><em>${lab}</em></i>`;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => `<span style="left:${(f * 100).toFixed(1)}%">${mil(SIM.min + span * f)}</span>`).join("");
+  return `<h3>${T("تحليل عدم اليقين والمخاطر", "Uncertainty and risk analysis")}</h3>
+    <p class="rk-lead" data-no-tr>${T(`جربنا ${fmt(SIM.n)} احتمال لتكلفة الأعمال بتغير الأسعار والكميات ووقوع مخاطر المشاريع في اليمن. التكلفة الأرجح نحو <b><span class="num">${mil(SIM.p50)}</span> مليون</b>، وفي 8 حالات من كل 10 لا تتجاوز <b><span class="num">${mil(SIM.p80)}</span> مليون</b> ريال.`,
+      `We tried ${fmt(SIM.n)} possible works costs with price and quantity changes and Yemen project risks. The most likely cost is about <b><span class="num">${mil(SIM.p50)}</span> million</b>, and in 8 cases out of 10 it does not exceed <b><span class="num">${mil(SIM.p80)}</span> million</b> SAR.`)}</p>
+    <div class="rk-v ${ok ? "ok" : "mid"}" data-no-tr>${ok ? T(`الاحتياطي الحالي ${pct(cont)} يغطي ${Math.round(cov * 100)}% من الحالات، وهو كاف لمستوى ثقة 80%.`, `The current contingency of ${pct(cont)} covers ${Math.round(cov * 100)}% of the cases, enough for 80% confidence.`)
+      : T(`الاحتياطي الحالي ${pct(cont)} يغطي ${Math.round(cov * 100)}% من الحالات فقط. لتغطية 8 حالات من كل 10 يلزم احتياطي ${pct(need)} للأعمال، أي زيادة <span class="num">${fmt(SIM.p80 - withC)}</span> ر.س.`,
+        `The current contingency of ${pct(cont)} covers only ${Math.round(cov * 100)}% of the cases. Covering 8 cases out of 10 needs ${pct(need)} on the works, that is <span class="num">${fmt(SIM.p80 - withC)}</span> SAR more.`)}</div>
+    <div class="rk-ts" data-no-tr>${tile(T("التقدير من جدول الكميات", "Bill of quantities estimate"), SIM.base, T("بدون مخاطر ولا احتياطي", "No risk and no contingency"), "base")}
+      ${tile(T("التكلفة الأرجح (P50)", "Most likely cost (P50)"), SIM.p50, T("نصف الحالات أقل منها", "Half the cases are below it"), "p50")}
+      ${tile(T("الميزانية الآمنة (P80)", "Safe budget (P80)"), SIM.p80, T("8 من كل 10 حالات أقل منها", "8 in 10 cases are below it"), "p80")}
+      <div class="rk-t"><span>${T("المدى المرجح", "Likely range")}</span><b><span class="num">${mil(SIM.p10)}</span> ${T("إلى", "to")} <span class="num">${mil(SIM.p90)}</span> ${T("مليون", "million")}</b><small>${T("80% من الحالات داخله", "80% of the cases fall inside")}</small></div></div>
+    <div class="rk-chart">
+      <div class="rk-y" data-no-tr>${T("عدد الحالات", "Number of cases")}</div>
+      <div class="rk-plot" role="group" aria-label="${T("توزيع التكلفة المحتملة، اضغط على عمود لقراءته", "Distribution of possible cost, tap a bar to read it")}">${bars}${mk(SIM.base, "base", T("التقدير", "Estimate"))}${mk(SIM.p50, "p50", "P50")}${mk(SIM.p80, "p80", "P80")}</div>
+      <div class="rk-x num">${ticks}</div>
+      <div class="rk-xl" data-no-tr>${T("تكلفة الأعمال بالمليون ريال", "Works cost in million SAR")}</div>
+    </div>
+    <div class="rk-lg" data-no-tr><span><i class="sw in"></i>${T("المدى المرجح", "Likely range")}</span><span><i class="sw"></i>${T("حالات أقل احتمالا", "Less likely cases")}</span>
+      <span><i class="ln base"></i>${T("التقدير", "Estimate")}</span><span><i class="ln p50"></i>P50</span><span><i class="ln p80"></i>P80</span></div>
+    <div class="rk-info" id="rk-info" aria-live="polite" data-no-tr>${rkInfo(rkSel)}</div>`;
+}
+function rkInfo(i) {
+  const { SIM, EN } = RK, T = (a, e) => EN ? e : a, nb = SIM.hist.length, span = (SIM.max - SIM.min) || 1, a = SIM.min + span * i / nb, b = SIM.min + span * (i + 1) / nb;
+  const c = SIM.hist[i], below = SIM.le(b);
+  return T(`<b>التكلفة بين <span class="num">${mil(a)}</span> و<span class="num">${mil(b)}</span> مليون ريال</b><span>ظهرت في <span class="num">${fmt(c)}</span> حالة من <span class="num">${fmt(SIM.n)}</span>، أي ${pct(c / SIM.n)} من الحالات.</span><span>احتمال ألا تتجاوز التكلفة <span class="num">${mil(b)}</span> مليون: ${pct(below)}.</span><small>اضغط على أي عمود لقراءته.</small>`,
+    `<b>Cost between <span class="num">${mil(a)}</span> and <span class="num">${mil(b)}</span> million SAR</b><span>Seen in <span class="num">${fmt(c)}</span> of <span class="num">${fmt(SIM.n)}</span> cases, ${pct(c / SIM.n)} of the cases.</span><span>Chance the cost stays within <span class="num">${mil(b)}</span> million: ${pct(below)}.</span><small>Tap any bar to read it.</small>`);
+}
+(() => {
+  const box = $("wk-risk"); if (!box) return;
+  const pick = el => { const b = el && el.closest && el.closest("[data-rk]"); if (!b || !RK) return; rkSel = +b.dataset.rk;
+    box.querySelectorAll("[data-rk]").forEach(x => x.classList.toggle("sel", x === b)); $("rk-info").innerHTML = rkInfo(rkSel); };
+  box.addEventListener("click", e => pick(e.target));
+  box.addEventListener("focusin", e => pick(e.target));
+  box.addEventListener("pointerover", e => { if (e.pointerType === "mouse") pick(e.target); });
+})();
 function similarText(o) {
   const r = o.r;
   return `${esc(o.name)} (${fmt(Number(r.units) || 0)} ${esc(A.types.find(t => t.en === r.type) ? A.types.find(t => t.en === r.type).unit : "")}، ${fmt(Number(r.area))} م²، سنة ${r.year}): ${esc(o.basis)} <span class="num">${fmt(o.ref)}</span> ر.س بعد التصعيد ومعامل الموقع، وتقديرك <span class="num">${fmt(o.mine)}</span> ر.س، ${Math.abs(o.dv) < 0.005 ? "مطابق" : (o.dv > 0 ? "أعلى بنسبة " : "أقل بنسبة ") + pct(Math.abs(o.dv))}`;
@@ -1551,9 +1598,7 @@ function renderWorks() {
     gi("الاستهلاك اليومي للمياه", fmt(G.water), "م³") + gi("الخزان الأرضي", fmt(G.gwt), "م³") + gi("المصاعد", fmt(G.lifts)) + gi("مساحة الموقع", fmt(G.site), "م²");
   // uncertainty, risk and comparison with reference projects
   const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread), cont = A.scope.cont[inp.scope] || A.scope.cont[0];
-  const hb = SIM.hist, hm = Math.max(...hb), bw = 100 / hb.length, pos = v => (v - SIM.min) / ((SIM.max - SIM.min) || 1) * 100;
-  const bars = hb.map((h, i) => { const x0 = SIM.min + (SIM.max - SIM.min) * i / hb.length, inn = x0 >= SIM.p10 && x0 <= SIM.p90;
-    return `<rect class="${inn ? "in" : ""}" x="${(i * bw + 0.15).toFixed(2)}" y="${(100 - h / hm * 96).toFixed(2)}" width="${(bw - 0.3).toFixed(2)}" height="${(h / hm * 96).toFixed(2)}"></rect>`; }).join("");
+  RK = { SIM, cont, EN };
   const reg = WK.regress(refPts(), A.works.baseYear || A.baseYear, A.esc), sim = similarRefs(R), rq = (lab, v, sub) => `<div>${esc(lab)}<b><span class="num">${fmt(v)}</span> ر.س</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   let regHtml;
   if (reg.n >= 3) {
@@ -1562,14 +1607,10 @@ function renderWorks() {
       التكلفة المتوقعة إحصائياً <span class="num">${fmt(pr.y)}</span> ر.س/م² بمدى ثقة 80% من <span class="num">${fmt(pr.lo)}</span> إلى <span class="num">${fmt(pr.hi)}</span>،
       وتقدير جدول الكميات <span class="num">${fmt(mine)}</span> ر.س/م² ${Math.abs(dv) < 0.005 ? "مطابق له" : (dv > 0 ? "أعلى بنسبة " : "أقل بنسبة ") + pct(Math.abs(dv))}${mine >= pr.lo && mine <= pr.hi ? "، داخل المدى" : "، خارج المدى ويحتاج مراجعة"}.</p>`;
   } else regHtml = `<p class="hint">المقارنة الإحصائية بالانحدار الخطي تظهر هنا بعد إدخال ثلاثة مشاريع مرجعية منفذة على الأقل (المساحة والتكلفة الفعلية وسنة التنفيذ).</p>`;
-  $("wk-risk").innerHTML = `<h3>تحليل عدم اليقين والمخاطر</h3>
-    <p class="hint">محاكاة مونت كارلو لأربعة آلاف حالة: تتغير كل فئة من الأعمال ضمن توزيع مثلثي حول التقدير، وتقع مخاطر المشاريع في اليمن باحتمالاتها، ويرتفع احتمال مخاطر الوصول في المواقع النائية.</p>
-    <div class="wk-rq">${rq("التقدير الأساسي", SIM.base)}${rq("احتمال 50% (P50)", SIM.p50)}${rq("احتمال 80% (P80)", SIM.p80)}${rq("مدى 80% من", SIM.p10, `إلى <span class="num">${fmt(SIM.p90)}</span> ر.س`)}</div>
-    <svg class="wk-hist" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="توزيع التكلفة المحتملة">${bars}<line x1="${pos(SIM.base).toFixed(2)}" x2="${pos(SIM.base).toFixed(2)}" y1="0" y2="100" vector-effect="non-scaling-stroke"></line></svg>
-    <p class="hint">الفرق بين P80 والتقدير الأساسي <span class="num">${fmt(SIM.p80 - SIM.base)}</span> ر.س (${pct(SIM.base ? SIM.p80 / SIM.base - 1 : 0)})، والاحتياطي المستخدم في الحاسبة ${pct(cont)} من الأعمال${SIM.p80 / SIM.base - 1 > cont ? "، أي أن الاحتياطي أقل من مستوى ثقة 80% ويُنصح برفعه" : "، ويغطي مستوى ثقة 80%"}.</p>
-    <div class="tablewrap"><table class="bq-table"><thead><tr><th>الخطر</th><th class="n">الاحتمال</th><th class="n">الأثر من الأعمال</th><th class="n">القيمة المتوقعة (ر.س)</th></tr></thead><tbody>
-    ${SIM.ev.map(e => `<tr><td>${esc(e.ar)}</td><td class="n">${pct(e.p)}</td><td class="n">${(e.i * 100).toFixed(1)}%</td><td class="n">${fmt(e.ev)}</td></tr>`).join("")}
-    </tbody><tfoot><tr class="total"><td colspan="3">مجموع القيمة المتوقعة للمخاطر</td><td class="n">${fmt(SIM.evTot)}</td></tr></tfoot></table></div>
+  $("wk-risk").innerHTML = rkHtml() + `
+    <h3 class="rk-h2">${EN ? "Project risks in the simulation" : "مخاطر المشروع الداخلة في المحاكاة"}</h3>
+    <div class="rk-rs">${SIM.ev.map(e => `<div class="rk-r"><b>${esc(e.ar)}</b><span>احتمال وقوعه <em>${pct(e.p)}</em></span><span>يزيد التكلفة إن وقع <em>${(e.i * 100).toFixed(1)}%</em></span><span>القيمة المتوقعة <em><span class="num">${fmt(e.ev)}</span> ر.س</em></span></div>`).join("")}
+      <div class="rk-r tot"><b>مجموع القيمة المتوقعة للمخاطر</b><span><em><span class="num">${fmt(SIM.evTot)}</span> ر.س</em></span></div></div>
     <h3 style="margin-top:12px">المقارنة بالمشاريع المرجعية</h3>${sim.length ? `<p class="hint">مشاريع سابقة قريبة من هذا المشروع:</p><ul class="hint">${sim.map(o => `<li>${similarText(o)}</li>`).join("")}</ul>` : ""}${regHtml}${refAdminHtml()}`;
   // design inputs
   const go = ov.geo || {}, gv = { floors: G.F, fh: G.fh, rock: Math.round(G.rock * 100), soilrep: G.soilrep, impfill: G.impfill, depth: G.depth, wellDepth: G.wellDepth };

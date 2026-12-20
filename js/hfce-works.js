@@ -566,7 +566,8 @@
     const ev = risks.map(e => { const p = Math.min(0.95, e.p * (e.loc ? locBoost : 1)); return { id: e.id, ar: e.ar, p, i: e.i, ev: base * e.i * p }; });
     const lo = out[0], hi = out[n - 1], bins = 24, hist = new Array(bins).fill(0);
     out.forEach(v => { hist[Math.min(bins - 1, Math.floor((v - lo) / (hi - lo || 1) * bins))]++; });
-    return { base, p10: q(0.1), p50: q(0.5), p80: q(0.8), p90: q(0.9), min: lo, max: hi, hist, ev, evTot: ev.reduce((a, e) => a + e.ev, 0) };
+    const le = v => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (out[m] <= v) a = m + 1; else b = m; } return a / n; };   // share of cases at or below v
+    return { base, p10: q(0.1), p50: q(0.5), p80: q(0.8), p90: q(0.9), min: lo, max: hi, hist, n, le, ev, evTot: ev.reduce((a, e) => a + e.ev, 0) };
   }
 
   // ---------------------------------------------------------------- regression against reference projects

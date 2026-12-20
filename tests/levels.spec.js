@@ -59,3 +59,20 @@ test("a preliminary estimate keeps the detailed bills open for review with the l
   await expect(page.locator("#q-wrap")).toContainText("مستوى التقدير");
   expect(errors).toEqual([]);
 });
+
+test("the uncertainty card answers in plain words and its bars can be tapped to read each cost band", async ({ page }) => {
+  const errors = await openApp(page, { works: true });
+  await page.click("#t-wk");
+  const box = page.locator("#wk-risk");
+  await expect(box.locator(".rk-lead")).toContainText("في 8 حالات من كل 10");
+  await expect(box.locator(".rk-v")).toContainText("الاحتياطي الحالي");
+  const bars = box.locator("[data-rk]");
+  expect(await bars.count()).toBe(24);
+  await bars.nth(3).click();
+  await expect(box.locator("[data-rk].sel")).toHaveCount(1);
+  await expect(bars.nth(3)).toHaveClass(/sel/);
+  await expect(page.locator("#rk-info")).toContainText("التكلفة بين");
+  await expect(page.locator("#rk-info")).toContainText("احتمال ألا تتجاوز التكلفة");
+  await expect(box.locator(".rk-r").first()).toContainText("احتمال وقوعه");
+  expect(errors).toEqual([]);
+});
