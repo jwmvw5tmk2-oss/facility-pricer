@@ -10,7 +10,9 @@ const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
 const HIDDEN = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 const AR = /[\u0600-\u06FF]/;
 // Arabic text never carries a long dash: a comma or a new sentence takes its place.
-const LONG_DASH_FILES = ["index.html", "manifest.webmanifest", "sw.js"];
+// the engine and its libraries live in js/ and are loaded by index.html
+const JS_FILES = fs.readdirSync(path.join(ROOT, "js")).filter(f => f.endsWith(".js")).map(f => "js/" + f);
+const LONG_DASH_FILES = ["index.html", "manifest.webmanifest", "sw.js", ...JS_FILES];
 
 test("service worker cache name follows APP_VER", () => {
   const ver = (read("index.html").match(/const APP_VER = "([\d.]+)"/) || [])[1];
@@ -19,8 +21,17 @@ test("service worker cache name follows APP_VER", () => {
   expect(cache).toBe(ver);
 });
 
+test("deferred app files carry APP_VER and are cached for offline use", () => {
+  const html = read("index.html"), ver = (html.match(/const APP_VER = "([\d.]+)"/) || [])[1];
+  const srcs = [...html.matchAll(/<script defer src="(js\/[^"?]+)\?v=([^"]+)"><\/script>/g)];
+  expect(srcs.map(m => m[1]).sort()).toEqual([...JS_FILES].sort());
+  for (const m of srcs) expect(m[2], m[1]).toBe(ver);
+  const files = JSON.parse((read("sw.js").match(/const FILES = (\[[^\]]*\])/) || [])[1]);
+  for (const f of JS_FILES) expect(files, f).toContain(f);
+});
+
 test("no hidden direction or zero-width characters in the web files", () => {
-  for (const f of ["index.html", "sw.js", "manifest.webmanifest", "tests/fake-config.js"]) {
+  for (const f of ["index.html", "sw.js", "manifest.webmanifest", "tests/fake-config.js", ...JS_FILES]) {
     const s = read(f), hits = [];
     for (const m of s.matchAll(HIDDEN)) hits.push(`${f}:${s.slice(0, m.index).split("\n").length} U+${m[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
     expect(hits, f).toEqual([]);
@@ -86,7 +97,7 @@ test("no secret keys anywhere in the repository", () => {
 });
 
 test("the web app itself never mentions secret keys", () => {
-  for (const f of ["index.html", "sw.js", "tests/fake-config.js"]) expect(read(f), f).not.toMatch(/sb_secret_|service_role/);
+  for (const f of ["index.html", "sw.js", "tests/fake-config.js", ...JS_FILES]) expect(read(f), f).not.toMatch(/sb_secret_|service_role/);
 });
 
 test("encrypted templates stay encrypted in the repository", () => {

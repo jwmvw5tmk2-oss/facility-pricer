@@ -1,0 +1,3414 @@
+window.__startApp = function (DEFAULTS) {
+// ENGINE START
+/* equipment price calibration: each priced reference project (kept in the protected database, data.eqcal) counts with the same
+   weight as the base price, so no single project sets the price; prices far outside the band are treated as a different scope and skipped */
+(function eqCal(c) {
+  const B = window.HFCE_BOQ; if (!B) return;
+  Object.keys(B.I).forEach(id => { const it = B.I[id]; if (it.p00 == null) it.p00 = it[3]; it[3] = it.p00; });
+  B.CAL = null;
+  if (!c || !Array.isArray(c.refs) || !c.refs.length) return;
+  const band = Array.isArray(c.band) ? c.band : [0.5, 2], wb = Number(c.wBase) > 0 ? Number(c.wBase) : 1;
+  let n = 0;
+  Object.keys(B.I).forEach(id => {
+    const it = B.I[id], p0 = Number(it.p00); if (!(p0 > 0)) return;
+    const ps = c.refs.map(r => Number(r && r.p && r.p[id])).filter(p => p > 0 && p / p0 >= band[0] && p / p0 <= band[1]);
+    if (!ps.length) return;
+    it[3] = Math.round((wb * p0 + ps.reduce((a, p) => a + p, 0)) / (wb + ps.length)); n++;
+  });
+  B.CAL = n ? { items: n, refs: c.refs.length } : null;
+})(DEFAULTS && DEFAULTS.eqcal);
+/* pricing data (DEFAULTS) is loaded from the server after sign-in */
+const CATS = ["المدن الطبية والمستشفيات العامة", "المستشفيات التخصصية", "المراكز التخصصية", "الطوارئ والأوبئة والإغاثة", "الرعاية الصحية الأولية والخدمات الطرفية", "الخدمات الصحية المساندة"];
+
+// Full project estimate: returns the four columns (new + 3 rehab levels) for the chosen work package.
+function idxState(A) {
+  const X = A && A.idx, f = k => { const o = X && X[k]; return o && o.base && o.now && o.base.v > 0 && o.now.v > 0 ? o.now.v / o.base.v : 1; };
+  const on = !!(X && X.asOf && (f("cci") !== 1 || f("med") !== 1));
+  return { on, cci: f("cci"), med: f("med"), y: on ? Number(String(X.asOf).slice(0, 4)) + (Number(String(X.asOf).slice(5, 7)) || 12) / 12 : A.baseYear, X };
+}
+function computeProject(inp, A) {
+  const C = A.countries[inp.country] || A.countries[0];
+  const t = A.types[inp.type], lvl = A.levels[inp.level], loc = C.locations[inp.loc] || C.locations[0], pk = A.packages[inp.pkg], S = A.scope;
+  const rate = C.rates[inp.level], gfaC = t.gfa * C.area;          // country building rate and space standard
+  const n = Math.max(0, Number(inp.units) || 0);
+  const area = (Number(inp.area) > 0) ? Number(inp.area) : n * gfaC;
+  const eqUnits = (t.eqByArea && gfaC > 0) ? area / gfaC : n;     // labs: equipment follows the floor area
+  const Bn = area * rate * t.cf;
+  const escF = Math.pow(1 + A.esc, Math.max(0, (Number(inp.year) || A.baseYear) - A.baseYear));
+  // price indices (data.idx, refreshed daily from the official releases): prices move from the base year to the latest
+  // published month by the index, and the yearly escalation covers only the time from that month to the execution year
+  const IX = idxState(A), yr = Number(inp.year) || A.baseYear;
+  const fwd = IX.on ? Math.pow(1 + A.esc, Math.max(0, yr - Math.floor(IX.y))) : escF, kC = IX.cci * fwd, kM = IX.med * fwd;
+  const addTotal = A.addons.reduce((s, a, i) => s + (Number(inp.addons[i]) || 0) * a.price, 0);
+  const bq = boqOf(t, n, inp, A, C, lvl);          // bill of quantities, when the facility type has one
+  const wk = worksOf(t, n, area, inp, A, C);        // detailed works bill of quantities (Yemen), drives the building and site cost
+  const rh = wk ? [null, 1, 2, 3].map(k => k && window.HFCE_WORKS.rehab(wk, k, A, inp.works && inp.works.t === t.en ? inp.works : null)) : null;   // rehabilitation bills, line by line
+  const oldE = eqUnits * t.eq * lvl.eq * C.eq, oldF = Bn * (t.ffe != null ? t.ffe : A.ffe);
+  const ops = opsOf(inp, A, C, t, n, escF), cap = ops && ops.only ? 0 : 1, opT = ops && ops.on ? ops.cur.total : 0;   // hospital operation; "operation only" drops the capital works
+  const cols = [0, 1, 2, 3].map(k => {
+    const b = (wk ? (k ? rh[k].b : wk.b) : Bn * S.bld[k]) * loc.f * pk.w * cap;
+    const x = (wk ? (k ? rh[k].x : wk.x) : Bn * A.ext * S.ext[k]) * loc.f * pk.w * cap;
+    const e = (bq ? bq.e : oldE) * S.eq[k] * pk.e * cap;
+    const ad = addTotal * pk.e * cap;
+    const ff = (bq ? bq.f : oldF) * S.ffe[k] * pk.f * cap;
+    const s = (b + x) * S.soft[k];
+    const c = (b + x + s) * S.cont[k] + (e + ad + ff) * S.cont[0];
+    const base = b + x + e + ad + ff + s + c;
+    const medB = (e + ad) * (1 + S.cont[0]), escv = IX.on ? (base - medB) * (kC - 1) + medB * (kM - 1) : base * (escF - 1);
+    const total = base + escv;
+    return { b, x, e, ad, ff, s, c, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
+  });
+  cols.forEach(cl => { cl.ratio = cols[0].total > 0 ? cl.total / cols[0].total : 0; });
+  return { t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
+}
+
+// accuracy range: a detailed works bill of quantities narrows the estimate from AACE class 5 to class 4
+function rangeOf(R) {
+  if (R && R.wk) { const m = typeof refRange === "function" ? refRange() : null; return m || [0.85, 1.25, "−15% / +25%", "−15%", "+25%"]; }
+  return [0.7, 1.5, "−30% / +50%", "−30%", "+50%"];
+}
+// works bill of quantities: applies where the server has unit rates for the country (Yemen for now)
+function worksOn(A, C) { return !!(window.HFCE_WORKS && A.works && A.works.rates && (A.works.countries || ["YE"]).includes(C.id)); }
+// detailed works apply to hospitals and medical centres with a planning programme, from 1,500 m2;
+// relief, prefabricated and mobile facilities and smaller buildings keep the rate per m2
+const WK_SKIP = ["Field / Prefabricated Hospital", "Ambulance Station", "Mobile Clinic", "Isolation / Epidemic Treatment Centre", "Therapeutic Feeding Centre"];
+function worksFits(t, area) { const B = window.HFCE_BOQ; return !!(B && B.TYPE[t.en]) && !WK_SKIP.includes(t.en) && area >= 1500; }
+function worksOf(t, n, area, inp, A, C, lv) {
+  if (!worksOn(A, C) || !(area > 0) || !worksFits(t, area)) return null;
+  const ov = inp && inp.works && inp.works.t === t.en ? inp.works : null;
+  return window.HFCE_WORKS.build(t, n, area, lv != null ? lv : inp.level, A, ov);
+}
+const _refWorks = new Map();
+function refWorks(t, C, j, A) {
+  if (!worksOn(A, C) || !worksFits(t, refUnits(t) * t.gfa * C.area)) return null;
+  const key = t.en + "|" + C.id + "|" + j + "|" + t.gfa + "|" + C.area;
+  if (!_refWorks.has(key)) { const n = refUnits(t), area = n * t.gfa * C.area, w = window.HFCE_WORKS.build(t, n, area, j, A, null), r = [1, 2, 3].map(k => window.HFCE_WORKS.rehab(w, k, A, null));
+    _refWorks.set(key, { b: w.b / n, x: w.x / n, rb: [w.b / n].concat(r.map(z => z.b / n)), rx: [w.x / n].concat(r.map(z => z.x / n)) }); }
+  return _refWorks.get(key);
+}
+
+// bill of quantities priced for a country and level; project edits apply when they belong to this facility type
+function boqOf(t, n, inp, A, C, lvl) {
+  const B = window.HFCE_BOQ; if (!B || !B.TYPE[t.en]) return null;
+  const ov = inp && inp.boq && inp.boq.t === t.en ? inp.boq : null;
+  const r = B.build(t, n, ov); if (!r) return null;
+  const pf = ((B.STD[C.id] || [0, 1])[1] || 1) * lvl.eq;
+  let e = 0, f = 0;
+  r.lines.forEach(l => { l.up = l.pOv != null ? l.pOv : l.p0 * pf; l.tot = l.off ? 0 : l.q * l.up; if (B.CATS[l.cat].grp === "e") e += l.tot; else f += l.tot; });
+  return { r, e, f, pf };
+}
+// typical size of a facility type (middle of its capacity range) for per-unit reference prices
+function refUnits(t) {
+  if (!/سرير|كرسي|عيادة|غرفة/.test(t.unit)) return 1;
+  const m = String(t.cap || "").replace(/,/g, "").match(/\d+/g);
+  return m && m.length >= 2 ? Math.max(1, Math.round((+m[0] + +m[1]) / 2)) : (m ? +m[0] : 1);
+}
+const _refBoq = new Map();
+function refBoq(t, C, j, A) {
+  const key = t.en + "|" + C.id + "|" + j + "|" + A.levels[j].eq;
+  if (!_refBoq.has(key)) { const n = refUnits(t), b = boqOf(t, n, null, A, C, A.levels[j]); _refBoq.set(key, b ? { e: b.e / n, f: b.f / n, n } : null); }
+  return _refBoq.get(key);
+}
+
+// Reference unit price (integrated package, main cities, base year) — matches the Excel reference table.
+function unitPrice(t, k, j, A, C) {
+  C = C || A.countries[0];
+  const S = A.scope, lvl = A.levels[j];
+  const Bn = t.gfa * C.area * C.rates[j] * t.cf, rw = refWorks(t, C, j, A);
+  const b = rw ? rw.rb[k] : Bn * S.bld[k], x = rw ? rw.rx[k] : Bn * A.ext * S.ext[k];
+  const rb = refBoq(t, C, j, A);
+  const e = (rb ? rb.e : t.eq * lvl.eq * C.eq) * S.eq[k], ff = (rb ? rb.f : Bn * (t.ffe != null ? t.ffe : A.ffe)) * S.ffe[k];
+  const s = (b + x) * S.soft[k];
+  const c = (b + x + s) * S.cont[k] + (e + ff) * S.cont[0];
+  return { b, x, e, ff, s, c, total: b + x + e + ff + s + c, Bn };
+}
+const round3 = v => Math.round(v / 1000) * 1000;
+const roundRef = (t, v) => { const q = t.rnd || 1000; return Math.round(v / q) * q; };
+// ENGINE END
+
+/* ---------------- state ---------------- */
+const KEY_A = "hcp-yemen-assumptions-v1", KEY_I = "hcp-yemen-inputs-v1";
+const clone = o => JSON.parse(JSON.stringify(o));
+function load(key) { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+function validA(a) {
+  try {
+    return a && a.version === 2 && a.types.length === DEFAULTS.types.length && a.levels.length === 3 &&
+      a.packages.length === DEFAULTS.packages.length && a.addons.length === 4 && a.scope && a.scope.cont.length === 4 &&
+      Array.isArray(a.countries) && a.countries.length === DEFAULTS.countries.length &&
+      a.countries.every(c => c.rates.length === 3 && c.locations.length === 3);
+  } catch (e) { return false; }
+}
+// keeps the user's own edits when facility types or countries are added in a newer version
+function migrateA(a) {
+  try {
+    if (!a || !Array.isArray(a.types)) return null;
+    if (a.version === 1) {            // single-country (Yemen) assumptions saved before countries were added
+      const m = clone(DEFAULTS);
+      ["fx", "ext", "ffe", "esc", "baseYear"].forEach(k => { if (typeof a[k] === "number") m[k] = a[k]; });
+      if (a.scope && Array.isArray(a.scope.cont)) m.scope = a.scope;
+      if (Array.isArray(a.addons) && a.addons.length === 4) m.addons = a.addons;
+      if (Array.isArray(a.packages) && a.packages.length === 5) m.packages = a.packages;
+      if (Array.isArray(a.levels) && a.levels.length === 3) a.levels.forEach((l, i) => { m.levels[i].eq = Number(l.eq); m.countries[0].rates[i] = Number(l.rate); });
+      if (Array.isArray(a.locations) && a.locations.length === 3) a.locations.forEach((l, i) => { m.countries[0].locations[i].f = Number(l.f); });
+      m.types = a.types; a = m;
+    }
+    if (a.version !== 2) return null;
+    // work packages come from the server (names and new packages); the user's own include/exclude edits are kept
+    a.packages = DEFAULTS.packages.map((p, i) => { const o = Array.isArray(a.packages) ? a.packages[i] : null;
+      return o ? Object.assign(clone(p), { w: o.w ? 1 : 0, e: o.e ? 1 : 0, f: o.f ? 1 : 0 }) : clone(p); });
+    a.types = DEFAULTS.types.map(t => { const o = a.types.find(x => x && x.en === t.en);
+      return o ? Object.assign(clone(t), { gfa: Number(o.gfa), cf: Number(o.cf), eq: Number(o.eq) }) : clone(t); });
+    a.countries = DEFAULTS.countries.map(c => { const o = (a.countries || []).find(x => x && x.id === c.id);
+      if (!o) return clone(c);
+      return Object.assign(clone(c), { rates: c.rates.map((r, i) => Number(o.rates && o.rates[i] != null ? o.rates[i] : r)),
+        area: Number(o.area), eq: Number(o.eq), fx: Number(o.fx),
+        locations: c.locations.map((l, i) => Object.assign(clone(l), { f: Number(o.locations && o.locations[i] ? o.locations[i].f : l.f) })) }); });
+    if (DEFAULTS.ops) a.ops = clone(DEFAULTS.ops); else delete a.ops;   // operation rates always come from the server
+    if (DEFAULTS.opsC) a.opsC = clone(DEFAULTS.opsC); else delete a.opsC;
+    if (DEFAULTS.works) a.works = clone(DEFAULTS.works); else delete a.works;   // works unit rates always come from the server
+    if (DEFAULTS.brand) a.brand = clone(DEFAULTS.brand); else delete a.brand;
+    return validA(a) ? a : null;
+  } catch (e) { return null; }
+}
+let A = (() => { const s = load(KEY_A); return migrateA(s) || clone(DEFAULTS); })();
+// labs were briefly priced per m²: a saved lab "count" in the hundreds is really its area
+function fixLabUnits(o) {
+  const t = A.types[o.type];
+  if (t && t.eqByArea && Number(o.units) > 100 && !(Number(o.area) > 0)) { o.area = Number(o.units); o.units = 1; }
+  return o;
+}
+// display order: by category, then as defined
+const typeOrder = () => CATS.flatMap((c, ci) => A.types.map((t, i) => i).filter(i => A.types[i].cat === ci));
+const EXAMPLE = { country: 0, type: 3, units: 100, pkg: 2, scope: 0, level: 1, loc: 0, area: "", year: 2026, addons: [0, 0, 0, 0], ops: 0, opsYears: 3, opsAdj: 0, opsWhy: "", opsOnly: false };
+let inp = (() => {
+  const s = load(KEY_I);
+  if (s && Number.isInteger(s.type) && s.type < A.types.length && Array.isArray(s.addons)) {
+    const o = Object.assign(clone(EXAMPLE), s);
+    if (!(Number.isInteger(o.country) && o.country >= 0 && o.country < A.countries.length)) o.country = 0;
+    if (!(Number.isInteger(o.loc) && o.loc >= 0 && o.loc < 3)) o.loc = 0;
+    return fixLabUnits(o);
+  }
+  return clone(EXAMPLE);
+})();
+
+/* ---------------- helpers ---------------- */
+const $ = id => document.getElementById(id);
+const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const fmt = v => nf0.format(Math.round(v));
+const pct = v => Math.round(v * 100) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const numSpan = v => `<span class="num">${fmt(v)}</span>`;
+
+/* ---------------- tabs ---------------- */
+document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  ["calc", "dash", "boq", "wk", "out", "ops", "trk", "ref", "brk", "as", "meth", "users", "prj"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
+  if (name === "boq") { renderBoq(); window.scrollTo({ top: 0 }); }
+  if (name === "wk") { renderWorks(); window.scrollTo({ top: 0 }); }
+  if (name === "out") { renderOut(); window.scrollTo({ top: 0 }); }
+  if (name === "ops") { renderOpx(); window.scrollTo({ top: 0 }); }
+  if (name === "trk") { renderTrk(); window.scrollTo({ top: 0 }); }
+  if (name === "dash") { renderDash(); window.scrollTo({ top: 0 }); }
+  if (name === "prj") { renderPrj(true); window.scrollTo({ top: 0 }); }
+  try { localStorage.setItem("hcp-yemen-tab", name); } catch (e) {}
+}
+
+/* ---------------- inputs ---------------- */
+function buildInputs() {
+  const sel = $("in-type");
+  sel.innerHTML = CATS.map((c, ci) =>
+    `<optgroup label="${esc(c)}">` +
+    A.types.map((t, i) => t.cat === ci ? `<option value="${i}">${esc(t.ar)}</option>` : "").join("") +
+    `</optgroup>`).join("");
+  $("in-country").innerHTML = A.countries.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join("");
+  fillLoc();
+  const chips = (id, name, arr) => {
+    $(id).innerHTML = arr.map((lab, i) =>
+      `<label class="chip"><input type="radio" name="${name}" id="${name}-${i}" value="${i}"><span>${esc(lab)}</span></label>`).join("");
+  };
+  chips("in-pkg", "pkg", A.packages.map(p => p.name));
+  chips("in-scope", "scope", A.scopes.concat(["فرش وتجهيز كامل جديد (دون بناء)"]));
+  if ($("in-scope").children[4]) $("in-scope").children[4].style.gridColumn = "1 / -1";
+  chips("in-level", "level", A.levels.map(l => l.name));
+  chips("in-ops", "ops", OPS_LV);
+  document.querySelectorAll("input[name=ops]").forEach(r => r.addEventListener("change", e => { inp.ops = +e.target.value; if (!inp.ops && inp.opsOnly) { inp.opsOnly = false; syncInputs(); } changed(); }));
+  $("in-ops-years").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 30) { inp.opsYears = v; changed(); } });
+  $("in-ops-adj").addEventListener("input", e => { const v = e.target.value === "" ? 0 : +e.target.value; if (!isNaN(v) && v >= -90 && v <= 300) { inp.opsAdj = v; changed(); } });
+  $("in-ops-why").addEventListener("input", e => { inp.opsWhy = e.target.value.slice(0, 200); changed(); });
+  chips("in-opsscope", "opsscope", OPS_SCN);
+  document.querySelectorAll("input[name=opsscope]").forEach(r => r.addEventListener("change", e => { inp.opsScope = +e.target.value; changed(); }));
+  chips("in-opsmode", "opsmode", ["إنشاء أو تأهيل مع التشغيل", "تشغيل فقط"]);
+  document.querySelectorAll("input[name=opsmode]").forEach(r => r.addEventListener("change", e => {
+    inp.opsOnly = +e.target.value === 1; if (inp.opsOnly && !(+inp.ops > 0)) inp.ops = 3; syncInputs(); changed(); }));
+  $("in-addons").innerHTML = A.addons.map((a, i) =>
+    `<label class="addon" for="addon-${i}"><span>${esc(a.name)}<small><span class="num">${fmt(a.price)}</span> ر.س للوحدة</small></span>` +
+    `<input type="number" id="addon-${i}" min="0" step="1" inputmode="numeric"></label>`).join("");
+
+  $("in-country").addEventListener("change", e => { setCountry(+e.target.value); });
+  $("in-type").addEventListener("change", e => {
+    const prev = A.types[inp.type], next = A.types[+e.target.value];
+    inp.type = +e.target.value;
+    if (prev && next && prev.unit !== next.unit && (next.eqByArea || ["مركز", "مختبر", "محطة", "معهد", "مستودع", "وحدة"].includes(next.unit))) {
+      inp.units = 1; inp.area = ""; $("in-units").value = 1; $("in-area").value = "";
+    }
+    changed();
+  });
+  $("in-loc").addEventListener("change", e => { inp.loc = +e.target.value; changed(); });
+  $("in-units").addEventListener("input", e => { inp.units = e.target.value === "" ? 0 : Math.max(0, +e.target.value); changed(); });
+  $("in-area").addEventListener("input", e => { inp.area = e.target.value === "" ? "" : Math.max(0, +e.target.value); changed(); });
+  $("in-year").addEventListener("input", e => { const v = +e.target.value; if (v >= 2000 && v <= 2100) { inp.year = v; changed(); } });
+  ["pkg", "scope", "level"].forEach(name => {
+    document.querySelectorAll(`input[name=${name}]`).forEach(r => r.addEventListener("change", e => {
+      if (name === "scope" && +e.target.value === 4) {
+        const pi = A.packages.findIndex(p => !p.w && p.e && p.f);
+        if (pi >= 0) inp.pkg = pi;
+        inp.scope = 0; syncInputs(); changed(); return;
+      }
+      const wasBuild = A.packages[inp.pkg] && A.packages[inp.pkg].w;
+      inp[name] = +e.target.value;
+      if (name === "pkg" && wasBuild && !A.packages[inp.pkg].w) { inp.scope = 0; syncInputs(); }   // ready building: full furnishing and equipping
+      changed();
+    }));
+  });
+  A.addons.forEach((a, i) => $("addon-" + i).addEventListener("input", e => { inp.addons[i] = Math.max(0, +e.target.value || 0); changed(); }));
+  $("btn-example").addEventListener("click", () => { const c = inp.country; inp = clone(EXAMPLE); inp.country = c; syncInputs(); changed(); });
+  $("calcForm").addEventListener("submit", e => e.preventDefault());
+}
+const curC = () => A.countries[inp.country] || A.countries[0];
+function fillLoc() {
+  $("in-loc").innerHTML = curC().locations.map((l, i) => `<option value="${i}">${esc(l.name)} (${esc(l.ex)})</option>`).join("");
+}
+function setCountry(i) {
+  inp.country = i; inp.loc = 0; fillLoc(); syncInputs();
+  save(KEY_I, inp); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
+}
+function syncInputs() {
+  $("in-country").value = inp.country;
+  if ($("in-loc").options.length !== curC().locations.length || $("in-loc").dataset.c !== String(inp.country)) { fillLoc(); $("in-loc").dataset.c = String(inp.country); }
+  $("in-type").value = inp.type;
+  $("in-loc").value = inp.loc;
+  $("in-units").value = inp.units;
+  $("in-area").value = inp.area === 0 ? "" : inp.area;
+  $("in-year").value = inp.year;
+  ["pkg", "scope", "level"].forEach(name => { const r = $(`${name}-${inp[name]}`); if (r) r.checked = true; });
+  A.addons.forEach((a, i) => { $("addon-" + i).value = inp.addons[i] || 0; });
+  { const r = $("ops-" + (Math.min(3, Math.max(0, Number(inp.ops) || 0)))); if (r) r.checked = true; }
+  if (document.activeElement !== $("in-ops-years")) $("in-ops-years").value = inp.opsYears || (opsSrc(A, curC()) || {}).years || 3;
+  if (document.activeElement !== $("in-ops-adj")) $("in-ops-adj").value = Number(inp.opsAdj) ? inp.opsAdj : "";
+  if (document.activeElement !== $("in-ops-why")) $("in-ops-why").value = inp.opsWhy || "";
+  { const r = $(`opsmode-${inp.opsOnly && +inp.ops > 0 ? 1 : 0}`); if (r) r.checked = true; }
+  if (inp.addons.some(v => v > 0)) $("addons-box").open = true;
+}
+function changed() { save(KEY_I, inp); renderCalc(); }
+
+/* ---------------- hospital operation cost (Yemen) ----------------
+   Measured per bed against the actual cost of a fully operated referral hospital (rates come from the server).
+   Three levels: current status, medium, full. A per-project percentage with a stated reason covers hospitals that differ from the benchmark. */
+const OPS_LV = ["بدون تشغيل", "الوضع الحالي", "متوسط", "كامل"];
+const OPS_LVN = ["بدون تشغيل", "تشغيل بالوضع الحالي", "تشغيل متوسط", "تشغيل كامل"];
+const OPS_NOTE = ["",
+  "استمرار الخدمة بمستواها القائم: الكادر الأساسي والأدوية الأساسية والصيانة الضرورية.",
+  "تشغيل الأقسام الرئيسية بكادر ومخزون متوسطين.",
+  "تشغيل شامل لكل الأقسام: القوى العاملة والأدوية والمستلزمات والصيانة والإعاشة وتقنية المعلومات."];
+const yrsTxt = n => n === 1 ? "سنة واحدة" : n === 2 ? "سنتين" : n <= 10 ? `${n} سنوات` : `${n} سنة`;
+const adjTxt = a => (a > 0 ? "+" : "−") + Math.abs(Math.round(a * 100)) + "%";
+// operation benchmark of the country: Yemen is priced as one all-inclusive contract (A.ops); the other countries come from A.opsC
+const opsSrc = (A, C) => !C ? null : C.id === "YE" ? A.ops : (A.opsC && A.opsC[C.id]) || null;
+const OPS_SCN = ["خدمات مساندة", "تشغيل شامل"];
+const OPS_SCNOTE = ["عقود الخدمات المساندة كما تطرحها الجهة: صيانة الأجهزة الطبية، والصيانة والنظافة والتشغيل غير الطبي، والحراسات الأمنية، والغسيل، والتغذية. الكوادر الطبية والأدوية والمستلزمات على الجهة المالكة.",
+  "الخدمات المساندة مضافاً إليها الكوادر الطبية والتمريضية والإدارية والأدوية والمستلزمات. بنود التشغيل الطبي تقديرية وتُراجع عند توفر عقد تشغيل شامل مرجعي."];
+const opsName = O => OPS_LVN[+O.lv] + (O.hasSc ? ` (${OPS_SCN[O.sc]})` : "");
+function opsOf(inp, A, C, t, n, escF) {
+  const O0 = opsSrc(A, C);
+  if (!O0 || !Array.isArray(O0.items) || !t || t.unit !== "سرير") return null;
+  // where contracts split the support services from the clinical operation, both scopes are offered: 0 support services only, 1 everything
+  const hasSc = O0.items.some(it => it.g === "clin"), sc = hasSc ? (Number(inp.opsScope) === 1 ? 1 : 0) : 1;
+  const O = hasSc && !sc ? Object.assign({}, O0, { items: O0.items.filter(it => it.g !== "clin") }) : O0;
+  const lv = Math.min(3, Math.max(0, Math.round(Number(inp.ops) || 0)));
+  const years = Math.min(30, Math.max(1, Math.round(Number(inp.opsYears) || O.years || 3)));
+  const adj = Math.min(3, Math.max(-0.9, (Number(inp.opsAdj) || 0) / 100));
+  const ov = inp.opx && typeof inp.opx === "object" ? inp.opx : null;
+  const level = j => {
+    const tb = opxBuild(O, n, j, j === lv ? ov : null);      // items table (quantity x unit price); the project's edits apply to the selected level
+    const items = O.items.map(it => { const f = Number(it.f[j - 1]) || 0; return { k: it.k, ar: it.ar, f, m: tb ? (tb.sum[it.k] || 0) : n * it.u * f }; });
+    if (tb && tb.sum.other) items.push({ k: "other", ar: "بنود مضافة", f: 1, m: tb.sum.other });
+    const m = items.reduce((s, x) => s + x.m, 0), baseY = m * 12, adjV = baseY * adj, escV = (baseY + adjV) * (escF - 1), annual = baseY + adjV + escV;
+    return { items, m, baseY, adjV, escV, annual, total: annual * years, perBed: n > 0 ? annual / n : 0, tb };
+  };
+  const lvls = [null, level(1), level(2), level(3)];
+  return { lv, on: lv > 0, only: lv > 0 && !!inp.opsOnly, years, adj, why: String(inp.opsWhy || "").trim(), lvls, cur: lv ? lvls[lv] : null, act: O.act || null, hasSc, sc, src: O };
+}
+function opsTable(O) {
+  const L = O.cur, y = O.years, row = (lab, f, m, cls) => `<tr class="${cls || ""}"><td>${esc(lab)}</td><td class="n">${f == null ? "" : f}</td><td class="n">${fmt(m)}</td><td class="n">${fmt(m * 12)}</td><td class="n">${fmt(m * 12 * y)}</td></tr>`;
+  let h = `<thead><tr><th scope="col">البند</th><th scope="col" class="n">نسبة المستوى</th><th scope="col" class="n">شهرياً (ر.س)</th><th scope="col" class="n">سنوياً (ر.س)</th><th scope="col" class="n">${esc("لمدة " + yrsTxt(y))} (ر.س)</th></tr></thead><tbody>`;
+  L.items.forEach(it => { h += row(it.ar, pct(it.f), it.m); });
+  h += row("الإجمالي قبل التعديل", null, L.m, "subtotal");
+  if (O.adj) h += row(`تعديل التكلفة` + (O.why ? `، ${O.why}` : ""), adjTxt(O.adj), L.adjV / 12);
+  if (L.escV > 0.5) h += row("التصعيد حتى سنة بدء التشغيل", null, L.escV / 12);
+  h += row("تكلفة التشغيل (ر.س)", null, L.annual / 12, "total");
+  h += row("تكلفة تشغيل السرير الواحد (ر.س)", null, L.perBed / 12);
+  return h + "</tbody>";
+}
+function opsUi(R) {
+  const av = !!R.ops, on = av && R.ops.on, form = $("calcForm");
+  $("ops-box").hidden = !av;
+  form.classList.toggle("has-ops", av);
+  form.classList.toggle("cap-off", !!(on && R.ops.only));
+  $("ops-more").hidden = !on;
+  $("ops-note").textContent = on ? (R.ops.hasSc ? OPS_SCNOTE[R.ops.sc] : OPS_NOTE[R.ops.lv]) : "";
+  $("in-opsscope").hidden = !(av && R.ops.hasSc);
+  if (av && R.ops.hasSc) { const r = $("opsscope-" + R.ops.sc); if (r) r.checked = true; }
+}
+function renderOpsCard(R, col) {
+  const card = $("d-ops-card"); if (!card) return;
+  const O = R.ops && R.ops.on ? R.ops : null;
+  card.hidden = !O; if (!O) return;
+  const L = O.cur, n = R.n;
+  $("d-ops-sub").textContent = `${opsName(O)} لمدة ${yrsTxt(O.years)}، ${fmt(n)} ${R.t.unit}` + (O.adj ? `، تعديل التكلفة ${adjTxt(O.adj)}` + (O.why ? ` (${O.why})` : "") : "");
+  const st = (lab, v) => `<div class="st"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${fmt(v)}</span><small>ر.س</small></div></div>`;
+  $("d-ops-kpis").innerHTML = st("تكلفة التشغيل السنوية", L.annual) + st("للسرير سنوياً", L.perBed) + st("للسرير شهرياً", L.perBed / 12) +
+    st("لمدة " + yrsTxt(O.years), L.total) + (O.only ? "" : st("الإجمالي شامل التشغيل", col.grand));
+  const items = L.items.map(it => ({ ar: it.ar, v: it.m * 12 })).sort((a, b) => b.v - a.v), imax = Math.max(...items.map(x => x.v), 1), base = L.baseY || 1;
+  $("d-ops-items").innerHTML = items.map(x => `<div class="d-bar" tabindex="0" ${tipAttr(x.ar, [[fmt(x.v) + " ر.س", "سنوياً"], [pct(x.v / base), "من تكلفة التشغيل"]])}>
+    <span class="l">${esc(x.ar)}</span><span class="t"><span class="f" style="width:${(x.v / imax * 100).toFixed(2)}%"></span></span><span class="v num">${esc(fmtC(x.v))}</span></div>`).join("");
+  const lmax = Math.max(O.lvls[3].annual, 1);
+  $("d-ops-lv").innerHTML = [1, 2, 3].map(j => barRow(OPS_LVN[j], O.lvls[j].annual, lmax, j === O.lv, `ops:${j}`,
+    tipAttr(OPS_LVN[j], [[fmt(O.lvls[j].annual) + " ر.س", "سنوياً"], [pct(O.lvls[j].annual / lmax), "من التشغيل الكامل"]]))).join("");
+  const a = O.act, ab = $("d-ops-act");
+  [ab, ab.previousElementSibling, ab.nextElementSibling].forEach(el => { if (el) el.hidden = !a; });
+  ab.innerHTML = a ? [["القوى العاملة", a.staff, "موظفاً"], ["المنومون يومياً", a.inp, "مريضاً"], ["مراجعو العيادات يومياً", a.visits, "مراجعاً"],
+    ["العمليات الجراحية يومياً", a.surg, "عملية"], ["الوجبات يومياً", a.meals, "وجبة"], ["الوصفات المصروفة يومياً", a.rx, "وصفة"]]
+    .map(([l, v, u]) => `<div><dt>${esc(l)}</dt><dd><span class="num">${fmt(v * n / 100)}</span> ${esc(u)}</dd></div>`).join("") : "";
+  $("d-ops-tv").innerHTML = opsTable(O);
+}
+/* ---------------- operation items table (جدول بنود التشغيل) ----------------
+   Same idea as the equipment bill of quantities, for operation: every line is quantity x unit price per month.
+   Workforce lines come from the staffing plan (job title, head count, monthly pay); the other items use the contract's
+   own measurement units (meals, maintenance orders, cleaning rounds, ...). A monthly payment certificate pays each line
+   in proportion to actual / planned quantity, never more than the line value. */
+const _opx = new Map();
+function opxBase(O, n, j) {
+  if (!O || !Array.isArray(O.staff) || !O.plan) return null;
+  const key = n + "|" + j + "|" + O.items.map(it => it.u + ":" + it.f[j - 1]).join(",");
+  if (_opx.has(key)) return _opx.get(key);
+  const beds = O.beds || 270, lines = [], groups = [];
+  const sIt = O.items.find(it => it.k === "staff"), fS = sIt ? Number(sIt.f[j - 1]) || 0 : 0, s = n / beds * fS, target = sIt ? n * sIt.u * fS : 0;
+  // workforce: head counts scaled to the beds and level, rounded so the total stays on the per-bed benchmark
+  const st = [];
+  O.staff.forEach((d, di) => { groups.push({ id: "s" + di, ar: d.d, staff: 1, c: d.c ? 1 : 0 });
+    d.l.forEach((l, li) => { const r = l[1] * s, q = Math.floor(r + 1e-9); st.push({ key: `s${di}.${li}`, grp: "s" + di, k: "staff", ar: l[0], unit: "موظف", p0: l[2], q0: q, rem: r - q, li, di }); }); });
+  let deficit = target - st.reduce((a, x) => a + x.q0 * x.p0, 0);
+  st.slice().sort((a, b) => b.rem - a.rem || a.li - b.li || a.di - b.di).forEach(x => { if (x.rem > 1e-9 && x.p0 < 2 * deficit) { x.q0 += 1; deficit -= x.p0; } });
+  st.forEach(x => { delete x.rem; lines.push(x); });
+  // other items: one line each, measured in the contract's unit
+  const G = Array.isArray(O.groups) && O.groups.length ? O.groups : null, gid = it => G && G.some(g => g.id === it.gr) ? it.gr : (G ? G[G.length - 1].id : "items");
+  if (G) G.forEach(g => { if (O.items.some(it => it.k !== "staff" && gid(it) === g.id)) groups.push({ id: g.id, ar: g.ar, staff: 0 }); });
+  else groups.push({ id: "items", ar: "بنود التشغيل الأخرى", staff: 0 });
+  O.items.forEach(it => { if (it.k === "staff") return;
+    const f = Number(it.f[j - 1]) || 0, v = n * it.u * f, pl = O.plan[it.k];
+    const q = !pl ? 1 : (pl.m === "r" ? pl.q : Math.max(v > 0 ? 1 : 0, Math.round(pl.q * n / beds * f)));
+    lines.push({ key: "i." + it.k, grp: gid(it), k: it.k, ar: it.ar, unit: pl ? pl.un : "شهر", q0: v > 0 ? q : 0, p0: q > 0 ? v / q : 0, w: pl && pl.w ? 1 : 0 }); });
+  const out = { lines, groups };
+  if (_opx.size > 60) _opx.clear();
+  _opx.set(key, out); return out;
+}
+// applies the project's edits; ov = {q, p, off, offD, add, a}
+function opxBuild(O, n, j, ov) {
+  const base = opxBase(O, n, j); if (!base) return null;
+  ov = ov || {};
+  const lines = base.lines.map(l => Object.assign({}, l));
+  (ov.add || []).forEach((a, i) => { if (!a) return; const g = base.groups.find(x => x.id === a.g) || base.groups[base.groups.length - 1];
+    lines.push({ key: "add." + i, grp: g.id, k: g.staff ? "staff" : "other", ar: a.ar || "", unit: g.staff ? "موظف" : "شهر", q0: 0, p0: 0, added: 1, q: Number(a.q) || 0, p: Number(a.p) || 0 }); });
+  const offD = ov.offD || [], sum = {}; let m = 0, due = 0, heads = 0, wm = 0;
+  lines.forEach(l => {
+    if (!l.added) { l.q = ov.q && ov.q[l.key] != null ? Number(ov.q[l.key]) : l.q0; l.p = ov.p && ov.p[l.key] != null ? Number(ov.p[l.key]) : l.p0; }
+    l.dOff = offD.includes(l.grp); l.off = l.dOff || !!(ov.off && ov.off.includes(l.key));
+    l.edited = !l.added && (l.q !== l.q0 || l.p !== l.p0);
+    l.tot = l.off ? 0 : l.q * l.p;
+    l.act = ov.a && ov.a[l.key] != null ? Number(ov.a[l.key]) : null;
+    l.rate = l.off || !(l.q > 0) ? 0 : (l.act == null ? 1 : Math.min(1, Math.max(0, l.act / l.q)));   // actual / planned, capped at the line value
+    l.due = l.tot * l.rate;
+    sum[l.k] = (sum[l.k] || 0) + l.tot; m += l.tot; due += l.due;
+    if ((l.k === "staff" || l.w) && !l.off) { heads += l.q; wm += l.tot; }
+  });
+  const gi = id => base.groups.findIndex(g => g.id === id);
+  lines.sort((x, y) => gi(x.grp) - gi(y.grp) || (x.added || 0) - (y.added || 0));
+  return { lines, groups: base.groups, sum, m, due, heads, wm };
+}
+function opxOv() {
+  if (!inp.opx || typeof inp.opx !== "object") inp.opx = {};
+  const o = inp.opx;
+  ["q", "p", "a"].forEach(k => { if (!o[k] || typeof o[k] !== "object") o[k] = {}; });
+  ["off", "offD", "add"].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; });
+  return o;
+}
+function opxEdited() { const o = inp.opx; if (!o) return 0;
+  return Object.keys(o.q || {}).length + Object.keys(o.p || {}).length + (o.off || []).length + (o.offD || []).length + (o.add || []).length; }
+let oxInv = false, oxFilter = "", oxRv = "";
+
+function renderOpx() {
+  const po = $("p-ops"); if (!po || po.hidden) return;
+  const ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.k ? [ae.dataset.k, ae.dataset.f] : null;
+  const R = computeProject(inp, A), O = R.ops, t = R.t, on = !!(O && O.on), tb = on ? O.cur.tb : null;
+  $("ox-desc").textContent = `${t.ar}، ${fmt(R.n)} ${t.unit}، ${R.C.name}` + (on ? `، ${opsName(O)} لمدة ${yrsTxt(O.years)}` : "");
+  $("ox-none").hidden = !!O; $("ox-none-type").textContent = `${t.ar}، ${R.C.name}`;
+  $("ox-tools").hidden = !O; $("ox-off").hidden = !(O && !tb);
+  ["ox-kpis", "ox-nav", "ox-basis", "ox-card"].forEach(id => { $(id).hidden = !tb; });
+  if (!tb) { po.classList.remove("rv-on"); $("ox-rv").hidden = true; }
+  ["ox-reset", "ox-print", "ox-export"].forEach(id => { $(id).disabled = !tb; });
+  $("ox-scope-f").hidden = !(O && O.hasSc);
+  if (O) { $("ox-scope").value = O.sc; $("ox-level").value = O.lv; if (document.activeElement !== $("ox-years")) $("ox-years").value = O.years; $("ox-inv").checked = oxInv; }
+  if (!tb) return;
+  const L = O.cur, inv = oxInv, staffM = tb.wm || 0, otherM = tb.m - staffM, n = R.n;
+  const active = tb.lines.filter(l => !l.off && l.q > 0).length;
+  const tile = (lab, v, sub, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${fmt(v)}</span><small>ر.س</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+  $("ox-kpis").innerHTML =
+    tile("القيمة الشهرية لبنود التشغيل", tb.m, `${numSpan(active)} بنداً، ${numSpan(n > 0 ? tb.m / n : 0)} ر.س للسرير شهرياً`, "hero") +
+    rvTile("القوى العاملة شهرياً", fmt(staffM), `${numSpan(tb.heads)} موظفاً، ${pct(tb.m ? staffM / tb.m : 0)} من القيمة الشهرية`, "s:staff", oxRv === "s:staff") +
+    rvTile("البنود الأخرى شهرياً", fmt(otherM), `${pct(tb.m ? otherM / tb.m : 0)} من القيمة الشهرية`, "s:other", oxRv === "s:other") +
+    tile("تكلفة التشغيل السنوية", L.annual, `${numSpan(L.perBed)} ر.س للسرير سنوياً` + (O.adj ? `، بعد تعديل التكلفة ${adjTxt(O.adj)}` : "")) +
+    (inv ? tile("المستحق عن الشهر", tb.due, `الحسم ${numSpan(tb.m - tb.due)} ر.س، نسبة الإنجاز ${tb.m ? (tb.due / tb.m * 100).toFixed(1) : "0"}%`)
+         : tile("لمدة " + yrsTxt(O.years), L.total, R.ops.only ? "تشغيل فقط" : `الإجمالي شامل التشغيل ${numSpan(R.cols[inp.scope].grand)} ر.س`));
+  $("ox-basis").textContent = "كل بند يُحسب بالكمية المخططة شهرياً × سعر الوحدة، كما في جداول العقد. أعداد القوى العاملة مقيسة بعدد الأسرّة ومستوى التشغيل، وبقية البنود بوحدات قياسها التعاقدية. " +
+    "في وضع المستخلص يُصرف لكل بند بنسبة الكمية الفعلية إلى المخططة، ولا يتجاوز المستحق قيمة البند. عدّل أي كمية أو سعر، واحذف أو أضف بنوداً، فيتغير تقدير التشغيل في الحاسبة مباشرة.";
+
+  // groups strip and review
+  const gT = g => tb.lines.filter(l => l.grp === g.id).reduce((a, l) => a + l.tot, 0), mxG = Math.max(1, ...tb.groups.map(gT));
+  if (oxRv && !(oxRv === "s:staff" || oxRv === "s:other" || tb.groups.some(g => "g:" + g.id === oxRv))) oxRv = "";
+  const rv = oxRv, gIn = g => !rv || (rv === "s:staff" ? !!g.staff : rv === "s:other" ? !g.staff : "g:" + g.id === rv);
+  const rvName = rv === "s:staff" ? "القوى العاملة" : rv === "s:other" ? "بنود التشغيل الأخرى" : rv ? (tb.groups.find(g => "g:" + g.id === rv) || {}).ar : "";
+  po.classList.toggle("rv-on", !!rv);
+  $("ox-nav").innerHTML = tb.groups.map(g => { const v = gT(g), rows = tb.lines.filter(l => l.grp === g.id && !l.off), hc = rows.reduce((a, l) => a + l.q, 0);
+    return `<button type="button" class="wk-d" data-act="rvgo" data-rv="g:${esc(g.id)}" aria-pressed="${rv === "g:" + g.id}" title="مراجعة بنود ${esc(g.ar)}">
+    <span class="nm">${esc(g.ar)}</span><span class="am num">${fmt(v)}</span><span class="br"><i style="width:${(v / mxG * 100).toFixed(1)}%"></i></span>
+    <span class="sh">${pct(tb.m ? v / tb.m : 0)}، ${g.staff ? `${numSpan(hc)} موظفاً` : `${numSpan(rows.length)} بنداً`}</span></button>`; }).join("");
+  const rvM = rv ? tb.lines.filter(l => gIn(tb.groups.find(g => g.id === l.grp) || {})).reduce((a, l) => a + l.tot, 0) : 0;
+  const rvD = rv ? tb.lines.filter(l => gIn(tb.groups.find(g => g.id === l.grp) || {})).reduce((a, l) => a + l.due, 0) : 0;
+  if (rv) {
+    const rl = tb.lines.filter(l => gIn(tb.groups.find(g => g.id === l.grp) || {})), edN = rl.filter(l => l.edited || l.added || l.off).length;
+    const staffOnly = rl.length && rl.every(l => (tb.groups.find(g => g.id === l.grp) || {}).staff), hc = rl.filter(l => !l.off).reduce((a, l) => a + l.q, 0);
+    const list = rv[0] === "s" ? [{ k: "s:staff", name: "القوى العاملة" }, { k: "s:other", name: "بنود التشغيل الأخرى" }] : tb.groups.map(g => ({ k: "g:" + g.id, name: g.ar }));
+    $("ox-rv").innerHTML = rvBar(Object.assign({
+      eb: rv[0] === "s" ? "مراجعة مجموعة" : "مراجعة قسم", name: rvName, all: "كل البنود", what: rv[0] === "s" ? "المجموعة" : "القسم",
+      info: (staffOnly ? `${numSpan(hc)} موظفاً في ${numSpan(rl.filter(l => !l.off).length)} مسمى` : `${numSpan(rl.filter(l => !l.off).length)} بنداً`) + (edN ? `، ${numSpan(edN)} تعديلاً` : "") + (inv ? `، المستحق عن الشهر <span class="num">${fmt(rvD)}</span> ر.س` : ""),
+      stats: [["القيمة الشهرية (ر.س)", `<span class="num">${fmt(rvM)}</span>`], ["من القيمة الشهرية", pct(tb.m ? rvM / tb.m : 0)], ["سنوياً (ر.س)", `<span class="num">${fmt(rvM * 12)}</span>`]]
+    }, rvNav(list, rv)));
+  }
+  $("ox-rv").hidden = !rv;
+  const needle = oxFilter.trim().toLowerCase(), span = inv ? 10 : 7;
+  let h = `<thead><tr><th class="n">م</th><th>البند</th><th>وحدة القياس</th><th class="n">الكمية المخططة شهرياً</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">القيمة الشهرية (ر.س)</th>` +
+    (inv ? `<th class="n">الكمية الفعلية</th><th class="n">نسبة الإنجاز</th><th class="n">المستحق (ر.س)</th>` : "") + `<th></th></tr></thead><tbody>`;
+  let no = 0, shown = 0, sec = "";
+  tb.groups.forEach(g => {
+    const rows = tb.lines.filter(l => l.grp === g.id), vis = rows.filter(l => !needle || l.ar.toLowerCase().includes(needle));
+    if (!gIn(g)) { no += rows.length; return; }
+    if (!vis.length && needle) { no += rows.length; return; }
+    const secName = g.staff ? "القوى العاملة" : "بنود التشغيل الأخرى";
+    if (g.staff && sec !== secName) { sec = secName; h += `<tr class="ox-sec"><td colspan="${span}">${esc(secName)}، ${numSpan(tb.heads)} موظفاً، ${numSpan(staffM)} ر.س شهرياً</td></tr>`; }
+    const dOff = (inp.opx && inp.opx.offD || []).includes(g.id), gt = rows.reduce((a, l) => a + l.tot, 0), gd = rows.reduce((a, l) => a + l.due, 0), gh = rows.reduce((a, l) => a + (l.off ? 0 : l.q), 0);
+    h += `<tr class="bq-dep ${dOff ? "off" : ""}"><td colspan="5"><b>${esc(g.ar)}</b> <span class="hint">${g.staff ? `${numSpan(gh)} موظفاً` : `${numSpan(rows.filter(l => !l.off).length)} بنداً`}</span></td>
+      <td class="n"><b>${fmt(gt)}</b></td>${inv ? `<td></td><td class="n">${gt ? pct(gd / gt) : ""}</td><td class="n"><b>${fmt(gd)}</b></td>` : ""}
+      <td><button type="button" class="linkbtn" data-act="add" data-g="${g.id}">+ إضافة بند</button>${g.staff ? ` <button type="button" class="linkbtn ${dOff ? "" : "danger"}" data-act="${dOff ? "don" : "doff"}" data-g="${g.id}">${dOff ? "استعادة القسم" : "استبعاد القسم"}</button>` : ""}</td></tr>`;
+    rows.forEach(l => {
+      no++;
+      if (needle && !l.ar.toLowerCase().includes(needle)) return;
+      shown++;
+      const cls = (l.off ? "off " : "") + (l.edited ? "ed " : "") + (l.added ? "added" : ""), dis = l.off ? "disabled" : "";
+      const invCells = inv ? `<td class="n"><input type="number" min="0" step="any" value="${l.act == null ? "" : l.act}" placeholder="${Math.round(l.q * 100) / 100}" data-k="${l.key}" data-f="a" aria-label="الكمية الفعلية" ${dis}></td>
+          <td class="n">${l.off ? "" : (l.rate * 100).toFixed(l.rate === 1 || l.rate === 0 ? 0 : 1) + "%"}</td><td class="n">${fmt(l.due)}</td>` : "";
+      if (l.added) {
+        const i = +l.key.split(".")[1];
+        h += `<tr class="${cls}"><td class="n">${no}</td><td><input type="text" class="bq-name" value="${esc(l.ar)}" placeholder="${esc(g.staff ? "المسمى الوظيفي" : "اسم البند")}" data-k="${l.key}" data-f="aar" aria-label="اسم البند"></td>
+          <td>${esc(l.unit)}</td><td class="n"><input type="number" min="0" step="any" value="${l.q}" data-k="${l.key}" data-f="aq" aria-label="الكمية"></td>
+          <td class="n"><input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.key}" data-f="ap" aria-label="سعر الوحدة"></td>
+          <td class="n">${fmt(l.tot)}</td>${invCells}<td><button type="button" class="linkbtn danger" data-act="adel" data-i="${i}">حذف</button></td></tr>`;
+      } else {
+        h += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(l.ar)}</td><td>${esc(l.unit)}</td>
+          <td class="n" title="${esc((bqEN() ? l.bEn : l.bAr) || "")}"><input type="number" min="0" step="any" value="${l.q}" data-k="${l.key}" data-f="q" aria-label="الكمية" ${dis}>${l.q !== l.q0 ? `<small class="bq-was">${fmt(l.q0)}</small>` : ""}</td>
+          <td class="n"><input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.key}" data-f="p" aria-label="سعر الوحدة" ${dis}>${l.p !== l.p0 ? `<small class="bq-was">${fmt(l.p0)}</small>` : ""}</td>
+          <td class="n">${fmt(l.tot)}</td>${invCells}
+          <td>${l.dOff ? "" : (l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.key}">استعادة</button>`
+            : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.key}">حذف</button>`) + (l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.key}" title="القيمة القياسية">↺</button>` : "")}</td></tr>`;
+      }
+    });
+  });
+  const foot = (lab, v, d, cls) => `<tr class="${cls || ""}"><td></td><td colspan="4">${esc(lab)}</td><td class="n">${fmt(v)}</td>${inv ? `<td></td><td class="n">${d == null || !v ? "" : (d / v * 100).toFixed(1) + "%"}</td><td class="n">${d == null ? "" : fmt(d)}</td>` : ""}<td></td></tr>`;
+  h += `</tbody><tfoot>` + (rv ? foot(`إجمالي ${rvName} شهرياً (ر.س)`, rvM, rvD, "total") : "") + foot("إجمالي القيمة الشهرية (ر.س)", tb.m, tb.due, rv ? "wk-all" : "total") +
+    (O.adj ? foot(`تعديل التكلفة ${adjTxt(O.adj)}` + (O.why ? `، ${O.why}` : "") + " (شهرياً)", L.adjV / 12, null) : "") +
+    (L.escV > 0.5 ? foot("التصعيد حتى سنة بدء التشغيل (شهرياً)", L.escV / 12, null) : "") +
+    foot("تكلفة التشغيل السنوية (ر.س)", L.annual, null, "total") + foot(`تكلفة التشغيل لمدة ${yrsTxt(O.years)} (ر.س)`, L.total, null, "total") + `</tfoot>`;
+  $("ox-table").innerHTML = h;
+  $("ox-table").classList.toggle("inv", inv);
+  $("ox-count").textContent = `${shown} / ${tb.lines.length} بنداً` + (opxEdited() ? `، ${opxEdited()} تعديلاً` : "");
+  $("ox-reset").disabled = !opxEdited() && !Object.keys((inp.opx && inp.opx.a) || {}).length;
+  if (keep) { const el = po.querySelector(`[data-k="${CSS.escape(keep[0])}"][data-f="${keep[1]}"]`); if (el) { el.focus(); if (el.type === "number") try { el.select(); } catch (e) {} } }
+}
+
+(() => {
+  const po = $("p-ops"); if (!po) return;
+  po.addEventListener("change", ev => {
+    const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
+    const o = opxOv(), R = computeProject(inp, A), tb = R.ops && R.ops.on ? R.ops.cur.tb : null, line = tb && tb.lines.find(l => l.key === k);
+    const v = el.type === "number" ? Math.max(0, Number(el.value) || 0) : el.value;
+    if (fld === "q" && line) { if (v === line.q0) delete o.q[k]; else o.q[k] = v; }
+    else if (fld === "p" && line) { if (Math.round(line.p0 * 100) === Math.round(v * 100)) delete o.p[k]; else o.p[k] = v; }
+    else if (fld === "a") { if (el.value === "") delete o.a[k]; else o.a[k] = v; }
+    else if (fld[0] === "a") { const a = o.add[+k.split(".")[1]]; if (!a) return;
+      if (fld === "aar") a.ar = String(v).slice(0, 160); if (fld === "aq") a.q = v; if (fld === "ap") a.p = v; }
+    changed();
+  });
+  po.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !po.contains(b)) return;
+    if (b.dataset.act === "rvgo") { oxRv = oxRv === b.dataset.rv ? "" : b.dataset.rv; renderOpx(); rvScroll("p-ops"); return; }
+    if (b.dataset.act === "rvall") { oxRv = ""; renderOpx(); rvScroll("p-ops"); return; }
+    if (b.dataset.act === "rvprint") { $("ox-print").click(); return; }
+    const o = opxOv(), key = b.dataset.key, g = b.dataset.g;
+    switch (b.dataset.act) {
+      case "off": if (!o.off.includes(key)) o.off.push(key); break;
+      case "on": o.off = o.off.filter(x => x !== key); break;
+      case "undo": delete o.q[key]; delete o.p[key]; break;
+      case "doff": if (!o.offD.includes(g)) o.offD.push(g); break;
+      case "don": o.offD = o.offD.filter(x => x !== g); break;
+      case "add": o.add.push({ g, ar: "", q: 1, p: 0 }); changed();
+        { const el = po.querySelector(`[data-k="add.${o.add.length - 1}"][data-f="aar"]`); if (el) el.focus(); } return;
+      case "adel": { const i = +b.dataset.i; o.add.splice(i, 1);     // added lines are keyed by position: shift their actual quantities too
+        const a2 = {}; Object.keys(o.a).forEach(k => { if (!k.startsWith("add.")) { a2[k] = o.a[k]; return; } const j = +k.split(".")[1]; if (j < i) a2[k] = o.a[k]; else if (j > i) a2["add." + (j - 1)] = o.a[k]; }); o.a = a2; break; }
+      default: return;
+    }
+    changed();
+  });
+  $("ox-level").addEventListener("change", e => { inp.ops = +e.target.value; syncInputs(); changed(); });
+  $("ox-scope").addEventListener("change", e => { inp.opsScope = +e.target.value; syncInputs(); changed(); });
+  $("ox-years").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 30) { inp.opsYears = v; syncInputs(); changed(); } });
+  $("ox-inv").addEventListener("change", e => { oxInv = e.target.checked; renderOpx(); });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || "")) return;
+    if (!$("p-wk").hidden && wkFilter.d) { wkFilter.d = ""; renderWorks(); }
+    else if (!$("p-boq").hidden && bqFilter.rv) { bqFilter.rv = ""; renderBoq(); }
+    else if (!$("p-ops").hidden && oxRv) { oxRv = ""; renderOpx(); }
+  });
+  $("ox-search").addEventListener("input", e => { oxFilter = e.target.value; renderOpx(); });
+  $("ox-reset").addEventListener("click", () => { inp.opx = null; changed(); });
+  $("ox-print").addEventListener("click", () => { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); });
+  $("ox-export").addEventListener("click", () => $("btn-export").click());
+  $("ox-to-calc").addEventListener("click", () => showTab("calc"));
+  $("ops-to-table").addEventListener("click", () => showTab("ops"));
+})();
+
+// Excel: the operation items table
+function opxSheet(R) {
+  const O = R.ops && R.ops.on ? R.ops : null, tb = O && O.cur.tb; if (!tb) return null;
+  const hasAct = tb.lines.some(l => l.act != null && !l.off), r = Math.round;
+  const sh = sheetBuilder("جدول التشغيل", hasAct ? [6, 44, 16, 14, 16, 18, 18, 14, 18] : [6, 44, 16, 14, 16, 18, 18]);
+  const pad = (cells, st) => hasAct ? cells.concat([[null, st], [null, st]]) : cells;
+  sh.full(`جدول بنود التشغيل، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}`, "title", 28);
+  sh.full(`${R.C.full}، ${opsName(O)} لمدة ${yrsTxt(O.years)}، كل بند = الكمية المخططة شهرياً × سعر الوحدة، المبالغ بالريال السعودي`, "subtitle", 30);
+  sh.blank();
+  sh.add([["م", "hdr"], ["البند", "hdr"], ["وحدة القياس", "hdr"], ["الكمية شهرياً", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["القيمة الشهرية (ر.س)", "hdr"], ["القيمة السنوية (ر.س)", "hdr"]]
+    .concat(hasAct ? [["الكمية الفعلية", "hdr"], ["المستحق عن الشهر (ر.س)", "hdr"]] : []), 28);
+  let no = 0;
+  tb.groups.forEach(g => {
+    const rows = tb.lines.filter(l => l.grp === g.id && !l.off && l.q > 0); if (!rows.length) return;
+    sh.full(g.ar, "cat", 22);
+    rows.forEach(l => sh.add([[++no, "int"], [l.ar || "", "lbl"], [l.unit, "txt_c"], [r(l.q * 100) / 100, "num"], [r(l.p * 100) / 100, "num"], [r(l.tot), "num"], [r(l.tot * 12), "num"]]
+      .concat(hasAct ? [[l.act == null ? r(l.q * 100) / 100 : l.act, "num"], [r(l.due), "num"]] : [])));
+    const gt = rows.reduce((a, l) => a + l.tot, 0), gd = rows.reduce((a, l) => a + l.due, 0);
+    sh.add([[null, "lbl_b"], ["إجمالي القسم", "lbl_b"], [null, "lbl_b"], [g.staff ? rows.reduce((a, l) => a + l.q, 0) : null, "num_b"], [null, "num_b"], [r(gt), "num_b"], [r(gt * 12), "num_b"]]
+      .concat(hasAct ? [[null, "num_b"], [r(gd), "num_b"]] : []));
+  });
+  sh.blank();
+  const L = O.cur, tot = (lab, m, d) => sh.add([[null, "lbl_tot"], [lab, "lbl_tot"], [null, "lbl_tot"], [null, "num_tot"], [null, "num_tot"], [r(m), "num_tot"], [r(m * 12), "num_tot"]].concat(hasAct ? [[null, "num_tot"], [d == null ? null : r(d), "num_tot"]] : []), 22);
+  tot("إجمالي القيمة الشهرية (ر.س)", tb.m, tb.due);
+  if (O.adj) sh.add(pad([[null, "lbl"], ["تعديل التكلفة" + (O.why ? `، ${O.why}` : ""), "lbl"], [null, "lbl"], [null, "num"], [O.adj, "pct"], [r(L.adjV / 12), "num"], [r(L.adjV), "num"]], "num"));
+  if (L.escV > 0.5) sh.add(pad([[null, "lbl"], ["التصعيد حتى سنة بدء التشغيل", "lbl"], [null, "lbl"], [null, "num"], [null, "num"], [r(L.escV / 12), "num"], [r(L.escV), "num"]], "num"));
+  tot("تكلفة التشغيل (ر.س)", L.annual / 12, null);
+  sh.blank();
+  sh.full("في المستخلص الشهري يُصرف لكل بند بنسبة الكمية الفعلية إلى الكمية المخططة، ولا يتجاوز المستحق قيمة البند. الكميات والأسعار قابلة للتعديل، وتُراجع مع خطة التشغيل المعتمدة.", "note", 34);
+  return sh;
+}
+
+/* ---------------- operation contract follow-up (متابعة المستخلصات) ----------------
+   Monthly payment certificates reviewed the way the contract's KPI sheet does it:
+   penalty of an item = (1 - actual / planned) x item value, never below zero; net = item value - penalty.
+   Workforce is measured department by department. Data is private to the signed-in user and synced through the server. */
+const KEY_T = "hcp-yemen-tracker-v1";
+const TRK_NO = { staff: "1", drugs: "2.1", supplies: "2.2", linen: "3.1", clean: "3.2", forms: "4", gmaint: "5.1", bmaint: "5.2", cater: "6", it: "7" };
+const TRK_M = { staff: "عدد القوى العاملة في كل قسم", drugs: "عدد الأدوية والمحاليل المخبرية", supplies: "عدد المستلزمات الطبية", linen: "عدد الملبوسات المتوفرة بالمخزون",
+  clean: "عدد جولات النظافة المنفذة", forms: "عدد النماذج الورقية المتوفرة بالمخزون", gmaint: "عدد أوامر الصيانة المنفذة من إجمالي الأوامر", bmaint: "عدد أوامر الصيانة المنفذة من إجمالي الأوامر",
+  cater: "عدد الوجبات المقدمة خلال الشهر", it: "عدد أوامر الصيانة المنفذة من إجمالي الأوامر" };
+const TRK_VP = ["gmaint", "bmaint", "it"];      // the denominator is the month's own total of work orders
+let T = (() => { const s = load(KEY_T); return s && Array.isArray(s.contracts) ? s : { v: 1, contracts: [], cur: null }; })();
+let tkSync = "local", tkTimer = 0, tkSel = 1, tkPlan = false, tkOpen = false, tkLoaded = false, tkOpenL = {}, tkMiss = {};
+const fmt2 = v => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.round(v * 100) / 100);
+const f2z = v => fmt2(Math.abs(v) < 0.005 ? 0 : v);
+let exportMaker = null;
+const pct1 = v => (Math.round(v * 1000) / 10).toFixed(v >= 0.9995 || v <= 0 ? 0 : 1) + "%";
+const tkCur = () => T.contracts.find(c => c.id === T.cur) || T.contracts[0] || null;
+const isoParts = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); return m ? [+m[1], +m[2], +m[3]] : null; };
+function addMonths(iso, n, days) { const p = isoParts(iso) || isoParts(todayISO()); const d = new Date(Date.UTC(p[0], p[1] - 1 + n, p[2] + (days || 0))); return d.toISOString().slice(0, 10); }
+const dmy = iso => { const p = isoParts(iso); return p ? `${String(p[2]).padStart(2, "0")}-${String(p[1]).padStart(2, "0")}-${p[0]}` : ""; };
+const tkPeriod = (c, n) => [addMonths(c.start, n - 1), addMonths(c.start, n, -1)];
+
+function tkStatus() {
+  const el = $("tk-sync"); if (!el) return;
+  el.textContent = tkSync === "ok" ? "محفوظ في حسابك" : tkSync === "saving" ? "جارٍ الحفظ" : "محفوظ على هذا الجهاز فقط";
+  el.classList.toggle("off", tkSync === "local");
+}
+function tkSave() {
+  T._at = Date.now(); save(KEY_T, T); tkSync = "saving"; tkStatus();
+  clearTimeout(tkTimer);
+  tkTimer = setTimeout(async () => {
+    try { if (!window.__rpc) throw new Error("no rpc"); await window.__rpc("save_tracker", { p_data: T }); tkSync = "ok"; } catch (e) { tkSync = "local"; }
+    tkStatus();
+  }, 800);
+}
+async function tkLoad() {
+  if (tkLoaded) return; tkLoaded = true;
+  try {
+    if (!window.__rpc) throw new Error("no rpc");
+    const r = await window.__rpc("get_tracker"), d = r && r.data;
+    if (d && Array.isArray(d.contracts) && (d._at || 0) >= (T._at || 0)) { T = d; save(KEY_T, T); tkSync = "ok"; }
+    else if (T.contracts.length) { tkSync = "ok"; tkSave(); }       // this device holds newer work: push it
+    else tkSync = "ok";
+  } catch (e) { tkSync = "local"; }
+  renderTrk();
+}
+
+// one certificate: rows per item, with department detail for the workforce
+function tkCalc(c, n) {
+  const iv = (c.inv && c.inv[n]) || null, a = (iv && iv.a) || {}, p = (iv && iv.p) || {}, d = (iv && iv.d) || {}, L = (iv && iv.l) || {};
+  let val = 0, pen = 0; const cap = c.over ? Infinity : 1;
+  const rows = c.items.map(it => {
+    const v = Number(it.val) || 0; let plan, act, ratio, pn, deps = null, list = null, lset = false;
+    if (Array.isArray(it.list) && it.list.length) {
+      // plan list: count = items available out of the listed items; sum = executed quantity out of the planned quantity
+      const lx = L[it.k] || {}, sum = it.lt === "sum";
+      list = it.list.map((x, i) => { const q = Number(x.q) || 0, has = lx[i] != null, av = sum ? (has ? Number(lx[i]) || 0 : q) : (has ? 0 : 1);
+        if (has) lset = true; return { i, c: x.c || "", ar: x.ar || "", q, act: av, set: has }; });
+      plan = sum ? list.reduce((s2, x) => s2 + x.q, 0) : list.length;
+      act = list.reduce((s2, x) => s2 + x.act, 0);
+      ratio = plan > 0 ? Math.min(cap, Math.max(0, act / plan)) : 1; pn = (1 - ratio) * v;
+    } else if (Array.isArray(it.deps) && it.deps.length) {
+      const sv = it.deps.reduce((s, x) => s + (Number(x.val) || 0), 0) || 1; plan = 0; act = 0; pn = 0;
+      deps = it.deps.map((x, i) => { const pp = Number(x.plan) || 0, aa = d[i] != null ? Number(d[i]) : pp, r = pp > 0 ? Math.min(cap, Math.max(0, aa / pp)) : 1, dv = (Number(x.val) || 0) / sv * v, dp = (1 - r) * dv;
+        plan += pp; act += aa; pn += dp; return { ar: x.ar, plan: pp, act: aa, set: d[i] != null, ratio: r, val: dv, pen: dp }; });
+      ratio = v > 0 ? 1 - pn / v : 1;
+    } else {
+      plan = it.vp && p[it.k] != null ? Number(p[it.k]) : Number(it.plan) || 0;
+      act = a[it.k] != null ? Number(a[it.k]) : plan;
+      ratio = plan > 0 ? Math.min(cap, Math.max(0, act / plan)) : 1; pn = (1 - ratio) * v;
+    }
+    val += v; pen += pn;
+    return { it, plan, act, set: list ? lset : a[it.k] != null, pset: p[it.k] != null, ratio, val: v, pen: pn, net: v - pn, deps, list };
+  });
+  return { n, iv, rows, val, pen, net: val - pen, ratio: val > 0 ? (val - pen) / val : 1, ok: !!(iv && iv.ok) };
+}
+function tkAll(c) {
+  const N = Math.max(1, Math.round(Number(c.months) || 1)), list = [], monthly = c.items.reduce((s, it) => s + (Number(it.val) || 0), 0);
+  let paid = 0, pending = 0, pen = 0, cnt = 0, okCnt = 0, sumR = 0;
+  for (let n = 1; n <= N; n++) { const x = tkCalc(c, n); list.push(x);
+    if (x.iv) { cnt++; pen += x.pen; sumR += x.ratio; if (x.ok) { paid += x.net; okCnt++; } else pending += x.net; } }
+  const total = monthly * N, end = addMonths(c.start, N, -1), t0 = Date.parse(c.start), t1 = Date.parse(end) + 864e5, now = Date.parse(todayISO());
+  const time = t1 > t0 ? Math.min(1, Math.max(0, (now - t0) / (t1 - t0))) : 0;
+  let due = 0; for (let n = 1; n <= N; n++) if (Date.parse(tkPeriod(c, n)[1]) < now) due = n;
+  return { N, list, monthly, total, paid, pending, pen, cnt, okCnt, avg: cnt ? sumR / cnt : 1, end, time, due };
+}
+// a new contract takes its items, values and planned quantities from the operation table of the current estimate
+function tkNew() {
+  const R = computeProject(inp, A), O = R.ops; let items, months = 36;
+  if (O) {
+    const j = O.on ? O.lv : 3, L = O.lvls[j], tb = L.tb, k2 = L.baseY > 0 ? L.annual / L.baseY : 1; months = O.years * 12;
+    items = L.items.filter(x => x.m > 0).map((x, i) => { const pl = O.src && O.src.plan && O.src.plan[x.k], line = tb && tb.lines.find(l => l.key === "i." + x.k);
+      const it = { k: x.k, no: TRK_NO[x.k] || String(i + 1), ar: x.ar, val: Math.round(x.m * k2 * 100) / 100, unit: x.k === "staff" ? "موظف" : (pl ? pl.un : ""),
+        plan: x.k === "staff" ? (tb ? tb.heads : 0) : (line ? line.q : 0), m: TRK_M[x.k] || "" };
+      if (TRK_VP.includes(x.k)) it.vp = 1;
+      if (x.k === "staff" && tb) it.deps = tb.groups.filter(g => g.staff).map(g => { const rows = tb.lines.filter(l => l.grp === g.id && !l.off);
+        return { ar: g.ar, plan: rows.reduce((s, l) => s + l.q, 0), val: Math.round(rows.reduce((s, l) => s + l.tot, 0) * k2 * 100) / 100 }; }).filter(x2 => x2.plan > 0);
+      return it; });
+  } else items = Object.keys(TRK_NO).map(k => Object.assign({ k, no: TRK_NO[k], ar: (A.ops && A.ops.items.find(x => x.k === k) || {}).ar || k, val: 0, unit: "", plan: 0, m: TRK_M[k] }, TRK_VP.includes(k) ? { vp: 1 } : {}));
+  const c = { id: "c" + Date.now().toString(36), name: (window.__i18n && window.__i18n.EN ? window.__i18n.tr : x => x)(O ? `عقد تشغيل ${R.t.ar} (${fmt(R.n)} ${R.t.unit})` : "عقد تشغيل جديد"), party: "", start: todayISO(), months, items, inv: {} };
+  T.contracts.push(c); T.cur = c.id; tkSel = 1; tkPlan = !O; tkSave(); renderTrk();
+}
+
+function renderTrk() {
+  const pt = $("p-trk"); if (!pt || pt.hidden) return;
+  if (!tkLoaded) tkLoad();
+  tkStatus();
+  const ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.k != null && pt.contains(ae) ? [ae.dataset.k, ae.dataset.f] : null;
+  const c = tkCur(), has = !!c;
+  $("tk-empty").hidden = has;
+  ["tk-head", "tk-kpis", "tk-months-card", "tk-inv-card", "tk-charts"].forEach(id => { $(id).hidden = !has; });
+  ["tk-export", "tk-print"].forEach(id => { $(id).disabled = !has; });
+  if (!has) return;
+  $("tk-contract").innerHTML = T.contracts.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? "selected" : ""}>${esc(x.name || "عقد")}</option>`).join("");
+  $("tk-over").checked = !!c.over;
+  [["tk-name", c.name || ""], ["tk-party", c.party || ""], ["tk-start", c.start || ""], ["tk-months", c.months]].forEach(([id, v]) => { if (document.activeElement !== $(id)) $(id).value = v; });
+  const S = tkAll(c); tkSel = Math.min(S.N, Math.max(1, tkSel));
+  const X = S.list[tkSel - 1], per = tkPeriod(c, tkSel);
+  $("tk-desc").textContent = `المدة ${dmy(c.start)} إلى ${dmy(S.end)}، ${S.N} شهراً، قيمة العقد ${fmt2(S.total)} ر.س، المستخلص الشهري ${fmt2(S.monthly)} ر.س`;
+
+  // indicators
+  const tile = (lab, val, cur, sub, extra, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${esc(val)}</span>${cur ? `<small>${esc(cur)}</small>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}${extra || ""}</div>`;
+  const meter = v => `<div class="d-meter" aria-hidden="true"><span style="width:${(Math.min(1, Math.max(0, v)) * 100).toFixed(1)}%"></span></div>`;
+  const fin = S.total > 0 ? S.paid / S.total : 0;
+  $("tk-kpis").innerHTML =
+    tile("المصروف المعتمد حتى الآن", fmt(S.paid), "ر.س", `${pct1(fin)} من قيمة العقد، المستخلصات المعتمدة ${numSpan(S.okCnt)}` + (S.pending > 0 ? `<br>قيد المراجعة ${numSpan(S.pending)} ر.س` : ""), meter(fin), "hero") +
+    tile("المنقضي من مدة العقد", pct1(S.time), "", `المستخلصات المستحقة ${numSpan(S.due)} من أصل ${numSpan(S.N)}`, meter(S.time)) +
+    tile("المتبقي من قيمة العقد", fmt(S.total - S.paid), "ر.س", `المستخلصات المتبقية ${numSpan(S.N - S.okCnt)}`) +
+    tile("إجمالي الغرامات", fmt(S.pen), "ر.س", S.cnt ? `المستخلصات المراجعة ${numSpan(S.cnt)}` : "لا توجد مستخلصات مراجعة") +
+    tile("متوسط نسبة الإنجاز", S.cnt ? pct1(S.avg) : "—", "", S.due > S.cnt ? `<span class="tk-flag">مستحق لم يُراجع ${numSpan(S.due - S.cnt)}</span>` : "كل المستخلصات المستحقة مراجعة", S.cnt ? meter(S.avg) : "");
+
+  // month strip
+  const now = Date.parse(todayISO());
+  $("tk-months-strip").innerHTML = S.list.map(x => { const pr = tkPeriod(c, x.n), late = !x.iv && Date.parse(pr[1]) < now;
+    const st = x.ok ? "ok" : x.iv ? "draft" : late ? "late" : "none", stt = x.ok ? "معتمد" : x.iv ? "قيد المراجعة" : late ? "مستحق لم يُراجع" : "لم يحن موعده";
+    return `<button type="button" class="tk-m ${st} ${x.n === tkSel ? "sel" : ""}" data-m="${x.n}" aria-pressed="${x.n === tkSel}" ${tipAttr(`مستخلص رقم ${x.n}`, [[`${dmy(pr[0])} إلى ${dmy(pr[1])}`, ""], [stt, ""]].concat(x.iv ? [[fmt2(x.net) + " ر.س", "الصافي"], [pct1(x.ratio), "نسبة الإنجاز"]] : []))}>${x.n}</button>`; }).join("");
+
+  // the certificate
+  const lock = X.ok, PE = tkPlan && !lock;
+  $("tk-inv-title").textContent = `مستخلص رقم (${String(tkSel).padStart(2, "0")}) للفترة من ${dmy(per[0])} إلى ${dmy(per[1])}`;
+  $("tk-inv-state").textContent = X.ok ? "معتمد" : X.iv ? "قيد المراجعة" : "لم تبدأ المراجعة";
+  $("tk-inv-state").className = "pill " + (X.ok ? "on" : X.iv ? "wait" : "");
+  let h = `<thead><tr><th class="n">م</th><th>البند</th><th class="n">المخطط</th><th class="n">الفعلي</th><th class="n">نسبة الإنجاز</th><th class="n">التكلفة الشهرية (ر.س)</th><th class="n">قيمة الغرامات (ر.س)</th><th class="n">بعد تطبيق الغرامات (ر.س)</th>${PE ? "<th></th>" : ""}</tr></thead><tbody>`;
+  const dis = lock ? "disabled" : "";
+  X.rows.forEach((r, i) => { const it = r.it, hasD = !!r.deps, hasL = !!r.list, lsum = hasL && it.lt === "sum", lo = hasL && tkOpenL[it.k];
+    h += `<tr class="${r.pen > 0.005 ? "short" : ""}"><td class="n">${esc(it.no || i + 1)}</td>
+      <td>${PE ? `<input type="text" class="bq-name" value="${esc(it.ar)}" data-k="${i}" data-f="iar" aria-label="البند">` : `<b>${esc(it.ar)}</b>`}${it.m ? `<span class="en" style="direction:rtl">${esc(it.m)}${it.unit ? ` (${esc(it.unit)})` : ""}</span>` : ""}
+        ${hasD ? `<button type="button" class="linkbtn" data-act="deps">${tkOpen ? "إخفاء الأقسام" : `تفصيل الأقسام (${r.deps.length})`}</button>` : ""}
+        ${hasL ? `<button type="button" class="linkbtn" data-act="list" data-k="${esc(it.k)}">${lo ? "إخفاء القائمة" : (lsum ? `تفصيل المواقع (${r.list.length})` : `قائمة الأصناف (${r.list.length})`)}</button>` : ""}</td>
+      <td class="n">${hasD || hasL ? fmt(r.plan) : PE && !it.vp ? `<input type="number" min="0" step="any" value="${r.plan}" data-k="${i}" data-f="iplan" aria-label="المخطط">`
+        : it.vp ? `<input type="number" min="0" step="any" value="${r.pset ? r.plan : ""}" placeholder="${r.plan}" data-k="${esc(it.k)}" data-f="p" aria-label="إجمالي الأوامر" ${dis}>` : fmt(r.plan)}</td>
+      <td class="n">${hasD || hasL ? fmt(r.act) : `<input type="number" min="0" step="any" value="${r.set ? r.act : ""}" placeholder="${r.plan}" data-k="${esc(it.k)}" data-f="a" aria-label="الفعلي" ${dis}>`}</td>
+      <td class="n">${pct1(r.ratio)}</td>
+      <td class="n">${PE ? `<input type="number" min="0" step="any" value="${r.val}" data-k="${i}" data-f="ival" aria-label="التكلفة الشهرية">` : fmt2(r.val)}</td>
+      <td class="n pen">${f2z(r.pen)}</td><td class="n"><b>${fmt2(r.net)}</b></td>${PE ? `<td><button type="button" class="linkbtn danger" data-act="idel" data-i="${i}">حذف</button></td>` : ""}</tr>`;
+    if (hasD && tkOpen) r.deps.forEach((x, di) => { h += `<tr class="tk-dep ${x.pen > 0.005 ? "short" : ""}"><td></td><td>${esc(x.ar)}</td>
+      <td class="n">${PE ? `<input type="number" min="0" step="1" value="${x.plan}" data-k="${i}.${di}" data-f="dplan" aria-label="المخطط">` : fmt(x.plan)}</td>
+      <td class="n"><input type="number" min="0" step="1" value="${x.set ? x.act : ""}" placeholder="${x.plan}" data-k="${di}" data-f="d" aria-label="الفعلي" ${dis}></td>
+      <td class="n">${pct1(x.ratio)}</td><td class="n">${fmt2(x.val)}</td><td class="n pen">${f2z(x.pen)}</td><td class="n">${fmt2(x.val - x.pen)}</td>${PE ? "<td></td>" : ""}</tr>`; });
+    if (lo) {
+      const miss = r.list.filter(x => x.act < (lsum ? x.q : 1)).length, onlyM = !lsum && tkMiss[it.k];
+      h += `<tr class="tk-dep tk-ltools"><td></td><td colspan="${PE ? 8 : 7}"><div class="tk-lbar">
+        <input type="search" class="tk-lq" data-k="${esc(it.k)}" placeholder="${lsum ? "بحث في المواقع" : "بحث بالاسم أو رقم الصنف"}" aria-label="بحث">
+        ${lsum ? "" : `<label class="ops-chk"><input type="checkbox" data-k="${esc(it.k)}" data-f="lm" ${onlyM ? "checked" : ""}> غير المتوفر فقط</label>
+        <button type="button" class="linkbtn" data-act="lall" data-k="${esc(it.k)}" ${dis}>الكل متوفر</button>`}
+        <span class="tk-lsum">${lsum ? `المنفذ ${fmt(r.act)} من أصل ${fmt(r.plan)}` : `المتوفر ${fmt(r.act)} من أصل ${fmt(r.plan)}، غير المتوفر ${fmt(miss)}`}</span></div></td></tr>`;
+      r.list.forEach(x => { if (onlyM && x.act >= 1) return;
+        const lab = `${x.ar} ${x.c}`.toLowerCase();
+        h += `<tr class="tk-dep tk-li ${x.act < (lsum ? x.q : 1) ? "short" : ""}" data-s="${esc(lab)}"><td class="n">${x.i + 1}</td>
+          <td>${lsum ? esc(x.ar) : `<span class="tk-ln" dir="ltr">${esc(x.ar)}</span><span class="en">${x.c ? `رقم الصنف ${esc(x.c)}، ` : ""}الاستهلاك الشهري المخطط ${fmt(x.q)}</span>`}</td>
+          <td class="n">${lsum ? fmt(x.q) : "1"}</td>
+          <td class="n">${lsum ? `<input type="number" min="0" step="1" value="${x.set ? x.act : ""}" placeholder="${x.q}" data-k="${esc(it.k)}:${x.i}" data-f="ls" aria-label="المنفذ" ${dis}>`
+            : `<label class="ops-chk tk-av"><input type="checkbox" data-k="${esc(it.k)}:${x.i}" data-f="lc" ${x.act >= 1 ? "checked" : ""} ${dis}> متوفر</label>`}</td>
+          <td class="n">${lsum ? pct1(x.q > 0 ? Math.min(1, x.act / x.q) : 1) : ""}</td><td></td><td></td><td></td>${PE ? "<td></td>" : ""}</tr>`; });
+    }
+  });
+  h += `</tbody><tfoot><tr class="total"><td></td><td colspan="3">المجموع</td><td class="n">${pct1(X.ratio)}</td><td class="n">${fmt2(X.val)}</td><td class="n pen">${fmt2(X.pen)}</td><td class="n">${fmt2(X.net)}</td>${PE ? "<td></td>" : ""}</tr>
+    <tr class="total"><td></td><td colspan="6">الإجمالي النهائي المستحق عن المستخلص (ر.س)</td><td class="n">${fmt2(X.net)}</td>${PE ? "<td></td>" : ""}</tr></tfoot>`;
+  $("tk-inv").innerHTML = h;
+  $("tk-approve").textContent = X.ok ? "إلغاء الاعتماد" : "اعتماد المستخلص";
+  $("tk-clear").disabled = !X.iv || X.ok;
+  $("tk-plan").textContent = tkPlan ? "إنهاء تعديل الخطة" : "تعديل خطة العقد";
+  $("tk-plan").disabled = lock; $("tk-additem").hidden = !PE;
+  if (document.activeElement !== $("tk-note")) $("tk-note").value = (X.iv && X.iv.note) || "";
+  $("tk-note").disabled = lock;
+  $("tk-hint").textContent = "قيمة الغرامات لكل بند = (1 − (الفعلي ÷ المخطط)) × قيمة البند. الخانة الفارغة تعني أن الفعلي يساوي المخطط. المخطط يُؤخذ من الخطة المعتمدة ولا يُغيَّر إلا بموافقة صاحب العمل.";
+
+  // charts
+  const short = X.rows.filter(r => r.pen > 0.005).length;
+  $("tk-c1-sub").textContent = `مستخلص رقم ${tkSel}` + (short ? `، ${short} بنداً فيه قصور` : "، لا يوجد قصور");
+  $("tk-c1").innerHTML = X.rows.map(r => `<div class="d-bar ${r.pen > 0.005 ? "short" : ""}" tabindex="0" ${tipAttr(r.it.ar, [[pct1(r.ratio), "نسبة الإنجاز"], [`${fmt(r.act)} / ${fmt(r.plan)}`, "الفعلي / المخطط"], [fmt2(r.pen) + " ر.س", "قيمة الغرامات"]])}>
+    <span class="l">${esc(r.it.ar)}</span><span class="t"><span class="f" style="width:${(r.ratio * 100).toFixed(2)}%"></span></span><span class="v num">${pct1(r.ratio)}${r.pen > 0.005 ? ` <i class="tk-warn">قصور</i>` : ""}</span></div>`).join("");
+  tkCols(c, S); tkHeat(c, S); tkCum(c, S);
+  if (keep) { const el = pt.querySelector(`[data-k="${CSS.escape(keep[0])}"][data-f="${keep[1]}"]`); if (el && !el.disabled) { el.focus(); if (el.type === "number") try { el.select(); } catch (e) {} } }
+}
+
+// monthly columns: net paid and penalty, stacked on one axis; click a month to open it
+function tkCols(c, S) {
+  const box = $("tk-c2"), W = Math.max(300, box.clientWidth || 640), H = 210, pad = { l: 8, r: 8, t: 14, b: 24 }, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const ymax = Math.max(S.monthly, 1), bw = iw / S.N, w = Math.max(3, Math.min(24, bw - 3)), rtl = (document.querySelector(".app") || {}).dir !== "ltr";
+  const X0 = i => { const x = pad.l + bw * i + (bw - w) / 2; return rtl ? W - x - w : x; }, Y = v => pad.t + ih - ih * v / ymax;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="direction:ltr" role="img" aria-label="${esc("صافي المستخلصات الشهرية")}"><line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}"/>`;
+  S.list.forEach((x, i) => { const x0 = X0(i), pr = tkPeriod(c, x.n);
+    const tip = tipAttr(`مستخلص رقم ${x.n}`, x.iv ? [[fmt2(x.net) + " ر.س", "الصافي", PART_COL[0]], [fmt2(x.pen) + " ر.س", "الغرامات", PART_COL[4]], [x.ok ? "معتمد" : "قيد المراجعة", ""]] : [[fmt2(S.monthly) + " ر.س", "القيمة التعاقدية"], [`${dmy(pr[0])} إلى ${dmy(pr[1])}`, ""]]);
+    if (x.iv) { const hn = ih * x.net / ymax, hp = ih * x.pen / ymax;
+      s += `<rect x="${x0}" y="${Y(x.net)}" width="${w}" height="${Math.max(0, hn)}" rx="2" fill="${PART_COL[0]}" opacity="${x.ok ? 1 : .55}"/>`;
+      if (hp > 0.5) s += `<rect x="${x0}" y="${Y(x.net + x.pen)}" width="${w}" height="${Math.max(0, hp - 2)}" rx="2" fill="${PART_COL[4]}"/>`;
+    } else s += `<rect class="ghost" x="${x0 + .5}" y="${Y(S.monthly)}" width="${w - 1}" height="${ih * S.monthly / ymax}" rx="2"/>`;
+    if (x.n === tkSel) s += `<rect class="selbox" x="${x0 - 2}" y="${pad.t - 4}" width="${w + 4}" height="${ih + 8}" rx="4"/>`;
+    if (x.n === 1 || x.n % (S.N > 24 ? 6 : 3) === 0 || x.n === S.N) s += `<text class="ax" x="${x0 + w / 2}" y="${H - 7}" text-anchor="middle">${x.n}</text>`;
+    s += `<rect x="${rtl ? W - (pad.l + bw * (i + 1)) : pad.l + bw * i}" y="0" width="${bw}" height="${H}" fill="transparent" style="cursor:pointer" data-m="${x.n}" ${tip}/>`; });
+  box.innerHTML = s + "</svg>";
+}
+// deficiency by item and month: one hue, darker = larger shortfall
+function tkHeat(c, S) {
+  const cols = `minmax(7rem,12rem) repeat(${S.N},minmax(0,1fr))`;
+  let h = `<div class="tk-hrow hd" style="grid-template-columns:${cols}"><span></span>` + S.list.map(x => `<span class="${x.n === tkSel ? "sel" : ""}">${x.n === 1 || x.n % (S.N > 24 ? 6 : 3) === 0 ? x.n : ""}</span>`).join("") + "</div>";
+  c.items.forEach((it, i) => { h += `<div class="tk-hrow" style="grid-template-columns:${cols}"><span class="l">${esc(it.ar)}</span>` + S.list.map(x => { const r = x.rows[i];
+    if (!x.iv) return `<button type="button" class="tk-cell none ${x.n === tkSel ? "sel" : ""}" data-m="${x.n}" aria-label="${x.n}"></button>`;
+    const def = 1 - r.ratio, lv = def <= 0.0005 ? 0 : def < 0.02 ? 1 : def < 0.05 ? 2 : def < 0.1 ? 3 : def < 0.2 ? 4 : 5;
+    return `<button type="button" class="tk-cell h${lv} ${x.n === tkSel ? "sel" : ""}" data-m="${x.n}" ${tipAttr(it.ar, [[`مستخلص رقم ${x.n}`, ""], [pct1(r.ratio), "نسبة الإنجاز"], [fmt2(r.pen) + " ر.س", "قيمة الغرامات"]])}></button>`; }).join("") + "</div>"; });
+  $("tk-c3").innerHTML = h + `<div class="tk-hleg"><span>نسبة القصور:</span><i class="tk-cell h0"></i><span>لا يوجد</span><i class="tk-cell h1"></i><span>أقل من 2%</span><i class="tk-cell h2"></i><span>2 إلى 5%</span><i class="tk-cell h3"></i><span>5 إلى 10%</span><i class="tk-cell h4"></i><span>10 إلى 20%</span><i class="tk-cell h5"></i><span>20% فأكثر</span><i class="tk-cell none"></i><span>لم يُراجع</span></div>`;
+}
+// cumulative: contract plan against certified payments
+function tkCum(c, S) {
+  const box = $("tk-c4"), W = Math.max(300, box.clientWidth || 640), H = 220, rtl = (document.querySelector(".app") || {}).dir !== "ltr";
+  const pad = { s: 58, e: 16, t: 14, b: 24 }, iw = W - pad.s - pad.e, ih = H - pad.t - pad.b, ticks = niceTicks(Math.max(S.total, 1), 4), ymax = ticks[ticks.length - 1];
+  const X = n => { const x = pad.s + iw * n / S.N; return rtl ? W - x : x; }, Y = v => pad.t + ih - ih * v / ymax;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="direction:ltr" role="img" aria-label="${esc("التراكمي: المخطط والمصروف")}">`;
+  ticks.forEach(v => { s += `<line class="grid" x1="${rtl ? pad.e : pad.s}" x2="${rtl ? W - pad.s : W - pad.e}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${rtl ? W - pad.s + 6 : pad.s - 6}" y="${Y(v) + 4}" text-anchor="${rtl ? "start" : "end"}">${esc(fmtC(v))}</text>`; });
+  for (let n = 0; n <= S.N; n += (S.N > 24 ? 6 : 3)) s += `<text class="ax" x="${X(n)}" y="${H - 7}" text-anchor="middle">${n}</text>`;
+  s += `<polyline class="ln2" points="${X(0)},${Y(0)} ${X(S.N)},${Y(S.total)}" style="stroke:${PART_COL[1]}"/>`;
+  let cum = 0, last = 0; const pts = [`${X(0)},${Y(0)}`];
+  S.list.forEach(x => { if (!x.iv) return; cum += x.net; last = x.n; pts.push(`${X(x.n).toFixed(1)},${Y(cum).toFixed(1)}`); });
+  if (last) s += `<polyline class="ln" points="${pts.join(" ")}" style="stroke:${PART_COL[0]}"/><circle r="5" cx="${X(last)}" cy="${Y(cum)}" fill="${PART_COL[0]}" stroke="var(--panel-solid)" stroke-width="2"/>
+    <text class="lbl" x="${X(last) + (rtl ? -10 : 10)}" y="${Y(cum) + 16}" text-anchor="${rtl ? "end" : "start"}">${esc(fmtC(cum))}</text>`;
+  box.innerHTML = s + "</svg>";
+  $("tk-c4-leg").innerHTML = `<span><i style="background:${PART_COL[1]}"></i>المخطط حسب العقد</span><span><i style="background:${PART_COL[0]}"></i>صافي المستخلصات المراجعة</span>`;
+  $("tk-c2-leg").innerHTML = `<span><i style="background:${PART_COL[0]}"></i>الصافي المستحق</span><span><i style="background:${PART_COL[4]}"></i>الغرامات</span><span><i class="ghost"></i>لم يُراجع</span>`;
+}
+
+// Excel: the certificate in the contract's layout, its data sheet, and the register of all certificates
+function trkReport() {
+  const c = tkCur(), S = tkAll(c), X = S.list[tkSel - 1], per = tkPeriod(c, tkSel), no = String(tkSel).padStart(2, "0"), r2 = v => Math.round(v * 100) / 100;
+  const s1 = sheetBuilder("بنود المستخلص", [6, 40, 58, 20, 18, 24]);
+  s1.full("اسم المشروع: " + (c.name || ""), "title", 28);
+  s1.full(`مستخلص رقم (${no}) للفترة من ${dmy(per[0])} إلى ${dmy(per[1])}` + (c.party ? `، المقاول: ${c.party}` : "") + `، الحالة: ${X.ok ? "معتمد" : X.iv ? "قيد المراجعة" : "لم تبدأ المراجعة"}`, "subtitle", 30);
+  s1.blank();
+  const kv = (l, v, st) => s1.add([[null, "lbl_b"], [l, "lbl_b"], [v, st || "txt"], [null, "txt"], [null, "txt"], [null, "txt"]]);
+  kv(`قيمة العقد (${S.N} شهراً)`, r2(S.total), "num2"); kv("المستخلص الشهري", r2(S.monthly), "num2"); kv("تاريخ بدء العقد", dmy(c.start)); kv("تاريخ انتهاء العقد", dmy(S.end));
+  s1.blank();
+  s1.full("بنود المستخلص طبقاً للعقد", "section", 22);
+  s1.add([["م", "hdr"], ["البند", "hdr"], ["معامل الإنجاز للمستخلصات الشهرية", "hdr"], ["التكلفة الشهرية", "hdr"], ["قيمة الغرامات", "hdr"], ["التكلفة الشهرية بعد تطبيق الغرامات", "hdr"]], 34);
+  X.rows.forEach((r, i) => s1.add([[r.it.no || String(i + 1), "txt_c"], [r.it.ar, "lbl"], [r.it.m ? `(1 − (${r.it.m} الفعلي ÷ ${r.it.m} بحسب الخطة)) × قيمة البند` : "(1 − (الفعلي ÷ المخطط)) × قيمة البند", "txt"], [r2(r.val), "num2"], [r2(r.pen), "num2"], [r2(r.net), "num2"]], 30));
+  s1.add([[null, "lbl_b"], ["المجموع", "lbl_b"], [null, "lbl_b"], [r2(X.val), "num2_b"], [r2(X.pen), "num2_b"], [r2(X.net), "num2_b"]]);
+  s1.add([[null, "lbl_tot"], ["الإجمالي النهائي", "lbl_tot"], [null, "lbl_tot"], [null, "num2_tot"], [null, "num2_tot"], [r2(X.net), "num2_tot"]], 22);
+  if (X.iv && X.iv.note) { s1.blank(); s1.full("ملاحظات: " + X.iv.note, "note", 30); }
+  const s2 = sheetBuilder("تعبئة بيانات الجدول", [6, 48, 14, 14, 16, 16, 20, 20]);
+  s2.full(`بيانات مستخلص رقم (${no}). الفعلي يُعبأ شهرياً، والمخطط من الخطة المعتمدة ولا يُغيَّر إلا بموافقة صاحب العمل`, "subtitle", 30);
+  s2.add([["م", "hdr"], ["اسم البند", "hdr"], ["المخطط", "hdr"], ["الفعلي", "hdr"], ["ناتج القسمة", "hdr"], ["ناتج (1 − القسمة)", "hdr"], ["قيمة البند", "hdr"], ["الغرامة", "hdr"]], 28);
+  X.rows.forEach((r, i) => { s2.add([[r.it.no || String(i + 1), "txt_c"], [r.it.ar + (r.it.m ? `، ${r.it.m}` : ""), "lbl_b"], [r.plan, "num_b"], [r.act, "num_b"], [r.ratio, "pct1"], [1 - r.ratio, "pct1"], [r2(r.val), "num2_b"], [r2(r.pen), "num2_b"]]);
+    (r.deps || []).forEach(x => s2.add([[null, "lbl"], [x.ar, "lbl"], [x.plan, "num"], [x.act, "num"], [x.ratio, "pct1"], [1 - x.ratio, "pct1"], [r2(x.val), "num2"], [r2(x.pen), "num2"]])); });
+  const s3 = sheetBuilder("سجل المستخلصات", [8, 26, 20, 18, 20, 14, 16, 22, 22]);
+  s3.full("سجل مستخلصات العقد: " + (c.name || ""), "title", 28);
+  s3.full(`المدة ${dmy(c.start)} إلى ${dmy(S.end)}، قيمة العقد ${fmt2(S.total)} ر.س، المصروف المعتمد ${fmt2(S.paid)} ر.س، إجمالي الغرامات ${fmt2(S.pen)} ر.س`, "subtitle", 30);
+  s3.add([["رقم", "hdr"], ["الفترة", "hdr"], ["التكلفة الشهرية", "hdr"], ["قيمة الغرامات", "hdr"], ["الصافي المستحق", "hdr"], ["نسبة الإنجاز", "hdr"], ["الحالة", "hdr"], ["التراكمي", "hdr"], ["المتبقي من العقد", "hdr"]], 28);
+  let cum = 0;
+  S.list.forEach(x => { const pr = tkPeriod(c, x.n); if (x.iv) cum += x.net;
+    s3.add([[x.n, "int"], [`${dmy(pr[0])} إلى ${dmy(pr[1])}`, "txt_c"], [r2(x.val), "num2"], [x.iv ? r2(x.pen) : null, "num2"], [x.iv ? r2(x.net) : null, "num2"], [x.iv ? x.ratio : null, "pct1"], [x.ok ? "معتمد" : x.iv ? "قيد المراجعة" : "لم يُراجع", "txt_c"], [x.iv ? r2(cum) : null, "num2"], [x.iv ? r2(S.total - cum) : null, "num2"]]); });
+  const sheets = [s1, s2, s3], LR = X.rows.filter(r => r.list);
+  if (LR.length) {
+    const s4 = sheetBuilder("تفصيل قوائم الخطة", [8, 60, 16, 18, 16, 16]);
+    s4.full(`تفصيل قوائم الخطة لمستخلص رقم (${no})`, "title", 28);
+    LR.forEach(r => { const sum = r.it.lt === "sum"; s4.blank();
+      s4.full(`${r.it.no || ""} ${r.it.ar}: ${sum ? "المنفذ" : "المتوفر"} ${fmt(r.act)} من أصل ${fmt(r.plan)} (${pct1(r.ratio)})`, "section", 22);
+      if (sum) { s4.add([["م", "hdr"], ["الموقع", "hdr"], ["المخطط", "hdr"], ["المنفذ", "hdr"], ["نسبة الإنجاز", "hdr"], [null, "hdr"]], 24);
+        r.list.forEach(x => s4.add([[x.i + 1, "int"], [x.ar, "lbl"], [x.q, "num"], [x.act, "num"], [x.q > 0 ? Math.min(1, x.act / x.q) : 1, "pct1"], [null, "txt"]])); }
+      else { const ms = r.list.filter(x => x.act < 1);
+        if (!ms.length) { s4.full("جميع الأصناف متوفرة", "note", 20); return; }
+        s4.add([["م", "hdr"], ["الصنف غير المتوفر", "hdr"], ["رقم الصنف", "hdr"], ["الاستهلاك الشهري المخطط", "hdr"], [null, "hdr"], [null, "hdr"]], 24);
+        ms.forEach(x => s4.add([[x.i + 1, "int"], [x.ar, "lbl"], [x.c, "txt_c"], [x.q, "num"], [null, "txt"], [null, "txt"]])); } });
+    sheets.push(s4);
+  }
+  return { filename: `مستخلص ${no} - ${c.name || "عقد تشغيل"} - ${todayISO()}.xlsx`, title: `مستخلص رقم ${no}`, sheets };
+}
+
+(() => {
+  const pt = $("p-trk"); if (!pt) return;
+  const inv = (c, n) => { if (!c.inv) c.inv = {}; if (!c.inv[n]) c.inv[n] = { a: {}, p: {}, d: {}, l: {}, ok: false, note: "" }; const v = c.inv[n]; ["a", "p", "d", "l"].forEach(k => { if (!v[k] || typeof v[k] !== "object") v[k] = {}; }); return v; };
+  const commit = () => { tkSave(); renderTrk(); };
+  pt.addEventListener("change", ev => {
+    const el = ev.target, f = el.dataset && el.dataset.f, k = el.dataset && el.dataset.k, c = tkCur(); if (!c) return;
+    if (el.id === "tk-contract") { T.cur = el.value; tkSel = 1; tkPlan = false; return commit(); }
+    if (el.id === "tk-name") { c.name = el.value.slice(0, 200); return commit(); }
+    if (el.id === "tk-party") { c.party = el.value.slice(0, 200); return commit(); }
+    if (el.id === "tk-start") { if (isoParts(el.value)) { c.start = el.value; commit(); } return; }
+    if (el.id === "tk-months") { const v = Math.round(+el.value); if (v >= 1 && v <= 240) { c.months = v; commit(); } return; }
+    if (el.id === "tk-over") { c.over = el.checked; return commit(); }
+    if (el.id === "tk-note") { inv(c, tkSel).note = el.value.slice(0, 500); return commit(); }
+    if (!f) return;
+    const num = el.value === "" ? null : Math.max(0, Number(el.value) || 0);
+    if (f === "lm") { tkMiss[k] = el.checked; return renderTrk(); }
+    if (f === "lc" || f === "ls") { const v = inv(c, tkSel); if (v.ok) return; const [ik, ix] = k.split(":"), m = v.l[ik] || (v.l[ik] = {});
+      if (f === "lc") { if (el.checked) delete m[ix]; else m[ix] = 0; }
+      else { const it = c.items.find(x => x.k === ik), q = it && it.list[+ix] ? Number(it.list[+ix].q) : null; if (num == null || num === q) delete m[ix]; else m[ix] = num; }
+      if (!Object.keys(m).length) delete v.l[ik]; return commit(); }
+    if (f === "a" || f === "p" || f === "d") { const v = inv(c, tkSel); if (v.ok) return; if (num == null) delete v[f][k]; else v[f][k] = num; return commit(); }
+    if (f === "iar") { c.items[+k].ar = el.value.slice(0, 160); return commit(); }
+    if (f === "ival") { c.items[+k].val = num || 0; return commit(); }
+    if (f === "iplan") { c.items[+k].plan = num || 0; return commit(); }
+    if (f === "dplan") { const [i, di] = k.split(".").map(Number); c.items[i].deps[di].plan = num || 0; return commit(); }
+  });
+  pt.addEventListener("click", ev => {
+    const m = ev.target.closest && ev.target.closest("[data-m]"); if (m && pt.contains(m)) { tkSel = +m.dataset.m; hideTip(); return renderTrk(); }
+    const b = ev.target.closest && ev.target.closest("button"); if (!b || !pt.contains(b)) return;
+    const c = tkCur();
+    if (b.id === "tk-new" || b.id === "tk-new2") return tkNew();
+    if (!c) return;
+    if (b.id === "tk-del") { if (!confirm("حذف هذا العقد وكل مستخلصاته؟ لا يمكن التراجع.")) return; T.contracts = T.contracts.filter(x => x.id !== c.id); T.cur = T.contracts[0] ? T.contracts[0].id : null; tkSel = 1; return commit(); }
+    if (b.id === "tk-plan") { tkPlan = !tkPlan; return renderTrk(); }
+    if (b.id === "tk-additem") { c.items.push({ k: "x" + Date.now().toString(36), no: String(c.items.length + 1), ar: "بند جديد", val: 0, unit: "", plan: 0, m: "" }); return commit(); }
+    if (b.id === "tk-approve") { const v = inv(c, tkSel); v.ok = !v.ok; if (v.ok) { v.at = todayISO(); tkPlan = false; } return commit(); }
+    if (b.id === "tk-clear") { if (c.inv && c.inv[tkSel] && !c.inv[tkSel].ok) { delete c.inv[tkSel]; commit(); } return; }
+    if (b.id === "tk-prev") { tkSel = Math.max(1, tkSel - 1); return renderTrk(); }
+    if (b.id === "tk-next") { tkSel = tkSel + 1; return renderTrk(); }
+    if (b.id === "tk-export") { exportMaker = trkReport; $("btn-export").click(); exportMaker = null; return; }
+    if (b.id === "tk-print") { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); return; }
+    if (b.dataset.act === "deps") { tkOpen = !tkOpen; return renderTrk(); }
+    if (b.dataset.act === "list") { tkOpenL[b.dataset.k] = !tkOpenL[b.dataset.k]; return renderTrk(); }
+    if (b.dataset.act === "lall") { const v = inv(c, tkSel); if (v.ok) return; delete v.l[b.dataset.k]; return commit(); }
+    if (b.dataset.act === "idel") { const i = +b.dataset.i, it = c.items[i]; if (!it || !confirm("حذف هذا البند من خطة العقد؟")) return; c.items.splice(i, 1); return commit(); }
+  });
+  pt.addEventListener("input", ev => { const el = ev.target; if (!el.classList || !el.classList.contains("tk-lq")) return;
+    const q = el.value.trim().toLowerCase(), tr0 = el.closest("tr"); let tr1 = tr0 && tr0.nextElementSibling;
+    while (tr1 && tr1.classList.contains("tk-li")) { tr1.hidden = !!q && !tr1.dataset.s.includes(q); tr1 = tr1.nextElementSibling; } });
+  const tipOf = el => { try { return JSON.parse(el.getAttribute("data-tip")); } catch (e) { return null; } };
+  pt.addEventListener("pointermove", ev => { const el = ev.target.closest && ev.target.closest("[data-tip]"); if (!el) return hideTip(); const d = tipOf(el); if (d) showTip(d, ev.clientX, ev.clientY); });
+  pt.addEventListener("pointerleave", hideTip);
+  pt.addEventListener("focusin", ev => { const el = ev.target.closest && ev.target.closest("[data-tip]"); if (el) { const r = el.getBoundingClientRect(), d = tipOf(el); if (d) showTip(d, r.left + r.width / 2, r.bottom + 4); } });
+  pt.addEventListener("focusout", hideTip);
+  let rw = 0; if (window.ResizeObserver) new ResizeObserver(() => { const w = pt.clientWidth; if (w && Math.abs(w - rw) > 4) { rw = w; renderTrk(); } }).observe(pt);
+})();
+
+// Excel: the operation cost sheet
+function opsSheet(R) {
+  const O = R.ops && R.ops.on ? R.ops : null; if (!O) return null;
+  const L = O.cur, y = O.years, r = Math.round, sh = sheetBuilder("تكلفة التشغيل", [46, 18, 20, 20, 22]);
+  const line = (lab, f, m, ls, ns, h) => sh.add([[lab, ls], [f, f == null ? ns : "pct"], [r(m), ns], [r(m * 12), ns], [r(m * 12 * y), ns]], h);
+  sh.full(`تكلفة تشغيل المستشفى، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}`, "title", 28);
+  sh.full(`${R.C.full}، ${opsName(O)} لمدة ${yrsTxt(y)}، المبالغ بالريال السعودي`, "subtitle", 30);
+  sh.blank();
+  sh.add([["البند", "hdr"], ["نسبة المستوى", "hdr"], ["شهرياً (ر.س)", "hdr"], ["سنوياً (ر.س)", "hdr"], [`لمدة ${yrsTxt(y)} (ر.س)`, "hdr"]], 26);
+  L.items.forEach(it => line(it.ar, it.f, it.m, "lbl", "num"));
+  line("الإجمالي قبل التعديل", null, L.m, "lbl_b", "num_b");
+  if (O.adj) line("تعديل التكلفة" + (O.why ? `، ${O.why}` : ""), O.adj, L.adjV / 12, "lbl", "num");
+  if (L.escV > 0.5) line("التصعيد حتى سنة بدء التشغيل", null, L.escV / 12, "lbl", "num");
+  line("تكلفة التشغيل (ر.س)", null, L.annual / 12, "lbl_tot", "num_tot", 22);
+  line("تكلفة تشغيل السرير الواحد (ر.س)", null, L.perBed / 12, "lbl", "num");
+  sh.blank();
+  sh.full("المقارنة بين مستويات التشغيل", "section", 22);
+  sh.add([["المستوى", "hdr"], ["النسبة من التشغيل الكامل", "hdr"], ["شهرياً (ر.س)", "hdr"], ["سنوياً (ر.س)", "hdr"], [`لمدة ${yrsTxt(y)} (ر.س)`, "hdr"]], 26);
+  [1, 2, 3].forEach(j => { const x = O.lvls[j], b = j === O.lv;
+    sh.add([[OPS_LVN[j], b ? "lbl_b" : "lbl"], [O.lvls[3].annual > 0 ? x.annual / O.lvls[3].annual : 0, "pct"], [r(x.annual / 12), b ? "num_b" : "num"], [r(x.annual), b ? "num_b" : "num"], [r(x.total), b ? "num_b" : "num"]]); });
+  sh.blank();
+  sh.full("تُقاس تكلفة التشغيل بعدد الأسرّة على تكلفة تشغيل فعلية لمستشفى مرجعي يعمل بتشغيل كامل. نسب المستويين المتوسط والحالي تقديرية، ويُعالج اختلاف المستشفى عن المرجع بنسبة التعديل مع ذكر السبب.", "note", 34);
+  return sh;
+}
+
+/* ---------------- calculator render ---------------- */
+const ROWS = [
+  ["أعمال المبنى (إنشائي ومعماري وكهروميكانيكي)", "b"],
+  ["أعمال الموقع والبنية التحتية الخارجية", "x"],
+  ["الأجهزة الطبية القياسية", "e"],
+  ["أجهزة كبرى إضافية", "ad"],
+  ["التأثيث وتقنية المعلومات (FF&E)", "ff"],
+  ["التصميم والإشراف", "s"],
+  ["الاحتياطي", "c"],
+  ["الإجمالي بأسعار سنة الأساس", "base", "subtotal"],
+  ["التصعيد حتى سنة التنفيذ", "escv"],
+  ["الإجمالي التقديري (ر.س)", "total", "total"],
+  ["سعر الوحدة (ر.س)", "perUnit", "total"],
+  ["ما يعادل بالدولار", "usd"],
+  ["النسبة من البناء الجديد", "ratio", "pct"]
+];
+let lastR = null;
+const EQ_SCOPES = ["فرش وتجهيز كامل جديد", "استكمال تجهيز محدود", "استكمال تجهيز جزئي"];
+const scopeNames = pk => (pk && !pk.w) ? EQ_SCOPES : A.scopes;
+function renderCalc() {
+  const R = computeProject(inp, A); lastR = R;
+  if (!R.pk.w && inp.scope > 2) { inp.scope = 0; syncInputs(); }
+  const k = inp.scope, col = R.cols[k], unit = R.t.unit, SC = scopeNames(R.pk), VC = R.cols.slice(0, SC.length);
+  document.querySelectorAll("#in-scope .chip span").forEach((el, i) => { if (SC[i] && el.textContent !== SC[i]) el.textContent = SC[i]; });
+  { const ch = $("in-scope").children; if (ch[4]) ch[4].style.display = R.pk.w ? "" : "none"; if (ch[3]) ch[3].style.display = R.pk.w ? "" : "none"; if (ch[2]) ch[2].style.gridColumn = R.pk.w ? "" : "1 / -1"; }
+  $("cmp-title").textContent = R.pk.w ? "البناء الجديد وإعادة التأهيل بنفس نطاق العمل" : "مستويات الفرش والتجهيز بنفس نطاق العمل";
+  $("unit-name").textContent = unit;
+  $("units-label").textContent = `عدد الوحدات (${unit})`;
+  const O = R.ops && R.ops.on ? R.ops : null, grand = col.grand, capOff = !!(O && O.only);
+  opsUi(R);
+  if (capOff) $("cmp-title").textContent = "تفصيل تكلفة التشغيل";
+  $("cmp-hint").hidden = capOff;
+  $("sum-desc").textContent = (capOff ? `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}` : `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}، ${SC[k]}، ${R.pk.name}، مستوى ${R.lvl.name}، ${R.loc.name}`) +
+    (O ? `، ${opsName(O)} لمدة ${yrsTxt(O.years)}` : "") + (inp.year > A.baseYear ? `، تنفيذ ${inp.year}` : "");
+  $("k-total-label").textContent = O ? (capOff ? "إجمالي تكلفة التشغيل" : "الإجمالي شامل التشغيل") : "الإجمالي التقديري";
+  countUp($("k-total"), calcPrev.t, grand); calcPrev.t = grand;
+  const ku = O ? O.cur.annual : col.perUnit;
+  $("k-unit-label").textContent = O ? "تكلفة التشغيل السنوية" : `سعر الوحدة (${unit})`;
+  countUp($("k-unit"), calcPrev.u, ku); calcPrev.u = ku;
+  countUp($("k-usd"), calcPrev.d, grand / A.fx); calcPrev.d = grand / A.fx;
+  const RG = rangeOf(R);
+  $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} – ${numSpan(grand * RG[1])} ر.س`;
+  { const sc = document.querySelector(".rule-scale"); if (sc) { sc.querySelector(".lo").textContent = RG[3]; sc.querySelector(".hi").textContent = RG[4]; } }
+  { const sm = typeof similarRefs === "function" && !capOff ? similarRefs(R) : [], kr = $("k-ref");
+    kr.hidden = !sm.length; kr.innerHTML = sm.length ? `تنبيه: يوجد مشروع سابق مشابه، ${similarText(sm[0])}.` : ""; kr.title = kr.textContent; }
+  $("k-ops").innerHTML = O ? (capOff ? "" : `منها الإنشاء والتجهيز ${numSpan(col.total)} ر.س، والتشغيل ${numSpan(O.cur.total)} ر.س. `) +
+    `تشغيل السرير الواحد ${numSpan(O.cur.perBed)} ر.س سنوياً` + (O.adj ? `، بعد تعديل التكلفة ${adjTxt(O.adj)}` : "") + "." : "";
+  $("k-local").innerHTML = R.C.cur && R.C.fx > 0 ? `ما يعادل بالعملة المحلية: ${numSpan(col.local)} ${esc(R.C.cur)}`
+    : (R.C.id === "SD" ? "يُنصح بالتسعير في السودان بالريال أو الدولار لتقلب سعر صرف الجنيه السوداني." : "");
+  $("sum-inc").innerHTML = [["الأعمال الإنشائية", R.pk.w && !capOff], ["الأجهزة الطبية", R.pk.e && !capOff], ["التأثيث وتقنية المعلومات", R.pk.f && !capOff]].concat(R.ops ? [["تشغيل المستشفى", !!O]] : [])
+    .map(([l, on]) => `<span class="pill ${on ? "on" : "off"}">${on ? "يشمل" : "لا يشمل"} ${l}</span>`).join("");
+  const warns = [];
+  if (R.n <= 0) warns.push("أدخل عدد الوحدات لحساب التكلفة.");
+  if (R.addTotal > 0 && !R.pk.e) warns.push("الأجهزة الكبرى الإضافية غير محتسبة لأن نطاق العمل لا يشمل التجهيز الطبي.");
+  if (O && O.adj && !O.why) warns.push("اكتب سبب تعديل تكلفة التشغيل.");
+  if (!R.pk.w && !R.pk.e && !R.pk.f) warns.push("نطاق العمل المختار لا يشمل أي بند. راجع إعدادات «نطاق العمل» في الافتراضات.");
+  $("sum-warn").hidden = warns.length === 0;
+  $("sum-warn").textContent = warns.join(" ");
+
+  // bars
+  const max = Math.max(...VC.map(c => c.total), 1);
+  $("bars").innerHTML = VC.map((c, i) =>
+    `<div class="bar-row ${i === k ? "sel" : ""}" data-col="${i}" role="button" tabindex="0" aria-pressed="${i === k}">
+      <span>${esc(SC[i])}</span>
+      <span class="bar-track"><span class="bar-fill" style="width:${(c.total / max * 100).toFixed(1)}%;display:block"></span></span>
+      <span class="bar-val num">${fmt(c.total)}</span>
+    </div>`).join("");
+
+  // comparison table
+  let h = `<thead><tr><th scope="col">البند</th>` + SC.map((s, i) =>
+    `<th scope="col" class="colbtn ${i === k ? "sel" : ""}" data-col="${i}" tabindex="0" aria-pressed="${i === k}">${esc(s)}</th>`).join("") + `</tr></thead><tbody>`;
+  ROWS.forEach(([lab, key, cls]) => {
+    if (!R.pk.w && (key === "b" || key === "x" || key === "s")) return;
+    if (O && (key === "ad" || key === "escv") && VC.every(c => !c[key])) return;   // keep the table short when operation rows are added
+    const label = key === "total" && O ? "إجمالي الإنشاء والتجهيز (ر.س)" : key === "perUnit" ? `سعر الوحدة لكل ${unit} (ر.س)` : (key === "ratio" && !R.pk.w ? "النسبة من الفرش والتجهيز الكامل" : lab);
+    h += `<tr class="${cls && cls !== "pct" ? cls : ""}"><td>${esc(label)}</td>` + VC.map((c, i) =>
+      `<td class="n ${i === k ? "sel" : ""}">${cls === "pct" ? pct(c[key]) : fmt(c[key])}</td>`).join("") + `</tr>`;
+  });
+  if (O && !capOff) {
+    const row = (lab, f, cls) => `<tr class="${cls || ""}"><td>${esc(lab)}</td>` + VC.map((c, i) => `<td class="n ${i === k ? "sel" : ""}">${fmt(f(c))}</td>`).join("") + `</tr>`;
+    h += row("تكلفة التشغيل السنوية (ر.س)", () => O.cur.annual) + row(`تكلفة التشغيل لمدة ${yrsTxt(O.years)} (ر.س)`, c => c.op) + row("الإجمالي شامل التشغيل (ر.س)", c => c.grand, "total");
+  }
+  $("cmp").innerHTML = capOff ? opsTable(O) : h + "</tbody>";
+  $("cmp").classList.toggle("ops-t", capOff);
+  if (capOff) $("bars").innerHTML = "";
+  document.querySelectorAll("#cmp [data-col], #bars [data-col]").forEach(el => {
+    const pick = () => { inp.scope = +el.dataset.col; syncInputs(); changed(); };
+    el.addEventListener("click", pick);
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  });
+
+  // params
+  const yes = v => v ? "نعم" : "لا";
+  const P = [
+    ["وحدة التسعير", R.t.unit],
+    ["الدولة", R.C.name],
+    ["المساحة القياسية لكل وحدة (م²)", fmt(R.gfaC)],
+    ["المساحة المعتمدة في الحساب (م²)", fmt(R.area)],
+    ["معامل التعقيد", R.t.cf.toFixed(2)],
+    ["سعر البناء (ر.س / م²)", fmt(R.rate)],
+    ["معامل الأجهزة الطبية (المستوى)", R.lvl.eq.toFixed(2)],
+    ["معامل الأجهزة الطبية (الدولة)", R.C.eq.toFixed(2)],
+    ["معامل المساحات (الدولة)", R.C.area.toFixed(2)],
+    R.bq ? ["تكلفة التجهيز من جدول الكميات (ر.س)", fmt(R.bq.e + R.bq.f)] : ["الأجهزة الطبية القياسية لكل وحدة (ر.س)", fmt(R.t.eq)],
+    R.bq ? ["عدد بنود جدول الكميات", fmt(R.bq.r.lines.filter(l => !l.off && l.q > 0).length)] : ["أساس تسعير التجهيز", "سعر الوحدة"],
+    ["معامل الموقع", R.loc.f.toFixed(2)],
+    ["معامل التصعيد", R.escF.toFixed(3)],
+    ...(R.IX && R.IX.on ? [["مؤشر تكاليف البناء (من سنة الأساس)", `${R.IX.cci.toFixed(3)}، آخر نشرة ${R.IX.X.cci.now.m}`], ["مؤشر أسعار الأجهزة الطبية (من سنة الأساس)", `${R.IX.med.toFixed(3)}، آخر نشرة ${R.IX.X.med.now.m}`]] : []),
+    ["تكلفة المبنى الجديد المرجعية (ر.س)", fmt(R.Bn)],
+    ["يشمل الأعمال الإنشائية / الأجهزة / التأثيث", `${yes(R.pk.w)} / ${yes(R.pk.e)} / ${yes(R.pk.f)}`],
+    ["قيمة الأجهزة الكبرى الإضافية (ر.س)", fmt(R.addTotal)]
+  ];
+  if (O) P.push(["مستوى التشغيل", opsName(O)], ["مدة التشغيل", yrsTxt(O.years)], ["تكلفة تشغيل السرير شهرياً (ر.س)", fmt(O.cur.perBed / 12)],
+    ["تعديل تكلفة التشغيل", (O.adj ? adjTxt(O.adj) : "0%") + (O.why ? "، " + O.why : "")]);
+  $("params").innerHTML = P.map(([a, b]) => `<dt>${esc(a)}</dt><dd class="num">${esc(b)}</dd>`).join("");
+  $("copy-status").textContent = "";
+  renderDash();
+  renderBoq();
+  renderWorks();
+  renderOut();
+  renderOpx();
+}
+
+/* ---------------- bill of quantities (جدول الكميات) ---------------- */
+const BQ = window.HFCE_BOQ;
+const bqEN = () => { const a = document.querySelector(".app"); return !!(a && a.getAttribute("dir") === "ltr"); };
+const bqName = l => (bqEN() && l.en ? l.en : l.ar);
+let bqFilter = { q: "", cat: "", ed: false, rv: "" };
+const BQ_CG = { med: ["الأجهزة الطبية", l => l.cat === "me" || l.cat === "mm"], mf: ["الأثاث الطبي", l => l.cat === "mf"], gen: ["الأثاث العام وتقنية المعلومات", l => BQ.CATS[l.cat].grp === "f"] };
+function bqOv() {
+  const t = A.types[inp.type];
+  if (!inp.boq || inp.boq.t !== t.en) inp.boq = { t: t.en, drv: {}, q: {}, p: {}, off: [], add: [] };
+  ["drv", "q", "p"].forEach(k => { if (!inp.boq[k] || typeof inp.boq[k] !== "object") inp.boq[k] = {}; });
+  ["off", "add"].forEach(k => { if (!Array.isArray(inp.boq[k])) inp.boq[k] = []; });
+  return inp.boq;
+}
+function bqEdited() {
+  const o = inp.boq; if (!o || o.t !== A.types[inp.type].en) return 0;
+  return Object.keys(o.drv || {}).length + Object.keys(o.q || {}).length + Object.keys(o.p || {}).length + (o.off || []).length + (o.add || []).length;
+}
+function bqCommit() { save(KEY_I, inp); changed(); renderBoq(); }
+
+function renderBoq() {
+  const pb = $("p-boq"); if (!pb || pb.hidden) return;
+  const act = document.activeElement, keep = act && act.dataset && act.dataset.k ? [act.dataset.k, act.dataset.f] : null;
+  const R = computeProject(inp, A), t = R.t, bq = R.bq, EN = bqEN();
+  $("bq-none").hidden = !!bq; ["bq-kpis", "bq-nav", "bq-basis", "bq-drv-box", "bq-tools", "bq-card"].forEach(id => { $(id).hidden = !bq; });
+  if (!bq) { pb.classList.remove("rv-on"); $("bq-rv").hidden = true; }
+  $("bq-desc").textContent = `${t.ar}، ${fmt(R.n)} ${t.unit}، ${R.C.name}، مستوى ${R.lvl.name}`;
+  if (!bq) { $("bq-none-type").textContent = t.ar; return; }
+  const L = bq.r.lines, sum = f => L.filter(f).reduce((s, l) => s + l.tot, 0), grp = g => sum(l => BQ.CATS[l.cat].grp === g);
+  const med = sum(l => l.cat === "me" || l.cat === "mm"), mfur = sum(l => l.cat === "mf"), gen = grp("f"), all = bq.e + bq.f;
+  const old = R.oldE + R.oldF, dv = old > 0 ? all / old - 1 : 0, active = L.filter(l => !l.off && l.q > 0).length;
+  const tile = (lab, v, sub, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${esc(v)}</span><small>ر.س</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+  $("bq-kpis").innerHTML =
+    tile("إجمالي التجهيزات", fmt(all), `${numSpan(active)} بنداً، ${numSpan(R.n > 0 ? all / R.n : 0)} ر.س لكل ${esc(t.unit)}`, "hero") +
+    rvTile("الأجهزة الطبية", fmt(med), `${pct(all ? med / all : 0)} من التجهيزات`, "c:med", bqFilter.rv === "c:med") +
+    rvTile("الأثاث الطبي", fmt(mfur), `${pct(all ? mfur / all : 0)} من التجهيزات`, "c:mf", bqFilter.rv === "c:mf") +
+    rvTile("الأثاث العام وتقنية المعلومات", fmt(gen), `${pct(all ? gen / all : 0)} من التجهيزات`, "c:gen", bqFilter.rv === "c:gen") +
+    tile("طريقة سعر الوحدة السابقة", fmt(old), `${dv >= 0 ? "جدول الكميات أعلى بنسبة" : "جدول الكميات أقل بنسبة"} ${pct(Math.abs(dv))}`);
+  const std = BQ.STD[R.C.id] || BQ.STD.YE;
+  $("bq-basis").innerHTML = EN ? `Quantities follow: ${esc(std[2])}. Prices include supply, installation, commissioning and training at ${A.baseYear} prices, ` +
+    `multiplied by the level factor ${R.lvl.eq.toFixed(2)} and the country factor ${(std[1] || 1).toFixed(2)}. ` +
+    `The estimate adds to this schedule an equipment contingency of ${pct(A.scope.cont[0])} and escalation to the execution year, and the scope-of-work factor in rehabilitation projects. Major add-on equipment in the calculator is counted on top of this schedule.${BQ.CAL ? ` Unit prices of ${BQ.CAL.items} items are calibrated on ${BQ.CAL.refs} priced reference project(s): the price used is the average of the base price and the project prices with equal weights, and prices far from the base are left out as a different scope.` : ""}` :
+    `مرجع الكميات: ${esc(std[0])}. الأسعار شاملة التوريد والتركيب والتشغيل والتدريب بأسعار ${A.baseYear}، ` +
+    `مضروبة في معامل المستوى ${R.lvl.eq.toFixed(2)} ومعامل الدولة ${(std[1] || 1).toFixed(2)}. ` +
+    `يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الأجهزة الكبرى الإضافية في الحاسبة تُحتسب فوق هذا الجدول.${BQ.CAL ? ` أسعار ${BQ.CAL.items} بنداً معايرة على عدد ${BQ.CAL.refs} من المشاريع المرجعية المسعرة، والسعر المعتمد متوسط السعر الأساسي وأسعار هذه المشاريع بأوزان متساوية، ويستبعد السعر البعيد جداً عن الأساسي لاختلاف نطاقه.` : ""}`;
+
+  // planning inputs
+  const ov = inp.boq && inp.boq.t === t.en ? inp.boq : {}, drvOv = ov.drv || {};
+  const shown = Object.keys(BQ.DRV).filter(k => (Number(bq.r.base[k]) || 0) > 0 || drvOv[k] != null);
+  $("bq-drv").innerHTML = shown.map(k => {
+    const ed = drvOv[k] != null, v = bq.r.drv[k], note = !EN && BQ.NOTE[k] ? BQ.NOTE[k] : "";
+    return `<label class="field bq-d ${ed ? "ed" : ""}"><span>${esc(EN ? BQ.DRV[k][1] : BQ.DRV[k][0])}</span>
+      <span class="bq-d-in"><input type="number" min="0" step="1" inputmode="numeric" value="${v}" data-k="drv:${k}" data-f="drv">${ed ? `<button type="button" class="linkbtn" data-act="drvreset" data-key="${k}" title="القيمة القياسية ${bq.r.base[k]}">↺ ${bq.r.base[k]}</button>` : ""}</span>
+      ${note ? `<small class="hint">${esc(note)}</small>` : ""}</label>`;
+  }).join("");
+
+  // departments strip and review
+  const deps = BQ.ord.filter(dk => L.some(l => l.dep === dk) || (ov.add || []).some(a => a && a.dep === dk));
+  const depT = dk => L.filter(l => l.dep === dk).reduce((s, l) => s + l.tot, 0), depName = dk => EN ? BQ.D[dk][1] : BQ.D[dk][0];
+  if (bqFilter.rv && !(bqFilter.rv[0] === "c" ? BQ_CG[bqFilter.rv.slice(2)] : deps.includes(bqFilter.rv.slice(2)))) bqFilter.rv = "";
+  const rv = bqFilter.rv, rk = rv.slice(2), mxD = Math.max(1, ...deps.map(depT));
+  const inRv = l => !rv || (rv[0] === "c" ? BQ_CG[rk][1](l) : l.dep === rk), rvName = rv ? (rv[0] === "c" ? BQ_CG[rk][0] : depName(rk)) : "";
+  pb.classList.toggle("rv-on", !!rv);
+  $("bq-nav").innerHTML = deps.map(dk => { const v = depT(dk), n = L.filter(l => l.dep === dk && !l.off).length;
+    return `<button type="button" class="wk-d" data-act="rvgo" data-rv="d:${dk}" aria-pressed="${rv === "d:" + dk}" title="${EN ? "Review the lines of " + esc(BQ.D[dk][1]) : "مراجعة بنود " + esc(BQ.D[dk][0])}">
+    <span class="nm">${esc(depName(dk))}</span><span class="am num">${fmt(v)}</span><span class="br"><i style="width:${(v / mxD * 100).toFixed(1)}%"></i></span>
+    <span class="sh">${pct(all ? v / all : 0)}، ${numSpan(n)} بنداً</span></button>`; }).join("");
+  if (rv) {
+    const rl = L.filter(inRv), rt = rl.reduce((s, l) => s + l.tot, 0), edN = rl.filter(l => l.edited || l.added || l.off).length, actN = rl.filter(l => !l.off && l.q > 0).length;
+    const nd = new Set(rl.map(l => l.dep)).size, list = rv[0] === "c" ? Object.keys(BQ_CG).map(k => ({ k: "c:" + k, name: BQ_CG[k][0] })) : deps.map(dk => ({ k: "d:" + dk, name: depName(dk) }));
+    $("bq-rv").innerHTML = rvBar(Object.assign({
+      eb: rv[0] === "c" ? "مراجعة فئة" : "مراجعة قسم", name: rvName, all: "كل الأقسام", what: rv[0] === "c" ? "الفئة" : "القسم",
+      info: `${numSpan(actN)} بنداً` + (rv[0] === "c" ? ` في ${numSpan(nd)} ${nd > 10 ? "قسماً" : "أقسام"}` : "") + (edN ? `، ${numSpan(edN)} تعديلاً` : ""),
+      stats: [[rv[0] === "c" ? "إجمالي الفئة (ر.س)" : "إجمالي القسم (ر.س)", `<span class="num">${fmt(rt)}</span>`], ["من التجهيزات", pct(all ? rt / all : 0)], [`لكل ${t.unit} (ر.س)`, `<span class="num">${fmt(R.n > 0 ? rt / R.n : 0)}</span>`]]
+    }, rvNav(list, rv)));
+  }
+  $("bq-rv").hidden = !rv;
+
+  // table
+  const f = bqFilter, needle = f.q.trim().toLowerCase();
+  const pass = l => inRv(l) && (!f.cat || l.cat === f.cat) && (!f.ed || l.edited || l.added || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
+  const catOpts = sel => Object.keys(BQ.CATS).map(c => `<option value="${c}" ${c === sel ? "selected" : ""}>${esc(EN ? BQ.CATS[c].en : BQ.CATS[c].ar)}</option>`).join("");
+  let html = `<thead><tr><th class="n">م</th><th>البند</th><th>الفئة</th><th class="n">الكمية</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">الإجمالي (ر.س)</th><th></th></tr></thead><tbody>`;
+  let no = 0, shownN = 0;
+  BQ.ord.forEach(dk => {
+    const rows = L.filter(l => l.dep === dk);
+    if (!rows.length && !(ov.add || []).some(a => a && a.dep === dk)) return;
+    const vis = rows.filter(pass);
+    const depTot = rows.reduce((s, l) => s + l.tot, 0);
+    if (rv && rv[0] === "d" && dk !== rk) { no += rows.length; return; }
+    if (!vis.length && (needle || f.cat || f.ed || rv)) { no += rows.length; return; }
+    html += `<tr class="bq-dep"><td colspan="5"><b>${esc(EN ? BQ.D[dk][1] : BQ.D[dk][0])}</b> <span class="hint">${numSpan(rows.filter(l => !l.off).length)} بنداً</span></td>
+      <td class="n"><b>${fmt(depTot)}</b></td><td><button type="button" class="linkbtn" data-act="add" data-dep="${dk}">+ إضافة بند</button></td></tr>`;
+    rows.forEach(l => {
+      no++;
+      if (!pass(l)) return;
+      shownN++;
+      const cls = (l.off ? "off " : "") + (l.edited ? "ed " : "") + (l.added ? "added" : "");
+      if (l.added) {
+        const i = +l.key.split(".")[1];
+        html += `<tr class="${cls}"><td class="n">${no}</td><td><input type="text" class="bq-name" value="${esc(l.ar)}" placeholder="${esc("اسم البند")}" data-k="${l.key}" data-f="aar" aria-label="اسم البند"></td>
+          <td><select data-k="${l.key}" data-f="acat" aria-label="الفئة">${catOpts(l.cat)}</select></td>
+          <td class="n"><input type="number" min="0" step="1" value="${l.q}" data-k="${l.key}" data-f="aq" aria-label="الكمية"></td>
+          <td class="n"><input type="number" min="0" step="any" value="${Math.round(l.up)}" data-k="${l.key}" data-f="ap" aria-label="سعر الوحدة"></td>
+          <td class="n">${fmt(l.tot)}</td><td><button type="button" class="linkbtn danger" data-act="adel" data-i="${i}">حذف</button></td></tr>`;
+      } else {
+        html += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(bqName(l))}${!EN ? `<span class="en">${esc(l.en)}</span>` : ""}</td>
+          <td><span class="bq-cat c-${l.cat}">${esc(EN ? BQ.CATS[l.cat].en : BQ.CATS[l.cat].ar)}</span></td>
+          <td class="n"><input type="number" min="0" step="1" value="${l.q}" data-k="${l.key}" data-f="q" aria-label="الكمية" ${l.off ? "disabled" : ""}>${l.q !== l.q0 ? `<small class="bq-was">${l.q0}</small>` : ""}</td>
+          <td class="n"><input type="number" min="0" step="any" value="${Math.round(l.up)}" data-k="${l.key}" data-f="p" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>${l.pOv != null ? `<small class="bq-was">${fmt(l.p0 * bq.pf)}</small>` : ""}</td>
+          <td class="n">${fmt(l.tot)}</td>
+          <td>${l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.key}">استعادة</button>`
+            : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.key}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.key}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
+      }
+    });
+  });
+  html += `</tbody><tfoot>` + (rv ? `<tr class="total"><td></td><td colspan="4">إجمالي ${esc(rvName)} (ر.س)</td><td class="n">${fmt(L.filter(inRv).reduce((s, l) => s + l.tot, 0))}</td><td></td></tr>` : "") +
+    `<tr class="${rv ? "wk-all" : "total"}"><td></td><td colspan="4">إجمالي التجهيزات (ر.س)</td><td class="n">${fmt(all)}</td><td></td></tr></tfoot>`;
+  $("bq-table").innerHTML = html;
+  $("bq-count").textContent = `${shownN} / ${L.length} بنداً` + (bqEdited() ? `، ${bqEdited()} تعديلاً` : "");
+  $("bq-cat").innerHTML = `<option value="">كل الفئات</option>` + catOpts(f.cat);
+  $("bq-reset").disabled = !bqEdited();
+  if (keep) { const el = pb.querySelector(`[data-k="${CSS.escape(keep[0])}"][data-f="${keep[1]}"]`); if (el) { el.focus(); if (el.select && el.type !== "text") try { el.select(); } catch (e) {} } }
+}
+
+(() => {
+  const pb = $("p-boq"); if (!pb) return;
+  pb.addEventListener("change", ev => {
+    const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
+    const o = bqOv(), v = el.type === "number" ? Math.max(0, Number(el.value) || 0) : el.value;
+    const R = computeProject(inp, A), line = R.bq && R.bq.r.lines.find(l => l.key === k);
+    if (fld === "drv") { const dk = k.slice(4); if (R.bq && Number(R.bq.r.base[dk]) === v) delete o.drv[dk]; else o.drv[dk] = Math.round(v); }
+    else if (fld === "q" && line) { if (v === line.q0) delete o.q[k]; else o.q[k] = Math.round(v); }
+    else if (fld === "p" && line) { if (Math.round(line.p0 * R.bq.pf) === Math.round(v)) delete o.p[k]; else o.p[k] = v; }
+    else if (fld[0] === "a") { const i = +k.split(".")[1], a = o.add[i]; if (!a) return;
+      if (fld === "aar") a.ar = String(v).slice(0, 160); if (fld === "acat") a.cat = v; if (fld === "aq") a.q = Math.round(v); if (fld === "ap") a.p = v; }
+    bqCommit();
+  });
+  pb.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !pb.contains(b)) return;
+    if (b.dataset.act === "rvgo") { bqFilter.rv = bqFilter.rv === b.dataset.rv ? "" : b.dataset.rv; renderBoq(); rvScroll("p-boq"); return; }
+    if (b.dataset.act === "rvall") { bqFilter.rv = ""; renderBoq(); rvScroll("p-boq"); return; }
+    if (b.dataset.act === "rvprint") { $("bq-print").click(); return; }
+    const o = bqOv(), key = b.dataset.key;
+    switch (b.dataset.act) {
+      case "off": if (!o.off.includes(key)) o.off.push(key); break;
+      case "on": o.off = o.off.filter(x => x !== key); break;
+      case "undo": delete o.q[key]; delete o.p[key]; break;
+      case "drvreset": delete o.drv[key]; break;
+      case "add": o.add.push({ dep: b.dataset.dep, ar: "", cat: "mm", q: 1, p: 0 }); bqCommit();
+        { const el = pb.querySelector(`[data-k="add.${o.add.length - 1}"][data-f="aar"]`); if (el) el.focus(); } return;
+      case "adel": o.add.splice(+b.dataset.i, 1); break;
+      default: return;
+    }
+    bqCommit();
+  });
+  $("bq-search").addEventListener("input", e => { bqFilter.q = e.target.value; renderBoq(); });
+  $("bq-cat").addEventListener("change", e => { bqFilter.cat = e.target.value; renderBoq(); });
+  $("bq-edonly").addEventListener("change", e => { bqFilter.ed = e.target.checked; renderBoq(); });
+  $("bq-reset").addEventListener("click", () => { inp.boq = null; bqCommit(); });
+  $("bq-print").addEventListener("click", () => { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); });
+  $("bq-export").addEventListener("click", () => $("btn-export").click());
+  $("bq-to-calc").addEventListener("click", () => showTab("calc"));
+})();
+
+// Excel: the bill of quantities sheet
+// pkOnly: the outputs workbook lists only the groups the package includes (furnishing is left out with equipment only)
+function boqSheet(R, pkOnly) {
+  const bq0 = R.bq; if (!bq0) return null;
+  const keep = l => !pkOnly || (BQ.CATS[l.cat].grp === "e" ? R.pk.e : R.pk.f);
+  const bq = pkOnly ? { r: { lines: bq0.r.lines.filter(keep) }, e: R.pk.e ? bq0.e : 0, f: R.pk.f ? bq0.f : 0 } : bq0;
+  const EN = bqEN(), sh = sheetBuilder("جدول الكميات", [6, 46, 40, 20, 10, 15, 17, 40]);
+  const std = BQ.STD[R.C.id] || BQ.STD.YE;
+  sh.full(`جدول كميات التجهيزات، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}`, "title", 28);
+  sh.full(`${R.C.full}، مستوى ${R.lvl.name}، المبالغ بالريال السعودي بأسعار ${A.baseYear} شاملة التوريد والتركيب والتشغيل، مرجع الكميات: ${EN ? std[2] : std[0]}`, "subtitle", 34);
+  sh.blank();
+  sh.add([["م", "hdr"], ["البند", "hdr"], [EN ? "" : "Description", "hdr"], ["الفئة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["الإجمالي (ر.س)", "hdr"], ["أساس الكمية", "hdr"]], 26);
+  let no = 0;
+  BQ.ord.forEach(dk => {
+    const rows = bq.r.lines.filter(l => l.dep === dk && !l.off && l.q > 0);
+    if (!rows.length) return;
+    sh.full(EN ? BQ.D[dk][1] : BQ.D[dk][0], "cat", 22);
+    rows.forEach(l => sh.add([[++no, "int"], [EN ? (l.en || l.ar || "") : (l.ar || ""), "lbl"], [EN ? "" : (l.en || ""), "lbl"], [EN ? BQ.CATS[l.cat].en : BQ.CATS[l.cat].ar, "txt_c"], [l.q, "num"], [Math.round(l.up), "num"], [Math.round(l.tot), "num"], [l.added ? "بند مضاف" : (l.q !== l.q0 ? "معدلة يدوياً، والمحسوبة " + fmt(l.q0) + ": " : "") + (EN ? (l.bEn || "") : (l.bAr || "")), "lbl"]]));
+    sh.add([[null, "lbl_b"], ["إجمالي القسم", "lbl_b"], [null, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [Math.round(rows.reduce((s, l) => s + l.tot, 0)), "num_b"], [null, "lbl_b"]]);
+  });
+  sh.blank();
+  sh.full("الملخص حسب الفئة", "section", 22);
+  Object.keys(BQ.CATS).filter(c => !pkOnly || bq.r.lines.some(l => l.cat === c)).forEach(c => sh.kv(EN ? BQ.CATS[c].en : BQ.CATS[c].ar, Math.round(bq.r.lines.filter(l => l.cat === c).reduce((s, l) => s + l.tot, 0)), "lbl", "num"));
+  sh.kv("إجمالي التجهيزات (ر.س)", Math.round(bq.e + bq.f), "lbl_tot", "num_tot", 22);
+  sh.blank();
+  sh.full(`يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الكميات مبنية على نسب تخطيطية قابلة للتعديل، وتُراجع مع البرنامج الوظيفي المعتمد قبل الطرح.`, "note", 34);
+  return sh;
+}
+
+/* ---------------- works bill of quantities (الأعمال الإنشائية) ---------------- */
+const WK = window.HFCE_WORKS;
+// reference projects: completed or awarded projects kept on the server (names visible to admins only)
+let REFS = [];
+const isAdmin = () => !!(window.__me && window.__me.role === "admin");
+window.__loadRefs = async () => {
+  try { const r = window.__rpc ? await window.__rpc("list_ref_projects") : []; REFS = Array.isArray(r) ? r : []; } catch (e) { REFS = []; }
+  renderCalc(); renderWorks();
+};
+const refC = r => A.countries.find(c => c.id === r.country) || A.countries[0];
+const refEsc = r => Math.pow(1 + A.esc, (A.works && A.works.baseYear || A.baseYear) - (Number(r.year) || A.baseYear));
+const refLf = r => { const C = refC(r); return (C.locations[r.loc] || C.locations[0]).f || 1; };
+const refName = (r, i) => r.name || `مشروع مرجعي ${i + 1}`;
+// works cost per m2 at base year and main-city prices, for the regression
+function refPts() { return REFS.filter(r => r.country === "YE" && Number(r.works) > 0 && Number(r.area) > 0).map(r => ({ area: Number(r.area), cost: Number(r.works), year: Number(r.year), f: refLf(r) })); }
+// previous projects close to the current estimate: same country and type, size within 40%
+function similarRefs(R) {
+  const n = R.n, a = R.area;
+  return REFS.map((r, i) => ({ r, i })).filter(({ r }) => r.country === R.C.id && r.type === R.t.en).map(o => {
+    const u = Number(o.r.units) || 0, ra = Number(o.r.area) || 0;
+    o.k = n > 0 && u > 0 ? u / n : (a > 0 && ra > 0 ? ra / a : 0); return o;
+  }).filter(o => o.k >= 0.6 && o.k <= 1.67).sort((x, y) => Math.abs(Math.log(x.k)) - Math.abs(Math.log(y.k))).slice(0, 3).map(({ r, i }) => {
+    const f = refEsc(r) / refLf(r) * (R.loc.f || 1), col = R.cols[inp.scope] || R.cols[0];
+    const o = { r, name: refName(r, i) };
+    if (Number(r.works) > 0 && R.wk && Number(r.area) > 0) { o.basis = "الأعمال الإنشائية لكل م²"; o.ref = Number(r.works) / Number(r.area) * f; o.mine = (col.b + col.x) / R.area; }
+    else if (Number(r.total) > 0 && Number(r.units) > 0 && R.n > 0) { o.basis = `التكلفة الكلية لكل ${R.t.unit}`; o.ref = Number(r.total) / Number(r.units) * f; o.mine = col.base / R.n; }
+    else if (Number(r.total) > 0 && Number(r.area) > 0) { o.basis = "التكلفة الكلية لكل م²"; o.ref = Number(r.total) / Number(r.area) * f; o.mine = col.base / R.area; }
+    if (o.ref > 0) o.dv = o.mine / o.ref - 1;
+    return o;
+  }).filter(o => o.ref > 0);
+}
+// accuracy range measured on reference projects: from five projects with a works cost, the band P10-P90 of actual / model
+let _rr = null, _rrKey = "";
+function refRange() {
+  const pts = REFS.filter(r => r.country === "YE" && Number(r.works) > 0 && Number(r.area) > 0 && A.types.some(t => t.en === r.type));
+  if (pts.length < 5 || !worksOn(A, A.countries.find(c => c.id === "YE") || A.countries[0])) return null;
+  const key = pts.map(r => r.id).join(",") + "|" + JSON.stringify(A.works.calib || {});
+  if (key === _rrKey) return _rr;
+  const YE = A.countries.find(c => c.id === "YE"), lr = [];
+  pts.forEach(r => {
+    const t = A.types.find(x => x.en === r.type), n = Number(r.units) || Math.max(1, Math.round(Number(r.area) / t.gfa));
+    const w = WK.build(t, n, Number(r.area), Number(r.level) || 0, A, { geo: r.floors ? { floors: Number(r.floors) } : {} });
+    const model = w.total * ((YE.locations[r.loc] || YE.locations[0]).f || 1), act = Number(r.works) * refEsc(r);
+    if (model > 0) lr.push(Math.log(act / model));
+  });
+  const m = lr.reduce((a, b) => a + b, 0) / lr.length, sd = Math.sqrt(lr.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, lr.length - 1));
+  const lo = Math.exp(m - 1.2816 * sd), hi = Math.exp(m + 1.2816 * sd), p = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
+  _rrKey = key; _rr = [lo, hi, `${p(lo)} / ${p(hi)}، مقاس على ${lr.length} مشاريع`, p(lo), p(hi)];
+  return _rr;
+}
+function similarText(o) {
+  const r = o.r;
+  return `${esc(o.name)} (${fmt(Number(r.units) || 0)} ${esc(A.types.find(t => t.en === r.type) ? A.types.find(t => t.en === r.type).unit : "")}، ${fmt(Number(r.area))} م²، سنة ${r.year}): ${esc(o.basis)} <span class="num">${fmt(o.ref)}</span> ر.س بعد التصعيد ومعامل الموقع، وتقديرك <span class="num">${fmt(o.mine)}</span> ر.س، ${Math.abs(o.dv) < 0.005 ? "مطابق" : (o.dv > 0 ? "أعلى بنسبة " : "أقل بنسبة ") + pct(Math.abs(o.dv))}`;
+}
+let wkFilter = { q: "", d: "", ed: false };
+let wkMode = null;   // null follows the project type in the calculator; 0 new build, 1 to 3 rehabilitation level
+const wkMd = () => wkMode == null ? (inp.scope | 0) : wkMode;
+const fmt1 = v => new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(Math.round((Number(v) || 0) * 10) / 10);
+// review mode: one discipline, department or group at a time, so the engineer can review its lines alone
+function rvBar(o) {
+  const nb = (x, lab) => x ? `<button type="button" class="btn ghost" data-act="rvgo" data-rv="${esc(x.k)}">${lab}: ${esc(x.name)}</button>` : "";
+  return `<div class="rv-top"><div class="rv-tt"><div class="rv-eb">${esc(o.eb)}</div><h3>${esc(o.name)}</h3><p class="hint">${o.info}</p></div>
+    <div class="rv-st">${o.stats.map(([l, v]) => `<div><span>${esc(l)}</span><b>${v}</b></div>`).join("")}</div></div>
+    <div class="rv-nav">${nb(o.prev, "السابق")}${nb(o.next, "التالي")}<span class="sp"></span>
+      <button type="button" class="btn ghost" data-act="rvall">${esc(o.all)}</button><button type="button" class="btn ghost" data-act="rvprint">طباعة ${esc(o.what)}</button></div>`;
+}
+function rvNav(list, k) { const i = list.findIndex(x => x.k === k); return { prev: i > 0 ? list[i - 1] : null, next: i >= 0 && i < list.length - 1 ? list[i + 1] : null }; }
+function rvScroll(id) {
+  const el = $(id); if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY - 84, rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (Math.abs(window.scrollY - top) > 4) window.scrollTo({ top: Math.max(0, top), behavior: rm ? "auto" : "smooth" });
+}
+// a summary tile that opens the review of its lines
+function rvTile(lab, v, sub, rv, on, cur) {
+  return `<button type="button" class="card d-tile kt" data-act="rvgo" data-rv="${esc(rv)}" aria-pressed="${on}"><span class="lab">${esc(lab)}</span><span class="val"><span class="num">${esc(v)}</span><small>${cur || "ر.س"}</small></span>${sub ? `<span class="sub">${sub}</span>` : ""}<span class="go">${on ? "معروضة الآن" : "مراجعة البنود"}</span></button>`;
+}
+const WK_GRP = { "@b": "أعمال المبنى", "@x": "أعمال الموقع العام" };
+const WK_GEO = [
+  ["floors", "عدد الأدوار", 1, 1, "الافتراضي دوران: أرضي وأول"],
+  ["fh", "ارتفاع الدور (م)", 0.1, 3, "من منسوب البلاطة إلى البلاطة"],
+  ["rock", "نسبة الحفر الصخري (%)", 1, 0, "من تقرير التربة"],
+  ["soilrep", "سماكة إحلال التربة (م)", 0.1, 0, "صفر إذا لم يطلبها تقرير التربة"],
+  ["impfill", "ردم مورد لرفع المنسوب (م)", 0.1, 0, "ارتفاع رفع الأرضية عن الطبيعي"],
+  ["depth", "عمق التأسيس (م)", 0.1, 1, "من منسوب الأرض الطبيعية"],
+  ["wellDepth", "عمق البئر (م)", 5, 0, "من الدراسة الهيدروجيولوجية"]
+];
+function wkOv() {
+  const t = A.types[inp.type];
+  if (!inp.works || inp.works.t !== t.en) inp.works = { t: t.en, geo: {}, opt: {}, q: {}, p: {}, off: [] };
+  ["geo", "opt", "q", "p", "rh"].forEach(k => { if (!inp.works[k] || typeof inp.works[k] !== "object") inp.works[k] = {}; });
+  if (!Array.isArray(inp.works.off)) inp.works.off = [];
+  return inp.works;
+}
+function wkEdited() {
+  const o = inp.works; if (!o || o.t !== A.types[inp.type].en) return 0;
+  return Object.keys(o.geo || {}).length + Object.keys(o.opt || {}).length + Object.keys(o.q || {}).length + Object.keys(o.p || {}).length + (o.off || []).length + [1, 2, 3].reduce((a, k) => a + Object.keys((o.rh || {})[k] || {}).length, 0);
+}
+function wkCommit() { save(KEY_I, inp); changed(); renderWorks(); }
+const wkRef = id => (WK.REFS[id] || ["", ""])[bqEN() ? 1 : 0];
+
+function renderWorks() {
+  const pw = $("p-wk"); if (!pw || pw.hidden) return;
+  const act = document.activeElement, keep = act && act.dataset && act.dataset.k ? [act.dataset.k, act.dataset.f] : null;
+  const R = computeProject(inp, A), t = R.t, md = R.wk ? wkMd() : 0, W = md ? R.rh[md] : R.wk, WN = R.wk, EN = bqEN();
+  const ids = ["wk-kpis", "wk-disc", "wk-basis", "wk-geo", "wk-in-box", "wk-tools", "wk-card"];
+  $("wk-none").hidden = !!W; ids.forEach(id => { $(id).hidden = !W; }); $("wk-mode").hidden = !W;
+  $("wk-desc").textContent = `${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²، ${R.C.name}، مستوى ${R.lvl.name}`;
+  if (!W) {
+    $("wk-none-why").textContent = !worksOn(A, R.C) ? "تفصيل الأعمال الإنشائية متاح حالياً لمشاريع اليمن، وتُسعَّر بقية الدول بسعر المتر المربع كما في السابق."
+      : !(R.area > 0) ? "أدخل عدد الوحدات أو المساحة في الحاسبة ليظهر الجدول."
+      : "التفصيل متاح للمستشفيات والمراكز الطبية من 1,500 م² فأكثر. هذا النوع أو هذا الحجم يُسعَّر بسعر المتر المربع كما في السابق.";
+    return;
+  }
+  const lf = R.loc.f, col = R.cols[inp.scope] || R.cols[0], tot = (W.b + W.x) * lf, area = R.area;
+  const ov = inp.works && inp.works.t === t.en ? inp.works : {}, tiers = (A.works.tiers || [])[W.lv] || {};
+  const SCN = A.scopes || ["بناء جديد", "إعادة تأهيل خفيف", "إعادة تأهيل متوسط", "إعادة تأهيل شامل"];
+  $("wk-mode").innerHTML = SCN.map((nm, i) => `<label class="chip"><input type="radio" name="wk-md" value="${i}" ${i === md ? "checked" : ""}><span>${esc(i ? nm : "جدول البناء الجديد")}${i === (inp.scope | 0) ? " ✓" : ""}</span></label>`).join("");
+  const tile = (lab, v, sub, cls, cur) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div><div class="val"><span class="num">${esc(v)}</span><small>${cur || "ر.س"}</small></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+  const active = W.lines.filter(l => !l.off && l.amt > 0).length;
+  $("wk-kpis").innerHTML = (md ? tile("أعمال التأهيل إلى البناء الجديد", pct(WN.total ? W.total / WN.total : 0), `أعمال المبنى ${pct(WN.b ? W.b / WN.b : 0)}، الموقع ${pct(WN.x ? W.x / WN.x : 0)}`, "", " ") : "") +
+    tile(md ? "إجمالي أعمال التأهيل والموقع" : "إجمالي الأعمال الإنشائية والموقع", fmt(tot), `${numSpan(active)} بنداً، ${numSpan(tot / area)} ر.س لكل م²` + (lf !== 1 ? `<br>شامل معامل الموقع ${lf.toFixed(2)}` : ""), "hero") +
+    rvTile("أعمال المبنى", fmt(W.b * lf), `${numSpan(W.b * lf / area)} ر.س لكل م²`, "@b", wkFilter.d === "@b") +
+    rvTile("أعمال الموقع العام", fmt(W.x * lf), `${pct(tot ? W.x * lf / tot : 0)} من الأعمال`, "@x", wkFilter.d === "@x") +
+    tile("سعر الوحدة للأعمال", fmt(R.n > 0 ? tot / R.n : 0), `لكل ${esc(t.unit)}`) +
+    tile("في الحاسبة بعد نطاق العمل", fmt(col.b + col.x), md === (inp.scope | 0) ? "المبلغ المستخدم في التقدير الكلي" : `نوع المشروع في الحاسبة: ${esc(SCN[inp.scope | 0])}`);
+  // discipline indicators
+  const ds = WK.DORD.filter(k => W.tot[k] > 0 || W.lines.some(l => l.d === k)), mx = Math.max(...ds.map(k => W.tot[k]));
+  if (wkFilter.d && !(WK_GRP[wkFilter.d] || ds.includes(wkFilter.d))) wkFilter.d = "";
+  const rv = wkFilter.d, dName = k => WK_GRP[k] || (EN ? WK.DISC[k].en : WK.DISC[k].ar);
+  pw.classList.toggle("rv-on", !!rv);
+  $("wk-disc").innerHTML = ds.map(k => `<button type="button" class="wk-d" data-act="rvgo" data-rv="${k}" aria-pressed="${rv === k}" title="${EN ? "Review the lines of " + esc(WK.DISC[k].en) : "مراجعة بنود " + esc(WK.DISC[k].ar)}">
+    <span class="nm">${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</span><span class="am num">${fmt(W.tot[k] * lf)}</span>
+    <span class="br"><i style="width:${(mx ? W.tot[k] / mx * 100 : 0).toFixed(1)}%"></i></span>
+    <span class="sh">${pct(tot ? W.tot[k] * lf / tot : 0)}، <span class="num">${fmt(W.tot[k] * lf / area)}</span> ر.س/م²</span></button>`).join("");
+  $("wk-basis").innerHTML = `المستوى ${esc(R.lvl.name)}: ${esc(tiers.desc || "")}. الكميات محسوبة من البرنامج الوظيفي (الأسرّة والغرف والأقسام) ومن هندسة مبنى افتراضية قابلة للتعديل، بنسب كود البناء السعودي SBC وFGI وASHRAE 170 وNFPA ومنظمة الصحة العالمية. ` +
+    `الأسعار بالريال السعودي بأسعار ${A.works.baseYear || A.baseYear} شاملة التوريد والتركيب للمدن الرئيسية${lf !== 1 ? `، ومضروبة في معامل الموقع ${lf.toFixed(2)}` : ""}. ${esc(A.works.note || "")}` +
+    (md ? `<br><b>${EN ? "" : "جدول "}${esc(SCN[md])}:</b> كل بند من بنود البناء الجديد للمنشأة نفسها بنسبة تجديد حسب مستوى التأهيل وبنفس سعر الوحدة، والهيكل الإنشائي قائم عدا الإصلاحات، وتضاف أعمال الإزالة والإصلاحات الإنشائية والعمل داخل مبنى قائم، وتُحسب الأعمال التمهيدية على قيمة التأهيل. نسب التجديد افتراضات فريق تُعدَّل لكل بند من عمود الكمية بعد المسح الفني للمبنى.` : "");
+  const G = W.G, S = W.S;
+  const gi = (lab, v, u) => `<div>${esc(lab)}<b><span class="num">${v}</span> ${esc(u || "")}</b></div>`;
+  $("wk-geo").innerHTML = gi("عدد الأدوار", G.F) + gi("مسطح الدور", fmt(G.A0), "م²") + gi("محيط المبنى", fmt(G.Pm), EN ? "m" : "م") + gi("عدد الأعمدة", fmt(G.cols)) +
+    gi("حديد التسليح", fmt(S.rebar), "طن") + gi("الخرسانة المسلحة", fmt(S.ftg + S.neck + S.tb + S.gs + S.col + S.bm + S.slab + S.stair + S.lint), "م³") +
+    gi("الحمل الكهربائي الطلبي", fmt(G.kva), "ك.ف.أ") + (G.kva > 250 ? gi("المحولات", `${G.tx} × ${fmt(G.txKva / G.tx)}`, "ك.ف.أ") : "") +
+    (W.O.power !== "solar" ? gi("المولد الاحتياطي", fmt(G.gens), "ك.ف.أ") : "") + gi("حمل التبريد", fmt(G.tr), "طن تبريد") +
+    gi("الاستهلاك اليومي للمياه", fmt(G.water), "م³") + gi("الخزان الأرضي", fmt(G.gwt), "م³") + gi("المصاعد", fmt(G.lifts)) + gi("مساحة الموقع", fmt(G.site), "م²");
+  // uncertainty, risk and comparison with reference projects
+  const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread), cont = A.scope.cont[inp.scope] || A.scope.cont[0];
+  const hb = SIM.hist, hm = Math.max(...hb), bw = 100 / hb.length, pos = v => (v - SIM.min) / ((SIM.max - SIM.min) || 1) * 100;
+  const bars = hb.map((h, i) => { const x0 = SIM.min + (SIM.max - SIM.min) * i / hb.length, inn = x0 >= SIM.p10 && x0 <= SIM.p90;
+    return `<rect class="${inn ? "in" : ""}" x="${(i * bw + 0.15).toFixed(2)}" y="${(100 - h / hm * 96).toFixed(2)}" width="${(bw - 0.3).toFixed(2)}" height="${(h / hm * 96).toFixed(2)}"></rect>`; }).join("");
+  const reg = WK.regress(refPts(), A.works.baseYear || A.baseYear, A.esc), sim = similarRefs(R), rq = (lab, v, sub) => `<div>${esc(lab)}<b><span class="num">${fmt(v)}</span> ر.س</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+  let regHtml;
+  if (reg.n >= 3) {
+    const pr = reg.predict(area), mine = (W.b + W.x) / area, dv = pr.y > 0 ? mine / pr.y - 1 : 0;
+    regHtml = `<p class="hint">مقارنة بانحدار خطي لتكلفة المتر المربع على حجم المشروع من ${reg.n} مشاريع مرجعية منفذة (بعد التصعيد إلى سنة الأساس وإزالة معامل الموقع)، معامل التحديد R² = ${reg.r2.toFixed(2)}:
+      التكلفة المتوقعة إحصائياً <span class="num">${fmt(pr.y)}</span> ر.س/م² بمدى ثقة 80% من <span class="num">${fmt(pr.lo)}</span> إلى <span class="num">${fmt(pr.hi)}</span>،
+      وتقدير جدول الكميات <span class="num">${fmt(mine)}</span> ر.س/م² ${Math.abs(dv) < 0.005 ? "مطابق له" : (dv > 0 ? "أعلى بنسبة " : "أقل بنسبة ") + pct(Math.abs(dv))}${mine >= pr.lo && mine <= pr.hi ? "، داخل المدى" : "، خارج المدى ويحتاج مراجعة"}.</p>`;
+  } else regHtml = `<p class="hint">المقارنة الإحصائية بالانحدار الخطي تظهر هنا بعد إدخال ثلاثة مشاريع مرجعية منفذة على الأقل (المساحة والتكلفة الفعلية وسنة التنفيذ).</p>`;
+  $("wk-risk").innerHTML = `<h3>تحليل عدم اليقين والمخاطر</h3>
+    <p class="hint">محاكاة مونت كارلو لأربعة آلاف حالة: تتغير كل فئة من الأعمال ضمن توزيع مثلثي حول التقدير، وتقع مخاطر المشاريع في اليمن باحتمالاتها، ويرتفع احتمال مخاطر الوصول في المواقع النائية.</p>
+    <div class="wk-rq">${rq("التقدير الأساسي", SIM.base)}${rq("احتمال 50% (P50)", SIM.p50)}${rq("احتمال 80% (P80)", SIM.p80)}${rq("مدى 80% من", SIM.p10, `إلى <span class="num">${fmt(SIM.p90)}</span> ر.س`)}</div>
+    <svg class="wk-hist" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="توزيع التكلفة المحتملة">${bars}<line x1="${pos(SIM.base).toFixed(2)}" x2="${pos(SIM.base).toFixed(2)}" y1="0" y2="100" vector-effect="non-scaling-stroke"></line></svg>
+    <p class="hint">الفرق بين P80 والتقدير الأساسي <span class="num">${fmt(SIM.p80 - SIM.base)}</span> ر.س (${pct(SIM.base ? SIM.p80 / SIM.base - 1 : 0)})، والاحتياطي المستخدم في الحاسبة ${pct(cont)} من الأعمال${SIM.p80 / SIM.base - 1 > cont ? "، أي أن الاحتياطي أقل من مستوى ثقة 80% ويُنصح برفعه" : "، ويغطي مستوى ثقة 80%"}.</p>
+    <div class="tablewrap"><table class="bq-table"><thead><tr><th>الخطر</th><th class="n">الاحتمال</th><th class="n">الأثر من الأعمال</th><th class="n">القيمة المتوقعة (ر.س)</th></tr></thead><tbody>
+    ${SIM.ev.map(e => `<tr><td>${esc(e.ar)}</td><td class="n">${pct(e.p)}</td><td class="n">${(e.i * 100).toFixed(1)}%</td><td class="n">${fmt(e.ev)}</td></tr>`).join("")}
+    </tbody><tfoot><tr class="total"><td colspan="3">مجموع القيمة المتوقعة للمخاطر</td><td class="n">${fmt(SIM.evTot)}</td></tr></tfoot></table></div>
+    <h3 style="margin-top:12px">المقارنة بالمشاريع المرجعية</h3>${sim.length ? `<p class="hint">مشاريع سابقة قريبة من هذا المشروع:</p><ul class="hint">${sim.map(o => `<li>${similarText(o)}</li>`).join("")}</ul>` : ""}${regHtml}${refAdminHtml()}`;
+  // design inputs
+  const go = ov.geo || {}, gv = { floors: G.F, fh: G.fh, rock: Math.round(G.rock * 100), soilrep: G.soilrep, impfill: G.impfill, depth: G.depth, wellDepth: G.wellDepth };
+  $("wk-geo-in").innerHTML = WK_GEO.map(([k, lab, st, , hint]) => {
+    const ed = go[k] != null;
+    return `<label class="field bq-d ${ed ? "ed" : ""}"><span>${esc(lab)}</span><span class="bq-d-in"><input type="number" min="0" step="${st}" value="${gv[k]}" data-k="geo:${k}" data-f="geo">${ed ? `<button type="button" class="linkbtn" data-act="georeset" data-key="${k}">↺</button>` : ""}</span><small class="hint">${esc(hint)}</small></label>`;
+  }).join("");
+  const oo = ov.opt || {};
+  $("wk-opts").innerHTML = Object.keys(WK.OPTS).filter(k => WK.OPTS[k].type === "bool" || WK.OPTS[k].type === "sel").map(k => {
+    const o = WK.OPTS[k], ed = oo[k] != null;
+    if (o.type === "sel") return `<label class="field bq-d ${ed ? "ed" : ""}"><span>${esc(o.ar)}</span><select data-k="opt:${k}" data-f="opt">${o.opts.map((v, i) => `<option value="${v}" ${W.O[k] === v ? "selected" : ""}>${esc(o.lbl[i])}</option>`).join("")}</select></label>`;
+    return `<label class="bq-chk ${ed ? "ed" : ""}"><input type="checkbox" data-k="opt:${k}" data-f="opt" ${W.O[k] ? "checked" : ""}> ${esc(o.ar)}</label>`;
+  }).join("");
+  // table
+  const f = wkFilter, needle = f.q.trim().toLowerCase();
+  const inRv = l => !f.d || (WK_GRP[f.d] ? WK.DISC[l.d].grp === f.d.slice(1) : l.d === f.d);
+  const pass = l => inRv(l) && (!f.ed || l.edited || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
+  // review bar
+  if (rv) {
+    const rl = W.lines.filter(inRv), rt = rl.filter(l => !l.off).reduce((a, l) => a + l.amt, 0), secs = new Set(rl.map(l => l.d + "|" + l.s)).size;
+    const edN = rl.filter(l => l.edited || l.off).length, actN = rl.filter(l => !l.off && l.amt > 0).length;
+    const list = WK_GRP[rv] ? Object.keys(WK_GRP).map(k => ({ k, name: WK_GRP[k] })) : ds.map(k => ({ k, name: dName(k) }));
+    $("wk-rv").innerHTML = rvBar(Object.assign({
+      eb: WK_GRP[rv] ? "مراجعة مجموعة" : "مراجعة تخصص", name: dName(rv), all: "كل التخصصات", what: WK_GRP[rv] ? "المجموعة" : "التخصص",
+      info: `${numSpan(actN)} بنداً في ${numSpan(secs)} ${secs > 10 ? "قسماً" : "أقسام"}` + (edN ? `، ${numSpan(edN)} تعديلاً` : "") + (lf !== 1 ? `، بعد معامل الموقع ${lf.toFixed(2)}: <span class="num">${fmt(rt * lf)}</span> ر.س` : ""),
+      stats: [[WK_GRP[rv] ? "إجمالي المجموعة (ر.س)" : "إجمالي التخصص (ر.س)", `<span class="num">${fmt(rt)}</span>`], ["من الأعمال", pct(W.total ? rt / W.total : 0)], ["ر.س لكل م²", `<span class="num">${fmt(area ? rt * lf / area : 0)}</span>`]]
+    }, rvNav(list, rv)));
+  }
+  $("wk-rv").hidden = !rv;
+  let html = `<thead><tr><th class="n">م</th><th>البند</th><th>الوحدة</th><th class="n">${md ? "نسبة التجديد والكمية" : "الكمية"}</th><th class="n">سعر الوحدة (ر.س)</th><th class="n">الإجمالي (ر.س)</th><th>أساس الكمية والمرجع</th><th></th></tr></thead><tbody>`;
+  let no = 0, shownN = 0;
+  ds.forEach(dk => {
+    const rows = W.lines.filter(l => l.d === dk), vis = rows.filter(pass);
+    if (!vis.length) { no += rows.length; return; }
+    html += `<tr class="bq-dep"><td colspan="5"><b>${esc(EN ? WK.DISC[dk].en : WK.DISC[dk].ar)}</b> <span class="hint">${numSpan(rows.filter(l => !l.off).length)} بنداً</span></td><td class="n"><b>${fmt(W.tot[dk])}</b></td><td colspan="2"></td></tr>`;
+    let sec = "", secT = 0, secN = 0;
+    const subRow = () => rv && secN ? `<tr class="wk-sub"><td></td><td colspan="4">إجمالي ${esc(sec)}</td><td class="n">${fmt(secT)}</td><td colspan="2"></td></tr>` : "";
+    rows.forEach(l => {
+      no++;
+      if (!pass(l)) return;
+      shownN++;
+      if (l.s !== sec) { html += subRow(); sec = l.s; secT = 0; secN = 0; html += `<tr class="wk-sec"><td></td><td colspan="7">${esc(sec)}</td></tr>`; }
+      secN++; if (!l.off) secT += l.amt;
+      const pc = l.u === "%", cls = (l.off ? "off " : "") + (l.edited ? "ed " : "");
+      html += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(EN ? l.en : l.ar)}${!EN ? `<span class="en">${esc(l.en)}</span>` : ""}${l.missing ? `<small class="bq-was" style="text-decoration:none">لا يوجد سعر معتمد لهذا البند</small>` : ""}</td>
+        <td>${esc(EN && l.u === "م" ? "m" : l.u)}</td>
+        <td class="n">${md && (l.sh != null || l.rhx) ? (l.rhx
+          ? `<input type="number" min="0" max="50" step="0.5" value="${l.q}" data-k="${l.id}" data-f="rh" aria-label="النسبة" ${l.off ? "disabled" : ""}>${l.q !== l.q0 ? `<small class="bq-was">${l.q0}</small>` : ""}`
+          : `<span class="wk-rhq"><input type="number" min="0" max="100" step="5" value="${Math.round(l.sh * 1000) / 10}" data-k="${l.id}" data-f="rh" aria-label="نسبة التجديد" ${l.off ? "disabled" : ""}><span>%</span></span>${l.sh !== l.sh0 ? `<small class="bq-was">${Math.round(l.sh0 * 100)}%</small>` : ""}<small class="wk-rhn"><span class="num">${fmt1(l.q)}</span> من <span class="num">${fmt1(l.qn)}</span></small>`)
+          : `<input type="number" min="0" step="${pc ? 0.1 : "any"}" value="${l.q}" data-k="${l.id}" data-f="q" aria-label="الكمية" ${l.off ? "disabled" : ""}>${l.q !== l.q0 ? `<small class="bq-was">${l.q0}</small>` : ""}`}</td>
+        <td class="n">${pc ? `<span class="hint">${l.rhx ? esc(l.basis) : "من قيمة الأعمال"}</span>` : `<input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.id}" data-f="p" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>${l.p !== l.p0 ? `<small class="bq-was">${fmt(l.p0)}</small>` : ""}`}</td>
+        <td class="n">${fmt(l.amt)}</td>
+        <td><span class="wk-src">${esc(l.basis)}<br>${esc(wkRef(l.ref))}<br>السعر: ${esc(A.works.srcDefault || "")}${A.works.src && A.works.src[l.id] ? `؛ للمقارنة ${esc(A.works.src[l.id])}` : ""}</span></td>
+        <td>${l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.id}">استعادة</button>` : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.id}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.id}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
+    });
+    html += subRow();
+  });
+  const rvT = rv ? W.lines.filter(l => inRv(l) && !l.off).reduce((a, l) => a + l.amt, 0) : 0;
+  html += `</tbody><tfoot>` + (rv ? `<tr class="total"><td></td><td colspan="4">إجمالي ${esc(dName(rv))} قبل معامل الموقع (ر.س)</td><td class="n">${fmt(rvT)}</td><td colspan="2"></td></tr>` : "") +
+    `<tr class="${rv ? "wk-all" : "total"}"><td></td><td colspan="4">إجمالي الأعمال قبل معامل الموقع (ر.س)</td><td class="n">${fmt(W.total)}</td><td colspan="2"></td></tr></tfoot>`;
+  $("wk-table").innerHTML = html;
+  $("wk-count").textContent = `${shownN} / ${W.lines.length} بنداً` + (wkEdited() ? `، ${wkEdited()} تعديلاً` : "");
+  $("wk-dsel").innerHTML = `<option value="">كل التخصصات</option>` + Object.keys(WK_GRP).map(k => `<option value="${k}" ${k === f.d ? "selected" : ""}>${esc(WK_GRP[k])}</option>`).join("") + ds.map(k => `<option value="${k}" ${k === f.d ? "selected" : ""}>${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</option>`).join("");
+  $("wk-reset").disabled = !wkEdited();
+  if (keep) { const el = pw.querySelector(`[data-k="${CSS.escape(keep[0])}"][data-f="${keep[1]}"]`); if (el) { el.focus(); if (el.select && el.type === "number") try { el.select(); } catch (e) {} } }
+}
+
+(() => {
+  const pw = $("p-wk"); if (!pw) return;
+  pw.addEventListener("change", ev => {
+    const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
+    const o = wkOv(), R = computeProject(inp, A), md = R.wk ? wkMd() : 0, W = md ? R.rh[md] : R.wk; if (!W) return;
+    if (fld === "geo") {
+      const gk = k.slice(4); let v = Math.max(0, Number(el.value) || 0);
+      if (gk === "floors") v = Math.max(1, Math.min(12, Math.round(v)) );
+      if (gk === "rock") v = Math.min(100, v) / 100;
+      if (gk === "fh" && v < 2.8) v = 2.8;
+      o.geo[gk] = v;
+    } else if (fld === "opt") {
+      const ok = k.slice(4), def = WK.OPTS[ok].def[W.lv], v = el.type === "checkbox" ? (el.checked ? 1 : 0) : el.value;
+      if (v === def) delete o.opt[ok]; else o.opt[ok] = v;
+    } else if (fld === "rh") {
+      const line = W.lines.find(l => l.id === k); if (!line || !md) return;
+      const m = o.rh[md] = o.rh[md] || {}, v = Math.max(0, Number(el.value) || 0);
+      if (line.rhx) { const x = Math.min(50, v); if (x === line.q0) delete m[k]; else m[k] = x; }
+      else { const x = Math.min(1, v / 100); if (Math.abs(x - line.sh0) < 1e-9) delete m[k]; else m[k] = x; }
+    } else {
+      const line = W.lines.find(l => l.id === k); if (!line) return;
+      const v = Math.max(0, Number(el.value) || 0);
+      if (fld === "q") { if (v === line.q0) delete o.q[k]; else o.q[k] = v; }
+      if (fld === "p") { if (Math.round(v * 100) === Math.round(line.p0 * 100)) delete o.p[k]; else o.p[k] = v; }
+    }
+    wkCommit();
+  });
+  pw.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("button[data-act]"); if (!b || !pw.contains(b)) return;
+    const key = b.dataset.key;
+    if (b.dataset.act === "rvgo") { wkFilter.d = wkFilter.d === b.dataset.rv ? "" : b.dataset.rv; renderWorks(); rvScroll("p-wk"); return; }
+    if (b.dataset.act === "rvall") { wkFilter.d = ""; renderWorks(); rvScroll("p-wk"); return; }
+    if (b.dataset.act === "rvprint") { $("wk-print").click(); return; }
+    const o = wkOv();
+    switch (b.dataset.act) {
+      case "off": if (!o.off.includes(key)) o.off.push(key); break;
+      case "on": o.off = o.off.filter(x => x !== key); break;
+      case "undo": delete o.q[key]; delete o.p[key]; { const m = o.rh[wkMd()]; if (m) delete m[key]; } break;
+      case "georeset": delete o.geo[key]; break;
+      default: return;
+    }
+    wkCommit();
+  });
+  $("wk-search").addEventListener("input", e => { wkFilter.q = e.target.value; renderWorks(); });
+  $("wk-dsel").addEventListener("change", e => { wkFilter.d = e.target.value; renderWorks(); rvScroll("p-wk"); });
+  $("wk-edonly").addEventListener("change", e => { wkFilter.ed = e.target.checked; renderWorks(); });
+  $("wk-reset").addEventListener("click", () => { inp.works = null; wkCommit(); });
+  $("wk-mode").addEventListener("change", e => { if (e.target.name !== "wk-md") return; wkMode = Number(e.target.value) | 0; wkFilter.d = ""; renderWorks(); });
+  $("wk-print").addEventListener("click", () => { document.body.classList.add("print-boq"); window.print(); setTimeout(() => document.body.classList.remove("print-boq"), 500); });
+  $("wk-export").addEventListener("click", () => $("btn-export").click());
+  $("wk-to-calc").addEventListener("click", () => showTab("calc"));
+})();
+
+// Excel: the works bill of quantities sheet
+function worksSheet(R, kk) {
+  const k = kk == null ? (inp.scope | 0) : kk, W = k && R.rh ? R.rh[k] : R.wk; if (!W) return null;
+  const SCN = A.scopes || ["بناء جديد", "إعادة تأهيل خفيف", "إعادة تأهيل متوسط", "إعادة تأهيل شامل"];
+  const EN = bqEN(), lf = R.loc.f, sh = sheetBuilder(k ? "أعمال التأهيل" : "الأعمال الإنشائية", [6, 46, 36, 10, 12, 14, 17, 44]);
+  sh.full(`${k ? "جدول كميات " + SCN[k] : "جدول كميات الأعمال الإنشائية"}، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²`, "title", 28);
+  sh.full(`${R.C.full}، مستوى ${R.lvl.name}، الريال السعودي بأسعار ${A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب`, "subtitle", 30);
+  sh.blank();
+  sh.add([["م", "hdr"], ["البند", "hdr"], [EN ? "" : "Description", "hdr"], ["الوحدة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["الإجمالي (ر.س)", "hdr"], ["أساس الكمية والمرجع", "hdr"]], 26);
+  let no = 0;
+  WK.DORD.forEach(dk => {
+    const rows = W.lines.filter(l => l.d === dk && !l.off && l.amt > 0);
+    if (!rows.length) return;
+    sh.full(EN ? WK.DISC[dk].en : WK.DISC[dk].ar, "cat", 22);
+    rows.forEach(l => sh.add([[++no, "int"], [EN ? l.en : l.ar, "lbl"], [EN ? "" : l.en, "lbl"], [EN && l.u === "م" ? "m" : l.u, "txt_c"], [l.q, "num"], [l.u === "%" ? null : Math.round(l.p * 100) / 100, "num"], [Math.round(l.amt), "num"], [(l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + l.basis + "، " + wkRef(l.ref) + "، السعر: " + (A.works.srcDefault || "") + (A.works.src && A.works.src[l.id] ? "؛ للمقارنة " + A.works.src[l.id] : ""), "lbl"]]));
+    sh.add([[null, "lbl_b"], ["إجمالي التخصص", "lbl_b"], [null, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [Math.round(W.tot[dk]), "num_b"], [null, "lbl_b"]]);
+  });
+  sh.blank();
+  sh.full("الملخص حسب التخصص", "section", 22);
+  WK.DORD.filter(k => W.tot[k] > 0).forEach(k => sh.kv(EN ? WK.DISC[k].en : WK.DISC[k].ar, Math.round(W.tot[k]), "lbl", "num"));
+  sh.kv("إجمالي الأعمال قبل معامل الموقع (ر.س)", Math.round(W.total), "lbl_tot", "num_tot", 22);
+  if (lf !== 1) sh.kv(`إجمالي الأعمال بعد معامل الموقع ${lf.toFixed(2)} (ر.س)`, Math.round(W.total * lf), "lbl_tot", "num_tot", 22);
+  const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread);
+  sh.blank();
+  sh.full("تحليل عدم اليقين والمخاطر (محاكاة مونت كارلو 4,000 حالة)", "section", 22);
+  sh.kv("احتمال 50% (P50)", Math.round(SIM.p50), "lbl", "num"); sh.kv("احتمال 80% (P80)", Math.round(SIM.p80), "lbl", "num");
+  sh.kv("حد 10% (P10)", Math.round(SIM.p10), "lbl", "num"); sh.kv("حد 90% (P90)", Math.round(SIM.p90), "lbl", "num");
+  SIM.ev.forEach(e => sh.kv(`${e.ar} (احتمال ${Math.round(e.p * 100)}%، أثر ${(e.i * 100).toFixed(1)}%)`, Math.round(e.ev), "lbl", "num"));
+  sh.kv("مجموع القيمة المتوقعة للمخاطر", Math.round(SIM.evTot), "lbl_tot", "num_tot", 22);
+  sh.blank();
+  if (k) sh.full(`نسب التجديد لكل بند افتراضات فريق حسب مستوى التأهيل، وتُراجع بعد المسح الفني للمبنى القائم. قيمة التأهيل ${pct(R.wk.total ? W.total / R.wk.total : 0)} من جدول البناء الجديد للمنشأة نفسها.`, "note", 30);
+  sh.full(`الكميات تقديرية من البرنامج الوظيفي وهندسة مبنى افتراضية، وتُستبدل بكميات المخططات المعتمدة عند توفرها. ${A.works.note || ""}`, "note", 34);
+  return sh;
+}
+
+// admin: the reference projects registry
+let refEdit = null;
+function refAdminHtml() {
+  if (!isAdmin()) return "";
+  const e = refEdit || {}, typeOpts = A.types.map(t => `<option value="${esc(t.en)}" ${t.en === (e.type || A.types[inp.type].en) ? "selected" : ""}>${esc(t.ar)}</option>`).join("");
+  const YE = A.countries.find(c => c.id === "YE") || A.countries[0];
+  const fld = (k, lab, type, v, extra) => `<label class="field"><span>${esc(lab)}</span><input type="${type}" data-rf="${k}" value="${v != null ? esc(v) : ""}" ${extra || ""}></label>`;
+  return `<details class="card bq-drv-box" id="wk-reg" ${refEdit ? "open" : ""} style="margin-top:12px">
+    <summary>سجل المشاريع المرجعية (${REFS.length})</summary>
+    <p class="hint">بيانات محمية في قاعدة بيانات التطبيق، تظهر أسماء المشاريع للمشرفين فقط، وتُستخدم في التنبيه بالمشاريع المشابهة وفي الانحدار الخطي.</p>
+    <div class="tablewrap"><table class="bq-table"><thead><tr><th>المشروع</th><th>النوع</th><th class="n">الوحدات</th><th class="n">المساحة م²</th><th class="n">السنة</th><th class="n">الأعمال الإنشائية</th><th class="n">التكلفة الكلية</th><th></th></tr></thead><tbody>
+    ${REFS.map((r, i) => `<tr><td>${esc(refName(r, i))}</td><td>${esc((A.types.find(t => t.en === r.type) || {}).ar || r.type)}</td><td class="n">${fmt(Number(r.units) || 0)}</td><td class="n">${fmt(Number(r.area))}</td><td class="n">${r.year}</td><td class="n">${r.works ? fmt(Number(r.works)) : ""}</td><td class="n">${r.total ? fmt(Number(r.total)) : ""}</td>
+      <td><button type="button" class="linkbtn" data-act="refedit" data-id="${r.id}">تعديل</button> <button type="button" class="linkbtn danger" data-act="refdel" data-id="${r.id}">حذف</button></td></tr>`).join("") || `<tr><td colspan="8" class="hint">لا توجد مشاريع مرجعية بعد.</td></tr>`}
+    </tbody></table></div>
+    <div class="bq-drv" style="margin-top:10px">
+      ${fld("name", "اسم المشروع", "text", e.name, 'maxlength="200"')}
+      <label class="field"><span>نوع المنشأة</span><select data-rf="type">${typeOpts}</select></label>
+      <label class="field"><span>الموقع</span><select data-rf="loc">${YE.locations.map((l, i) => `<option value="${i}" ${i === (e.loc != null ? +e.loc : 0) ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>المستوى</span><select data-rf="level">${A.levels.map((l, i) => `<option value="${i}" ${i === (e.level != null ? +e.level : 1) ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
+      ${fld("units", "عدد الوحدات (أسرّة أو غيرها)", "number", e.units, 'min="0"')}
+      ${fld("area", "المساحة الإجمالية م²", "number", e.area, 'min="1"')}
+      ${fld("floors", "عدد الأدوار", "number", e.floors, 'min="1"')}
+      ${fld("year", "سنة الترسية أو التنفيذ", "number", e.year || A.baseYear, 'min="1990" max="2100"')}
+      ${fld("works", "قيمة الأعمال الإنشائية والموقع (ر.س)", "number", e.works, 'min="0"')}
+      ${fld("total", "التكلفة الكلية مع التجهيز (ر.س)", "number", e.total, 'min="0"')}
+      <label class="field"><span>حالة الرقم</span><select data-rf="status">${[["actual", "تكلفة فعلية منفذة"], ["awarded", "قيمة عقد مرسى"], ["estimate", "تقدير معتمد"]].map(([v, l]) => `<option value="${v}" ${v === (e.status || "actual") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      ${fld("notes", "ملاحظات", "text", e.notes, 'maxlength="2000"')}
+    </div>
+    <div class="bq-actions" style="margin-top:10px"><button type="button" class="btn" data-act="refsave">${refEdit && refEdit.id ? "حفظ التعديل" : "إضافة المشروع"}</button>${refEdit ? `<button type="button" class="btn ghost" data-act="refcancel">إلغاء</button>` : ""}<span class="hint" id="wk-ref-st" role="status"></span></div>
+  </details>`;
+}
+(() => {
+  const pw = $("p-wk"); if (!pw) return;
+  pw.addEventListener("click", async ev => {
+    const b = ev.target.closest && ev.target.closest("button[data-act^='ref']"); if (!b || !isAdmin()) return;
+    const act = b.dataset.act, id = Number(b.dataset.id);
+    if (act === "refedit") { refEdit = Object.assign({}, REFS.find(r => r.id === id)); renderWorks(); return; }
+    if (act === "refcancel") { refEdit = null; renderWorks(); return; }
+    if (act === "refdel") { if (!confirm("حذف المشروع المرجعي نهائياً؟")) return; try { await window.__rpc("admin_delete_ref_project", { p_id: id }); } catch (e) { alert("تعذر الحذف"); } await window.__loadRefs(); return; }
+    if (act === "refsave") {
+      const box = $("wk-reg"), v = k => { const el = box.querySelector(`[data-rf="${k}"]`); return el ? el.value.trim() : ""; }, st = $("wk-ref-st");
+      const p = { name: v("name"), type: v("type"), country: "YE", loc: +v("loc"), level: +v("level"), units: Number(v("units")) || 0, area: Number(v("area")), floors: v("floors"), year: Number(v("year")), works: v("works"), total: v("total"), status: v("status"), notes: v("notes") };
+      if (refEdit && refEdit.id) p.id = refEdit.id;
+      if (!p.name || !(p.area > 0) || !(p.year >= 1990) || !(Number(p.works) > 0 || Number(p.total) > 0)) { st.textContent = "أدخل الاسم والمساحة والسنة وقيمة واحدة على الأقل من التكلفة."; return; }
+      b.disabled = true; st.textContent = "جارٍ الحفظ…";
+      try { await window.__rpc("admin_save_ref_project", { p }); refEdit = null; await window.__loadRefs(); }
+      catch (e) { b.disabled = false; st.textContent = "تعذر الحفظ، تحقق من الاتصال والصلاحية."; }
+    }
+  });
+  pw.addEventListener("change", ev => { if (ev.target.closest && ev.target.closest("#wk-reg")) ev.stopPropagation(); }, true);
+})();
+
+/* OUT-BEGIN */
+/* ---------------- deliverables (المخرجات): package selection, indicative quotation, bills of quantities ---------------- */
+const Q_PK = [["con", "إنشاء المستشفى", "بناء جديد بكامل أعماله"], ["reh", "تأهيل المستشفى", "إعادة تأهيل مبنى قائم"], ["eqp", "تجهيز المستشفى", "أجهزة طبية وأثاث وتقنية معلومات"], ["ops", "تشغيل المستشفى", "إدارة وتشغيل وصيانة"]];
+function outSel() {
+  if (!inp.out || typeof inp.out !== "object") inp.out = {};
+  const o = inp.out;
+  const at = inp.pkg + "|" + inp.scope;
+  if (o.init !== 1 || o.at !== at) {
+    // the packages follow the calculator's work package and scope; a later change there selects them again
+    const R0 = computeProject(inp, A);
+    o.reh = inp.scope > 0 && R0.pk.w ? 1 : 0; o.con = inp.scope > 0 ? 0 : (R0.pk.w ? 1 : 0); o.rehLv = inp.scope > 0 ? inp.scope : 2;
+    o.eqp = (R0.pk.e || R0.pk.f) ? 1 : 0; o.at = at;
+    if (o.init !== 1) { o.init = 1; o.ops = R0.ops && R0.ops.on ? 1 : 0; o.name = ""; o.ref = ""; o.by = ""; o.valid = "90"; o.gov = ""; o.dist = ""; o.dur = ""; }
+  }
+  return o;
+}
+// the calculator inputs with the selected packages applied, so the documents and the calculator share one engine
+function outInp() {
+  const o = outSel(), d = clone(inp), w = (o.con || o.reh) ? 1 : 0, e = o.eqp ? 1 : 0;
+  // equipping without works keeps the calculator's scope, which scales the equipment of an existing building
+  d.scope = o.reh ? Math.min(3, Math.max(1, Number(o.rehLv) || 2)) : (!w && e ? Math.min(3, Math.max(0, Number(inp.scope) || 0)) : 0);
+  // equipping keeps what the calculator's package includes (medical equipment with or without furnishing), so the quotation equals the calculator total
+  const cur = A.packages[inp.pkg] || {}, ef = e && (cur.e || cur.f) ? { e: !!cur.e, f: !!cur.f } : { e: !!(e || !w), f: !!(e || !w) };
+  let pi = A.packages.findIndex(p => !!p.w === !!w && !!p.e === ef.e && !!p.f === ef.f);
+  if (pi < 0) pi = A.packages.findIndex(p => !!p.w === !!w && !!p.e === !!(e || !w) && !!p.f === !!(e || !w));
+  d.pkg = pi >= 0 ? pi : inp.pkg;
+  if (o.ops) { d.ops = Number(inp.ops) > 0 ? inp.ops : 3; d.opsOnly = !w && !e; } else { d.ops = 0; d.opsOnly = false; }
+  return d;
+}
+function outModel() {
+  const o = outSel(), d = outInp(), R = computeProject(d, A), k = d.scope, c = R.cols[k], S = A.scope;
+  const works = !!(o.con || o.reh), eq = !!o.eqp, ops = !!(o.ops && R.ops && R.ops.on), cap = works || eq;
+  const escOf = v => c.base > 0 ? c.escv * v / c.base : 0, G = [];
+  if (works) {
+    const cw = (c.b + c.x + c.s) * S.cont[k], sub = c.b + c.x + c.s + cw;
+    G.push({ id: o.reh ? "reh" : "con", title: o.reh ? `تأهيل المستشفى (${A.scopes[k]})` : "إنشاء المستشفى", lines: [["أعمال المبنى بكامل أنظمته", c.b], ["أعمال الموقع العام", c.x], ["التصميم والإشراف", c.s], [`الاحتياطي (${pct(S.cont[k])})`, cw]].concat(c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(sub)]] : []) });
+  }
+  if (eq) {
+    const se = c.e + c.ad + c.ff, ce = se * S.cont[0];
+    G.push({ id: "eqp", title: "تجهيز المستشفى", lines: (R.pk.e || !R.pk.f ? [["الأجهزة الطبية", c.e + c.ad]] : []).concat(R.pk.f ? [["التأثيث وتقنية المعلومات", c.ff]] : [], [[`الاحتياطي (${pct(S.cont[0])})`, ce]], c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(se + ce)]] : []) });
+  }
+  if (ops) G.push({ id: "ops", title: `تشغيل المستشفى (${OPS_LVN[R.ops.lv]})`, lines: [[`التشغيل لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} بتكلفة سنوية ${fmt(R.ops.cur.annual)} ر.س`, R.ops.cur.total]] });
+  G.forEach(g => { g.total = g.lines.reduce((s, l) => s + l[1], 0); });
+  const capex = cap && !(R.ops && R.ops.only) ? c.total : 0, opTot = ops ? R.ops.cur.total : 0;
+  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : null) };
+}
+function outRef() { const o = outSel(); return o.ref || ("HFCE-" + todayISO().replace(/-/g, "") + "-" + String(Math.round(computeProject(outInp(), A).cols[0].total) % 9973).padStart(4, "0")); }
+
+function renderOut() {
+  const po = $("p-out"); if (!po || po.hidden) return;
+  const act = document.activeElement, keep = act && act.dataset && act.dataset.o ? act.dataset.o : null;
+  const M = outModel(), o = M.o, R = M.R, hasOps = !!(R.t.unit === "سرير" && opsSrc(A, R.C));
+  const cpk = A.packages[inp.pkg] || {}, noF = !!(cpk.e && !cpk.f);   // the calculator's package has medical equipment without furnishing
+  $("out-pk").innerHTML = Q_PK.map(([k, lab, sub]) => {
+    const dis = k === "ops" && !hasOps; if (k === "eqp" && noF) sub = "أجهزة طبية بدون تأثيث";
+    return `<label class="out-pk ${o[k] ? "on" : ""} ${dis ? "dis" : ""}"><input type="checkbox" data-o="${k}" ${o[k] ? "checked" : ""} ${dis ? "disabled" : ""}><span><b>${lab}</b><small>${dis ? "غير متاح لهذا النوع أو هذه الدولة" : sub}</small></span></label>`;
+  }).join("");
+  $("out-reh").hidden = !o.reh;
+  $("out-rehlv").innerHTML = A.scopes.slice(1).map((s, i) => `<option value="${i + 1}" ${i + 1 === Number(o.rehLv) ? "selected" : ""}>${esc(s)}</option>`).join("");
+  [["name", o.name], ["ref", o.ref], ["by", o.by], ["valid", o.valid], ["gov", o.gov], ["dist", o.dist], ["dur", o.dur]].forEach(([k, v]) => { const el = po.querySelector(`[data-o="${k}"]`); if (el && el !== act) el.value = v || ""; });
+  po.querySelector('[data-o="ref"]').placeholder = outRef();
+  ["out-quote", "out-boq"].forEach(id => { $(id).disabled = !M.any; });
+  { const ok = !!(A.tpl && A.tpl.con && A.tpl.con.k), b = $("out-tender");
+    b.disabled = !(ok && o.con); b.title = !ok ? "نموذج الكراسة غير متاح" : !o.con ? "اختر حزمة إنشاء المستشفى" : "";
+    const okE = !!(A.tpl && A.tpl.eqp && A.tpl.eqp.k), e = $("out-eqb"), hasE = !!(o.eqp && R.bq && eqLines(M).length);
+    e.disabled = !(okE && hasE); e.title = !okE ? "نموذج جدول الكميات غير متاح" : !hasE ? "اختر حزمة تجهيز المستشفى" : "";
+    $("out-eqp-pr").hidden = !hasE; $("out-eqp-pr").querySelector("input").checked = !!o.eqPriced;
+    $("out-tender-hint").textContent = o.reh ? "كراسة التأهيل تضاف بعد وصول نموذجها من البرنامج، والمتاح حالياً كراسة الإنشاء."
+      : "كراسة الإنشاء وجدول كميات التجهيز ومواصفاته بنماذج البرنامج، تعبأ من بيانات المشروع. كراسات التأهيل والتجهيز والتشغيل تضاف بعد وصول نماذجها."; }
+  $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
+  { const B = A.brand || {}; [["out-org", B.org], ["out-unit", B.unit]].forEach(([id, v]) => { const el = $(id); if (el !== act && !el.dataset.t) { el.value = v || ""; } }); }
+  $("q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2><p class="hint">حدد ما يشمله المشروع من الإنشاء أو التأهيل أو التجهيز أو التشغيل ليظهر عرض السعر.</p></div>`;
+  if (keep) { const el = po.querySelector(`[data-o="${CSS.escape(keep)}"]`); if (el && el !== document.activeElement && el.type !== "checkbox") el.focus(); }
+}
+
+function quoteHtml(M) {
+  const { o, d, R, k, c, G } = M, t = R.t, B = A.brand || {}, lf = R.loc.f, S = A.scope;
+  const dt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" }).format(new Date());
+  const row = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`;
+  const money = v => `<span class="num">${fmt(v)}</span>`;
+  let h = `<article class="q-sheet" id="q-sheet" dir="${bqEN() ? "ltr" : "rtl"}" lang="${bqEN() ? "en" : "ar"}">
+  <header class="q-head">
+    <div class="q-brand">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org && !B.logo ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    <div class="q-title"><h1>عرض سعر استرشادي</h1><p>القيمة التقديرية للمشروع</p></div>
+  </header>
+  <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef())}</span>`)}${row("التاريخ", esc(dt))}${row("صلاحية التقدير", o.valid ? `${esc(o.valid)} يوماً` : "غير محددة")}</div>
+  <section class="q-sec"><h2>بيانات المشروع</h2><div class="q-grid">
+    ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(t.ar))}
+    ${row("السعة", R.n > 0 ? `${money(R.n)} ${esc(t.unit)}` : "غير محددة")}${row("المساحة الإجمالية للبناء", `${money(R.area)} م²`)}
+    ${row("الموقع", `${esc(R.C.name)}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc(R.lvl.name))}
+    ${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}${row("سنة التنفيذ المتوقعة", `<span class="num">${esc(d.year || A.baseYear)}</span>`)}
+  </div></section>
+  <section class="q-total"><div><span>القيمة التقديرية الإجمالية</span><strong><span class="num">${fmt(M.grand)}</span> <small>ريال سعودي</small></strong></div>
+    <ul>${M.capex > 0 ? `<li>ما يعادل <span class="num">${fmt(M.capex / A.fx + M.opTot / A.fx)}</span> دولار أمريكي</li>` : ""}${M.capex > 0 && R.n > 0 ? `<li>التكلفة الرأسمالية للوحدة <span class="num">${fmt(M.capex / R.n)}</span> ر.س لكل ${esc(t.unit)}</li>` : ""}${M.capex > 0 ? `<li>المدى المتوقع للتكلفة الرأسمالية من <span class="num">${fmt(M.capex * M.RG[0])}</span> إلى <span class="num">${fmt(M.capex * M.RG[1])}</span> ر.س</li>` : ""}</ul></section>
+  <section class="q-sec"><h2>ملخص القيمة التقديرية</h2><table class="q-table"><thead><tr><th class="c">م</th><th>البيان</th><th class="n">القيمة (ر.س)</th></tr></thead><tbody>`;
+  G.forEach((g, gi) => {
+    h += `<tr class="grp"><td class="c">${gi + 1}</td><td>${esc(g.title)}</td><td class="n">${fmt(g.total)}</td></tr>`;
+    g.lines.forEach((l, li) => { h += `<tr><td class="c">${gi + 1}.${li + 1}</td><td>${esc(l[0])}</td><td class="n">${fmt(l[1])}</td></tr>`; });
+  });
+  h += `</tbody><tfoot><tr><td></td><td>الإجمالي</td><td class="n">${fmt(M.grand)}</td></tr></tfoot></table></section>`;
+  // works by discipline
+  if (M.works && R.wk) {
+    const W = k && R.rh ? R.rh[k] : R.wk, tot = WK.DORD;
+    h += `<section class="q-sec"><h2>تفصيل ${o.reh ? "أعمال التأهيل" : "أعمال الإنشاء"} حسب التخصص</h2><table class="q-table"><thead><tr><th class="c">م</th><th>التخصص</th><th class="n">عدد البنود</th><th class="n">القيمة (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
+    let i = 0; const sum = c.b + c.x;
+    tot.filter(dk => W.tot[dk] > 0).forEach(dk => {
+      const v = W.tot[dk] * lf;
+      h += `<tr><td class="c">${++i}</td><td>${esc(WK.DISC[dk].ar)}</td><td class="n">${W.lines.filter(l => l.d === dk && !l.off).length}</td><td class="n">${fmt(v)}</td><td class="n">${pct1(sum ? v / sum : 0)}</td></tr>`;
+    });
+    h += `</tbody><tfoot><tr><td></td><td>إجمالي أعمال المبنى والموقع</td><td></td><td class="n">${fmt(sum)}</td><td class="n">100%</td></tr></tfoot></table>${o.reh ? `<p class="q-note">أعمال التأهيل محسوبة بنداً بنداً من جدول كميات التأهيل: كل بند من بنود البناء الجديد للمنشأة نفسها بنسبة تجديد حسب مستوى التأهيل، مع أعمال الإزالة والإصلاحات الإنشائية والعمل داخل مبنى قائم، وتُراجع النسب بعد المعاينة الفنية للمبنى.</p>` : ""}</section>`;
+  }
+  // equipment by category
+  if (M.eq && R.bq) {
+    const BQ = window.HFCE_BOQ, cat = {}, cnt = {};
+    R.bq.r.lines.forEach(l => { const ge = BQ.CATS[l.cat].grp === "e"; if (l.off || !(ge ? R.pk.e : R.pk.f)) return; cat[l.cat] = (cat[l.cat] || 0) + l.tot * (ge ? S.eq[k] : S.ffe[k]); cnt[l.cat] = (cnt[l.cat] || 0) + 1; });
+    const sum = Object.values(cat).reduce((a, b) => a + b, 0) + c.ad;
+    h += `<section class="q-sec"><h2>تفصيل التجهيز حسب الفئة</h2><table class="q-table"><thead><tr><th class="c">م</th><th>الفئة</th><th class="n">عدد البنود</th><th class="n">القيمة (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
+    let i = 0;
+    Object.keys(BQ.CATS).filter(ck => cat[ck] > 0).forEach(ck => { h += `<tr><td class="c">${++i}</td><td>${esc(BQ.CATS[ck].ar)}</td><td class="n">${cnt[ck]}</td><td class="n">${fmt(cat[ck])}</td><td class="n">${pct1(sum ? cat[ck] / sum : 0)}</td></tr>`; });
+    if (c.ad > 0) h += `<tr><td class="c">${++i}</td><td>تجهيزات إضافية مختارة</td><td class="n"></td><td class="n">${fmt(c.ad)}</td><td class="n">${pct1(c.ad / sum)}</td></tr>`;
+    h += `</tbody><tfoot><tr><td></td><td>إجمالي التجهيز قبل الاحتياطي</td><td></td><td class="n">${fmt(sum)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
+  }
+  // operation by item
+  if (M.ops) {
+    const O = R.ops, f = O.cur.baseY > 0 ? O.cur.annual / O.cur.baseY : 1;
+    h += `<section class="q-sec"><h2>تفصيل تكلفة التشغيل السنوية</h2><table class="q-table"><thead><tr><th class="c">م</th><th>البند</th><th class="n">التكلفة السنوية (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
+    O.cur.items.filter(it => it.m > 0).forEach((it, i) => { h += `<tr><td class="c">${i + 1}</td><td>${esc(it.ar)}</td><td class="n">${fmt(it.m * 12 * f)}</td><td class="n">${pct1(O.cur.m ? it.m / O.cur.m : 0)}</td></tr>`; });
+    h += `</tbody><tfoot><tr><td></td><td>التكلفة السنوية للتشغيل</td><td class="n">${fmt(O.cur.annual)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
+  }
+  const basis = [
+    "هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً ولا يغني عن التسعير التفصيلي عند الطرح.",
+    `الأسعار بالريال السعودي بأسعار سنة ${A.baseYear}` + (c.escv > 0 ? `، مع تصعيد سنوي ${pct(A.esc)} حتى سنة التنفيذ ${d.year}.` : "."),
+    `معامل موقع المشروع ${lf.toFixed(2)} (${R.loc.name}).`
+  ];
+  if (M.works) basis.push(R.wk ? "قيمة الأعمال محسوبة من جدول كميات تفصيلي، كمياته مشتقة من البرنامج الوظيفي للمنشأة وفق كود البناء السعودي ومعايير FGI ومنظمة الصحة العالمية، وتستبدل بكميات المخططات المعتمدة عند توفرها." : "قيمة الأعمال محسوبة بسعر المتر المربع المرجعي لنوع المنشأة ومستوى التسعير.");
+  if (M.eq) basis.push(R.bq ? "قيمة التجهيز محسوبة من جدول كميات الأجهزة الطبية والأثاث وتقنية المعلومات، وكمياته وفق معايير وزارة الصحة السعودية." : "قيمة التجهيز محسوبة بمعدل مرجعي للوحدة حسب نوع المنشأة.");
+  if (M.ops) basis.push(`تكلفة التشغيل محسوبة لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} وفق بنود التشغيل الأساسية${R.ops.adj ? `، بنسبة تعديل ${Math.round(R.ops.adj * 100)}%` + (R.ops.why ? ` (${R.ops.why})` : "") : ""}.`);
+  basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
+  h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+  <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
+  </article>`;
+  return h;
+}
+
+// Excel: bills of quantities for the selected packages, with the quotation summary first
+function outReport() {
+  const M = outModel(), R = M.R, keepInp = inp;
+  const sh = sheetBuilder("عرض السعر", [8, 58, 24]);
+  sh.full("عرض سعر استرشادي، القيمة التقديرية للمشروع", "title", 28);
+  sh.full(`${M.o.name ? M.o.name + "، " : ""}${R.t.ar}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²، ${R.C.name}، ${R.loc.name}، مستوى ${R.lvl.name}`, "subtitle", 30);
+  sh.full(`رقم المرجع ${outRef()}، التاريخ ${todayISO()}`, "note", 20);
+  sh.blank();
+  sh.add([["م", "hdr"], ["البيان", "hdr"], ["القيمة (ر.س)", "hdr"]], 24);
+  M.G.forEach((g, gi) => {
+    sh.add([[gi + 1, "lbl_b"], [g.title, "lbl_b"], [Math.round(g.total), "num_b"]]);
+    g.lines.forEach((l, li) => sh.add([[`${gi + 1}.${li + 1}`, "txt_c"], [l[0], "lbl"], [Math.round(l[1]), "num"]]));
+  });
+  sh.add([[null, "lbl_tot"], ["الإجمالي", "lbl_tot"], [Math.round(M.grand), "num_tot"]], 22);
+  sh.blank();
+  sh.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً.", "note", 22);
+  let sheets;
+  try { inp = M.d; sheets = [sh, M.works ? worksSheet(R) : null, M.eq ? boqSheet(R, true) : null, M.ops ? opxSheet(R) : null, M.ops ? opsSheet(R) : null].filter(Boolean); }
+  finally { inp = keepInp; }
+  return { filename: `جداول الكميات - ${M.o.name || R.t.ar} - ${todayISO()}.xlsx`, title: `جداول الكميات، ${M.o.name || R.t.ar}`, sheets };
+}
+
+(() => {
+  const po = $("p-out"); if (!po) return;
+  const commit = () => { save(KEY_I, inp); renderOut(); };
+  po.addEventListener("change", ev => {
+    const el = ev.target, k = el.dataset && el.dataset.o; if (!k) return;
+    const o = outSel();
+    if (el.type === "checkbox") { o[k] = el.checked ? 1 : 0; if (k === "con" && el.checked) o.reh = 0; if (k === "reh" && el.checked) o.con = 0; }
+    else o[k] = k === "valid" || k === "dur" ? String(Math.max(0, Math.round(Number(el.value) || 0)) || "") : el.value.trim().slice(0, 200);
+    commit();
+  });
+  $("out-quote").addEventListener("click", () => {
+    const st = document.createElement("style"); st.id = "q-page"; st.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(st);
+    document.body.classList.add("print-quote");
+    const done = () => { document.body.classList.remove("print-quote"); st.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
+  });
+  $("out-tender").addEventListener("click", e => tbConBooklet(e.currentTarget));
+  $("out-eqb").addEventListener("click", e => eqBook(e.currentTarget));
+  $("out-boq").addEventListener("click", () => { exportMaker = outReport; try { $("btn-export").click(); } finally { exportMaker = null; } });
+  // admin: issuer name and logo, saved with the protected configuration
+  $("out-brand-save").addEventListener("click", async () => {
+    const st = $("out-brand-st"), f = $("out-logo").files[0], B = Object.assign({ org: "", unit: "", logo: "" }, A.brand || {});
+    B.org = $("out-org").value.trim(); B.unit = $("out-unit").value.trim();
+    try {
+      if (f) B.logo = await new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(f);
+        im.onload = () => { const s = Math.min(1, 640 / im.width), cv = document.createElement("canvas"); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); res(cv.toDataURL("image/png")); };
+        im.onerror = () => rej(new Error("img")); im.src = u; });
+      st.textContent = "جارٍ الحفظ…";
+      await window.__rpc("admin_set_brand", { p: B });
+      A.brand = B; if (typeof DEFAULTS === "object" && DEFAULTS) DEFAULTS.brand = clone(B);
+      st.textContent = "تم الحفظ."; renderOut();
+    } catch (e) { st.textContent = "تعذر الحفظ. استخدم صورة PNG أو JPG أصغر، وتحقق من الاتصال."; }
+  });
+  $("out-brand-clear").addEventListener("click", async () => {
+    try { const B = { org: $("out-org").value.trim(), unit: $("out-unit").value.trim(), logo: "" }; await window.__rpc("admin_set_brand", { p: B }); A.brand = B; $("out-brand-st").textContent = "أزيل الشعار."; renderOut(); } catch (e) { $("out-brand-st").textContent = "تعذر الحفظ."; }
+  });
+})();
+
+// tender booklets (كراسات الشروط والمواصفات): the programme's own Word templates, kept on the server, filled with the project data.
+// the filled fields are marked in the template only; the issued document carries no highlight.
+const TB_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function tbZip(files, mime) {          // files: [{ name, data: Uint8Array }], stored without compression
+  const enc = new TextEncoder(), parts = [], central = [], crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = TB_CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let off = 0;
+  const put = (dv, list) => list.forEach(([o, v, n]) => n === 4 ? dv.setUint32(o, v, true) : dv.setUint16(o, v, true));
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    put(h, [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2], [28, 0, 2]]);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    put(c, [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4],
+      [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]);
+    central.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  });
+  const cd = central.reduce((s, p) => s + p.length, 0), e = new DataView(new ArrayBuffer(22));
+  put(e, [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cd, 4], [16, off, 4], [20, 0, 2]]);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: mime });
+}
+const tbX = s => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// the paragraph that holds a marker
+function tbPara(xml, mark) {
+  const i = xml.indexOf(mark); if (i < 0) return null;
+  const a = Math.max(xml.lastIndexOf("<w:p ", i), xml.lastIndexOf("<w:p>", i)), b = xml.indexOf("</w:p>", i) + 6;
+  return [a, b];
+}
+// fill the template: F scalar fields, L repeated rows (one paragraph per value), C conditions
+function tbFill(xml, F, L, C) {
+  Object.keys(L).forEach(k => {
+    const r = tbPara(xml, `{{${k}}}`); if (!r) return;
+    const p = xml.slice(r[0], r[1]);
+    const rows = (L[k].length ? L[k] : [""]).map((v, i) => (i ? p.replace(/ w14:(paraId|textId)="[^"]*"/g, "") : p).replace(`{{${k}}}`, tbX(v)));
+    xml = xml.slice(0, r[0]) + rows.join("") + xml.slice(r[1]);
+  });
+  Object.keys(C).forEach(k => {
+    const r = tbPara(xml, `{{${k}}}`); if (!r) return;
+    xml = C[k] ? xml.replace(`{{${k}}}`, "") : xml.slice(0, r[0]) + xml.slice(r[1]);
+  });
+  Object.keys(F).forEach(k => { xml = xml.split(`{{${k}}}`).join(tbX(F[k])); });
+  return xml.replace(/<w:highlight w:val="yellow"\/>/g, "");
+}
+function tbDocx(parts, xml) {
+  const enc = new TextEncoder(), files = [];
+  const ord = Object.keys(parts).sort((a, b) => (a === "[Content_Types].xml" ? -1 : b === "[Content_Types].xml" ? 1 : 0));
+  ord.forEach(n => {
+    const v = n === "word/document.xml" ? xml : parts[n];
+    if (typeof v === "string" && v.startsWith("b64:")) { const s = atob(v.slice(4)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); files.push({ name: n, data: u }); }
+    else files.push({ name: n, data: enc.encode(v) });
+  });
+  return tbZip(files, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+}
+const tbFloors = f => f === 1 ? "دور واحد" : f === 2 ? "دورين" : f <= 10 ? `${f} أدوار` : `${f} دوراً`;
+// the construction booklet fields from the estimate
+function tbConData(M) {
+  const o = M.o, R = M.R, t = R.t, W = R.wk, C = R.C, eq = !!o.eqp;
+  const gov = (o.gov || "").replace(/^محافظة\s+/, ""), dist = o.dist || "", F0 = W ? W.G.F : 0;
+  const name = o.name || `${t.ar}${R.n > 0 ? ` (${R.n}) ${t.unit}` : ""}`;
+  const full = [name, F0 ? tbFloors(F0) : "", dist].filter(Boolean).join(" - ");
+  const verb = eq ? "إنشاء وتجهيز وتأثيث" : "إنشاء", where = (gov ? `محافظة ${gov} - ` : "") + (C.full || C.name);
+  const on = id => !!(W && W.lines.some(l => l.id === id && !l.off && l.amt > 0));
+  const EL = [`المبنى الرئيسي (${t.ar}${F0 ? ` من ${tbFloors(F0)}` : ""} بمساحة إجمالية ${fmt(R.area)} م²).`, "أعمال الموقع العام والسور والبوابات وغرف الحراسة والطرق والمواقف."];
+  if (on("ex_sub") || on("ex_waste")) EL.push("المباني الخدمية (مبنى المحطة الكهربائية والمولدات، وغرفة تخزين النفايات الطبية).");
+  if (on("ex_stp")) EL.push("محطة معالجة الصرف الصحي.");
+  if (on("ex_well")) EL.push(on("ex_bwro") ? "البئر الارتوازي ومحطة تحلية المياه." : "البئر الارتوازي.");
+  if (on("ex_wtu")) EL.push("وحدة معالجة النفايات الطبية.");
+  if (on("img_linac")) EL.push("مخابئ العلاج الإشعاعي.");
+  if (W && W.lines.some(l => l.s === "الحماية الأمنية" && !l.off && l.amt > 0)) EL.push("أعمال الحماية الأمنية.");
+  // the systems after the earthworks, structure and architecture (items 2-1 to 2-3 stay as in the programme's text)
+  const SC = []; let n = 4;
+  if (W) ["plb", "hvac", "ff", "mgs", "ele", "lc", "vt", "img"].forEach(k => {
+    const secs = [...new Set(W.lines.filter(l => l.d === k && !l.off && l.amt > 0).map(l => l.s))];
+    if (secs.length) SC.push(`2-${n++} ${WK.DISC[k].ar}: وتشمل ${secs.join("، ")}، وفق المخططات وجداول الكميات والمواصفات.`);
+  });
+  return {
+    F: {
+      TITLE: `مشروع ${verb} ${full}`, PLACE: where, WHAT: `${verb} ${full} ب${where}`,
+      LOC: dist || gov ? `${dist ? dist + " - " : ""}${gov ? "محافظة " + gov + " " : ""}ب${C.full || C.name}` : `يحدد موقع المشروع (المحافظة والمديرية) ب${C.full || C.name}`,
+      OBJ: `يهدف المشروع إلى توفير منشأة صحية حديثة تلبي احتياجات السكان من الخدمات الصحية، وتحسين جودة الرعاية الصحية، وتطوير البنية الأساسية للقطاع الصحي${dist ? " في " + dist : ""}${gov ? " بمحافظة " + gov : ""} ب${C.full || C.name}.`,
+      DUR: o.dur ? String(o.dur) : "....", EXP: "إنشاء المباني والمنشآت الصحية"
+    },
+    L: { EL, EL2: EL, SC }, C: { IFEQP: eq }, name
+  };
+}
+let TB_CACHE = {};
+// the template file is published encrypted; its key comes with the signed-in configuration only
+async function tbGetTpl(key) {
+  if (TB_CACHE[key]) return TB_CACHE[key];
+  const K = A.tpl && A.tpl[key]; if (!K || !K.k || !(window.crypto && crypto.subtle) || typeof DecompressionStream !== "function") throw new Error("no_template");
+  const res = await fetch(`tpl/t-${key}.bin?v=${encodeURIComponent(K.v || 1)}`, { cache: "no-cache" }); if (!res.ok) throw new Error("no_template");
+  const buf = new Uint8Array(await res.arrayBuffer()), raw = Uint8Array.from(atob(K.k), c => c.charCodeAt(0));
+  const ck = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const gz = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, ck, buf.slice(12));
+  const txt = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  const r = JSON.parse(txt); if (!r["word/document.xml"] && !(r.files && r.x)) throw new Error("no_template");
+  return (TB_CACHE[key] = r);
+}
+async function tbConBooklet(btn) {
+  const M = outModel(), st = $("out-tender-st");
+  if (!M.o.con) { st.textContent = "اختر حزمة إنشاء المستشفى أولاً."; return; }
+  btn.disabled = true; st.textContent = "جارٍ إعداد الكراسة…";
+  try {
+    const T = await tbGetTpl("con"), D = tbConData(M);
+    const blob = tbDocx(T, tbFill(T["word/document.xml"], D.F, D.L, D.C));
+    const fn = ("كراسة الشروط والمواصفات - " + D.name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx";
+    saveBlob(blob, fn);
+    st.textContent = "تم تنزيل الكراسة.";
+  } catch (e) {
+    st.textContent = String(e && e.message).includes("no_template") ? "نموذج الكراسة غير متاح حالياً." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة.";
+  } finally { btn.disabled = false; }
+}
+
+// equipment bill of quantities and specifications in the programme's workbook format (general and special conditions,
+// group codes, BOQ sheet, one specification sheet per line). Items that match the programme's specification library
+// carry its specification; the rest carry the standard clauses and a line for the technical department to complete.
+const EQ_PRE = { lab: "LAB", labb: "LAB", bb: "LAB", img: "RAD", cssd: "CSD", cssds: "CSD" };
+function eqLines(M) {
+  const R = M.R, bq = R.bq; if (!bq) return [];
+  const inPk = l => BQ.CATS[l.cat].grp === "e" ? R.pk.e : R.pk.f;   // furnishing lines only when the package includes furnishing
+  const out = []; BQ.ord.forEach(dk => bq.r.lines.filter(l => l.dep === dk && !l.off && l.q > 0 && inPk(l)).forEach(l => out.push(l)));
+  return out;
+}
+function eqBuild(T, M, priced) {
+  const F = T.files, X = T.x, o = M.o, R = M.R, enc = new TextEncoder(), x = tbX;
+  const fill = (t, v) => t.replace(/\{([A-Z]+\d*)\}/g, (m, k) => (v[k] != null ? v[k] : m));
+  const nameAr = x(o.name || R.t.ar), nameEn = x(R.t.en);
+  const names = t => t.split("{{NAME_AR}}").join(nameAr).split("{{NAME_EN}}").join(nameEn);
+  const cnt = {}, lines = eqLines(M);
+  const items = lines.map(l => {
+    const mc = X.map[l.id], sp = mc && X.spec[mc];
+    const kind = l.cat === "mf" ? "MF" : l.cat === "gf" ? "GF" : l.cat === "it" ? "IT" : (X.ins.includes(l.id) || (mc && mc.startsWith("INS"))) ? "INS" : "MED";
+    const pre = mc ? mc.replace(/\d+$/, "") : kind === "MF" ? "FRM" : kind === "GF" ? "FRN" : kind === "IT" ? "ITM" : kind === "INS" ? "INS" : (EQ_PRE[l.dep] || "GMD");
+    const code = pre + (cnt[pre] = (cnt[pre] || 0) + 1), dep = BQ.D[l.dep], g = X.grp[kind];
+    const desc = sp ? sp.d : `${l.ar}\n${String(l.en || "").toUpperCase()}`;
+    let rows = sp ? sp.rows.slice() : [[X.item, desc], X.todo].concat(X.gen[kind]);
+    const md = sp && X.mod && X.mod[l.id];
+    if (md) {                                   // owner-side review of a partial match: drop or add clauses
+      const key = r => String(r[0]).split("\n").pop().trim().toUpperCase();
+      rows = rows.filter(r => !(md.drop || []).includes(key(r)));
+      const at = rows.findIndex(r => /CERTIFICATION|COMPLIANCE|POWER SUPPLY|SUPPLY/.test(key(r)));
+      rows.splice(at < 0 ? rows.length : at, 0, ...(md.add || []));
+    }
+    return { code, desc, kind, rows, grp: `${g[0]}\n${dep[0]}\n${pre}\n${g[1]}\n${dep[1]}`, q: Math.round(l.q * 100) / 100, p: Math.round(l.up), lib: !!sp && !sp.c, cons: !!(sp && sp.c) };
+  });
+  const N = items.length, files = [], sheets = [], put = (n, v) => files.push({ name: n, v });
+  // BOQ sheet
+  const B = F["S:boq"], foot = (t, base) => t.replace(/\{F(\d+)\}/g, (m, k) => base + Number(k));
+  let boq = B.head.replace('<sheetView ', '<sheetView tabSelected="1" ');
+  items.forEach((it, i) => { boq += fill(i % 2 ? B.rowB : B.rowA, { R: 12 + i, N: i + 1, CODE: x(it.code), GRP: x(it.grp), DESC: x(it.desc), UNIT: x(X.unit), Q: it.q, PV: priced ? `<v>${it.p}</v>` : "" }); });
+  boq += foot(B.foot, 12 + N).split("{LAST}").join(11 + N) + foot(B.tail, 12 + N).split("{LAST}").join(11 + N);
+  boq = foot(names(boq), 12 + N);
+  sheets.push({ name: "الشروط العامة والخاصة", xml: names(F["S:cond"]), d: 1 }, { name: "GROUP CODE", xml: F["S:grp"], d: 2, table: true }, { name: "BOQ SHEET", xml: boq, d: 3, area: `$A$1:$H$${12 + N + 12}` });
+  // one specification sheet per line
+  const S = F["S:spec"], ln = (t, w) => String(t).split("\n").reduce((a, s) => a + Math.max(1, Math.ceil(s.length / w)), 0);
+  items.forEach((it, i) => {
+    const m = it.rows.length;
+    let sx = fill(S.head, { CODE: x(it.code), NAME: x(it.desc), TITLE: x(X.title[it.kind]), BR: 12 + i });
+    it.rows.forEach((r, j) => { sx += fill(j % 2 ? S.rowB : S.rowA, { R: 9 + j, N: j + 1, P: x(r[0]), S: x(r[1]), H: Math.max(27.6, Math.max(ln(r[0], 32), ln(r[1], 28)) * 13.8).toFixed(1) }); });
+    sx = foot(sx + S.foot + S.tail, 9 + m);
+    sheets.push({ name: it.code, xml: sx, d: 4, area: `$A$1:$F$${9 + m + 2}` });
+  });
+  // package parts
+  const ct = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>',
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'];
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', rels = r => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + r + "</Relationships>";
+  let wbs = "", wbr = "", dn = "";
+  sheets.forEach((sh, i) => {
+    const k = i + 1;
+    put(`xl/worksheets/sheet${k}.xml`, sh.xml);
+    put(`xl/worksheets/_rels/sheet${k}.xml.rels`, rels(`<Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing${k}.xml"/>` + (sh.table ? `<Relationship Id="rId2" Type="${REL}/table" Target="../tables/table1.xml"/>` : "")));
+    put(`xl/drawings/drawing${k}.xml`, F["D:" + sh.d]);
+    put(`xl/drawings/_rels/drawing${k}.xml.rels`, F["DR:" + sh.d]);
+    ct.push(`<Override PartName="/xl/worksheets/sheet${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+    wbs += `<sheet name="${x(sh.name)}" sheetId="${k}" r:id="rId${k}"/>`;
+    wbr += `<Relationship Id="rId${k}" Type="${REL}/worksheet" Target="worksheets/sheet${k}.xml"/>`;
+    if (sh.area) dn += `<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${x(sh.name)}'!${sh.area}</definedName>`;
+  });
+  const n = sheets.length;
+  put("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="23000" windowHeight="12000" tabRatio="800" activeTab="2"/></bookViews><sheets>${wbs}</sheets><definedNames>${dn}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
+  put("xl/_rels/workbook.xml.rels", rels(wbr + `<Relationship Id="rId${n + 1}" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId${n + 2}" Type="${REL}/theme" Target="theme/theme1.xml"/>`));
+  ["xl/styles.xml", "xl/theme/theme1.xml", "xl/tables/table1.xml"].forEach(k => put(k, F[k]));
+  Object.keys(F).filter(k => k.startsWith("xl/media/")).forEach(k => put(k, F[k]));
+  const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  put("docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x("جدول الكميات والمواصفات الفنية للتجهيز")}</dc:title><dc:creator>HFCE</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
+  put("docProps/app.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Excel</Application></Properties>');
+  put("_rels/.rels", rels(`<Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${REL}/extended-properties" Target="docProps/app.xml"/>`));
+  put("[Content_Types].xml", ct.join("") + "</Types>");
+  const bin = v => { if (typeof v === "string" && v.startsWith("b64:")) { const s = atob(v.slice(4)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; } return enc.encode(v); };
+  const ord = files.sort((a, b) => (a.name === "[Content_Types].xml" ? -1 : b.name === "[Content_Types].xml" ? 1 : 0));
+  return { blob: tbZip(ord.map(f => ({ name: f.name, data: bin(f.v) })), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), n: N, lib: items.filter(i => i.lib).length, cons: items.filter(i => i.cons).length };
+}
+async function eqBook(btn) {
+  const M = outModel(), st = $("out-tender-st");
+  if (!M.o.eqp || !M.R.bq) { st.textContent = "اختر حزمة تجهيز المستشفى أولاً."; return; }
+  btn.disabled = true; st.textContent = "جارٍ إعداد جدول كميات التجهيز…";
+  try {
+    const T = await tbGetTpl("eqp"), r = eqBuild(T, M, !!M.o.eqPriced);
+    if (!r.n) { st.textContent = "لا توجد بنود تجهيز في هذا التقدير."; return; }
+    const fn = ("جدول الكميات والمواصفات للتجهيز - " + (M.o.name || M.R.t.ar)).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".xlsx";
+    saveBlob(r.blob, fn);
+    const rest = r.n - r.lib - r.cons;
+    st.textContent = `تم تنزيل الجدول: ${r.n} بنداً، منها ${r.lib} بمواصفات تفصيلية من مكتبة البرنامج` + (r.cons ? `، و${r.cons} بمواصفات تفصيلية أعدها استشاري الجهة المالكة وتراجعها الجهة الفنية قبل الطرح` : "") + (rest ? `، و${rest} بالبنود العامة ويستكمل تفصيلها قبل الطرح.` : ".");
+  } catch (e) {
+    if (window.console) console.warn("eq-book", e);
+    st.textContent = String(e && e.message).includes("no_template") ? "نموذج جدول الكميات غير متاح حالياً." : "تعذر إعداد الجدول، تحقق من الاتصال وأعد المحاولة.";
+  } finally { btn.disabled = false; }
+}
+/* OUT-END */
+/* ---------------- dashboard (لوحة المؤشرات) ---------------- */
+const PARTS = [
+  { name: "المبنى والموقع", v: c => c.b + c.x },
+  { name: "الأجهزة الطبية", v: c => c.e + c.ad },
+  { name: "التأثيث وتقنية المعلومات", v: c => c.ff },
+  { name: "التصميم والإشراف", v: c => c.s },
+  { name: "الاحتياطي والتصعيد", v: c => c.c + c.escv }
+];
+const PART_COL = ["#5196BC", "#C79B57", "#8FA463", "#8A80C4", "#C26A4C"];   // identity supporting colours, lightened to read on white and on green
+const PART_INK = PART_COL.map(h => { const n = parseInt(h.slice(1), 16), ch = [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+  const L = .2126 * ch[0] + .7152 * ch[1] + .0722 * ch[2]; return (1.05 / (L + .05)) >= ((L + .05) / .0615) ? "#FFFFFF" : "#0E1411"; });
+const trD = s => (window.__trText ? window.__trText(s) : s);
+const trimN = x => String(x >= 100 ? Math.round(x) : x >= 10 ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100);
+const fmtC = v => { const a = Math.abs(v); return a >= 1e9 ? trimN(v / 1e9) + " مليار" : a >= 1e6 ? trimN(v / 1e6) + " مليون" : a >= 1e4 ? trimN(v / 1e3) + " ألف" : fmt(v); };
+function niceTicks(max, n) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / (n || 4), p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p, t = [];
+  for (let v = 0; v < max + step * 0.999; v += step) t.push(v);
+  return t;
+}
+const tipAttr = (head, rows) => `data-tip="${esc(JSON.stringify({ h: head, r: rows }))}"`;
+let dashPrevTotal = null;
+const calcPrev = {};   // القيم السابقة لمؤشرات الحاسبة (للعدّ المتحرك)
+let dashWasHidden = true, dashPrevK = null, dashPrevM2 = null, dashRenderedW = 0;   // للحركة: أول ظهور للوحة، والقيم السابقة
+const dashPrevW = new Map();
+
+function dashFilters() {
+  const C = curC();
+  if ($("d-country").options.length !== A.countries.length) $("d-country").innerHTML = A.countries.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join("");
+  if ($("d-type").innerHTML !== $("in-type").innerHTML) $("d-type").innerHTML = $("in-type").innerHTML;
+  $("d-pkg").innerHTML = A.packages.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("");
+  $("d-level").innerHTML = A.levels.map((l, i) => `<option value="${i}">${esc(l.name)}</option>`).join("");
+  $("d-loc").innerHTML = C.locations.map((l, i) => `<option value="${i}">${esc(l.name)}</option>`).join("");
+  $("d-country").value = inp.country; $("d-type").value = inp.type; $("d-pkg").value = inp.pkg;
+  $("d-level").value = inp.level; $("d-loc").value = inp.loc;
+  if (document.activeElement !== $("d-units")) $("d-units").value = inp.units;
+  if (document.activeElement !== $("d-year")) $("d-year").value = inp.year;
+}
+
+function barRow(lab, v, max, sel, act, tip, valText) {
+  const w = max > 0 ? Math.max(0, v / max * 100) : 0;
+  return `<div class="d-bar ${sel ? "sel" : ""}" role="button" tabindex="0" aria-pressed="${sel}" data-act="${act}" ${tip}>
+    <span class="l">${esc(lab)}</span><span class="t"><span class="f" style="width:${w.toFixed(2)}%"></span></span><span class="v num">${esc(valText != null ? valText : fmtC(v))}</span></div>`;
+}
+
+function renderDash() {
+  const pd = $("p-dash"); if (!pd || pd.hidden) { dashWasHidden = true; return; }
+  dashRenderedW = pd.clientWidth;
+  dashFilters();
+  const R = computeProject(inp, A), k = inp.scope, col = R.cols[k], SC = scopeNames(R.pk), unit = R.t.unit;
+  const VC = R.cols.slice(0, SC.length);
+  $("d-units-label").textContent = `عدد الوحدات (${unit})`;
+  $("d-desc").textContent = $("sum-desc").textContent;
+
+  // KPI row
+  const share = col.total > 0 ? (col.e + col.ad + col.ff) / col.total : 0;
+  const perM2 = R.area > 0 ? col.total / R.area : 0;
+  const kb = R.pk.w ? k : 0, bldRate = (C, lvl, lf) => {   // building works incl. finishes and MEP, per m²
+    const w = worksOf(R.t, R.n, R.area, inp, A, C, lvl);
+    if (w) return (kb ? window.HFCE_WORKS.rehab(w, kb, A, inp.works && inp.works.t === R.t.en ? inp.works : null).b : w.b) / R.area * lf;
+    return C.rates[lvl] * R.t.cf * A.scope.bld[kb] * lf; };
+  const bldM2 = bldRate(R.C, inp.level, R.loc.f);
+  const tile = (lab, val, cur, sub, extra, cls) => `<div class="card d-tile ${cls || ""}"><div class="lab">${esc(lab)}</div>
+    <div class="val"><span class="num" ${cls === "hero" ? 'id="d-total"' : ""}>${esc(val)}</span>${cur ? `<small>${esc(cur)}</small>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}${extra || ""}</div>`;
+  $("d-kpis").innerHTML =
+    tile(R.ops && R.ops.on ? "إجمالي الإنشاء والتجهيز" : "الإجمالي التقديري", fmt(col.total), "ر.س", `ما يعادل ${numSpan(col.usd)} دولار<br>المدى المتوقع ${numSpan(col.total * rangeOf(R)[0])} – ${numSpan(col.total * rangeOf(R)[1])} ر.س`, "", "hero") +
+    tile(`سعر الوحدة (${unit})`, fmt(col.perUnit), "ر.س", `${numSpan(R.n)} ${esc(unit)}`) +
+    tile("سعر البناء للمتر المربع", fmt(bldM2), "ر.س / م²", "شامل التشطيبات والأنظمة الكهروميكانيكية", "", "m2") +
+    tile("التكلفة الشاملة للمتر المربع", perM2 > 0 ? fmt(perM2) : "—", perM2 > 0 ? "ر.س / م²" : "", `على مساحة ${numSpan(R.area)} م² (${numSpan(R.gfaC)} م² لكل ${esc(unit)})`) +
+    tile("حصة الأجهزة والتأثيث", pct(share), "", "من الإجمالي التقديري", `<div class="d-meter" aria-hidden="true"><span style="width:${(share * 100).toFixed(1)}%"></span></div>`);
+  countUp($("d-total"), dashWasHidden ? 0 : dashPrevTotal, col.total); dashPrevTotal = col.total;
+  {   // بقية المؤشرات تعدّ بنفس الطريقة
+    const kEls = $("d-kpis").querySelectorAll(".d-tile:not(.hero) .val .num"), kNow = [col.perUnit, bldM2, perM2];
+    kNow.forEach((v, i) => { if (kEls[i] && v > 0) countUp(kEls[i], dashWasHidden ? 0 : dashPrevK ? dashPrevK[i] : null, v); });
+    dashPrevK = kNow;
+  }
+  {   // خط مصغّر لأثر السنوات داخل بطاقة الإجمالي
+    const host = $("d-total").closest(".d-tile"), n = 11, y0 = A.baseYear, W = 120, H = 34;
+    const sv = Array.from({ length: n }, (_, i) => computeProject(Object.assign({}, inp, { year: y0 + i }), A).cols[k].total);
+    const lo = Math.min(...sv), hi = Math.max(...sv), rtl = (document.querySelector(".app").getAttribute("dir") || "rtl") === "rtl";
+    const sel = Math.min(n - 1, Math.max(0, (Number(inp.year) || y0) - y0));
+    const X = i => (rtl ? W - i * W / (n - 1) : i * W / (n - 1)), Y = v => H - 4 - (hi > lo ? (v - lo) / (hi - lo) : .5) * (H - 10);
+    if (host) host.insertAdjacentHTML("beforeend", `<svg class="d-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline class="ln" pathLength="1" points="${sv.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" ")}"/><circle class="dot" r="3.2" cx="${X(sel).toFixed(1)}" cy="${Y(sv[sel]).toFixed(1)}"/></svg>`);
+  }
+
+  pd.classList.toggle("ops-only", !!(R.ops && R.ops.on && R.ops.only));
+  renderOpsCard(R, col);
+
+  // building rate per m² and the build-up to the all-in cost per m²
+  {
+    const ar = R.area > 0 ? R.area : 1, cont = A.scope.cont, S = A.scope;
+    const sel = R.pk.w ? col : computeProject(Object.assign({}, inp, { pkg: Math.max(0, A.packages.findIndex(p => p.w && p.e && p.f)) }), A).cols[0];
+    const bc = (sel.b + sel.x + sel.s) * cont[kb], eqf = (sel.e + sel.ad + sel.ff) * (1 + cont[0]);
+    const steps = [
+      ["أعمال المبنى شاملة التشطيبات", sel.b / ar, "step", "إنشائي ومعماري وتشطيبات وكهروميكانيكي وغازات طبية"],
+      ["أعمال الموقع والبنية التحتية", sel.x / ar, "step", `${pct(R.wk ? sel.x / Math.max(sel.b, 1e-9) : A.ext * S.ext[kb] / Math.max(S.bld[kb], 1e-9))} من أعمال المبنى`],
+      ["التصميم والإشراف", sel.s / ar, "step", `${pct(S.soft[kb])} من الأعمال`],
+      ["الاحتياطي", bc / ar, "step", `${pct(cont[kb])} من أعمال البناء`],
+      ["تكلفة البناء الكاملة للمتر المربع", (sel.b + sel.x + sel.s + bc) / ar, "sub", "دون الأجهزة والتأثيث"],
+      ["الأجهزة الطبية والتأثيث", eqf / ar, "step", "مع احتياطيها"],
+      ["التصعيد حتى سنة التنفيذ", sel.escv / ar, "step", `سنة التنفيذ ${inp.year}`],
+      ["التكلفة الشاملة للمتر المربع", sel.total / ar, "tot", "كل البنود"]
+    ].filter(r => r[2] !== "step" || r[1] > 0.5);
+    const fmax = Math.max(...steps.map(r => r[1]), 1);
+    let cum = 0;
+    $("d-fall").innerHTML = steps.map((r, i) => {
+      const start = r[2] === "step" ? cum : 0, w = r[1];
+      if (r[2] === "step") cum += w;
+      return `<div class="d-bar f-${r[2]} ${i === 0 ? "sel" : ""}" tabindex="0" ${tipAttr(r[0], [[fmt(w) + " ر.س / م²", r[3]]])}>
+        <span class="l">${esc(r[0])}</span><span class="t"><span class="f" style="inset-inline-start:${(start / fmax * 100).toFixed(2)}%;width:${(w / fmax * 100).toFixed(2)}%"></span></span><span class="v num">${r[2] === "step" && i > 0 ? "+" : ""}${fmt(w)}</span></div>`;
+    }).join("");
+    countUp($("d-m2-val"), dashWasHidden ? 0 : dashPrevM2, bldM2); dashPrevM2 = bldM2;
+    $("d-m2-sub").textContent = `${R.t.ar}، ${R.C.name}، مستوى ${R.lvl.name}، ${R.loc.name}، ${R.pk.w ? SC[k] : "بناء جديد"}`;
+    $("d-m2-note").innerHTML = `سعر البناء المرجعي ${numSpan(R.rate)} ر.س/م² × معامل التعقيد ${R.t.cf.toFixed(2)}` +
+      (S.bld[kb] !== 1 && !R.wk ? ` × معامل نطاق العمل ${S.bld[kb].toFixed(2)}` : "") + (kb && R.wk ? "، والتأهيل محسوب من جدول بنود التأهيل التفصيلي" : "") + (R.loc.f !== 1 ? ` × معامل الموقع ${R.loc.f.toFixed(2)}` : "") +
+      `. بأسعار سنة الأساس ${A.baseYear}` + (R.escF > 1 ? `، ويعادل ${numSpan(bldM2 * R.escF)} ر.س/م² في سنة التنفيذ ${inp.year}` : "") + "." +
+      (kb ? ` سعر البناء الجديد لنفس المنشأة ${numSpan(R.rate * R.t.cf * S.bld[0] * R.loc.f)} ر.س/م².` : "") +
+      (R.pk.w ? "" : " النطاق المختار لا يشمل البناء، فالسعر هنا مرجعي لمبنى جديد.");
+    const lv = A.levels.map((l, i) => ({ i, name: l.name, v: bldRate(R.C, i, R.loc.f) }));
+    const lmax = Math.max(...lv.map(x => x.v), 1);
+    $("d-m2-lvl").innerHTML = lv.map(x => barRow(x.name, x.v, lmax, x.i === inp.level, `level:${x.i}`, tipAttr(x.name, [[fmt(x.v) + " ر.س / م²", "سعر البناء للمتر المربع"]]), fmt(x.v))).join("");
+    const cv = A.countries.map((C, i) => ({ i, name: C.name, v: bldRate(C, inp.level, C.locations[0].f) })).sort((a, b) => b.v - a.v);
+    const cmax2 = Math.max(...cv.map(x => x.v), 1);
+    $("d-m2-ctry").innerHTML = cv.map(x => barRow(x.name, x.v, cmax2, x.i === inp.country, `country:${x.i}`, tipAttr(x.name, [[fmt(x.v) + " ر.س / م²", "سعر البناء للمتر المربع"]]), fmt(x.v))).join("");
+    $("d-m2-tv").innerHTML = `<thead><tr><th>البند</th><th class="n">ر.س / م²</th></tr></thead><tbody>` +
+      steps.map(r => `<tr class="${r[2] === "tot" ? "total" : r[2] === "sub" ? "subtotal" : ""}"><td>${esc(r[0])}</td><td class="n">${fmt(r[1])}</td></tr>`).join("") +
+      A.countries.map((C, i) => `<tr><td>${esc(C.name)}، ${esc(A.levels.map(l => l.name).join(" / "))}</td><td class="n">${[0, 1, 2].map(j => fmt(bldRate(C, j, C.locations[0].f))).join(" / ")}</td></tr>`).join("") + "</tbody>";
+  }
+
+  // cost mix: tall segmented bar + rows (the rows are its table view)
+  const parts = PARTS.map((p, i) => ({ i, name: p.name, v: Math.max(0, p.v(col)) }));
+  const tot = parts.reduce((s, p) => s + p.v, 0) || 1;
+  $("d-mix-sub").textContent = `${SC[k]}، ${R.pk.name}`;
+  $("d-mix").setAttribute("aria-label", parts.filter(p => p.v > 0).map(p => `${p.name} ${pct(p.v / tot)}`).join("، "));
+  $("d-mix").innerHTML = parts.filter(p => p.v > 0).map(p =>
+    `<span class="blk" tabindex="0" data-k="${p.i}" style="flex:${(p.v / tot).toFixed(4)} 1 0;background:${PART_COL[p.i]};color:${PART_INK[p.i]}" ${tipAttr(p.name, [[fmt(p.v) + " ر.س", pct(p.v / tot), PART_COL[p.i]]])}><b>${pct(p.v / tot)}</b></span>`).join("");
+  const legend = parts.map(p => `<span data-k="${p.i}"><i style="background:${PART_COL[p.i]}"></i>${esc(p.name)}</span>`).join("");
+  $("d-legend").innerHTML = legend; $("d-legend2").innerHTML = legend;
+  {   // حلقة المكونات: تنمو عند كل تحديث، وتتوهج في الثيم النيون
+    const Rr = 52, Cc = 2 * Math.PI * Rr; let off = 0;
+    const arcs = parts.filter(p => p.v > 0).map(p => { const len = p.v / tot * Cc;
+      const a = `<circle class="d-arc" cx="70" cy="70" r="${Rr}" fill="none" stroke="${PART_COL[p.i]}" stroke-width="14" tabindex="0" data-k="${p.i}" data-n="${esc(p.name)}" data-p="${pct(p.v / tot)}" style="--len:${Math.max(len - 2.5, 0.5).toFixed(2)};--c:${Cc.toFixed(2)};stroke-dashoffset:${(-off).toFixed(2)}" ${tipAttr(p.name, [[fmt(p.v) + " ر.س", pct(p.v / tot), PART_COL[p.i]]])}/>`;
+      off += len; return a; }).join("");
+    $("d-donut").innerHTML = `<svg viewBox="0 0 140 140" role="img" aria-label="${esc(trD("مكونات التكلفة"))}"><circle cx="70" cy="70" r="${Rr}" fill="none" stroke="var(--d-mute)" stroke-opacity=".25" stroke-width="14"/><g transform="rotate(-90 70 70)">${arcs}</g><text x="70" y="67" text-anchor="middle" class="dn-v">${esc(fmtC(col.total))}</text><text x="70" y="83" text-anchor="middle" class="dn-l">${esc(trD("ر.س"))}</text></svg>`;
+  }
+  $("d-mix-rows").innerHTML = parts.map(p => `<div class="r" data-k="${p.i}"><i style="background:${PART_COL[p.i]}"></i><span>${esc(p.name)}</span><span class="a">${fmt(p.v)}</span><span class="p">${pct(p.v / tot)}</span></div>`).join("") +
+    `<div class="r tot"><i></i><span>الإجمالي التقديري (ر.س)</span><span class="a">${fmt(col.total)}</span><span class="p">100%</span></div>`;
+  requestAnimationFrame(() => document.querySelectorAll("#d-mix .blk").forEach(b => { const t = b.querySelector("b"); t.style.visibility = (b.clientWidth >= t.scrollWidth + 16) ? "" : "hidden"; }));
+
+  // scope comparison: stacked bars on one axis
+  $("d-scope-title").textContent = $("cmp-title").textContent;
+  const smax = Math.max(...VC.map(c => c.total), 1), ticks = niceTicks(smax, 4), axMax = ticks[ticks.length - 1];
+  $("d-scope").innerHTML = VC.map((c, i) => {
+    const segs = PARTS.map((p, j) => ({ j, v: Math.max(0, p.v(c)) })).filter(s => s.v > 0);
+    const ctot = segs.reduce((s, x) => s + x.v, 0) || 1;
+    const rows = segs.map(s => [fmt(s.v) + " ر.س", PARTS[s.j].name, PART_COL[s.j]]).concat([[fmt(c.total) + " ر.س", "الإجمالي التقديري"]]);
+    return `<div class="d-bar ${i === k ? "sel" : ""}" role="button" tabindex="0" aria-pressed="${i === k}" data-act="scope:${i}" ${tipAttr(SC[i], rows)}>
+      <span class="l">${esc(SC[i])}</span><span class="t"><span class="f" style="width:${(c.total / axMax * 100).toFixed(2)}%">` +
+      segs.map(s => `<span style="flex:${(s.v / ctot).toFixed(4)} 1 0;background:${PART_COL[s.j]}"></span>`).join("") +
+      `</span></span><span class="v num">${esc(fmtC(c.total))}</span></div>`;
+  }).join("") + `<div class="d-axis" aria-hidden="true"><span></span><span class="t">${ticks.map(v => `<span style="inset-inline-start:${(v / axMax * 100).toFixed(2)}%">${esc(fmtC(v))}</span>`).join("")}</span><span></span></div>`;
+  $("d-scope-tv").innerHTML = `<thead><tr><th>البند</th>${SC.map(s => `<th class="n">${esc(s)}</th>`).join("")}</tr></thead><tbody>` +
+    PARTS.map(p => `<tr><td>${esc(p.name)}</td>${VC.map(c => `<td class="n">${fmt(p.v(c))}</td>`).join("")}</tr>`).join("") +
+    `<tr class="total"><td>الإجمالي التقديري (ر.س)</td>${VC.map(c => `<td class="n">${fmt(c.total)}</td>`).join("")}</tr></tbody>`;
+
+  // countries: same project, main cities, ranked
+  const cs = A.countries.map((C, i) => ({ i, name: C.name, v: computeProject(Object.assign({}, inp, { country: i, loc: 0 }), A).cols[k].total }))
+    .sort((a, b) => b.v - a.v);
+  const cmax = Math.max(...cs.map(c => c.v), 1);
+  $("d-ctry").innerHTML = cs.map(c => barRow(c.name, c.v, cmax, c.i === inp.country, `country:${c.i}`,
+    tipAttr(c.name, [[fmt(c.v) + " ر.س", "الإجمالي التقديري"], [pct(col.total > 0 ? c.v / computeProject(Object.assign({}, inp, { loc: 0 }), A).cols[k].total : 0), `مقارنة مع ${curC().name}`]]))).join("");
+
+  // execution year: line chart
+  drawYears(R, k);
+
+  // sensitivity: one factor at a time
+  const one = patch => computeProject(Object.assign({}, inp, patch), A).cols[k].total;
+  const lv = A.levels.map((l, i) => ({ i, name: l.name, v: one({ level: i }) }));
+  const lc = curC().locations.map((l, i) => ({ i, name: l.name, v: one({ loc: i }) }));
+  const pk = A.packages.map((p, i) => ({ i, name: p.name, v: computeProject(Object.assign({}, inp, { pkg: i, scope: (!p.w && inp.scope > 2) ? 0 : inp.scope }), A).cols[(!p.w && inp.scope > 2) ? 0 : k].total }));
+  const smx = arr => Math.max(...arr.map(x => x.v), 1);
+  const rel = (v, base) => base > 0 ? (v >= base ? "+" : "−") + Math.round(Math.abs(v / base - 1) * 100) + "%" : "";
+  $("d-lvl").innerHTML = lv.map(x => barRow(x.name, x.v, smx(lv), x.i === inp.level, `level:${x.i}`, tipAttr(x.name, [[fmt(x.v) + " ر.س", "الإجمالي التقديري"], [rel(x.v, col.total), "عن التقدير الحالي"]]))).join("");
+  $("d-locs").innerHTML = lc.map(x => barRow(x.name, x.v, smx(lc), x.i === inp.loc, `loc:${x.i}`, tipAttr(x.name, [[fmt(x.v) + " ر.س", "الإجمالي التقديري"], [rel(x.v, col.total), "عن التقدير الحالي"]]))).join("");
+  $("d-pkgs").innerHTML = pk.map(x => barRow(x.name, x.v, smx(pk), x.i === inp.pkg, `pkg:${x.i}`, tipAttr(x.name, [[fmt(x.v) + " ر.س", "الإجمالي التقديري"], [rel(x.v, col.total), "عن التقدير الحالي"]]))).join("");
+  motionPass();
+}
+
+/* ---------------- حركة اللوحة (تتوقف مع «تقليل الحركة») ---------------- */
+const motionOK = () => !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+let motionFitT = 0, revealIO = null;
+function fitMixLabels() {
+  document.querySelectorAll("#d-mix .blk").forEach(b => { const t = b.querySelector("b"); if (t) t.style.visibility = (b.clientWidth >= t.scrollWidth + 16) ? "" : "hidden"; });
+}
+function motionPass() {
+  const pd = $("p-dash"), first = dashWasHidden; dashWasHidden = false;
+  if (!pd || !motionOK()) { dashPrevW.clear(); return; }
+  // 1) الأعمدة والعدّادات الشريطية: كل واحد ينتقل من قيمته السابقة، أو ينمو من الصفر أول مرة
+  const next = new Map(), moves = [];
+  pd.querySelectorAll(".d-bar .f, .d-meter span").forEach((el, i) => {
+    const bar = el.closest(".d-bar"), tile = el.closest(".d-tile"), host = el.closest("[id]");
+    const lab = bar ? (bar.querySelector(".l") || {}).textContent : tile ? (tile.querySelector(".lab") || {}).textContent : "";
+    const key = (host ? host.id : "") + "|" + lab, target = el.style.width, prev = dashPrevW.get(key);
+    next.set(key, target);
+    if (prev !== target) moves.push([el, prev, target, i]);
+  });
+  moves.forEach(m => { m[0].style.transition = "none"; m[0].style.width = m[1] == null ? "0%" : m[1]; });
+  void pd.offsetWidth;
+  const lazy = first && "IntersectionObserver" in window;
+  moves.forEach(m => {
+    if (lazy && m[1] == null && m[0].closest(".d-card, .d-tile")) { m[0].dataset.to = m[2]; return; }   // تنمو عند وصول البطاقة للشاشة
+    m[0].style.transition = ""; m[0].style.transitionDelay = m[1] == null ? Math.min(m[3], 14) * 35 + "ms" : "0ms"; m[0].style.width = m[2];
+  });
+  // 2) شريط المكونات: الحصص تتحرك بين القيم القديمة والجديدة
+  const segs = [];
+  pd.querySelectorAll("#d-mix .blk").forEach(el => {
+    let h = ""; try { h = JSON.parse(el.getAttribute("data-tip")).h; } catch (e) {}
+    const key = "seg|" + h, target = el.style.flexGrow, prev = dashPrevW.get(key);
+    next.set(key, target);
+    if (prev != null && prev !== target) segs.push([el, prev, target]);
+  });
+  segs.forEach(m => { m[0].style.transition = "none"; m[0].style.flexGrow = m[1]; });
+  if (segs.length) { void pd.offsetWidth; segs.forEach(m => { m[0].style.transition = ""; m[0].style.flexGrow = m[2]; });
+    clearTimeout(motionFitT); motionFitT = setTimeout(fitMixLabels, 620); }
+  dashPrevW.clear(); next.forEach((v, k) => dashPrevW.set(k, v));
+  if (!first) return;
+  // 3) أول ظهور: الشريط يتكشّف، والخط يترسم، والبطاقات تظهر متتابعة عند وصولها للشاشة
+  pd.querySelectorAll(".d-seg").forEach(el => { el.classList.remove("d-rev"); void el.offsetWidth; el.classList.add("d-rev"); });
+  const ln = pd.querySelector("#d-line .ln"), wash = pd.querySelector("#d-line .wash");
+  if (ln) { ln.setAttribute("pathLength", "1"); ln.classList.add("draw"); }
+  if (wash) wash.classList.add("fade");
+  if (revealIO) revealIO.disconnect();
+  if (!("IntersectionObserver" in window)) return;
+  revealIO = new IntersectionObserver(es => { let n = 0;
+    es.forEach(e => { if (!e.isIntersecting) return; const el = e.target; revealIO.unobserve(el); releaseHeld(el);
+      el.style.setProperty("--dl", Math.min(n++, 8) * 70 + "ms"); el.classList.add("d-in");
+      setTimeout(() => { el.classList.remove("d-pre", "d-in"); el.style.removeProperty("--dl"); }, 1100); });
+  }, { threshold: 0.08 });
+  pd.querySelectorAll(".d-filters, .d-tile, .d-card").forEach(el => { el.classList.add("d-pre", "d-hold"); revealIO.observe(el); });
+}
+function releaseHeld(card) {   // تُطلَق الأعمدة والرسوم المحجوزة حين تظهر البطاقة
+  card.classList.remove("d-hold"); let i = 0;
+  card.querySelectorAll("[data-to]").forEach(b => { b.style.transition = ""; b.style.transitionDelay = Math.min(i++, 10) * 40 + "ms"; b.style.width = b.dataset.to; delete b.dataset.to; });
+}
+
+/* ---------------- لوحة الأوامر (Ctrl+K) ---------------- */
+(() => {
+  const norm = s => String(s == null ? "" : s).toLowerCase().replace(/[ً-ٰٟـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه");
+  const app = () => document.querySelector(".app");
+  let root = null, input = null, list = null, shown = [], sel = 0, opener = null;
+  const yr = d => { inp.year = Math.min(2100, Math.max(2000, (+inp.year || A.baseYear) + d)); syncInputs(); changed(); };
+  function commands() {
+    const c = [];
+    document.querySelectorAll(".tab[data-tab]").forEach(b => c.push({ g: "انتقال", t: b.textContent.replace(/\s+/g, " ").trim(), run: () => showTab(b.dataset.tab) }));
+    A.countries.forEach((x, i) => c.push({ g: "الدولة", t: x.name, cur: i === inp.country, run: () => { if (i !== inp.country) setCountry(i); } }));
+    A.types.forEach((x, i) => c.push({ g: "نوع المنشأة", t: x.ar, cur: i === inp.type, run: () => { const s = $("in-type"); s.value = String(i); s.dispatchEvent(new Event("change")); syncInputs(); } }));
+    A.packages.forEach((p, i) => c.push({ g: "نطاق العمل", t: p.name, cur: i === inp.pkg, run: () => { const wasBuild = A.packages[inp.pkg] && A.packages[inp.pkg].w; inp.pkg = i; if (wasBuild && !A.packages[i].w) inp.scope = 0; syncInputs(); changed(); } }));
+    A.levels.forEach((l, i) => c.push({ g: "مستوى التسعير", t: l.name, cur: i === inp.level, run: () => { inp.level = i; syncInputs(); changed(); } }));
+    curC().locations.forEach((l, i) => c.push({ g: "موقع المشروع", t: l.name, cur: i === inp.loc, run: () => { inp.loc = i; syncInputs(); changed(); } }));
+    c.push({ g: "سنة التنفيذ", t: "السنة التالية (+1)", run: () => yr(1) }, { g: "سنة التنفيذ", t: "السنة السابقة (−1)", run: () => yr(-1) });
+    const lt = document.documentElement.classList.contains("lite");
+    [["وضع خفيف (أسرع)", true], ["وضع كامل (تأثيرات أكثر)", false]].forEach(([n, v]) => c.push({ g: "الأداء", t: n, cur: lt === v, run: () => { if (window.__setLite) window.__setLite(v); } }));
+    const th = document.documentElement.getAttribute("data-theme");
+    [["neon", "الثيم النيون الزجاجي"], ["dark", "الثيم الأخضر"], ["light", "الثيم الأبيض"]].forEach(([k, n]) => c.push({ g: "المظهر", t: n, cur: th === k, run: () => { if (window.__setTheme) window.__setTheme(k); } }));
+    return c;
+  }
+  function draw() {
+    list.replaceChildren();
+    if (!shown.length) { const e = document.createElement("li"); e.className = "cmdk-empty"; e.setAttribute("role", "presentation"); e.textContent = "لا توجد نتائج"; list.appendChild(e); return; }
+    shown.forEach((c, i) => {
+      const li = document.createElement("li"), g = document.createElement("small"), t = document.createElement("span");
+      li.id = "cmdk-" + i; li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === sel));
+      g.textContent = c.g; t.textContent = c.t; li.append(g, t);
+      if (c.cur) { const k = document.createElement("span"); k.className = "cur"; k.textContent = "✓"; k.setAttribute("aria-label", "الحالي"); li.appendChild(k); }
+      li.addEventListener("pointermove", () => { if (sel !== i) { sel = i; mark(); } });
+      li.addEventListener("click", () => run(i));
+      list.appendChild(li);
+    });
+    mark();
+  }
+  function mark() {
+    list.querySelectorAll("li[role=option]").forEach((li, i) => li.setAttribute("aria-selected", String(i === sel)));
+    const cur = $("cmdk-" + sel); if (cur) { input.setAttribute("aria-activedescendant", cur.id); cur.scrollIntoView({ block: "nearest" }); }
+  }
+  function filter() {
+    const toks = norm(input.value).split(/\s+/).filter(Boolean), all = commands();
+    shown = (toks.length ? all.filter(c => { const T = window.__i18n && window.__i18n.EN ? window.__i18n.tr : null, h = norm(c.g + " " + c.t + (T ? " " + T(c.g) + " " + T(c.t) : "")); return toks.every(t => h.includes(t)); }) : all).slice(0, 40);
+    sel = 0; draw();
+  }
+  function open() {
+    const a = app(); if (!a || a.hidden) return;
+    if (!root) {
+      root = document.createElement("div"); root.className = "cmdk-back"; root.hidden = true;
+      root.innerHTML = '<div class="cmdk" role="dialog" aria-modal="true" aria-label="بحث وأوامر"><input class="cmdk-in" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" placeholder="اكتب للبحث: دولة، نوع منشأة، سنة، أو صفحة…" autocomplete="off" spellcheck="false"><ul id="cmdk-list" class="cmdk-list" role="listbox"></ul><div class="cmdk-foot"><span>↑ ↓ للتنقل</span><span>Enter للتنفيذ</span><span>Esc للإغلاق</span></div></div>';
+      document.body.appendChild(root);
+      input = root.querySelector(".cmdk-in"); list = root.querySelector(".cmdk-list");
+      input.addEventListener("input", filter);
+      root.addEventListener("pointerdown", e => { if (e.target === root) close(); });
+      root.addEventListener("keydown", e => {
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); if (shown.length) { sel = (sel + 1) % shown.length; mark(); } }
+        else if (e.key === "ArrowUp") { e.preventDefault(); if (shown.length) { sel = (sel - 1 + shown.length) % shown.length; mark(); } }
+        else if (e.key === "Enter") { e.preventDefault(); run(sel); }
+        else if (e.key === "Tab") { e.preventDefault(); input.focus(); }
+      });
+    }
+    root.setAttribute("dir", a.getAttribute("dir") || "rtl"); root.setAttribute("lang", a.getAttribute("lang") || "ar");
+    opener = document.activeElement; input.value = ""; root.hidden = false; filter(); input.focus();
+  }
+  function close() { if (!root || root.hidden) return; root.hidden = true; if (opener && opener.focus) try { opener.focus(); } catch (e) {} }
+  function run(i) { const c = shown[i]; if (!c) return; close(); c.run(); }
+  document.addEventListener("keydown", e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !(e.code === "KeyK" || String(e.key).toLowerCase() === "k")) return;
+    const a = app(); if (!a || a.hidden) return;
+    e.preventDefault(); if (root && !root.hidden) close(); else open();
+  });
+  const b = $("d-cmdk"); if (b) b.addEventListener("click", open);
+})();
+
+function flashDelta(el, from, to) {   // شارة صغيرة تُظهر نسبة تغيّر الإجمالي (ارتفاع التكلفة أو انخفاضها)
+  if (!(from > 0) || !(to >= 0)) return;
+  const p = (to - from) / from * 100; if (Math.abs(p) < 0.05) return;
+  const host = el.closest(".kpi, .d-tile"); if (!host) return;
+  host.querySelectorAll(".delta").forEach(d => d.remove());
+  const b = document.createElement("span"); b.className = "delta " + (p > 0 ? "up" : "down"); b.setAttribute("aria-hidden", "true");
+  b.textContent = (p > 0 ? "▲ +" : "▼ −") + Math.abs(p).toFixed(Math.abs(p) < 10 ? 1 : 0) + "%";
+  host.appendChild(b); setTimeout(() => b.remove(), 2100);
+  host.classList.remove("flash"); void host.offsetWidth; host.classList.add("flash"); setTimeout(() => host.classList.remove("flash"), 900);
+}
+function countUp(el, from, to) {
+  if (!el) return;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (from == null || reduce || from === to) { el._cu = null; el.textContent = fmt(to); return; }
+  if (el.id === "k-total" || el.id === "d-total") flashDelta(el, from, to);
+  const t0 = performance.now(), d = 450, tok = el._cu = {};   // الحركة الأحدث تلغي السابقة
+  const step = now => { const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 3);
+    if (!el.isConnected || el._cu !== tok) return; el.textContent = fmt(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+function drawYears(R, k) {
+  const box = $("d-line"), W = Math.max(280, box.clientWidth || 600), H = 230;
+  const y0 = A.baseYear, years = Array.from({ length: 11 }, (_, i) => y0 + i);
+  const vals = years.map(y => computeProject(Object.assign({}, inp, { year: y }), A).cols[k].total);
+  const sel = Math.min(years.length - 1, Math.max(0, (Number(inp.year) || y0) - y0));
+  $("d-year-sub").textContent = `التصعيد السنوي ${pct(A.esc)} من سنة الأساس ${y0}. اضغط على أي سنة لاعتمادها.`;
+  const rtl = (document.querySelector(".app") || document.documentElement).getAttribute("dir") === "rtl";
+  const pad = { s: 64, e: 18, t: 18, b: 28 }, iw = W - pad.s - pad.e, ih = H - pad.t - pad.b;
+  const ticks = niceTicks(Math.max(...vals), 4), ymax = ticks[ticks.length - 1] || 1;
+  const X = i => { const x = pad.s + iw * i / (years.length - 1); return rtl ? W - x : x; };
+  const Y = v => pad.t + ih - ih * v / ymax;
+  const sx = rtl ? W - pad.s + 8 : pad.s - 8, anchor = rtl ? "start" : "end";
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="direction:ltr" tabindex="0" role="img" aria-label="${esc(trD("أثر سنة التنفيذ"))}">`;
+  ticks.forEach(v => { s += `<line class="grid" x1="${rtl ? 0 + pad.e : pad.s}" x2="${rtl ? W - pad.s : W - pad.e}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${sx}" y="${Y(v) + 4}" text-anchor="${anchor}">${esc(fmtC(v))}</text>`; });
+  years.forEach((y, i) => { if (i % 2 === 0 || i === sel) s += `<text class="ax" x="${X(i)}" y="${H - 8}" text-anchor="middle">${y}</text>`; });
+  const pts = vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
+  s += `<path class="wash" d="M${X(0)},${Y(0)} L${pts.join(" L")} L${X(years.length - 1)},${Y(0)} Z"/>`;
+  s += `<polyline class="ln" points="${pts.join(" ")}"/>`;
+  s += `<line class="xh" id="d-xh" x1="0" x2="0" y1="${pad.t}" y2="${pad.t + ih}" visibility="hidden"/>`;
+  s += `<circle class="dot" id="d-hov" r="5" cx="-20" cy="-20" visibility="hidden"/>`;
+  s += `<circle class="dot sel" r="6" cx="${X(sel)}" cy="${Y(vals[sel])}"/>`;
+  const lx = X(sel), lanchor = (sel > years.length / 2) === rtl ? "start" : "end";
+  s += `<text class="lbl" x="${lx + (lanchor === "start" ? 10 : -10)}" y="${Y(vals[sel]) - 10}" text-anchor="${lanchor}">${esc(fmtC(vals[sel]))}</text>`;
+  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent" id="d-hit" style="cursor:pointer"/></svg>`;
+  box.innerHTML = s;
+  $("d-year-tv").innerHTML = `<thead><tr><th>سنة التنفيذ</th><th class="n">الإجمالي التقديري (ر.س)</th><th class="n">التصعيد</th></tr></thead><tbody>` +
+    years.map((y, i) => `<tr class="${i === sel ? "cur" : ""}"><td>${y}</td><td class="n">${fmt(vals[i])}</td><td class="n">${pct(vals[0] > 0 ? vals[i] / vals[0] - 1 : 0)}</td></tr>`).join("") + "</tbody>";
+  const svg = box.querySelector("svg"), hit = $("d-hit"), xh = $("d-xh"), hov = $("d-hov");
+  let cur = sel;
+  const show = (i, ev) => {
+    cur = i; xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
+    hov.setAttribute("cx", X(i)); hov.setAttribute("cy", Y(vals[i])); hov.setAttribute("visibility", "visible");
+    const r = svg.getBoundingClientRect();
+    showTip({ h: String(years[i]), r: [[fmt(vals[i]) + " ر.س", "الإجمالي التقديري"], ["+" + pct(vals[0] > 0 ? vals[i] / vals[0] - 1 : 0), `عن سنة ${y0}`]] },
+      ev ? ev.clientX : r.left + X(i) * r.width / W, ev ? ev.clientY : r.top + Y(vals[i]) * r.height / H);
+  };
+  const idx = ev => { const r = svg.getBoundingClientRect(); let x = (ev.clientX - r.left) * W / r.width; if (rtl) x = W - x;
+    return Math.min(years.length - 1, Math.max(0, Math.round((x - pad.s) / iw * (years.length - 1)))); };
+  hit.addEventListener("pointermove", ev => show(idx(ev), ev));
+  hit.addEventListener("pointerleave", () => { xh.setAttribute("visibility", "hidden"); hov.setAttribute("visibility", "hidden"); hideTip(); });
+  hit.addEventListener("click", ev => { inp.year = years[idx(ev)]; syncInputs(); changed(); });
+  svg.addEventListener("focus", () => show(cur));
+  svg.addEventListener("blur", () => { xh.setAttribute("visibility", "hidden"); hov.setAttribute("visibility", "hidden"); hideTip(); });
+  svg.addEventListener("keydown", ev => {
+    const fwd = rtl ? "ArrowLeft" : "ArrowRight", back = rtl ? "ArrowRight" : "ArrowLeft";
+    if (ev.key === fwd || ev.key === back) { ev.preventDefault(); show(Math.min(years.length - 1, Math.max(0, cur + (ev.key === fwd ? 1 : -1)))); }
+    else if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); inp.year = years[cur]; syncInputs(); changed(); setTimeout(() => { const s2 = $("d-line").querySelector("svg"); if (s2) s2.focus(); }, 0); }
+  });
+}
+
+/* tooltip: one element, values first, labels via textContent */
+const dTip = document.createElement("div"); dTip.className = "d-tip"; dTip.setAttribute("role", "tooltip"); dTip.hidden = true;
+document.body.appendChild(dTip);
+function showTip(d, x, y) {
+  const kids = [];
+  if (d.h) { const h = document.createElement("div"); h.className = "h"; h.textContent = trD(d.h); kids.push(h); }
+  (d.r || []).forEach(([v, l, c]) => { const r = document.createElement("div"); r.className = "r";
+    if (c) { const i = document.createElement("i"); i.style.background = c; r.appendChild(i); }
+    const b = document.createElement("b"); b.textContent = trD(v); const s = document.createElement("span"); s.textContent = trD(l || "");
+    r.append(b, s); kids.push(r); });
+  dTip.replaceChildren(...kids); dTip.hidden = false;
+  const w = dTip.offsetWidth, h = dTip.offsetHeight, vw = innerWidth, vh = innerHeight;
+  let left = x + 14, top = y + 14;
+  if (left + w > vw - 8) left = x - w - 14; if (left < 8) left = 8;
+  if (top + h > vh - 8) top = y - h - 14; if (top < 8) top = 8;
+  dTip.style.left = left + "px"; dTip.style.top = top + "px";
+}
+function hideTip() { dTip.hidden = true; }
+(() => {
+  const pd = $("p-dash"); if (!pd) return;
+  const tipOf = el => { try { return JSON.parse(el.getAttribute("data-tip")); } catch (e) { return null; } };
+  pd.addEventListener("pointermove", ev => {
+    if (ev.target.closest && ev.target.closest("#d-line")) return;
+    const seg = ev.target.closest && ev.target.closest(".d-stack .f > span");
+    const el = ev.target.closest && ev.target.closest("[data-tip]");
+    if (!el) { hideTip(); return; }
+    const d = tipOf(el); if (!d) return;
+    if (seg) {   // a stacked segment: lead with that component, keep the total
+      const j = [...seg.parentElement.children].indexOf(seg), r = d.r.slice(0, -1)[j];
+      if (r) { showTip({ h: d.h, r: [r, d.r[d.r.length - 1]] }, ev.clientX, ev.clientY); return; }
+    }
+    showTip(d, ev.clientX, ev.clientY);
+  });
+  pd.addEventListener("pointerleave", hideTip);
+  pd.addEventListener("focusin", ev => { const el = ev.target.closest("[data-tip]"); if (el) { const r = el.getBoundingClientRect(), d = tipOf(el); if (d) showTip(d, r.left + r.width / 2, r.bottom - 6); } });
+  pd.addEventListener("focusout", hideTip);
+  const act = el => {
+    const [kind, v] = el.dataset.act.split(":"), n = +v;
+    if (kind === "country") { if (n !== inp.country) setCountry(n); return; }
+    if (kind === "pkg") { const wasBuild = A.packages[inp.pkg] && A.packages[inp.pkg].w; inp.pkg = n; if (wasBuild && !A.packages[n].w) inp.scope = 0; }
+    else inp[kind] = n;
+    syncInputs(); changed();
+  };
+  pd.addEventListener("click", ev => { const el = ev.target.closest && ev.target.closest("[data-act]"); if (el) act(el); });
+  pd.addEventListener("keydown", ev => { if (ev.key !== "Enter" && ev.key !== " ") return; const el = ev.target.closest && ev.target.closest("[data-act]");
+    if (el) { ev.preventDefault(); const a = el.dataset.act; act(el); setTimeout(() => { const n = pd.querySelector(`[data-act="${a}"]`); if (n) n.focus(); }, 0); } });
+  const num = (id, key, lo, hi) => $(id).addEventListener("input", e => { const v = e.target.value === "" ? 0 : +e.target.value; if (v >= lo && v <= hi) { inp[key] = v; syncInputs(); changed(); } });
+  num("d-units", "units", 0, 1e6); num("d-year", "year", 2000, 2100);
+  $("d-country").addEventListener("change", e => setCountry(+e.target.value));
+  $("d-type").addEventListener("change", e => { const s = $("in-type"); s.value = e.target.value; s.dispatchEvent(new Event("change")); syncInputs(); });
+  $("d-pkg").addEventListener("change", e => { const wasBuild = A.packages[inp.pkg] && A.packages[inp.pkg].w; inp.pkg = +e.target.value; if (wasBuild && !A.packages[inp.pkg].w) inp.scope = 0; syncInputs(); changed(); });
+  $("d-level").addEventListener("change", e => { inp.level = +e.target.value; syncInputs(); changed(); });
+  $("d-loc").addEventListener("change", e => { inp.loc = +e.target.value; syncInputs(); changed(); });
+  $("d-to-calc").addEventListener("click", () => showTab("calc"));
+  // يعيد الرسم عند تغيّر العرض فعلاً فقط (فرق صغير مثل ظهور شريط التمرير لا يقطع حركة الأعمدة)
+  if (window.ResizeObserver) new ResizeObserver(() => { const w = pd.clientWidth; if (w && Math.abs(w - dashRenderedW) > 24) renderDash(); }).observe(pd);
+})();
+
+$("btn-dash").addEventListener("click", () => showTab("dash"));
+
+/* ---------------- copy summary ---------------- */
+function summaryText() {
+  const R = lastR, k = inp.scope, c = R.cols[k];
+  const lines = [
+    "تقدير تكلفة منشأة صحية، " + R.C.full,
+    $("sum-desc").textContent,
+    `الإجمالي التقديري: ${fmt(c.total)} ر.س`,
+    `سعر الوحدة (${R.t.unit}): ${fmt(c.perUnit)} ر.س`,
+    `ما يعادل: ${fmt(c.usd)} دولار أمريكي` + (R.C.cur && R.C.fx > 0 ? `، ${fmt(c.local)} ${R.C.cur}` : ""),
+    `المدى المتوقع (${rangeOf(R)[2]}): ${fmt(c.total * rangeOf(R)[0])} – ${fmt(c.total * rangeOf(R)[1])} ر.س`,
+    "",
+    `المقارنة بنفس نطاق العمل (${R.pk.name}):`,
+    ...R.cols.slice(0, scopeNames(R.pk).length).map((cl, i) => `- ${scopeNames(R.pk)[i]}: ${fmt(cl.total)} ر.س (${fmt(cl.perUnit)} ر.س لكل ${R.t.unit})`),
+    "",
+    "تقدير من الفئة الخامسة (Class 5) لمرحلة الاحتياج والجدوى."
+  ];
+  const O = R.ops && R.ops.on ? R.ops : null;
+  if (O) {
+    const ol = [`تشغيل المستشفى: ${opsName(O)} لمدة ${yrsTxt(O.years)}`, `تكلفة التشغيل السنوية: ${fmt(O.cur.annual)} ر.س (${fmt(O.cur.perBed)} ر.س للسرير)`, `تكلفة التشغيل لكامل المدة: ${fmt(O.cur.total)} ر.س`]
+      .concat(O.adj ? [`تعديل تكلفة التشغيل: ${adjTxt(O.adj)}` + (O.why ? `، ${O.why}` : "")] : []);
+    if (O.only) return ["تقدير تكلفة تشغيل مستشفى، " + R.C.full, $("sum-desc").textContent, ...ol, "", lines[lines.length - 1]].join("\n");
+    lines[2] = `إجمالي الإنشاء والتجهيز: ${fmt(c.total)} ر.س`;
+    lines.splice(lines.length - 1, 0, ...ol, `الإجمالي شامل التشغيل: ${fmt(c.grand)} ر.س`, "");
+  }
+  return lines.join("\n");
+}
+$("btn-copy").addEventListener("click", () => {
+  const text = (window.__trText || (x => x))(summaryText());
+  const fb = $("copy-fallback");
+  const fallback = () => { fb.hidden = false; fb.value = text; fb.focus(); fb.select(); $("copy-status").textContent = "حدّد النص وانسخه يدوياً"; };
+  try {
+    navigator.clipboard.writeText(text).then(() => { fb.hidden = true; $("copy-status").textContent = "تم نسخ الملخص"; }, fallback);
+  } catch (e) { fallback(); }
+});
+
+/* ---------------- reference & breakdown ---------------- */
+const GEN = () => A.types.findIndex(t => t.en === "General Hospital");
+function renderRef() {
+  const C = curC();
+  $("ref-country").textContent = C.full;
+  let h = `<thead><tr><th rowspan="2">م</th><th rowspan="2">نوع المنشأة</th><th rowspan="2">الوحدة</th><th rowspan="2">السعة النموذجية</th><th rowspan="2" class="n">م²/وحدة</th>
+    <th colspan="3" style="text-align:center">بناء جديد، سعر الوحدة (ر.س)</th><th colspan="3" style="text-align:center">إعادة تأهيل، المستوى المتوسط (ر.س)</th></tr>
+    <tr class="sub"><th class="n">أدنى</th><th class="n">متوسط</th><th class="n">أعلى</th><th class="n">خفيف</th><th class="n">متوسط</th><th class="n">شامل</th></tr></thead><tbody>`;
+  let no = 0;
+  CATS.forEach((c, ci) => {
+    h += `<tr class="cat"><td colspan="11">${esc(c)}</td></tr>`;
+    A.types.forEach((t, i) => {
+      if (t.cat !== ci) return;
+      const v = [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1], [3, 1]].map(([kk, j]) => roundRef(t, unitPrice(t, kk, j, A, C).total));
+      h += `<tr class="row" data-type="${i}" tabindex="0" title="فتح في الحاسبة"><td>${++no}</td><td>${esc(t.ar)}<span class="en">${esc(t.en)}</span></td><td>${esc(t.unit)}</td><td>${esc(t.cap)}</td><td class="n">${fmt(t.gfa * C.area)}</td>` +
+        v.map((x, j) => `<td class="n ${j === 1 ? "ref-mid" : ""}">${fmt(x)}</td>`).join("") + `</tr>`;
+    });
+  });
+  $("ref").innerHTML = h + "</tbody>";
+  document.querySelectorAll("#ref tr.row").forEach(tr => {
+    const open = () => { inp.type = +tr.dataset.type; inp.pkg = 2; syncInputs(); changed(); showTab("calc"); window.scrollTo({ top: 0 }); };
+    tr.addEventListener("click", open);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+  });
+  const teach = A.types.findIndex(t => t.en === "University / Teaching Hospital");
+  const mt = $("m-teach"); if (mt) mt.textContent = teach >= 0 ? fmt(round3(unitPrice(A.types[teach], 0, 2, A, A.countries[0]).total)) : "—";
+  fillMethValues();
+  renderCountries();
+}
+function fillMethValues() {
+  const els = document.querySelectorAll("[data-mv]");
+  if (!els.length) return;
+  const Y = A.countries[0], pc = v => Math.round(v * 100) + "%", f2 = v => (+v).toFixed(2);
+  const labs = A.types.filter(t => t.eqByArea);
+  const l1 = labs[0], l2 = labs[1] || labs[0];
+  const all = t => t ? fmt(Math.round(unitPrice(t, 0, 1, A, Y).total / t.gfa / 100) * 100) : "—";
+  const V = {
+    ext: pc(A.ext), ffe: pc(A.ffe), rate: fmt(Y.rates[1]), rateUsd: fmt(Y.rates[1] / A.fx),
+    r1: pc(A.scope.bld[1]), r2: pc(A.scope.bld[2]), r3: pc(A.scope.bld[3]),
+    lab1Area: l1 ? fmt(l1.gfa) : "—", lab2Area: l2 ? fmt(l2.gfa) : "—",
+    lab1Cf: l1 ? f2(l1.cf) : "—", lab2Cf: l2 ? f2(l2.cf) : "—",
+    lab1Eq: l1 ? fmt(l1.eq / l1.gfa) : "—", lab2Eq: l2 ? fmt(l2.eq / l2.gfa) : "—",
+    lab1All: all(l1), lab2All: all(l2), nTypes: A.types.length
+  };
+  const rc = A.types.find(t => t.en === "Rehabilitation Centre for Children with Disabilities");
+  if (rc) Object.assign(V, { rcArea: fmt(rc.gfa), rcCf: f2(rc.cf), rcEq: fmt(rc.eq / rc.gfa), rcFfe: fmt((rc.ffe != null ? rc.ffe : A.ffe) * Y.rates[1] * rc.cf), rcAll: all(rc) });
+  els.forEach(e => { const v = V[e.dataset.mv]; if (v !== undefined) e.textContent = v; });
+}
+function renderCountries() {
+  const g = A.types[GEN()];
+  if (!g) return;
+  const cur = inp.country;
+  let h = `<thead><tr><th>الدولة</th><th class="n">سعر البناء ر.س/م² (متوسط)</th><th class="n">م²/سرير</th><th class="n">سعر السرير (ر.س)</th><th class="n">ما يعادل بالدولار</th><th>بالعملة المحلية</th><th>درجة الثقة</th></tr></thead><tbody>`;
+  A.countries.forEach((c, i) => {
+    const u = round3(unitPrice(g, 0, 1, A, c).total);
+    h += `<tr class="row ${i === cur ? "cur" : ""}" data-country="${i}" tabindex="0" title="اعتماد ${esc(c.name)}"><td><b>${esc(c.name)}</b></td><td class="n">${fmt(c.rates[1])}</td><td class="n">${fmt(g.gfa * c.area)}</td>` +
+      `<td class="n ${i === cur ? "ref-mid" : ""}">${fmt(u)}</td><td class="n">${fmt(u / A.fx)}</td><td>${c.cur && c.fx > 0 ? `<span class="num">${fmt(u * c.fx)}</span> ${esc(c.cur)}` : "—"}</td><td class="hint">${esc(c.conf)}</td></tr>`;
+  });
+  $("cmp-countries").innerHTML = h + "</tbody>";
+  document.querySelectorAll("#cmp-countries tr.row").forEach(tr => {
+    const pick = () => setCountry(+tr.dataset.country);
+    tr.addEventListener("click", pick);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter") pick(); });
+  });
+  const mc = $("meth-countries");
+  if (mc) {
+    mc.innerHTML = `<thead><tr><th>الدولة</th><th class="n">سعر البناء ر.س/م² (أدنى / متوسط / أعلى)</th><th class="n">معامل المساحات</th><th class="n">معامل الأجهزة</th><th class="n">معاملات المواقع</th><th>أساس التقدير</th><th>الثقة</th></tr></thead><tbody>` +
+      A.countries.map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="n">${c.rates.map(fmt).join(" / ")}</td><td class="n">${c.area.toFixed(2)}</td><td class="n">${c.eq.toFixed(2)}</td><td class="n">${c.locations.map(l => l.f.toFixed(2)).join(" / ")}</td><td class="hint" style="min-width:260px">${esc(c.basis)}</td><td class="hint">${esc(c.conf)}</td></tr>`).join("") + "</tbody>";
+  }
+  const bed = id => { const c = A.countries.find(x => x.id === id); return c ? fmt(round3(unitPrice(g, 0, 1, A, c).total)) : "—"; };
+  if ($("m-sa-bed")) $("m-sa-bed").textContent = bed("SA");
+  if ($("m-eg-bed")) $("m-eg-bed").textContent = bed("EG");
+}
+function renderBrk() {
+  const C = curC();
+  $("brk-country").textContent = C.full;
+  let h = `<thead><tr><th>م</th><th>نوع المنشأة</th><th>الوحدة</th><th class="n">م²/وحدة</th><th class="n">أعمال المبنى</th><th class="n">أعمال الموقع</th><th class="n">الأجهزة الطبية</th><th class="n">التأثيث وتقنية المعلومات</th><th class="n">التصميم والإشراف</th><th class="n">الاحتياطي</th><th class="n">إجمالي سعر الوحدة</th><th class="n">نسبة الأجهزة</th><th class="n">ر.س / م²</th></tr></thead><tbody>`;
+  typeOrder().forEach((i, pos) => {
+    const t = A.types[i], u = unitPrice(t, 0, 1, A, C), g = t.gfa * C.area;
+    h += `<tr><td>${pos + 1}</td><td>${esc(t.ar)}</td><td>${esc(t.unit)}</td><td class="n">${fmt(g)}</td><td class="n">${fmt(u.b)}</td><td class="n">${fmt(u.x)}</td><td class="n">${fmt(u.e)}</td><td class="n">${fmt(u.ff)}</td><td class="n">${fmt(u.s)}</td><td class="n">${fmt(u.c)}</td><td class="n ref-mid" style="background:var(--hi-soft);font-weight:700">${fmt(u.total)}</td><td class="n">${pct(u.e / u.total)}</td><td class="n">${g > 0 ? fmt(u.total / g) : "—"}</td></tr>`;
+  });
+  $("brk").innerHTML = h + "</tbody>";
+}
+
+/* ---------------- assumptions editor ---------------- */
+function getPath(o, p) { return p.split(".").reduce((a, k) => a[k], o); }
+function setPath(o, p, v) { const ks = p.split("."); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
+function numInput(path, opts = {}) {
+  const v = getPath(A, path);
+  const shown = opts.pct ? +(v * 100).toFixed(2) : v;
+  const id = "as-" + path.replace(/\./g, "-");
+  const inputHtml = `<input type="number" id="${id}" data-path="${path}" data-pct="${opts.pct ? 1 : 0}" value="${shown}" step="${opts.step || "any"}" min="0" aria-label="${esc(opts.label || path)}">`;
+  return opts.pct ? `<span class="pct-wrap">${inputHtml}<span>%</span></span>` : inputHtml;
+}
+function renderAssumptions() {
+  const S = A.scope;
+  const scopeRows = [["أعمال المبنى (% من تكلفة المبنى الجديد)", "bld"], ["أعمال الموقع الخارجية", "ext"], ["الأجهزة الطبية", "eq"], ["التأثيث وتقنية المعلومات", "ffe"], ["التصميم والإشراف (% من الأعمال)", "soft"], ["الاحتياطي", "cont"]];
+  let h = "";
+  h += `<div class="card as-sec"><h2>افتراضات عامة</h2><div class="tablewrap"><table><tbody>
+    <tr><td>سعر صرف الدولار (ر.س / دولار)</td><td>${numInput("fx", { step: 0.01, label: "سعر الصرف" })}</td></tr>
+    <tr><td>أعمال الموقع والبنية التحتية (% من تكلفة المبنى)</td><td>${numInput("ext", { pct: 1, label: "أعمال الموقع" })}</td></tr>
+    <tr><td>التأثيث وتقنية المعلومات (% من تكلفة المبنى)<span class="en" style="direction:rtl">أسرّة المرضى الكهربائية والنقالات ضمن الأجهزة الطبية</span></td><td>${numInput("ffe", { pct: 1, label: "التأثيث" })}</td></tr>
+    <tr><td>نسبة التصعيد السنوي</td><td>${numInput("esc", { pct: 1, label: "التصعيد" })}</td></tr>
+    <tr><td>سنة أساس الأسعار</td><td>${numInput("baseYear", { step: 1, label: "سنة الأساس" })}</td></tr>
+  </tbody></table></div></div>`;
+  const ci = A.countries.indexOf(curC()), C = A.countries[ci];
+  h += `<div class="card as-sec"><h2>معاملات الدولة، ${esc(C.full)}</h2><div class="tablewrap"><table><tbody>
+    <tr><td>معامل المساحات (نسبةً إلى المعايير المعتمدة لليمن)</td><td>${numInput(`countries.${ci}.area`, { step: 0.05, label: "معامل المساحات" })}</td></tr>
+    <tr><td>معامل الأجهزة الطبية (فرق السعر وكثافة التجهيز)</td><td>${numInput(`countries.${ci}.eq`, { step: 0.05, label: "معامل الأجهزة للدولة" })}</td></tr>` +
+    (C.cur ? `<tr><td>سعر الصرف (${esc(C.cur)} لكل ريال سعودي)</td><td>${numInput(`countries.${ci}.fx`, { step: 0.0001, label: "سعر الصرف" })}</td></tr>` : "") +
+    `</tbody></table></div><p class="hint" style="margin-top:8px">${esc(C.basis)} درجة الثقة: ${esc(C.conf)}. لتعديل دولة أخرى اخترها من الحاسبة.</p></div>`;
+  h += `<div class="card as-sec"><h2>مستويات التسعير، ${esc(C.name)}</h2><div class="tablewrap"><table><thead><tr><th>المستوى</th><th>سعر البناء (ر.س / م²)</th><th>معامل الأجهزة الطبية</th><th>الوصف</th></tr></thead><tbody>` +
+    A.levels.map((l, i) => `<tr><td><b>${esc(l.name)}</b></td><td>${numInput(`countries.${ci}.rates.${i}`, { step: 50, label: "سعر البناء " + l.name })}</td><td>${numInput(`levels.${i}.eq`, { step: 0.05, label: "معامل الأجهزة " + l.name })}</td><td class="hint">${esc(l.desc)}</td></tr>`).join("") +
+    `</tbody></table></div></div>`;
+  h += `<div class="card as-sec"><h2>معاملات نطاق العمل (بناء جديد / إعادة تأهيل)</h2><div class="tablewrap"><table><thead><tr><th>البند</th>${A.scopes.map(s => `<th>${esc(s)}</th>`).join("")}</tr></thead><tbody>` +
+    scopeRows.map(([lab, key]) => `<tr><td>${esc(lab)}</td>${S[key].map((v, k) => `<td>${numInput(`scope.${key}.${k}`, { pct: 1, label: lab + " " + A.scopes[k] })}</td>`).join("")}</tr>`).join("") +
+    `</tbody></table></div><p class="hint" style="margin-top:8px">الاحتياطي الأعلى في التأهيل يُطبق على الأعمال الإنشائية فقط، وتأخذ الأجهزة والأثاث نسبة البناء الجديد.</p></div>`;
+  h += `<div class="card as-sec"><h2>معاملات الموقع، ${esc(C.name)}</h2><div class="tablewrap"><table><thead><tr><th>الموقع</th><th>المعامل</th><th>أمثلة</th></tr></thead><tbody>` +
+    C.locations.map((l, i) => `<tr><td>${esc(l.name)}</td><td>${numInput(`countries.${ci}.locations.${i}.f`, { step: 0.05, label: "معامل " + l.name })}</td><td class="hint">${esc(l.ex)}</td></tr>`).join("") +
+    `</tbody></table></div></div>`;
+  h += `<div class="card as-sec"><h2>الأجهزة الكبرى الإضافية</h2><div class="tablewrap"><table><thead><tr><th>البند</th><th>سعر الوحدة (ر.س)</th></tr></thead><tbody>` +
+    A.addons.map((a, i) => `<tr><td>${esc(a.name)}<span class="en">${esc(a.en)}</span></td><td>${numInput(`addons.${i}.price`, { step: 100000, label: a.name })}</td></tr>`).join("") +
+    `</tbody></table></div></div>`;
+  h += `<div class="card as-sec"><h2>نطاق العمل، البنود المشمولة</h2><div class="tablewrap"><table><thead><tr><th>نطاق العمل</th><th>الأعمال الإنشائية</th><th>الأجهزة الطبية</th><th>التأثيث وتقنية المعلومات</th></tr></thead><tbody>` +
+    A.packages.map((p, i) => `<tr><td>${esc(p.name)}</td>` + ["w", "e", "f"].map(f =>
+      `<td><input type="checkbox" id="as-pk-${i}-${f}" data-pk="${i}" data-f="${f}" ${p[f] ? "checked" : ""} aria-label="${esc(p.name)}"></td>`).join("") + `</tr>`).join("") +
+    `</tbody></table></div></div>`;
+  h += `<div class="card as-sec"><h2>معايير المنشآت</h2><div class="tablewrap"><table><thead><tr><th>م</th><th>نوع المنشأة</th><th>الوحدة</th><th>المساحة لكل وحدة (م²)، المعيار الأساسي</th><th>معامل التعقيد</th><th>الأجهزة الطبية لكل وحدة (ر.س)، المعيار الأساسي</th></tr></thead><tbody>` +
+    typeOrder().map((i, pos) => { const t = A.types[i]; return `<tr><td>${pos + 1}</td><td>${esc(t.ar)}</td><td>${esc(t.unit)}</td><td>${numInput(`types.${i}.gfa`, { step: 5, label: "المساحة " + t.ar })}</td><td>${numInput(`types.${i}.cf`, { step: 0.05, label: "معامل التعقيد " + t.ar })}</td><td>${numInput(`types.${i}.eq`, { step: 10000, label: "الأجهزة " + t.ar })}</td></tr>`; }).join("") +
+    `</tbody></table></div></div>`;
+  const OS = opsSrc(A, curC());
+  if (OS && Array.isArray(OS.items)) { const its = OS.items, T = its.reduce((s2, it) => s2 + it.u, 0) || 1, hs = its.some(it => it.g === "clin");
+    h += `<div class="card as-sec"><h2>تكلفة تشغيل المستشفيات، ${esc(curC().name)}</h2><div class="tablewrap"><table><thead><tr><th>البند</th><th class="n">التشغيل الكامل للسرير شهرياً (ر.س)</th><th class="n">الوضع الحالي</th><th class="n">متوسط</th><th class="n">كامل</th></tr></thead><tbody>` +
+      its.map(it => `<tr><td>${esc(it.ar)}${hs ? ` <span class="hint">${it.g === "clin" ? "تشغيل طبي" : "خدمات مساندة"}</span>` : ""}</td><td class="n">${fmt(it.u)}</td>${it.f.map(v => `<td class="n">${pct(v)}</td>`).join("")}</tr>`).join("") +
+      `<tr class="total"><td>الإجمالي</td><td class="n">${fmt(T)}</td>${[0, 1, 2].map(j => `<td class="n">${pct(its.reduce((s2, it) => s2 + it.u * it.f[j], 0) / T)}</td>`).join("")}</tr>` +
+      `</tbody></table></div><p class="hint" style="margin-top:8px">${OS.note ? esc(OS.note) : "مبنية على تكلفة تشغيل فعلية لمستشفى مرجعي يعمل بتشغيل كامل. نسب المستوى المتوسط مأخوذة من تسعير تعاقدي لنصف حجم المراجعين، ونسب الوضع الحالي تقديرية. تُحسب التكلفة بعدد الأسرّة، ويُعالج اختلاف المستشفى بنسبة تعديل التكلفة في الحاسبة."}</p></div>`; }
+  $("as-grid").innerHTML = h;
+  $("as-grid").querySelectorAll("input[type=number]").forEach(el => el.addEventListener("input", () => {
+    if (el.value === "" || isNaN(+el.value) || +el.value < 0) return;
+    const v = el.dataset.pct === "1" ? +el.value / 100 : +el.value;
+    setPath(A, el.dataset.path, v); assumptionsChanged();
+  }));
+  $("as-grid").querySelectorAll("input[type=checkbox]").forEach(el => el.addEventListener("change", () => {
+    A.packages[+el.dataset.pk][el.dataset.f] = el.checked ? 1 : 0; assumptionsChanged();
+  }));
+  updateAsState();
+}
+function updateAsState() {
+  const same = JSON.stringify(A) === JSON.stringify(DEFAULTS);
+  $("as-state").textContent = same ? "القيم الافتراضية" : "تم تعديل القيم الافتراضية";
+}
+function assumptionsChanged() { save(KEY_A, A); fillLoc(); $("in-loc").value = inp.loc; renderCalc(); renderRef(); renderBrk(); updateAsState(); }
+$("btn-reset-as").addEventListener("click", () => { $("reset-confirm").hidden = false; $("btn-reset-as").hidden = true; });
+$("btn-reset-no").addEventListener("click", () => { $("reset-confirm").hidden = true; $("btn-reset-as").hidden = false; });
+$("btn-reset-yes").addEventListener("click", () => {
+  A = clone(DEFAULTS); save(KEY_A, A); fillLoc(); $("in-loc").value = inp.loc;
+  $("reset-confirm").hidden = true; $("btn-reset-as").hidden = false;
+  renderAssumptions(); renderCalc(); renderRef(); renderBrk();
+});
+
+function todayISO() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+/* ---- Excel export ---- */
+function sheetBuilder(name, cols) {
+  const sh = { name, rtl: true, landscape: true, cols, rows: [], merges: [] };
+  const lastCol = String.fromCharCode(64 + cols.length);
+  sh.add = (cells, h) => { sh.rows.push(h ? { h, c: cells } : { c: cells }); return sh.rows.length; };
+  sh.blank = () => sh.add([]);
+  sh.full = (text, style, h) => {
+    const r = sh.add([[text, style]].concat(Array(cols.length - 1).fill([null, style])), h);
+    sh.merges.push(`A${r}:${lastCol}${r}`); return r;
+  };
+  sh.kv = (label, value, ls, vs, h) => {
+    const r = sh.add([[label, ls], [value, vs]].concat(Array(cols.length - 2).fill([null, vs])), h);
+    sh.merges.push(`B${r}:${lastCol}${r}`); return r;
+  };
+  return sh;
+}
+function buildReport() {
+  const R = computeProject(inp, A), k = inp.scope, unit = R.t.unit, c = R.cols[k], date = todayISO();
+  const yes = v => (v ? "نعم" : "لا");
+
+  // ---- sheet 1: the estimate
+  const s1 = sheetBuilder("التقدير", [46, 21, 21, 21, 21]);
+  const C = R.C;
+  s1.full("تقدير تكلفة منشأة صحية، " + C.full, "title", 28);
+  s1.full(`تاريخ التقدير: ${date}، المبالغ بالريال السعودي، أسعار سنة الأساس ${A.baseYear}، تقدير من الفئة الخامسة (Class 5) بدقة −30% / +50%`, "subtitle", 30);
+  s1.blank();
+  s1.full("أولاً: بيانات المشروع", "section", 22);
+  s1.kv("الدولة", `${C.full}، درجة ثقة التقدير: ${C.conf}`, "lbl_b", "txt");
+  s1.kv("نوع المنشأة", `${R.t.ar}، ${R.t.en}`, "lbl_b", "txt");
+  s1.kv(`عدد الوحدات (${unit})`, R.n, "lbl_b", "num");
+  s1.kv("نطاق العمل", R.pk.name, "lbl_b", "txt");
+  s1.kv("البنود المشمولة", `الأعمال الإنشائية: ${yes(R.pk.w)}، الأجهزة الطبية: ${yes(R.pk.e)}، التأثيث وتقنية المعلومات: ${yes(R.pk.f)}`, "lbl_b", "txt");
+  s1.kv("نوع المشروع المعتمد", scopeNames(R.pk)[k], "lbl_b", "txt");
+  s1.kv("مستوى التسعير", `${R.lvl.name}، ${R.lvl.desc}`, "lbl_b", "txt", 30);
+  s1.kv("موقع المشروع", `${R.loc.name} (${R.loc.ex})، معامل الموقع ${R.loc.f.toFixed(2)}`, "lbl_b", "txt");
+  s1.kv(Number(inp.area) > 0 ? "المساحة الفعلية للمبنى (م²)" : "المساحة القياسية المعتمدة (م²)", R.area, "lbl_b", "num");
+  s1.kv("سنة التنفيذ المتوقعة", Number(inp.year) || A.baseYear, "lbl_b", "int");
+  const adds = A.addons.map((a, i) => (Number(inp.addons[i]) > 0 ? `${a.name} × ${inp.addons[i]}` : null)).filter(Boolean);
+  s1.kv("أجهزة كبرى إضافية", adds.length ? adds.join("، ") + (R.pk.e ? "" : " (غير محتسبة لأن نطاق العمل لا يشمل التجهيز الطبي)") : "لا يوجد", "lbl_b", "txt");
+  s1.blank();
+  s1.full("ثانياً: الخيار المعتمد", "section", 22);
+  const O = R.ops && R.ops.on ? R.ops : null;
+  if (!(O && O.only)) {
+  s1.kv(O ? "إجمالي الإنشاء والتجهيز (ر.س)" : "الإجمالي التقديري (ر.س)", c.total, "kpi_lbl", "kpi", 24);
+  s1.kv(`سعر الوحدة لكل ${unit} (ر.س)`, c.perUnit, "kpi_lbl", "kpi", 24);
+  s1.kv("ما يعادل بالدولار الأمريكي", c.usd, "kpi_lbl", "kpi", 24);
+  if (C.cur && C.fx > 0) s1.kv(`ما يعادل بالعملة المحلية (${C.cur})`, c.local, "kpi_lbl", "kpi", 24);
+  s1.kv(`المدى المتوقع للتقدير (${rangeOf(R)[2]})`, `${fmt(c.total * rangeOf(R)[0])} – ${fmt(c.total * rangeOf(R)[1])} ر.س`, "kpi_lbl", "kpi_txt", 24);
+  }
+  if (O) {
+    s1.kv("تشغيل المستشفى", `${opsName(O)} لمدة ${yrsTxt(O.years)}` + (O.adj ? `، تعديل التكلفة ${adjTxt(O.adj)}` + (O.why ? `: ${O.why}` : "") : ""), "kpi_lbl", "kpi_txt", 24);
+    s1.kv("تكلفة التشغيل السنوية (ر.س)", O.cur.annual, "kpi_lbl", "kpi", 24);
+    s1.kv(`تكلفة التشغيل لمدة ${yrsTxt(O.years)} (ر.س)`, O.cur.total, "kpi_lbl", "kpi", 24);
+    if (!O.only) s1.kv("الإجمالي شامل التشغيل (ر.س)", c.grand, "kpi_lbl", "kpi", 24);
+  }
+  s1.blank();
+  if (!(O && O.only)) {
+  s1.full(`ثالثاً: ${R.pk.w ? "البناء الجديد وإعادة التأهيل" : "مستويات الفرش والتجهيز"} بنفس نطاق العمل (${R.pk.name})`, "section", 22);
+  s1.add([["البند", "hdr"]].concat(scopeNames(R.pk).map((sc, i) => [sc, i === k ? "hdr_sel" : "hdr"])), 30);
+  ROWS.forEach(([lab, key, cls]) => {
+    if (!R.pk.w && (key === "b" || key === "x" || key === "s")) return;
+    const label = key === "perUnit" ? `سعر الوحدة لكل ${unit} (ر.س)` : (key === "ratio" && !R.pk.w ? "النسبة من الفرش والتجهيز الكامل" : lab);
+    const ls = cls === "total" ? "lbl_tot" : (cls === "subtotal" ? "lbl_b" : "lbl");
+    const vs = i => {
+      const sel = i === k;
+      if (cls === "pct") return sel ? "pct_sel" : "pct";
+      if (cls === "total") return sel ? "num_tot_sel" : "num_tot";
+      if (cls === "subtotal") return sel ? "num_sel_b" : "num_b";
+      return sel ? "num_sel" : "num";
+    };
+    s1.add([[label, ls]].concat(R.cols.slice(0, scopeNames(R.pk).length).map((cl, i) => [cl[key], vs(i)])));
+  });
+  }
+  s1.blank();
+  s1.full("رابعاً: المعايير المستخدمة في الحساب", "section", 22);
+  [
+    ["وحدة التسعير", unit, "txt"],
+    ["المساحة القياسية لكل وحدة (م²)", R.gfaC, "num"],
+    ["المساحة المعتمدة في الحساب (م²)", R.area, "num"],
+    ["معامل التعقيد", R.t.cf, "dec2"],
+    ["سعر البناء (ر.س / م²)", R.rate, "num"],
+    ["معامل الأجهزة الطبية (المستوى)", R.lvl.eq, "dec2"],
+    ["معامل الأجهزة الطبية (الدولة)", C.eq, "dec2"],
+    ["معامل المساحات (الدولة)", C.area, "dec2"],
+    R.bq ? ["تكلفة التجهيز من جدول الكميات (ر.س)", Math.round(R.bq.e + R.bq.f), "num"] : ["الأجهزة الطبية القياسية لكل وحدة (ر.س)", R.t.eq, "num"],
+    ["معامل الموقع", R.loc.f, "dec2"],
+    ["معامل التصعيد", R.escF, "dec3"],
+    ...(R.IX && R.IX.on ? [["مؤشر تكاليف البناء (من سنة الأساس)", R.IX.cci, "dec3"], ["مؤشر أسعار الأجهزة الطبية (من سنة الأساس)", R.IX.med, "dec3"]] : []),
+    ["تكلفة المبنى الجديد المرجعية (ر.س)", R.Bn, "num"],
+    ["قيمة الأجهزة الكبرى الإضافية (ر.س)", R.addTotal, "num"]
+  ].forEach(([l, v, st]) => s1.kv(l, v, "lbl", st));
+  s1.blank();
+  s1.full("أُعدّ هذا التقدير ببرنامج «مسعّر المنشآت الصحية». الأسعار استرشادية لمرحلة دراسة الاحتياج والجدوى، ولا تشمل قيمة الأرض وتكاليف التشغيل، ولا تغني عن التقدير التفصيلي بجداول الكميات بعد اكتمال التصميم.", "note", 34);
+
+  // ---- sheet 2: reference table with the current assumptions
+  const s2 = sheetBuilder("جدول سعر السرير", [5, 40, 11, 24, 11, 14, 15, 14, 13, 13, 13]);
+  s2.full("جدول استرشادي لتكلفة السرير للمنشآت الصحية، " + C.full, "title", 28);
+  s2.full(`سعر الوحدة بالريال السعودي، نطاق متكامل (إنشاء وتجهيز وتأثيث)، المدن الرئيسية، وفق الافتراضات الحالية في البرنامج بتاريخ ${date}`, "subtitle", 30);
+  s2.blank();
+  const h1 = s2.add([["م", "hdr"], ["نوع المنشأة", "hdr"], ["الوحدة", "hdr"], ["السعة النموذجية", "hdr"], ["م²/وحدة", "hdr"],
+    ["بناء جديد، سعر الوحدة (ر.س)", "hdr"], [null, "hdr"], [null, "hdr"],
+    ["إعادة تأهيل، المستوى المتوسط (ر.س)", "hdr"], [null, "hdr"], [null, "hdr"]], 28);
+  const h2 = s2.add([[null, "hdr"], [null, "hdr"], [null, "hdr"], [null, "hdr"], [null, "hdr"],
+    ["أدنى", "hdr2"], ["متوسط", "hdr2"], ["أعلى", "hdr2"], ["خفيف", "hdr2"], ["متوسط", "hdr2"], ["شامل", "hdr2"]], 22);
+  ["A", "B", "C", "D", "E"].forEach(col => s2.merges.push(`${col}${h1}:${col}${h2}`));
+  s2.merges.push(`F${h1}:H${h1}`, `I${h1}:K${h1}`);
+  let no = 0;
+  CATS.forEach((cat, ci) => {
+    s2.full(cat, "cat", 22);
+    A.types.forEach((t, i) => {
+      if (t.cat !== ci) return;
+      const v = [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1], [3, 1]].map(([kk, j]) => roundRef(t, unitPrice(t, kk, j, A, C).total));
+      s2.add([[++no, "int"], [t.ar, "lbl"], [t.unit, "txt_c"], [t.cap, "txt_c"], [t.gfa * C.area, "num"]]
+        .concat(v.map((x, j) => [x, j === 1 ? "num_mid" : "num"])), 22);
+    });
+  });
+  s2.blank();
+  s2.full("التكلفة التقديرية = سعر الوحدة × عدد الأسرّة (أو كراسي الغسيل، أو عدد المراكز والمختبرات). لا تشمل الأسعار قيمة الأرض وتكاليف التشغيل. تقدير من الفئة الخامسة بدقة −30% / +50%.", "note", 30);
+
+  // ---- sheet 3: assumptions snapshot
+  const s3 = sheetBuilder("الافتراضات", [46, 18, 18, 18, 22]);
+  s3.full("الافتراضات المستخدمة في هذا التقدير", "title", 28);
+  s3.full(`القيم المعتمدة في البرنامج بتاريخ ${date}`, "subtitle", 20);
+  s3.blank();
+  s3.full("افتراضات عامة", "section", 22);
+  s3.kv("سعر صرف الدولار (ر.س / دولار)", A.fx, "lbl", "dec2");
+  s3.kv("أعمال الموقع والبنية التحتية (% من تكلفة المبنى)", A.ext, "lbl", "pct1");
+  s3.kv("التأثيث وتقنية المعلومات (% من تكلفة المبنى)", R.t.ffe != null ? R.t.ffe : A.ffe, "lbl", "pct1");
+  s3.kv("نسبة التصعيد السنوي", A.esc, "lbl", "pct1");
+  s3.kv("سنة أساس الأسعار", A.baseYear, "lbl", "int");
+  s3.blank();
+  s3.full("معاملات الدولة، " + C.full, "section", 22);
+  s3.kv("معامل المساحات (نسبةً إلى المعايير المعتمدة لليمن)", C.area, "lbl", "dec2");
+  s3.kv("معامل الأجهزة الطبية (فرق السعر وكثافة التجهيز)", C.eq, "lbl", "dec2");
+  if (C.cur && C.fx > 0) s3.kv(`سعر الصرف (${C.cur} لكل ريال سعودي)`, C.fx, "lbl", "dec3");
+  s3.kv("أساس التقدير", `${C.basis} درجة الثقة: ${C.conf}.`, "lbl", "txt", 46);
+  s3.blank();
+  s3.full("مستويات التسعير، " + C.name, "section", 22);
+  s3.add([["المستوى", "hdr"], ["سعر البناء (ر.س / م²)", "hdr"], ["معامل الأجهزة الطبية", "hdr"]], 30);
+  A.levels.forEach((l, i) => s3.add([[l.name, "lbl_b"], [C.rates[i], "num"], [l.eq, "dec2"]]));
+  s3.blank();
+  s3.full("معاملات نطاق العمل (بناء جديد / إعادة تأهيل)", "section", 22);
+  s3.add([["البند", "hdr"]].concat(A.scopes.map(sc => [sc, "hdr"])), 30);
+  [["أعمال المبنى (% من تكلفة المبنى الجديد)", "bld"], ["أعمال الموقع الخارجية", "ext"], ["الأجهزة الطبية", "eq"],
+   ["التأثيث وتقنية المعلومات", "ffe"], ["التصميم والإشراف (% من الأعمال)", "soft"], ["الاحتياطي", "cont"]]
+    .forEach(([l, key]) => s3.add([[l, "lbl"]].concat(A.scope[key].map(v => [v, "pct"]))));
+  s3.blank();
+  s3.full("معاملات الموقع، " + C.name, "section", 22);
+  s3.add([["الموقع", "hdr"], ["المعامل", "hdr"], ["أمثلة", "hdr"], [null, "hdr"], [null, "hdr"]], 22);
+  s3.merges.push(`C${s3.rows.length}:E${s3.rows.length}`);
+  C.locations.forEach(l => {
+    const r = s3.add([[l.name, "lbl"], [l.f, "dec2"], [l.ex, "txt"], [null, "txt"], [null, "txt"]]);
+    s3.merges.push(`C${r}:E${r}`);
+  });
+  s3.blank();
+  s3.full("نطاق العمل، البنود المشمولة", "section", 22);
+  s3.add([["نطاق العمل", "hdr"], ["الأعمال الإنشائية", "hdr"], ["الأجهزة الطبية", "hdr"], ["التأثيث وتقنية المعلومات", "hdr"]], 30);
+  A.packages.forEach(p => s3.add([[p.name, "lbl"], [yes(p.w), "txt_c"], [yes(p.e), "txt_c"], [yes(p.f), "txt_c"]]));
+  s3.blank();
+  s3.full("الأجهزة الكبرى الإضافية", "section", 22);
+  s3.add([["البند", "hdr"], ["سعر الوحدة (ر.س)", "hdr"]], 22);
+  A.addons.forEach(a => s3.add([[`${a.name} (${a.en})`, "lbl"], [a.price, "num"]]));
+  s3.blank();
+  s3.full("معايير المنشآت", "section", 22);
+  s3.add([["نوع المنشأة", "hdr"], ["الوحدة", "hdr"], ["المساحة لكل وحدة (م²)", "hdr"], ["معامل التعقيد", "hdr"], ["الأجهزة الطبية لكل وحدة (ر.س)", "hdr"]], 30);
+  typeOrder().forEach(i => { const t = A.types[i]; s3.add([[t.ar, "lbl"], [t.unit, "txt_c"], [t.gfa, "num"], [t.cf, "dec2"], [t.eq, "num"]]); });
+
+  return {
+    filename: `تقدير ${R.t.ar} - ${C.name} - ${R.n} ${unit} - ${scopeNames(R.pk)[k]} - ${date}.xlsx`,
+    title: `تقدير ${R.t.ar}، ${scopeNames(R.pk)[k]}`,
+    sheets: [s1, opsSheet(R), opxSheet(R), (O && O.only) ? null : boqSheet(R), (O && O.only) ? null : worksSheet(R), s2, s3].filter(Boolean)
+  };
+}
+
+/* ---- Excel writer (same formatting as the Windows program; no library) ---- */
+const XL = (() => {
+  const font = (b, i, sz, color) => `<font>${b ? "<b/>" : ""}${i ? "<i/>" : ""}<sz val="${sz}"/>${color ? `<color rgb="${color}"/>` : ""}<name val="Arial"/><family val="2"/></font>`;
+  const fonts = [font(0, 0, 10), font(1, 0, 14, "FF0E4A36"), font(0, 1, 10, "FF595959"), font(1, 0, 11, "FFFFFFFF"), font(1, 0, 10, "FFFFFFFF"),
+    font(1, 0, 10, "FF2E2406"), font(1, 0, 10, "FF10251C"), font(1, 0, 10), font(1, 0, 10, "FF0E4A36"), font(1, 0, 11), font(1, 0, 12, "FF0E4A36"), font(0, 1, 9, "FF595959"),
+    font(1, 0, 15, "FF1B4644"), font(1, 0, 10, "FF1B4644")];
+  const solid = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
+    solid("FF0E4A36"), solid("FFC9A227"), solid("FFE1EDE6"), solid("FFF2F2F2"), solid("FFF8EFD2"), solid("FFEBD48A"), solid("FFE8F0EB"),
+    solid("FF1B4644"), solid("FF2E6B68"), solid("FFC79B57"), solid("FFF6EEDF"), solid("FFE6EFEE")];
+  const side = s => `<${s} style="thin"><color rgb="FFA6A6A6"/></${s}>`;
+  const borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>", `<border>${side("left")}${side("right")}${side("top")}${side("bottom")}<diagonal/></border>`];
+  // name: [font, fill, border, numFmt, align, wrap]
+  const defs = {
+    default: [0, 0, 0, 0, "general", 0], title: [1, 0, 0, 0, "right", 0], subtitle: [2, 0, 0, 0, "right", 1], section: [3, 2, 0, 0, "right", 0],
+    hdr: [4, 2, 1, 0, "center", 1], hdr_sel: [5, 3, 1, 0, "center", 1], hdr2: [6, 4, 1, 0, "center", 1], lbl: [0, 0, 1, 0, "right", 1],
+    lbl_b: [7, 5, 1, 0, "right", 1], txt: [0, 0, 1, 0, "right", 1], txt_c: [0, 0, 1, 0, "center", 1], num: [0, 0, 1, 3, "center", 0],
+    num_b: [7, 5, 1, 3, "center", 0], num_sel: [0, 6, 1, 3, "center", 0], num_sel_b: [5, 7, 1, 3, "center", 0], num_tot: [8, 8, 1, 3, "center", 0],
+    lbl_tot: [8, 8, 1, 0, "right", 1], num_tot_sel: [5, 3, 1, 3, "center", 0], pct: [0, 0, 1, 9, "center", 0], pct_sel: [0, 6, 1, 9, "center", 0],
+    pct1: [0, 0, 1, 165, "center", 0], dec2: [0, 0, 1, 2, "center", 0], dec3: [0, 0, 1, 164, "center", 0], int: [0, 0, 1, 1, "center", 0],
+    cat: [8, 8, 1, 0, "right", 0], kpi_lbl: [9, 6, 1, 0, "right", 1], kpi: [10, 6, 1, 3, "center", 0], kpi_txt: [9, 6, 1, 0, "center", 0],
+    note: [11, 0, 0, 0, "right", 1], num_mid: [7, 6, 1, 3, "center", 0],
+    num2: [0, 0, 1, 4, "center", 0], num2_b: [7, 5, 1, 4, "center", 0], num2_tot: [8, 8, 1, 4, "center", 0],
+    // programme colours for the comparison of two projects
+    c_title: [12, 0, 0, 0, "right", 0], c_sec: [3, 9, 1, 0, "right", 0], c_hdr: [4, 10, 1, 0, "center", 1], c_gold: [5, 11, 1, 0, "center", 1],
+    c_lbl: [0, 0, 1, 0, "right", 1], c_txt: [0, 0, 1, 0, "right", 1], c_num: [0, 0, 1, 3, "center", 0], c_dif: [0, 0, 1, 166, "center", 0],
+    c_pct: [0, 0, 1, 167, "center", 0], c_tl: [13, 12, 1, 0, "right", 1], c_tn: [13, 12, 1, 3, "center", 0], c_td: [13, 12, 1, 166, "center", 0],
+    c_tp: [13, 12, 1, 167, "center", 0], c_dl: [13, 13, 1, 0, "right", 1], c_dt: [13, 13, 1, 0, "right", 1], c_dc: [13, 13, 1, 0, "center", 0], c_same: [0, 0, 1, 0, "center", 0]
+  };
+  const order = Object.keys(defs), idx = Object.fromEntries(order.map((n, i) => [n, i]));
+  const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  const col = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  function styles() {
+    const xfs = order.map(n => { const [f, fl, b, nf, al, w] = defs[n];
+      return `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${al}" vertical="center"${w ? ' wrapText="1"' : ""}${al === "right" ? ' readingOrder="2"' : ""}/></xf>`; }).join("");
+    return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="167" formatCode="+0.0%;-0.0%;0.0%"/></numFmts>` +
+      `<fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="2">${borders.join("")}</borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${order.length}">${xfs}</cellXfs>` +
+      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>`;
+  }
+  function sheet(sh, first) {
+    let s = `${head}<worksheet ${NS}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${sh.rtl ? ' rightToLeft="1"' : ""}${first ? ' tabSelected="1"' : ""}/></sheetViews><sheetFormatPr defaultRowHeight="18"/>`;
+    s += "<cols>" + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("") + "</cols><sheetData>";
+    sh.rows.forEach((row, ri) => {
+      if (!row.c || !row.c.length) return;
+      const r = ri + 1;
+      s += `<row r="${r}" ht="${row.h || 20}" customHeight="1">`;
+      row.c.forEach((cell, ci) => {
+        if (!cell) return;
+        const [v, st] = cell, si = idx[st] || 0, ref = col(ci) + r;
+        if (typeof v === "number" && isFinite(v)) s += `<c r="${ref}" s="${si}"><v>${v}</v></c>`;
+        else if (typeof v === "string") s += `<c r="${ref}" s="${si}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+        else if (si) s += `<c r="${ref}" s="${si}"/>`;
+      });
+      s += "</row>";
+    });
+    s += "</sheetData>";
+    if (sh.merges.length) s += `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>`;
+    return s + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  }
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let off = 0;
+    files.forEach(f => {
+      const name = enc.encode(f.name), data = enc.encode(f.body), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2], [28, 0, 2]]
+        .forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+      parts.push(new Uint8Array(h.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4],
+       [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]
+        .forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    const cdSize = central.reduce((s, p) => s + p.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cdSize, 4], [16, off, 4], [20, 0, 2]]
+      .forEach(([o, v, n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+    return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  function build(rep) {
+    const sh = rep.sheets, rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const stamp = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    const files = [
+      { name: "[Content_Types].xml", body: `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+        sh.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("") +
+        `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
+      { name: "_rels/.rels", body: `${head}<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>` },
+      { name: "docProps/core.xml", body: `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(rep.title || "")}</dc:title><dc:creator>مسعّر المنشآت الصحية</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created></cp:coreProperties>` },
+      { name: "xl/workbook.xml", body: `${head}<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sh.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>` },
+      { name: "xl/_rels/workbook.xml.rels", body: `${head}<Relationships xmlns="${pkg}">${sh.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sh.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>` },
+      { name: "xl/styles.xml", body: styles() },
+      ...sh.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, body: sheet(s, i === 0) }))
+    ];
+    return zip(files);
+  }
+  return { build };
+})();
+
+/* ---- export: share sheet on phones and tablets, plain download on computers (and whenever sharing fails) ---- */
+function saveBlob(blob, name) {
+  if (window.navigator && typeof window.navigator.msSaveOrOpenBlob === "function") { window.navigator.msSaveOrOpenBlob(blob, name); return; }
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; a.rel = "noopener"; a.style.display = "none";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 30000);
+}
+$("btn-export").addEventListener("click", async () => {
+  const btn = $("btn-export"), st = $("export-status");
+  btn.disabled = true; st.dataset.tok = ""; st.textContent = "جارٍ إعداد الملف…";
+  let blob = null, name = "", title = "";
+  try {
+    const rep = (window.__trReport || (x => x))((exportMaker || buildReport)());
+    name = String(rep.filename || "HFCE-estimate.xlsx").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-");
+    if (!/\.xlsx$/i.test(name)) name += ".xlsx";
+    title = rep.title || name;
+    blob = XL.build(rep);
+  } catch (e) {
+    console.error("HFCE export: building the workbook failed", e);
+    st.textContent = "تعذّر إنشاء الملف";
+    btn.disabled = false; return;
+  }
+  const touch = window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
+  let shared = false;
+  if (touch && typeof File === "function" && navigator.canShare && navigator.share) {
+    try {
+      const file = new File([blob], name, { type: blob.type });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); shared = true; st.textContent = ""; }
+    } catch (e) {
+      if (e && e.name === "AbortError") { st.textContent = ""; btn.disabled = false; return; }
+      console.warn("HFCE export: sharing failed, downloading instead", e);
+    }
+  }
+  if (!shared) {
+    try { saveBlob(blob, name); st.textContent = "تم حفظ ملف Excel"; const tok = st.dataset.tok = String(Date.now()); setTimeout(() => { if (st.dataset.tok === tok) st.textContent = ""; }, 4000); }
+    catch (e) { console.error("HFCE export: download failed", e); st.textContent = "تعذّر إنشاء الملف"; }
+  }
+  btn.disabled = false;
+});
+$("btn-print").addEventListener("click", () => {
+  const d = document.querySelector("details.params"); const was = d.open; d.open = true;
+  window.print(); d.open = was;
+});
+
+/* ---------------- my projects ----------------
+   Saved estimates live in the protected database, one list per signed-in user, through the *_my_project functions.
+   Each record keeps the calculator inputs and a snapshot of the totals for the list and the comparison. */
+let PRJ = [], prjCur = null, prjBusy = false, prjLoaded = false, prjPick = [], prjPair = null;
+const PRJ_NOTE_MAX = 500;
+const prjEN = () => !!(window.__i18n && window.__i18n.EN);
+const prjT = s => (window.__trText || (x => x))(s);
+const prjDF = new Intl.DateTimeFormat(window.__i18n && window.__i18n.EN ? "en-GB" : "ar-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+const prjDate = v => { try { return v ? prjDF.format(new Date(v)) : ""; } catch (e) { return ""; } };
+const prjKeys = ["b", "x", "e", "ad", "ff", "s", "c", "base", "escv", "total", "perUnit"];
+// a note is plain text: control characters other than line breaks are dropped, and it is cut at the size limit
+const prjNote = v => String(v == null ? "" : v).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, PRJ_NOTE_MAX);
+function prjSnap() {
+  const R = computeProject(inp, A), k = inp.scope, col = R.cols[k] || R.cols[0], O = R.ops && R.ops.on ? R.ops : null, cap = !(O && O.only);
+  const lines = cap ? prjKeys.filter(key => R.pk.w || !["b", "x", "s"].includes(key)).map(key => {
+    const row = ROWS.find(r => r[1] === key); return { k: key, ar: key === "perUnit" ? `سعر الوحدة (ر.س)` : row[0], v: Math.round(col[key] || 0) }; }) : [];
+  if (O) lines.push({ k: "opA", ar: "تكلفة التشغيل السنوية (ر.س)", v: Math.round(O.cur.annual) }, { k: "op", ar: "تكلفة التشغيل للمدة كاملة (ر.س)", v: Math.round(O.cur.total) });
+  if (O) lines.push({ k: "grand", ar: "الإجمالي شامل التشغيل (ر.س)", v: Math.round(col.grand) });
+  const snap = { v: 1, type: R.t.ar, typeEn: R.t.en, unit: R.t.unit, units: Math.round(R.n * 100) / 100, area: Math.round(R.area), country: R.C.name,
+    scope: (scopeNames(R.pk)[k] || ""), pkg: R.pk.name, level: R.lvl.name, loc: R.loc.name, year: Number(inp.year) || A.baseYear,
+    ops: O ? `${opsName(O)} لمدة ${yrsTxt(O.years)}` : "بدون تشغيل", total: Math.round(col.grand), lines };
+  const note = prjNote($("prj-note").value);
+  if (note) snap.note = note;
+  return snap;
+}
+function prjErr(e) {
+  if (!e) return "تعذر تنفيذ العملية.";
+  if (e.code === "offline" || e.code === "network" || e.status === 0) return "لا يوجد اتصال بالإنترنت. مشاريعي تحتاج الاتصال بالخادم، وتبقى الحاسبة تعمل كالمعتاد.";
+  if (e.code === "no_session" || e.status === 401) return "سجّل الدخول لاستخدام مشاريعي.";
+  const m = String(e.message || "");
+  if (e.code === "PGRST202" || e.status === 404) return "خدمة مشاريعي غير مفعلة في الخادم بعد.";
+  if (/not_allowed/.test(m)) return "حسابك لا يملك صلاحية استخدام مشاريعي.";
+  if (/not_found/.test(m)) return "المشروع غير موجود، ربما حذف من جهاز آخر.";
+  if (/bad_name/.test(m)) return "اكتب اسماً للمشروع لا يزيد على 120 حرفاً.";
+  if (/bad_note/.test(m)) return "الملاحظة لا تزيد على 500 حرف.";
+  if (/too_large/.test(m)) return "بيانات المشروع أكبر من الحد المسموح للحفظ.";
+  if (/too_many/.test(m)) return "وصلت إلى الحد الأعلى وهو 200 مشروع. احذف بعض المشاريع القديمة ثم احفظ.";
+  return "تعذر تنفيذ العملية. حاول مرة أخرى.";
+}
+async function prjCall(fn, args) {
+  if (!window.__rpc) { const e = new Error("no session"); e.code = "no_session"; throw e; }
+  if (navigator.onLine === false) { const e = new Error("offline"); e.code = "offline"; throw e; }
+  return window.__rpc(fn, args);
+}
+function prjSay(msg, err) { const st = $("prj-st"); st.textContent = msg ? prjT(msg) : ""; st.classList.toggle("err", !!err); }
+function prjOff(msg) { const o = $("prj-off"); o.hidden = !msg; o.textContent = msg ? prjT(msg) : ""; }
+async function prjLoad() {
+  try { const r = await prjCall("list_my_projects"); PRJ = Array.isArray(r) ? r : []; prjLoaded = true; prjOff(""); }
+  catch (e) { PRJ = []; prjLoaded = false; prjOff(prjErr(e)); }
+  if (prjCur && !PRJ.some(p => Number(p.id) === prjCur.id) && prjLoaded) prjCur = null;
+  prjPick = prjPick.filter(id => PRJ.some(p => Number(p.id) === id));
+  prjTypes();
+  prjDraw();
+}
+// facility type filter: the types found in the saved list
+function prjTypes() {
+  const sel = $("prj-type"), cur = sel.value, seen = new Map();
+  PRJ.forEach(p => { const v = String(p.type || ""); if (v && !seen.has(v)) seen.set(v, p); });
+  const opts = [...seen.keys()].sort((x, y) => x.localeCompare(y, "ar"));
+  sel.innerHTML = `<option value="">كل الأنواع</option>` + opts.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  sel.value = opts.includes(cur) ? cur : "";
+}
+const prjFold = s => String(s || "").toLocaleLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه");
+function prjView() {
+  const q = prjFold($("prj-q").value.trim()), ty = $("prj-type").value, so = $("prj-sort").value;
+  const t = p => Date.parse(p.updated_at || p.created_at || 0) || 0, tot = p => Number(p.total) || 0;
+  const list = PRJ.filter(p => (!ty || String(p.type || "") === ty) && (!q || prjFold(p.name).includes(q) || prjFold(p.note).includes(q)));
+  const cmp = {
+    new: (x, y) => t(y) - t(x) || Number(y.id) - Number(x.id),
+    old: (x, y) => t(x) - t(y) || Number(x.id) - Number(y.id),
+    name: (x, y) => String(x.name || "").localeCompare(String(y.name || ""), prjEN() ? "en" : "ar", { numeric: true, sensitivity: "base" }),
+    hi: (x, y) => tot(y) - tot(x), lo: (x, y) => tot(x) - tot(y)
+  }[so] || (() => 0);
+  return list.sort(cmp);
+}
+function prjDraw() {
+  const view = prjView(), pick = new Set(prjPick);
+  $("prj-rows").innerHTML = view.length ? view.map(p => {
+    const id = Number(p.id), units = Number(p.units) || 0, area = Number(p.area) || 0, note = typeof p.note === "string" ? p.note : "";
+    return `<tr class="${prjCur && prjCur.id === id ? "open" : ""}">
+      <td><input type="checkbox" value="${id}" aria-label="تحديد للمقارنة" ${pick.has(id) ? "checked" : ""}></td>
+      <td class="pn" data-no-tr>${esc(p.name || "")}${note ? `<span class="pnote">${esc(note)}</span>` : ""}</td>
+      <td>${esc(p.type || "")}</td>
+      <td class="n">${fmt(units)} <span class="hint">${esc(p.unit || "")}</span></td>
+      <td class="n">${area ? fmt(area) : ""}</td>
+      <td class="n">${fmt(Number(p.total) || 0)}</td>
+      <td>${esc(prjDate(p.updated_at))}</td>
+      <td><div class="acts"><button type="button" class="btn" data-pa="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pa="dup" data-id="${id}">نسخة بديلة</button><button type="button" class="btn ghost" data-pa="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pa="del" data-id="${id}">حذف</button></div></td>
+    </tr>`; }).join("")
+    : `<tr><td colspan="8" class="hint">${!prjLoaded ? "" : PRJ.length ? "لا توجد مشاريع مطابقة للبحث أو التصفية." : "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى."}</td></tr>`;
+  const filtered = view.length !== PRJ.length;
+  $("prj-count").textContent = !PRJ.length ? "" : filtered ? (prjEN() ? `Showing ${view.length} of ${PRJ.length}` : `المعروض ${view.length} من ${PRJ.length}`) : `عدد المشاريع: ${PRJ.length}`;
+  $("prj-upd").hidden = !prjCur;
+  $("prj-cur").textContent = prjCur ? "المشروع المفتوح في الحاسبة: " : "";
+  if (prjCur) { const b = document.createElement("b"); b.setAttribute("data-no-tr", ""); b.textContent = prjCur.name; $("prj-cur").appendChild(b); }
+  prjSel();
+}
+function prjSel() { $("prj-cmp-btn").disabled = prjPick.length !== 2; }
+function renderPrj(fetchList) {
+  if (!$("prj-name").value && !prjCur) $("prj-name").value = prjDefName();
+  prjDraw();
+  if (fetchList) prjLoad();
+}
+function prjDefName() { try { const R = lastR || computeProject(inp, A); return `${R.t.ar} ${fmt(R.n)} ${R.t.unit}`.slice(0, 120); } catch (e) { return ""; } }
+async function prjSave(asNew) {
+  if (prjBusy) return;
+  const name = $("prj-name").value.trim();
+  if (!name || name.length > 120) { prjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); $("prj-name").focus(); return; }
+  if (prjNote($("prj-note").value).length > PRJ_NOTE_MAX || $("prj-note").value.length > PRJ_NOTE_MAX + 50) { prjSay("الملاحظة لا تزيد على 500 حرف.", true); $("prj-note").focus(); return; }
+  prjBusy = true; prjSay("جارٍ الحفظ…");
+  try {
+    const r = await prjCall("save_my_project", { p_id: asNew ? null : prjCur.id, p_name: name, p_inputs: clone(inp), p_totals: prjSnap() });
+    prjCur = { id: Number(r && r.id), name };
+    prjSay(asNew ? "تم حفظ المشروع." : "تم حفظ التعديلات على المشروع.");
+    await prjLoad();
+  } catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+// inputs from a saved record: same checks as the inputs restored on start, and the facility type is found by its English key first
+function prjInputs(s, typeEn) {
+  if (!s || typeof s !== "object" || !Array.isArray(s.addons)) return null;
+  const o = Object.assign(clone(EXAMPLE), clone(s));
+  const ti = typeEn ? A.types.findIndex(t => t.en === typeEn) : -1;
+  if (ti >= 0) o.type = ti;
+  if (!(Number.isInteger(o.type) && o.type >= 0 && o.type < A.types.length)) return null;
+  if (!(Number.isInteger(o.country) && o.country >= 0 && o.country < A.countries.length)) o.country = 0;
+  if (!(Number.isInteger(o.loc) && o.loc >= 0 && o.loc < 3)) o.loc = 0;
+  ["pkg", "scope", "level"].forEach(k => { if (!Number.isInteger(o[k]) || o[k] < 0) o[k] = EXAMPLE[k]; });
+  if (o.pkg >= A.packages.length) o.pkg = EXAMPLE.pkg;
+  if (o.level > 2) o.level = EXAMPLE.level;
+  if (o.scope > 3) o.scope = 0;
+  o.addons = A.addons.map((a, i) => Math.max(0, Number(o.addons[i]) || 0));
+  return fixLabUnits(o);
+}
+async function prjOpen(id) {
+  if (prjBusy) return;
+  const p = PRJ.find(x => Number(x.id) === id);
+  if (!confirm(prjT("فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟") + "\n\n" + (p ? p.name : ""))) return;
+  prjBusy = true; prjSay("جارٍ فتح المشروع…");
+  try {
+    const r = await prjCall("get_my_project", { p_id: id });
+    const o = prjInputs(r && r.inputs, r && r.totals && r.totals.typeEn);
+    if (!o) throw new Error("bad_inputs");
+    inp = o; prjCur = { id, name: r.name };
+    $("prj-name").value = r.name;
+    $("prj-note").value = r.totals && typeof r.totals.note === "string" ? r.totals.note : "";
+    syncInputs(); save(KEY_I, inp); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
+    prjSay("");
+    prjBusy = false;
+    showTab("calc");
+    return;
+  } catch (e) { prjSay(/bad_inputs/.test(e && e.message) ? "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار." : prjErr(e), true); }
+  prjBusy = false;
+}
+// copy of a saved project under a new name, to try an alternative without changing the original
+async function prjDuplicate(id) {
+  const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
+  const def = ((prjEN() ? "Copy of " : "نسخة من ") + p.name).slice(0, 120);
+  const v = prompt(prjT("اسم النسخة الجديدة:"), def);
+  if (v == null) return;
+  const name = v.trim();
+  if (!name || name.length > 120) { prjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); return; }
+  prjBusy = true; prjSay("جارٍ حفظ النسخة…");
+  try {
+    const r = await prjCall("get_my_project", { p_id: id });
+    if (!r || !r.inputs || typeof r.inputs !== "object" || !r.totals || typeof r.totals !== "object") throw new Error("bad_inputs");
+    await prjCall("save_my_project", { p_id: null, p_name: name, p_inputs: r.inputs, p_totals: r.totals });
+    prjSay("تم حفظ نسخة من المشروع باسم جديد. افتحها وعدّل عليها لتجربة البديل.");
+    await prjLoad();
+  } catch (e) { prjSay(/bad_inputs/.test(e && e.message) ? "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار." : prjErr(e), true); }
+  prjBusy = false;
+}
+async function prjRename(id) {
+  const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
+  const v = prompt(prjT("الاسم الجديد للمشروع:"), p.name);
+  if (v == null) return;
+  const name = v.trim();
+  if (!name || name.length > 120) { prjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); return; }
+  prjBusy = true;
+  try { await prjCall("rename_my_project", { p_id: id, p_name: name }); if (prjCur && prjCur.id === id) { prjCur.name = name; $("prj-name").value = name; } prjSay("تمت إعادة التسمية."); await prjLoad(); }
+  catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+async function prjDelete(id) {
+  const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
+  if (!confirm(prjT("حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.") + "\n\n" + p.name)) return;
+  prjBusy = true;
+  try { await prjCall("delete_my_project", { p_id: id }); if (prjCur && prjCur.id === id) prjCur = null; prjPick = prjPick.filter(x => x !== id); prjSay("تم حذف المشروع."); $("prj-cmp").hidden = true; prjPair = null; await prjLoad(); }
+  catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+async function prjCompare() {
+  if (prjPick.length !== 2 || prjBusy) return;
+  // the two projects in the order they appear in the full list (newest first), whatever the current filter
+  const ids = PRJ.map(p => Number(p.id)).filter(id => prjPick.includes(id));
+  if (ids.length !== 2) return;
+  prjBusy = true; prjSay("جارٍ تجهيز المقارنة…");
+  try {
+    const [a, b] = await Promise.all(ids.map(id => prjCall("get_my_project", { p_id: id })));
+    prjCmpDraw(a, b); prjSay("");
+  } catch (e) { prjSay(prjErr(e), true); }
+  prjBusy = false;
+}
+// one model of the comparison, used by the screen, the Excel file and the print page
+function prjModel(a, b) {
+  const ta = (a && a.totals) || {}, tb = (b && b.totals) || {};
+  const txt = v => v == null || v === "" ? "" : String(v);
+  const info = [["الدولة", "country"], ["نوع المنشأة", "type"], ["عدد الوحدات", "units", 1], ["المساحة المعتمدة (م²)", "area", 1], ["نطاق العمل", "pkg"],
+    ["نوع العمل", "scope"], ["مستوى التسعير", "level"], ["الموقع", "loc"], ["سنة التنفيذ", "year"], ["التشغيل", "ops"]];
+  const num = (lab, x, y, has, total) => {
+    const d = (isFinite(x) && isFinite(y)) ? y - x : null;
+    return { lab, num: true, x, y, hx: has[0], hy: has[1], d, pc: d != null && x ? d / x : null, total: !!total };
+  };
+  const inRows = info.map(([lab, key, isNum]) => isNum ? num(lab, Number(ta[key]) || 0, Number(tb[key]) || 0, [1, 1])
+    : { lab, num: false, x: txt(ta[key]), y: txt(tb[key]), same: txt(ta[key]) === txt(tb[key]) });
+  const la = Array.isArray(ta.lines) ? ta.lines : [], lb = Array.isArray(tb.lines) ? tb.lines : [];
+  const keys = [...new Set(la.map(l => l.k).concat(lb.map(l => l.k)))];
+  const order = prjKeys.concat(["opA", "op", "grand"]);
+  keys.sort((p, q) => order.indexOf(p) - order.indexOf(q));
+  const costRows = keys.map(key => {
+    const x = la.find(l => l.k === key), y = lb.find(l => l.k === key), row = ROWS.find(r => r[1] === key);
+    const lab = key === "perUnit" ? "سعر الوحدة (ر.س)" : row ? row[0] : String((x || y).ar || key);
+    return num(lab, x ? Number(x.v) || 0 : 0, y ? Number(y.v) || 0 : 0, [!!x, !!y], key === "grand" || key === "total");
+  });
+  return { a: { name: String((a && a.name) || ""), note: typeof ta.note === "string" ? ta.note : "" },
+           b: { name: String((b && b.name) || ""), note: typeof tb.note === "string" ? tb.note : "" }, inRows, costRows };
+}
+const prjSign = d => d > 0 ? "+" : d < 0 ? "−" : "";
+const prjPc = pc => pc == null ? "" : prjSign(pc) + Math.abs(Math.round(pc * 1000) / 10) + "%";
+function prjRowsHtml(M) {
+  const row = r => {
+    if (!r.num) return `<tr class="${r.same ? "" : "diff"}"><td>${esc(r.lab)}</td><td>${esc(r.x)}</td><td>${esc(r.y)}</td><td class="n">${r.same ? "مطابق" : "مختلف"}</td><td></td></tr>`;
+    const cls = r.d > 0 ? "pos" : r.d < 0 ? "neg" : "";
+    return `<tr class="${r.total ? "total" : ""}"><td>${esc(r.lab)}</td><td class="n">${r.hx ? fmt(r.x) : "غير مشمول"}</td><td class="n">${r.hy ? fmt(r.y) : "غير مشمول"}</td>` +
+      `<td class="n ${cls}"><span dir="ltr">${r.d == null ? "" : prjSign(r.d) + fmt(Math.abs(r.d))}</span></td><td class="n ${cls}"><span dir="ltr">${prjPc(r.pc)}</span></td></tr>`;
+  };
+  let h = `<thead><tr><th scope="col">البند</th><th scope="col" data-no-tr>${esc(M.a.name)}</th><th scope="col" data-no-tr>${esc(M.b.name)}</th><th scope="col" class="n">الفرق</th><th scope="col" class="n">نسبة الفرق</th></tr></thead><tbody>`;
+  h += `<tr class="grp"><td colspan="5">المدخلات الرئيسية</td></tr>` + M.inRows.map(row).join("");
+  if (M.a.note || M.b.note) h += `<tr><td>ملاحظة</td><td data-no-tr style="white-space:pre-line">${esc(M.a.note)}</td><td data-no-tr style="white-space:pre-line">${esc(M.b.note)}</td><td></td><td></td></tr>`;
+  h += `<tr class="grp"><td colspan="5">بنود التكلفة (ر.س)</td></tr>` + M.costRows.map(row).join("");
+  return h + "</tbody>";
+}
+function prjCmpDraw(a, b) {
+  prjPair = [a, b];
+  $("prj-cmp-t").innerHTML = prjRowsHtml(prjModel(a, b));
+  $("prj-cmp").hidden = false;
+  $("prj-cmp").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const PRJ_FOOT = "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.";
+const prjSub = () => prjEN() ? `Healthcare Facility Cost Estimator, issued ${todayISO()}, amounts in Saudi riyals` : `مسعّر المنشآت الصحية، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
+const prjFile = (M, ext) => ((prjEN() ? `Comparison ${M.a.name} vs ${M.b.name} ` : `مقارنة ${M.a.name} مع ${M.b.name} `) + todayISO())
+  .replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 140) + ext;
+// Excel: built in the browser from the two saved records only
+function prjCmpReport(M) {
+  const sh = sheetBuilder("مقارنة مشروعين", [38, 26, 26, 18, 14]), keep = [];
+  const own = (v, st) => { const c = [v, st]; keep.push([c, v]); return c; };   // user text, never translated
+  sh.full("مقارنة مشروعين", "c_title", 30);
+  sh.full(prjSub(), "subtitle", 22);
+  sh.blank();
+  sh.add([["البند", "c_hdr"], own(M.a.name, "c_hdr"), own(M.b.name, "c_hdr"), ["الفرق", "c_gold"], ["نسبة الفرق", "c_gold"]], 34);
+  const put = r => {
+    if (!r.num) { const st = r.same ? ["c_lbl", "c_txt", "c_same"] : ["c_dl", "c_dt", "c_dc"];
+      sh.add([[r.lab, st[0]], [r.x, st[1]], [r.y, st[1]], [r.same ? "مطابق" : "مختلف", st[2]], [null, st[2]]]); return; }
+    const st = r.total ? ["c_tl", "c_tn", "c_td", "c_tp"] : ["c_lbl", "c_num", "c_dif", "c_pct"];
+    sh.add([[r.lab, st[0]], [r.hx ? r.x : "غير مشمول", r.hx ? st[1] : "c_same"], [r.hy ? r.y : "غير مشمول", r.hy ? st[1] : "c_same"], [r.d, st[2]], [r.pc, st[3]]]);
+  };
+  sh.full("المدخلات الرئيسية", "c_sec", 22);
+  M.inRows.forEach(put);
+  if (M.a.note || M.b.note) sh.add([["ملاحظة", "c_lbl"], own(M.a.note, "c_txt"), own(M.b.note, "c_txt"), [null, "c_same"], [null, "c_same"]], 36);
+  sh.full("بنود التكلفة (ر.س)", "c_sec", 22);
+  M.costRows.forEach(put);
+  sh.blank();
+  sh.full(PRJ_FOOT, "note", 30);
+  sh.landscape = false;
+  return { rep: { filename: prjFile(M, ".xlsx"), title: "مقارنة مشروعين", sheets: [sh] }, keep };
+}
+function prjExcel() {
+  if (!prjPair) return;
+  try {
+    const M = prjModel(prjPair[0], prjPair[1]), { rep, keep } = prjCmpReport(M);
+    const out = (window.__trReport || (x => x))(rep);
+    keep.forEach(([c, v]) => { c[0] = v; });
+    saveBlob(XL.build(out), out.filename);
+    prjSay("تم حفظ ملف Excel للمقارنة.");
+  } catch (e) { console.error("HFCE: comparison workbook failed", e); prjSay("تعذر إنشاء ملف Excel للمقارنة.", true); }
+}
+// print page: an A4 sheet in the programme colours, printed from the browser (Save as PDF)
+function prjPrintHtml(M) {
+  return `<div class="pp"><div class="pp-band"><div class="pp-h" role="heading" aria-level="1">مقارنة مشروعين</div><p>${esc(prjSub())}</p></div>
+    <div class="pp-meta"><div><b data-no-tr>${esc(M.a.name)}</b><span data-no-tr>${esc(M.a.note)}</span></div><div><b data-no-tr>${esc(M.b.name)}</b><span data-no-tr>${esc(M.b.note)}</span></div></div>
+    <table>${prjRowsHtml(M)}</table><p class="pp-foot">${esc(PRJ_FOOT)}</p></div>`;
+}
+function prjPrint() {
+  if (!prjPair) return;
+  let box = $("prj-print");
+  if (!box) { box = document.createElement("div"); box.id = "prj-print"; document.body.appendChild(box); }
+  box.setAttribute("dir", prjEN() ? "ltr" : "rtl");
+  box.innerHTML = prjPrintHtml(prjModel(prjPair[0], prjPair[1]));
+  const done = () => { document.body.classList.remove("prj-printing"); window.removeEventListener("afterprint", done); };
+  document.body.classList.add("prj-printing");
+  window.addEventListener("afterprint", done);
+  // print on the next task, after the English translation of the new box has run; mobile print does not block, so the fallback is long
+  setTimeout(() => { try { window.print(); } finally { setTimeout(done, 60000); } }, 50);
+}
+$("prj-form").addEventListener("submit", e => { e.preventDefault(); prjSave(true); });
+$("prj-upd").addEventListener("click", () => { if (prjCur) prjSave(false); });
+$("prj-refresh").addEventListener("click", () => { prjSay(""); prjLoad(); });
+$("prj-cmp-btn").addEventListener("click", prjCompare);
+$("prj-cmp-close").addEventListener("click", () => { $("prj-cmp").hidden = true; });
+$("prj-xl").addEventListener("click", prjExcel);
+$("prj-note").placeholder = prjT("مثال: بديل بعدد أسرة أقل لتقليل التكلفة");   // the translator skips textarea attributes
+$("prj-pdf").addEventListener("click", prjPrint);
+$("prj-q").addEventListener("input", prjDraw);
+$("prj-sort").addEventListener("change", prjDraw);
+$("prj-type").addEventListener("change", prjDraw);
+$("prj-rows").addEventListener("change", e => {
+  if (!e.target.matches("input[type=checkbox]")) return;
+  const id = +e.target.value;
+  prjPick = prjPick.filter(x => x !== id);
+  if (e.target.checked) { prjPick.push(id); if (prjPick.length > 2) prjPick.shift(); }
+  document.querySelectorAll("#prj-rows input[type=checkbox]").forEach(c => { c.checked = prjPick.includes(+c.value); });
+  prjSel();
+});
+$("prj-rows").addEventListener("click", e => {
+  const b = e.target.closest("button[data-pa]"); if (!b) return;
+  const id = +b.dataset.id, act = b.dataset.pa;
+  if (act === "open") prjOpen(id); else if (act === "dup") prjDuplicate(id); else if (act === "ren") prjRename(id); else if (act === "del") prjDelete(id);
+});
+window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
+window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
+
+/* ---------------- boot ---------------- */
+document.documentElement.setAttribute("dir", "rtl");
+buildInputs(); syncInputs(); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
+try { const t = localStorage.getItem("hcp-yemen-tab"); if (t && $("p-" + t)) showTab(t); } catch (e) {}
+}
