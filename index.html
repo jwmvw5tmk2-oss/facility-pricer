@@ -1398,8 +1398,10 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 :root[data-theme="light"] [dir="ltr"] .summary{background-position:0 0,calc(100% + 70px) calc(100% + 90px),0 0!important}
 :root[data-theme="light"] .summary::after,:root[data-theme="light"] .summary::before{display:none!important}
 :root[data-theme="light"] .summary .eyebrow{color:#F3DDB0!important}
-:root[data-theme="light"] .summary #k-total{color:#FFFFFF!important;font-size:clamp(2.4rem,3.1vw,3.1rem);text-shadow:0 2px 18px rgba(10,30,50,.25)}
+:root[data-theme="light"] .summary #k-total,:root[data-theme="light"] .summary #edu-total{color:#FFFFFF!important;font-size:clamp(2.4rem,3.1vw,3.1rem);text-shadow:0 2px 18px rgba(10,30,50,.25)}
 :root[data-theme="light"] .summary .kpi .cur{color:#F3DDB0!important}
+:root[data-theme="light"] .summary .kpi .value{color:#FFFFFF!important}
+:root[data-theme="light"] .summary .edu-build tr.total td{border-top-color:rgba(255,255,255,.45)}
 :root[data-theme="light"] .summary .kpi+.kpi{border-color:rgba(255,255,255,.25)!important}
 :root[data-theme="light"] .summary .btn.ghost{background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.5)!important;color:#FFFFFF!important;border-radius:999px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)!important}
 :root[data-theme="light"] .summary .btn.ghost:hover{background:rgba(255,255,255,.24)!important}
@@ -2455,7 +2457,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.41.0";
+  const APP_VER = "2.41.1";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3031,9 +3033,9 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.41.0"></script>
-<script defer src="js/hfce-works.js?v=2.41.0"></script>
-<script defer src="js/hfce-edu.js?v=2.41.0"></script>
-<script defer src="js/hfce-engine.js?v=2.41.0"></script>
+<script defer src="js/hfce-equipment.js?v=2.41.1"></script>
+<script defer src="js/hfce-works.js?v=2.41.1"></script>
+<script defer src="js/hfce-edu.js?v=2.41.1"></script>
+<script defer src="js/hfce-engine.js?v=2.41.1"></script>
 </body>
 </html>
