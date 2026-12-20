@@ -2216,6 +2216,179 @@ function cfResultHtml(res) {
   return `<div class="cf-res ok" role="status" data-no-tr><b>${esc(res.msg)}</b>${res.warn && res.warn.length ? `<p>${TT("كميات تختلف كثيرا عن تقدير البرنامج الوظيفي (أقل من النصف أو أكثر من الضعف)، راجعها مع المصمم:", "Quantities far from the programme estimate (under half or over double), review them with the designer:")}</p><ul>${res.warn.slice(0, 15).map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}${res.skip ? `<p>${TT(`بنود لم تعد في المشروع وتم تجاهلها: ${res.skip}.`, `Items no longer in the project, ignored: ${res.skip}.`)}</p>` : ""}</div>`;
 }
 
+/* ---------------- basis of estimate (AACE 34R-05) as a Word document ----------------
+   Documents where every quantity and every price of the estimate comes from and how much of the value rests on each kind
+   of evidence, so the estimate can be defended line by line: published standards and official indices first, then
+   quotations and published cost guides, and the team's calibrated estimates stated plainly as such. */
+const DX = (() => {
+  const x = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  const run = (t, o) => { o = o || {}; const sz = o.sz || 21;
+    return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? "<w:b/><w:bCs/>" : ""}${o.c ? `<w:color w:val="${o.c}"/>` : ""}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`; };
+  const para = (t, o) => { o = o || {}; return `<w:p><w:pPr>${o.keep ? "<w:keepNext/>" : ""}<w:bidi/><w:spacing w:before="${o.before || 0}" w:after="${o.after != null ? o.after : 100}" w:line="300" w:lineRule="auto"/>${o.ind ? `<w:ind w:start="${o.ind}"/>` : ""}<w:jc w:val="${o.jc || "both"}"/></w:pPr>${(Array.isArray(t) ? t : [[t, o]]).map(([s, ro]) => run(s, Object.assign({}, o, ro))).join("")}</w:p>`; };
+  const cell = (t, w, o) => { o = o || {};
+    return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${para(t, { sz: o.sz || 19, b: o.b, c: o.c, jc: o.jc || "right", after: 40 })}</w:tc>`; };
+  const B = '<w:top w:val="single" w:sz="4" w:color="A6A6A6"/><w:left w:val="single" w:sz="4" w:color="A6A6A6"/><w:bottom w:val="single" w:sz="4" w:color="A6A6A6"/><w:right w:val="single" w:sz="4" w:color="A6A6A6"/><w:insideH w:val="single" w:sz="4" w:color="A6A6A6"/><w:insideV w:val="single" w:sz="4" w:color="A6A6A6"/>';
+  // rows: [[text, ...]]; widths in twentieths of a point (the A4 text width is 9,638); num: indexes of number columns
+  const table = (head, rows, widths, num) => {
+    num = num || [];
+    const tr = (cells, h) => `<w:tr>${h ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells.map((c, i) => cell(c, widths[i], h ? { fill: "0E4A36", c: "FFFFFF", b: 1, jc: "center" } : { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill })).join("")}</w:tr>`;
+    const txt = c => (c && typeof c === "object" ? c.t : c);
+    return `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${B}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:start w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:end w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>` +
+      tr(head, 1) + rows.map(r => `<w:tr>${r.map((c, i) => cell(txt(c), widths[i], { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill })).join("")}</w:tr>`).join("") + "</w:tbl>" + para("", { after: 120 });
+  };
+  const doc = body => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
+  const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
+  function build(body, title) {
+    const enc = new TextEncoder(), H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const files = {
+      "[Content_Types].xml": `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+      "_rels/.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+      "docProps/core.xml": `${H}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(title)}</dc:title><dc:creator>Facility Pricer</dc:creator></cp:coreProperties>`,
+      "word/_rels/document.xml.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`,
+      "word/footer1.xml": footer,
+      "word/document.xml": doc(body)
+    };
+    return tbZip(Object.keys(files).map(n => ({ name: n, data: enc.encode(files[n]) })), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  }
+  const h1 = t => para(t, { sz: 34, b: 1, c: "0E4A36", jc: "right", after: 60 });
+  const h2 = t => para(t, { sz: 26, b: 1, c: "0E4A36", jc: "right", before: 220, after: 80, keep: 1 });
+  const p = (t, o) => para(t, o);
+  const li = t => para("• " + t, { ind: 240, after: 60 });
+  return { build, h1, h2, p, li, table, para };
+})();
+
+// the evidence behind each line: quantity (drawing, published standard, team allowance) and price (quotation, published
+// cost guide, calibrated equipment library, team estimate); values at base prices before the location factor
+const BOE_Q = { drw: "من مخططات المشروع (قالب الكميات)", std: "معيار أو دليل تصميم منشور", team: "تقدير تصميمي للفريق" };
+const BOE_P = { quote: "عروض أسعار مقاولين أو موردين (قالب الأسعار)", guide: "دليل تكلفة منشور ومؤرخ", lib: "مكتبة أسعار التجهيز في التطبيق", libc: "مكتبة أسعار التجهيز معايرة على جدول كميات مسعر لمشروع مرجعي", pct: "نسبة من قيمة الأعمال (أعمال عامة وتمهيدية)", team: "تقدير الفريق معاير على سعر المتر المربع المعتمد للمستوى" };
+function boeLines(RB, k) {
+  const CF = inp.cf && inp.cf.t === RB.t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {}, out = [];
+  const qOk = (key, q) => !!(CF && CF.qs[key] && Math.abs(Number(CF.qs[key].v) - q) < 1e-6), pOk = (key, p) => live[key] != null && Math.abs(live[key] - p) < 0.005;
+  const W = RB.pk.w && RB.wk ? (k && RB.rh ? RB.rh[k] : RB.wk) : null, pre = k ? "r:" : "w:";
+  if (W) W.lines.forEach(l => { if (l.off || !(l.amt > 0)) return;
+    const key = pre + l.id, pc = l.u === "%";
+    out.push({ g: "w", ar: l.ar, d: WK.DISC[l.d] ? WK.DISC[l.d].ar : "", u: l.u, q: l.q, p: l.p, v: l.amt,
+      qb: pc ? "std" : qOk(key, l.q) ? "drw" : l.ref && l.ref !== "team" ? "std" : "team", qr: pc ? "" : wkRef(l.ref),
+      pb: pc ? "pct" : pOk(key, l.p) ? "quote" : A.works.src && A.works.src[l.id] ? "guide" : "team", pr: A.works.src && A.works.src[l.id] || "" }); });
+  if (RB.bq && (RB.pk.e || RB.pk.f)) RB.bq.r.lines.forEach(l => { const g = BQ.CATS[l.cat].grp; if (l.off || !(l.tot > 0) || !((RB.pk.e && g === "e") || (RB.pk.f && g === "f"))) return;
+    const key = "e:" + l.key;
+    out.push({ g, ar: l.ar, d: BQ.D[l.dep] ? BQ.D[l.dep][0] : "", u: "عدد", q: l.q, p: l.up, v: l.tot,
+      qb: l.added ? "team" : qOk(key, l.q) ? "drw" : "std", qr: (BQ.STD[RB.C.id] || BQ.STD.YE)[0],
+      pb: l.added ? "team" : pOk(key, l.up) ? "quote" : BQ.CAL ? "libc" : "lib", pr: "" }); });
+  return out;
+}
+function boeBlob() {
+  const M = outModel(), o = M.o, R = M.R, k = M.k, c = M.c, S = A.scope, t = R.t;
+  const RB = R.wk || R.eff !== 1 ? R : computeProject(Object.assign({}, M.d, { cls: 2 }), A);
+  const L = boeLines(RB, k), tot = L.reduce((a, l) => a + l.v, 0) || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`;
+  const sum = (key, map) => Object.keys(map).map(b => { const ls = L.filter(l => l[key] === b); return [b, ls.length, ls.reduce((a, l) => a + l.v, 0)]; }).filter(r => r[1]);
+  const RG = M.RG, date = todayISO(), title = o.name || `${t.ar} ${fmt(R.n)} ${t.unit}`;
+  const IX = R.IX || {}, X = (A.idx || {}), pre = R.eff === 1;
+  const D = DX, body = [];
+  body.push(D.h1("أساس التقدير (Basis of Estimate)"));
+  body.push(D.p([[title, { b: 1, sz: 24 }]], { jc: "right", after: 40 }));
+  body.push(D.p(`${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²، ${R.C.full || R.C.name}، ${R.loc.name}، مستوى ${R.lvl.name}، ${A.scopes[k]}. رقم المرجع ${outRef()}، التاريخ ${date}${o.by ? "، إعداد " + o.by : ""}.`, { jc: "right" }));
+  body.push(D.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير والدفاع عنه بندا بندا. القيم في الجداول بأسعار سنة الأساس للمدن الرئيسية قبل معامل الموقع والاحتياطي والتحديث بالمؤشرات، ما لم يذكر غير ذلك."));
+  // 1 summary
+  body.push(D.h2("1. ملخص التقدير"));
+  body.push(D.table(["البيان", "القيمة"], [
+    ["القيمة التقديرية الإجمالية", `${fmt(M.grand)} ر.س`],
+    ["مستوى التقدير", `${clsTxt(R)} وفق تصنيف AACE 56R-08 للمباني`],
+    ["المدى المتوقع", `${RG[2]}: ${fmt(c.total * RG[0])} إلى ${fmt(c.total * RG[1])} ر.س`],
+    ["القيمة المؤكدة بمصادرها (مخططات وعروض)", `${Math.floor((RB.conf || 0) * 100 + 1e-9)}%`],
+    ["سنة التنفيذ المتوقعة", String(M.d.year || A.baseYear)]], [4200, 5400]));
+  // the basis of the level itself: what each level rests on (AACE 56R-08 methodology by class)
+  body.push(D.h2("1.1 أساس المستوى المختار"));
+  if (pre) {
+    const gfa = R.n > 0 ? R.area / R.n : 0;
+    body.push(D.p("التقدير المبدئي (Class 5) بطريقة المساحة الوظيفية وسعر المتر المربع، وهي الطريقة التي يحددها تصنيف AACE 56R-08 لهذه الفئة. أساس كل عنصر فيه:"));
+    body.push(D.table(["العنصر", "القيمة", "الأساس"], [
+      ["المساحة الإجمالية", `${fmt(R.area)} م²`, R.n > 0 ? `${fmt(R.n)} ${t.unit} × ${fmt(gfa)} م² للوحدة، مساحة قياسية لنوع المنشأة من أدلة التصميم (FGI ووزارة الصحة السعودية)` : "مدخلة من المستخدم"],
+      ["سعر المتر المربع للبناء", `${fmt(R.rate * t.cf)} ر.س`, `سعر المتر للمستوى ${R.lvl.name} في ${R.C.name} (${fmt(R.rate)} ر.س) × معامل نوع المنشأة ${t.cf}، والسعر يقابل جدول الكميات التفصيلي (البند 9)`],
+      ["أعمال الموقع", pct(A.ext), "نسبة من تكلفة المبنى"],
+      ["الأجهزة الطبية", `${fmt(R.oldE)} ر.س`, `${fmt(t.eq)} ر.س لكل ${t.unit} × معامل المستوى والدولة، ويقابل جدول التجهيز التفصيلي`],
+      ["الأثاث وتقنية المعلومات", `${fmt(R.oldF)} ر.س`, `${pct(t.ffe != null ? t.ffe : A.ffe)} من تكلفة المبنى المرجعية`]], [2400, 1900, 5300], [1]));
+    body.push(D.p("الجداول التالية تفصل جدول الكميات التفصيلي للمشروع نفسه، وهو ما يقاس عليه التقدير المبدئي، ويبين أساس كل كمية وكل سعر فيه.", { c: "595959" }));
+  } else if (R.eff === 2) {
+    body.push(D.p(R.pend ? `التقدير محسوب بالمستوى التفصيلي (Class 4) في طريقه للنهائي، لأن القيمة المؤكدة بمصادرها ${Math.floor(R.conf * 100 + 1e-9)}% وأقل من 60%. يتحول للنهائي تلقائيا عند تأكيد 60% من القيمة بكميات المخططات وعروض الأسعار.`
+      : "التقدير التفصيلي (Class 4) بجداول كميات تشتق كمياتها من البرنامج الوظيفي وهندسة المبنى، وتسعر بندا بندا. هذه طريقة النماذج التجميعية والكميات شبه التفصيلية في تصنيف AACE 56R-08."));
+  } else {
+    body.push(D.p(`التقدير النهائي (Class 2) بكميات محصورة من مخططات المشروع وأسعار من عروض المقاولين والموردين، رفعت عبر قوالب التأكيد. القيمة المؤكدة بمصادرها ${Math.floor(R.conf * 100 + 1e-9)}%، وهي فوق حد 60% المطلوب للمستوى النهائي.`));
+  }
+  // 2 evidence
+  body.push(D.h2("2. درجة الأدلة في التقدير"));
+  body.push(D.p("أساس الكميات:", { b: 1, after: 40 }));
+  body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pc(v)]), [4400, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.p("أساس الأسعار:", { b: 1, after: 40 }));
+  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", BOE_P).map(([b, n, v]) => [BOE_P[b], fmt(n), fmt(v), pc(v)]), [4400, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.p("ترتيب قوة الأدلة: عروض الأسعار وكميات المخططات أقواها، ثم المعايير وأدلة التكلفة المنشورة والمؤشرات الرسمية، ثم تقديرات الفريق المعايرة. البند القائم على تقدير الفريق يستبدل بعرض سعر أو بكمية من المخططات عبر قوالب التأكيد في المستوى النهائي.", { c: "595959" }));
+  // 3 quantity basis
+  body.push(D.h2("3. أساس الكميات"));
+  body.push(D.p(R.wk || RB.wk ? `كميات الأعمال محسوبة من البرنامج الوظيفي للمنشأة (الأسرة والغرف والأقسام) ومن هندسة مبنى افتراضية${RB.wk ? ` من ${tbFloors(RB.wk.G.F)}` : ""}، وتقاس وفق قواعد الحصر في RICS NRM2، وتستبدل بكميات المخططات المعتمدة عند رفعها. كميات التجهيز من نسب تخطيطية حسب ${(BQ.STD[RB.C.id] || BQ.STD.YE)[0]}.`
+    : "التقدير بسعر المتر المربع، ولا يوجد جدول أعمال تفصيلي لهذا النوع أو هذه المساحة."));
+  { const refs = {}; L.filter(l => l.g === "w" && l.qr).forEach(l => { refs[l.qr] = (refs[l.qr] || 0) + l.v; });
+    const rr = Object.keys(refs).sort((a, b) => refs[b] - refs[a]);
+    if (rr.length) body.push(D.table(["المعيار أو الدليل المستخدم في الكميات", "قيمة البنود (ر.س)", "النسبة"], rr.map(r => [r, fmt(refs[r]), pc(refs[r])]), [6000, 2200, 1400], [1, 2])); }
+  // 4 cost basis
+  body.push(D.h2("4. أساس الأسعار"));
+  body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.works && A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل.`));
+  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير الفريق"}. البنود التي لها سعر في دليل تكلفة منشور مذكورة أدناه بمصدرها وسنتها.`));
+  body.push(D.li(BQ.CAL ? `أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)، معايرة على ${BQ.CAL.refs} جدول كميات مسعر لمشروع مرجعي بوزن متساو مع السعر الأساسي، في ${fmt(BQ.CAL.items)} بندا.` : "أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)."));
+  { const g = {}; L.filter(l => l.pb === "guide").forEach(l => { (g[l.pr] = g[l.pr] || []).push(l); });
+    const gs = Object.keys(g);
+    if (gs.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور للمقارنة"], gs.flatMap(s => g[s].map(l => [l.ar, fmt(l.p), s])).slice(0, 40), [3600, 1800, 4200], [1])); }
+  { const Q = (inp.cf && inp.cf.t === t.en ? inp.cf.offers : []) || [];
+    if (Q.length) body.push(D.table(["عرض السعر", "المقدم", "التاريخ", "الحالة"], Q.map(q => [q.ref, q.by, q.at || "", cfLive(q) ? "ساري" : "منتهي، لا يدخل"]), [2200, 3600, 1800, 2000], [2])); }
+  // 5 indices and factors
+  body.push(D.h2("5. تحديث الأسعار ومعاملات المشروع"));
+  const cci = X.cci, med = X.med;
+  body.push(D.table(["البيان", "القيمة", "المصدر"], [
+    ["الرقم القياسي لتكاليف البناء", cci && cci.now ? `${cci.base.m} = ${cci.base.v}، ${cci.now.m} = ${cci.now.v}` : "غير مفعل", "الهيئة العامة للإحصاء، stats.gov.sa"],
+    ["مؤشر أسعار الأجهزة الطبية WPU11790541", med && med.now ? `${med.base.m} = ${med.base.v}، ${med.now.m} = ${med.now.v}` : "غير مفعل", "مكتب إحصاءات العمل الأمريكي، data.bls.gov"],
+    ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض الفريق بعد آخر نشرة للمؤشر"],
+    ["معامل الموقع", R.loc.f.toFixed(2), R.loc.name],
+    ["معامل نوع المنشأة", String(t.cf), t.ar],
+    ["مستوى التسعير", R.lvl.name, "حسب المقاول وفق قرار المالك"]], [3600, 3000, 3000]));
+  // 6 allowances and contingency
+  body.push(D.h2("6. البدلات والاحتياطي"));
+  body.push(D.table(["البند", "النسبة", "الأساس"], [
+    ["التصميم والإشراف", pct(S.soft[k]), "من قيمة الأعمال، إعداد المالك"],
+    ["احتياطي التنفيذ للأعمال", pct(S.cont[k]), "إعداد المالك، أعلى في التأهيل"],
+    ["احتياطي التصميم حسب المستوى", pct(R.dcr || 0), "GSA P-120، الجدول 2"],
+    ["احتياطي التجهيز", pct(S.cont[0]), "إعداد المالك"]], [3600, 1600, 4400], [1]));
+  { const W = RB.wk && RB.pk.w ? (k && RB.rh ? RB.rh[k] : RB.wk) : null;
+    if (W) { const SIM = WK.simulate(W, R.loc.f, A.works.risks, A.works.spread), cont = S.cont[k] + (R.dcr || 0), cov = SIM.le(SIM.base * (1 + cont));
+      body.push(D.p(`تحليل المخاطر (محاكاة مونت كارلو 4,000 حالة على أسعار وكميات الأعمال ومخاطر المشروع): التكلفة الأرجح P50 ${fmt(SIM.p50)} ر.س، والميزانية الآمنة P80 ${fmt(SIM.p80)} ر.س. الاحتياطي الحالي للأعمال ${pct(cont)} يغطي ${Math.round(cov * 100)}% من الحالات.`)); } }
+  // 7 assumptions and exclusions
+  body.push(D.h2("7. الافتراضات والاستثناءات"));
+  [(RB.wk ? "هندسة المبنى وعدد الأدوار افتراضية من البرنامج الوظيفي حتى تتوفر المخططات." : "المساحة من عدد الوحدات ومساحة الوحدة القياسية لنوع المنشأة."),
+   "الأسعار للمدن الرئيسية، ويطبق معامل الموقع للمحافظة المختارة.",
+   k ? "نسب التجديد في التأهيل من تقييم حالة المبنى القائم للتخصصات المقيمة، ومن النسب الافتراضية لمستوى التأهيل للتخصصات غير المقيمة." : ""].filter(Boolean).forEach(s => body.push(D.li(s)));
+  body.push(D.p("لا يشمل التقدير: قيمة الأرض، وتكاليف التمويل، والتكاليف الداخلية للمالك غير التصميم والإشراف" + (M.ops ? "" : "، وتكلفة التشغيل") + ".", { b: 1 }));
+  // 8 largest lines
+  body.push(D.h2("8. أكبر البنود قيمة"));
+  body.push(D.p("البنود القليلة الأعلى قيمة تحمل معظم التكلفة، ومراجعتها أولى خطوات التحقق من التقدير."));
+  const top = L.slice().sort((a, b) => b.v - a.v).slice(0, 15);
+  body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], top.map(l => [l.ar, fmt(l.v), pc(l.v), BOE_Q[l.qb], BOE_P[l.pb]]), [3000, 1500, 900, 2000, 2200], [1, 2]));
+  // 9 checks
+  body.push(D.h2("9. التحقق والمقارنة"));
+  { const alt = computeProject(Object.assign({}, M.d, { cls: R.eff === 1 ? 2 : 1 }), A), at = (alt.cols[k] || alt.cols[0]).total, d = c.total > 0 ? at / c.total - 1 : 0;
+    body.push(D.li(`${R.eff === 1 ? "التقدير التفصيلي بجداول الكميات" : "التقدير المبدئي بسعر المتر المربع"} لنفس المشروع: ${fmt(at)} ر.س، بفرق ${sgnPct(d)} عن هذا التقدير.`)); }
+  { const ac = typeof prjAcc === "function" ? prjAcc() : null;
+    body.push(D.li(ac ? `الدقة المقاسة من ${ac.n} مشروع بسعر ترسية فعلي: متوسط الخطأ ${pct(ac.mape)}، والانحياز ${sgnPct(ac.bias)}، و${pct(ac.in15)} من المشاريع داخل ±15%.` : "لا توجد بعد مشاريع بسعر ترسية فعلي لقياس الدقة. تدخل من زر السعر الفعلي في مشاريعي.")); }
+  body.push(D.p("مقارنة بأرقام منشورة لمشاريع البرنامج، المصدر الرسمي أولا:", { b: 1, after: 40, before: 80 }));
+  body.push(D.table(["المشروع", "المصدر الرسمي", "تحديث لاحق", "المعتمد للمقارنة"], [
+    ["مدينة الملك سلمان الطبية والتعليمية بالمهرة، المرحلة الأولى، مستشفى تعليمي 110 أسرة", "وكالة الأنباء السعودية (واس)، مارس 2021، عند انطلاق المشروع: 213 مليون ر.س", "جريدة الرياض بعد بدء التنفيذ في 2021: 225.6 مليون ر.س", "225.6 مليون ر.س، لأنه أحدث رقم للنطاق نفسه بعد بدء التنفيذ"]], [2600, 2600, 2300, 2100]));
+  // 10 references
+  body.push(D.h2("10. المراجع"));
+  ["AACE International 34R-05 أساس التقدير، و56R-08 تصنيف تقديرات المباني، و31R-03 مراجعة التقدير",
+   "RICS NRM2 قواعد الحصر التفصيلي لجداول الكميات",
+   "GSA P-120 جدول احتياطي الموقع والتصميم حسب مرحلة التصميم",
+   ...(k ? ["NHS Estatecode منهجية تقييم الحالة المادية للمباني الصحية القائمة"] : []),
+   ...[...new Set(L.filter(l => l.qr).map(l => l.qr))]].forEach(s => body.push(D.li(s)));
+  return { blob: DX.build(body.join(""), "أساس التقدير"), name: `أساس التقدير ${String(title).replace(/[\\/:*?"<>|]+/g, " ").trim()}.docx` };
+}
+
 // ---- hospital pricer: templates from the calculator's project, uploads into the works and equipment bills
 function cfState() {
   const t = A.types[inp.type];
@@ -2424,7 +2597,7 @@ function renderOut() {
   $("out-rehlv").innerHTML = A.scopes.slice(1).map((s, i) => `<option value="${i + 1}" ${i + 1 === Number(o.rehLv) ? "selected" : ""}>${esc(s)}</option>`).join("");
   [["name", o.name], ["ref", o.ref], ["by", o.by], ["valid", o.valid], ["gov", o.gov], ["dist", o.dist], ["dur", o.dur]].forEach(([k, v]) => { const el = po.querySelector(`[data-o="${k}"]`); if (el && el !== act) el.value = v || ""; });
   po.querySelector('[data-o="ref"]').placeholder = outRef();
-  ["out-quote", "out-boq"].forEach(id => { $(id).disabled = !M.any; });
+  ["out-quote", "out-boq", "out-boe"].forEach(id => { $(id).disabled = !M.any; });
   { const ok = !!(A.tpl && A.tpl.con && A.tpl.con.k), b = $("out-tender");
     b.disabled = !(ok && o.con); b.title = !ok ? "نموذج الكراسة غير متاح" : !o.con ? "اختر حزمة إنشاء المستشفى" : "";
     const okE = !!(A.tpl && A.tpl.eqp && A.tpl.eqp.k), e = $("out-eqb"), hasE = !!(o.eqp && R.bq && eqLines(M).length);
@@ -2560,6 +2733,8 @@ function outReport() {
   $("out-tender").addEventListener("click", e => tbConBooklet(e.currentTarget));
   $("out-eqb").addEventListener("click", e => eqBook(e.currentTarget));
   $("out-boq").addEventListener("click", () => { exportMaker = outReport; try { $("btn-export").click(); } finally { exportMaker = null; } });
+  $("out-boe").addEventListener("click", () => { const st = $("out-tender-st");
+    try { const r = boeBlob(); saveBlob(r.blob, r.name); st.textContent = "تم حفظ مستند أساس التقدير"; } catch (e) { st.textContent = "تعذر إعداد مستند أساس التقدير"; } });
   // admin: issuer name and logo, saved with the protected configuration
   $("out-brand-save").addEventListener("click", async () => {
     const st = $("out-brand-st"), f = $("out-logo").files[0], B = Object.assign({ org: "", unit: "", logo: "" }, A.brand || {});
