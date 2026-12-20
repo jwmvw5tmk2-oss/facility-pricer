@@ -135,3 +135,20 @@ test("schools and colleges open separately from the sectors page, each keeping i
   await expect(page.locator('[data-k="classes"]')).toHaveValue("30");
   expect(errors).toEqual([]);
 });
+
+test("the education bill exports unpriced for contractors", async ({ page }, info) => {
+  const errors = await openEdu(page, "schools");
+  await page.click('[data-etab="boq"]');
+  await page.selectOption("#edu-p-boq select[data-ebqp]", "u");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("[data-edu-x]")]);
+  expect(dl.suggestedFilename()).toMatch(/^جدول الكميات غير مسعر - /);
+  const ExcelJS = require("exceljs"); const file = info.outputPath("e-u.xlsx"); await dl.saveAs(file);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(file);
+  expect(wb.worksheets.map(s => s.name)).toEqual(["جدول الكميات", "البرنامج الوظيفي"]);
+  let priced = 0, lines = 0;
+  wb.worksheets[0].eachRow((r, i) => { if (i > 3 && typeof r.getCell(4).value === "number" && r.getCell(6).value && r.getCell(6).value.formula) { lines++; if (r.getCell(5).value != null && r.getCell(5).value !== "") priced++; } });
+  expect(lines).toBeGreaterThan(50); expect(priced).toBe(0);
+  await page.click('[data-etab="out"]');
+  await expect(page.locator("#edu-p-out select[data-ebqp]")).toHaveValue("u");
+  expect(errors).toEqual([]);
+});

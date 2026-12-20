@@ -267,3 +267,28 @@ test("construction booklet downloads as a valid Word file from a template", asyn
   expect(x2).toContain("مشروع إنشاء مستشفى تجريبي");
   expect(errors).toEqual([]);
 });
+
+test("an unpriced bill of quantities for contractors has quantities and formulas but no prices", async ({ page }, info) => {
+  const errors = await openOut(page);
+  await page.selectOption("#p-out select[data-bqp]", "u");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-boq")]);
+  expect(dl.suggestedFilename()).toMatch(/^جداول الكميات غير مسعر - /);
+  const file = info.outputPath("boq-u.xlsx"); await dl.saveAs(file);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(file);
+  expect(wb.worksheets.map(s => s.name)).toEqual(["جدول الكميات"]);   // no quotation sheet
+  const ws = wb.worksheets[0];
+  let hdr = 0; ws.eachRow((r, i) => { if (!hdr && r.values.includes("سعر الوحدة (ر.س)")) hdr = i; });
+  const head = ws.getRow(hdr).values, cp = head.indexOf("سعر الوحدة (ر.س)"), cq = head.indexOf("الكمية"), ca = head.indexOf("الإجمالي (ر.س)");
+  let lines = 0, priced = 0;
+  ws.eachRow((r, i) => {
+    if (i <= hdr) return;
+    const q = r.getCell(cq).value, p = r.getCell(cp).value, a = r.getCell(ca).value;
+    if (typeof q === "number" && q > 0 && a && a.formula) { lines++; if (p !== null && p !== undefined && p !== "") priced++; expect(a.result || 0).toBe(0); }
+  });
+  expect(lines).toBeGreaterThan(50);
+  expect(priced).toBe(0);
+  // the other bill pages follow the same choice
+  await page.click("#t-boq");
+  await expect(page.locator("#p-boq select[data-bqp]")).toHaveValue("u");
+  expect(errors).toEqual([]);
+});

@@ -1695,6 +1695,9 @@ function renderWorks() {
 const BQX = [["all", "كل البنود في جدول كميات واحد"], ["split", "كل البنود، وكل قسم في ورقة منفصلة"], ["works", "الأعمال الإنشائية فقط"],
   ["equip", "التجهيز كاملا فقط"], ["med", "الأجهزة الطبية والأثاث الطبي فقط"], ["ffe", "الأثاث العام وتقنية المعلومات فقط"]];
 const bqxSel = () => (BQX.some(o => o[0] === inp.bqx) ? inp.bqx : "all");
+// priced (internal copy) or unpriced (for contractors): one choice for every Excel bill
+const BQP = [["p", "مسعر (نسخة داخلية)"], ["u", "غير مسعر (للمقاولين)"]];
+const bqUnpriced = () => inp.bqp === "u";
 const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
 
 // sections of the bill for result R and scope k. Unit prices are base-year prices for the main cities, before the
@@ -1788,12 +1791,14 @@ function boqWrite(sh, secs, K) {
       }
       let first = 0, gsum = 0;
       g.lines.forEach((l, li) => {
-        const rr = row(), rn = sh.rows.length + 1, p = l.p == null ? null : r2(l.p), v = p == null ? Math.round(l.amt) : Math.round(l.q * p * 100) / 100;
+        const T = bqUnpriced(), pc = l.u === "%";
+        const rr = row(), rn = sh.rows.length + 1, p = T ? null : (l.p == null ? null : r2(l.p)), v = T ? 0 : (p == null ? Math.round(l.amt) : Math.round(l.q * p * 100) / 100);
+        const u = T && pc ? "مقطوع" : l.u, q = T && pc ? 1 : l.q;
         put(rr, "code", `${gc}.${li + 1}`, "code"); put(rr, "name", bqEN() ? (l.en || l.ar) : l.ar, "lbl"); if (c.en != null) put(rr, "en", l.en || "", "lbl_en");
-        put(rr, "u", l.u, "txt_c"); put(rr, "q", l.q, Number.isInteger(l.q) ? "num" : "qty1");
+        put(rr, "u", u, "txt_c"); put(rr, "q", q, Number.isInteger(q) ? "num" : "qty1");
         put(rr, "p", p, "num2");
-        put(rr, "amt", p == null ? v : { f: `${L(c.q)}${rn}*${L(c.p)}${rn}`, v }, "num");
-        put(rr, "basis", l.basis || "", "txt"); put(rr, "ref", l.ref || "", "txt");
+        put(rr, "amt", T || p != null ? { f: `${L(c.q)}${rn}*${L(c.p)}${rn}`, v } : v, "num");
+        put(rr, "basis", T ? "" : (l.basis || ""), "txt"); put(rr, "ref", T ? "" : (l.ref || ""), "txt");
         sh.add(fill(rr, "txt"));
         if (!first) first = rn; gsum += v;
       });
@@ -1816,6 +1821,14 @@ function boqWrite(sh, secs, K) {
 function boqHead(sh, R, k, title, K) {
   const std = BQ.STD[R.C.id] || BQ.STD.YE, EN = bqEN();
   sh.full(`${title}، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²`, "title", 28);
+  if (bqUnpriced()) {
+    sh.full(`${R.C.full}${k ? "، " + A.scopes[k] : ""}، التاريخ ${todayISO()}`, "subtitle", 22);
+    sh.full("يدون المقدم سعر الوحدة بالريال السعودي شاملا التوريد والتركيب والتشغيل والاختبار وجميع الرسوم والضرائب، ويحسب الإجمالي آليا من الكمية في سعر الوحدة.", "note", 34);
+    sh.blank();
+    const H0 = { code: "الرمز", name: "البند", en: "Description", u: "الوحدة", q: "الكمية", p: "سعر الوحدة (ر.س)", amt: "الإجمالي (ر.س)", basis: "ملاحظات المقدم", ref: "العلامة التجارية وبلد المنشأ" };
+    sh.freeze = sh.add(K.keys.map(k2 => [H0[k2], "hdr"]), 30);
+    return;
+  }
   sh.full(`${R.C.full}، ${R.loc.name}، مستوى ${R.lvl.name}${k ? "، " + A.scopes[k] : ""}، التاريخ ${todayISO()}`, "subtitle", 22);
   sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل، وقبل معامل الموقع ونسبة نطاق العمل والتصميم والإشراف والاحتياطي، وتسوية ذلك في ملخص الجدول. مرجع كميات التجهيز: ${EN ? std[2] : std[0]}.`, "note", 30);
   sh.blank();
@@ -1843,7 +1856,8 @@ function boqSummary(sh, R, k, secs, res, K, full) {
     const r = res[s.id]; sum += r.sum;
     cells.push(line(String(s.no), s.title, r.cell ? { f: r.cell, v: r.sum } : Math.round(r.sum * 100) / 100, `عدد البنود: ${s.groups.reduce((t, g) => t + (g.sub ? g.sub.reduce((u, x) => u + x.lines.length, 0) : g.lines.length), 0)}`));
   });
-  const tb = line("", "إجمالي جداول الكميات", { f: `SUM(${cells.join(",")})`, v: sum }, "أسعار المدن الرئيسية قبل معامل الموقع", "tot");
+  const tb = line("", bqUnpriced() ? "إجمالي العرض" : "إجمالي جداول الكميات", { f: `SUM(${cells.join(",")})`, v: sum }, bqUnpriced() ? "" : "أسعار المدن الرئيسية قبل معامل الموقع", "tot");
+  if (bqUnpriced()) return;
   const W = secs.some(s => s.id === "works") && R.wk ? (k && R.rh ? R.rh[k] : R.wk) : null;
   if (W) {   // uncertainty of the works, as on the works screen
     const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread);
@@ -1874,8 +1888,11 @@ function boqBook(R, k, sel) {
   const secs = want ? all.filter(s => want.includes(s.id)) : all;
   if (!secs.length) return [];
   const K = boqCols(), full = !want, notes = [];
+  if (bqUnpriced()) notes.push("الكميات تقريبية، ويحاسب المقاول على الكميات المنفذة فعلا وفق المخططات المعتمدة وشروط العقد. أي بند لم يسعر يعد محملا على بقية البنود.");
+  else {
   if (secs.some(s => s.id === "works")) notes.push(`الكميات تقديرية من البرنامج الوظيفي وهندسة مبنى افتراضية، وتستبدل بكميات المخططات المعتمدة عند توفرها. ${A.works && A.works.srcDefault ? "أسعار الأعمال: " + A.works.srcDefault + "." : ""}`);
   if (secs.some(s => s.id !== "works")) notes.push("كميات التجهيز من نسب تخطيطية قابلة للتعديل، وتراجع مع البرنامج الوظيفي المعتمد قبل الطرح.");
+  }
   const tail = sh => { notes.forEach(t => sh.full(t, "note", 20)); };
   if (sel !== "split") {
     const sh = sheetBuilder("جدول الكميات", K.widths);
@@ -1901,6 +1918,10 @@ function boqBook(R, k, sel) {
 
 // the bill of quantities content selector, shown next to each Excel export of a bill
 function fillBqx() {
+  document.querySelectorAll("select[data-bqp]").forEach(el => {
+    if (!el.options.length) el.innerHTML = BQP.map(([k2, lab]) => `<option value="${k2}">${esc(lab)}</option>`).join("");
+    el.value = bqUnpriced() ? "u" : "p";
+  });
   const v = bqxSel();
   document.querySelectorAll("select[data-bqx]").forEach(el => {
     if (!el.options.length) el.innerHTML = BQX.map(([k2, lab]) => `<option value="${k2}">${esc(lab)}</option>`).join("");
@@ -1910,6 +1931,10 @@ function fillBqx() {
 document.addEventListener("change", e => {
   const el = e.target; if (!el || !el.matches || !el.matches("select[data-bqx]")) return;
   inp.bqx = BQX.some(o => o[0] === el.value) ? el.value : "all"; save(KEY_I, inp); fillBqx();
+});
+document.addEventListener("change", e => {
+  const el = e.target; if (!el || !el.matches || !el.matches("select[data-bqp]")) return;
+  inp.bqp = el.value === "u" ? "u" : "p"; save(KEY_I, inp); fillBqx();
 });
 fillBqx();
 
@@ -2032,7 +2057,7 @@ function renderOut() {
     b.disabled = !(ok && o.con); b.title = !ok ? "نموذج الكراسة غير متاح" : !o.con ? "اختر حزمة إنشاء المستشفى" : "";
     const okE = !!(A.tpl && A.tpl.eqp && A.tpl.eqp.k), e = $("out-eqb"), hasE = !!(o.eqp && R.bq && eqLines(M).length);
     e.disabled = !(okE && hasE); e.title = !okE ? "نموذج جدول الكميات غير متاح" : !hasE ? "اختر حزمة تجهيز المستشفى" : "";
-    $("out-eqp-pr").hidden = !hasE; $("out-eqp-pr").querySelector("input").checked = !!o.eqPriced;
+    $("out-eqp-pr").hidden = true;
     $("out-tender-hint").textContent = o.reh ? "كراسة التأهيل تضاف بعد وصول نموذجها من البرنامج، والمتاح حالياً كراسة الإنشاء."
       : "كراسة الإنشاء وجدول كميات التجهيز ومواصفاته بنماذج البرنامج، تعبأ من بيانات المشروع. كراسات التأهيل والتجهيز والتشغيل تضاف بعد وصول نماذجها."; }
   $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
@@ -2136,9 +2161,10 @@ function outReport() {
   let sheets;
   if (R.cls === 1) sh.full("القيمة أعلاه تقدير مبدئي بسعر المتر المربع، وجداول الكميات المرفقة تفصيلية للمراجعة.", "note", 22);
   const RB = R.cls === 1 ? computeProject(Object.assign({}, M.d, { cls: 2 }), A) : R;
-  try { inp = R.cls === 1 ? Object.assign({}, M.d, { cls: 2 }) : M.d; sheets = [sh].concat(boqBook(RB, M.k, bqxSel()), [M.ops ? opxSheet(R) : null, M.ops ? opsSheet(R) : null]).filter(Boolean); }
+  const T = bqUnpriced();
+  try { inp = Object.assign({}, R.cls === 1 ? Object.assign({}, M.d, { cls: 2 }) : M.d, { bqp: keepInp.bqp }); sheets = (T ? [] : [sh]).concat(boqBook(RB, M.k, bqxSel()), [M.ops && !T ? opxSheet(R) : null, M.ops && !T ? opsSheet(R) : null]).filter(Boolean); }
   finally { inp = keepInp; }
-  return { filename: `جداول الكميات - ${M.o.name || R.t.ar} - ${todayISO()}.xlsx`, title: `جداول الكميات، ${M.o.name || R.t.ar}`, sheets };
+  return { filename: `جداول الكميات${T ? " غير مسعر" : ""} - ${M.o.name || R.t.ar} - ${todayISO()}.xlsx`, title: `جداول الكميات، ${M.o.name || R.t.ar}`, sheets };
 }
 
 (() => {
@@ -2379,7 +2405,7 @@ async function eqBook(btn) {
   if (!M.o.eqp || !M.R.bq) { st.textContent = "اختر حزمة تجهيز المستشفى أولاً."; return; }
   btn.disabled = true; st.textContent = "جارٍ إعداد جدول كميات التجهيز…";
   try {
-    const T = await tbGetTpl("eqp"), r = eqBuild(T, M, !!M.o.eqPriced);
+    const T = await tbGetTpl("eqp"), r = eqBuild(T, M, !bqUnpriced());
     if (!r.n) { st.textContent = "لا توجد بنود تجهيز في هذا التقدير."; return; }
     const fn = ("جدول الكميات والمواصفات للتجهيز - " + (M.o.name || M.R.t.ar)).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".xlsx";
     saveBlob(r.blob, fn);
@@ -3266,6 +3292,7 @@ function buildReport() {
   s3.add([["نوع المنشأة", "hdr"], ["الوحدة", "hdr"], ["المساحة لكل وحدة (م²)", "hdr"], ["معامل نوع المنشأة", "hdr"], ["الأجهزة الطبية لكل وحدة (ر.س)", "hdr"]], 30);
   typeOrder().forEach(i => { const t = A.types[i]; s3.add([[t.ar, "lbl"], [t.unit, "txt_c"], [t.gfa, "num"], [t.cf, "dec2"], [t.eq, "num"]]); });
 
+  if (bqUnpriced()) return { filename: `جدول الكميات غير مسعر - ${R.t.ar} - ${R.n} ${unit} - ${date}.xlsx`, title: `جدول الكميات غير مسعر، ${R.t.ar}`, sheets: boqBook(R, k, bqxSel()) };
   return {
     filename: `تقدير ${R.t.ar} - ${C.name} - ${R.n} ${unit} - ${scopeNames(R.pk)[k]} - ${date}.xlsx`,
     title: `تقدير ${R.t.ar}، ${scopeNames(R.pk)[k]}`,

@@ -559,6 +559,9 @@
       [T("تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", "Index update and escalation to the execution year"), R.total - R.base]].map(([a, v]) => `<tr><td data-no-tr>${esc(a)}</td><td class="n num">${fmt(v)}</td></tr>`).join("") +
       `<tr class="total"><td data-no-tr>${T("الإجمالي التقديري", "Estimated total")}</td><td class="n num">${fmt(R.total)}</td></tr>`;
     renderVal(R); renderProg(R); renderBoq(R); eclsBars(R); renderOut();
+    document.querySelectorAll("#edu select[data-ebqp]").forEach(x => {
+      if (!x.options.length) x.innerHTML = [["p", T("مسعر (نسخة داخلية)", "Priced (internal copy)")], ["u", T("غير مسعر (للمقاولين)", "Unpriced (for contractors)")]].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+      x.value = E.bqp === "u" ? "u" : "p"; });
   }
   // the estimate level, the same selector on the calculator, the bill and the deliverables
   const ENOTE = [null, ["التقدير الحالي مبدئي بسعر المتر المربع لمبنى قياسي، والجدول التفصيلي هنا للمراجعة ولا يدخل في الإجمالي.", "The current estimate is preliminary at the rate per m² of a standard building; the detailed bill here is for review and does not enter the total."],
@@ -765,23 +768,35 @@
     s1.kv("المساحة الإجمالية", `${fmt(W.G.gfa)} م²، ${W.G.F} أدوار، سعر المتر ${fmt(R.total / W.G.gfa)} ر.س`, "lbl_b", "txt");
     s1.kv("الطلاب", `${fmt(W.P.S)} طالب، تكلفة الطالب ${fmt(R.total / W.P.S)} ر.س` + (sc ? `، تكلفة الفصل ${fmt(R.total / W.P.n)} ر.س` : ""), "lbl_b", "txt");
     s1.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً. الأسعار بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع.", "note", 22);
+    // the bill: unit price × quantity as a formula; unpriced for contractors leaves the prices empty and keeps the formulas
+    const U = E.bqp === "u";
     const s2 = h.sheetBuilder("جدول الكميات", [7, 54, 10, 12, 14, 16, 46]);
-    s2.full(`جدول الكميات، ${NAME[E.kind]}`, "title", 28);
-    s2.add([["م", "hdr"], ["البند", "hdr"], ["الوحدة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة", "hdr"], ["الإجمالي", "hdr"], ["أساس الكمية", "hdr"]], 24);
-    let n = 0;
+    s2.full(`جدول الكميات${U ? " غير مسعر" : ""}، ${NAME[E.kind]}، ${fmt(W.G.gfa)} م²`, "title", 28);
+    if (U) s2.full("يدون المقدم سعر الوحدة بالريال السعودي شاملا التوريد والتركيب والتشغيل والاختبار وجميع الرسوم والضرائب، ويحسب الإجمالي آليا من الكمية في سعر الوحدة.", "note", 34);
+    else s2.full("أسعار الوحدات بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع والتصميم والإشراف والاحتياطي، وتسويتها في ورقة الملخص.", "note", 22);
+    s2.freeze = s2.add([["م", "hdr"], ["البند", "hdr"], ["الوحدة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["الإجمالي (ر.س)", "hdr"], [U ? "ملاحظات المقدم" : "أساس الكمية", "hdr"]], 26);
+    let n = 0; const tots = [];
     Lb.DORD.forEach(d => {
       const ls = W.lines.filter(l => l.d === d && !l.off); if (!ls.length) return;
       s2.full(Lb.DISC[d].ar, "section", 22);
-      ls.forEach(l => s2.add([[++n, "int"], [l.ar, "lbl"], [l.u, "txt_c"], [Math.round(l.q * 10) / 10, "num"], [Math.round(l.p * 100) / 100, "num"], [Math.round(l.amt), "num"], [l.basis, "txt"]]));
-      s2.add([[null, "lbl_b"], ["إجمالي " + Lb.DISC[d].ar, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [Math.round(ls.reduce((s, l) => s + l.amt, 0)), "num_b"], [null, "lbl_b"]]);
+      const first = s2.rows.length + 1;
+      ls.forEach(l => {
+        const rn = s2.rows.length + 1, pc = l.u === "%", q = U && pc ? 1 : Math.round(l.q * 10) / 10, p = U ? null : Math.round(l.p * 100) / 100;
+        s2.add([[++n, "int"], [l.ar, "lbl"], [U && pc ? "مقطوع" : l.u, "txt_c"], [q, "num"], [p, "num2"], [{ f: `D${rn}*E${rn}`, v: U ? 0 : Math.round(q * p * 100) / 100 }, "num"], [U ? "" : l.basis, "txt"]]);
+      });
+      const rn = s2.rows.length + 1, sub = U ? 0 : ls.reduce((a, l) => a + Math.round(l.q * 10) / 10 * Math.round(l.p * 100) / 100, 0);
+      s2.add([[null, "lbl_b"], ["إجمالي " + Lb.DISC[d].ar, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [{ f: `SUM(F${first}:F${rn - 1})`, v: Math.round(sub * 100) / 100 }, "num_b"], [null, "lbl_b"]]);
+      tots.push([`F${rn}`, sub]);
     });
-    s2.add([[null, "lbl_tot"], ["إجمالي جدول الكميات قبل معامل الموقع", "lbl_tot"], [null, "lbl_tot"], [null, "num_tot"], [null, "num_tot"], [Math.round(W.total), "num_tot"], [null, "lbl_tot"]], 22);
+    s2.add([[null, "lbl_tot"], [U ? "إجمالي العرض" : "إجمالي جدول الكميات قبل معامل الموقع", "lbl_tot"], [null, "lbl_tot"], [null, "num_tot"], [null, "num_tot"],
+      [{ f: `SUM(${tots.map(t => t[0]).join(",")})`, v: Math.round(tots.reduce((a, t) => a + t[1], 0) * 100) / 100 }, "num_tot"], [null, "lbl_tot"]], 22);
+    if (U) s2.full("الكميات تقريبية، ويحاسب المقاول على الكميات المنفذة فعلا وفق المخططات المعتمدة وشروط العقد. أي بند لم يسعر يعد محملا على بقية البنود.", "note", 22);
     const s3 = h.sheetBuilder("البرنامج الوظيفي", [7, 54, 12, 16, 16]);
     s3.full("البرنامج الوظيفي والمساحات", "title", 28);
     s3.add([["م", "hdr"], ["الفراغ", "hdr"], ["العدد", "hdr"], ["مساحة الفراغ", "hdr"], ["الإجمالي (م²)", "hdr"]], 24);
     W.P.sp.forEach((s, j) => s3.add([[j + 1, "int"], [s.ar, "lbl"], [s.n, "num"], [Math.round(s.a * 10) / 10, "num"], [Math.round(s.area), "num"]]));
     s3.add([[null, "lbl_tot"], ["المساحة الإجمالية شاملة الممرات والجدران", "lbl_tot"], [null, "lbl_tot"], [null, "lbl_tot"], [W.G.gfa, "num_tot"]], 22);
-    const rep = (window.__trReport || (x => x))({ filename: `${NAME[E.kind]} - ${fmt(W.P.S)} طالب - ${date}.xlsx`, title: NAME[E.kind], sheets: [s1, s2, s3] });
+    const rep = (window.__trReport || (x => x))({ filename: `${U ? "جدول الكميات غير مسعر - " : ""}${NAME[E.kind]} - ${fmt(W.P.S)} طالب - ${date}.xlsx`, title: NAME[E.kind], sheets: U ? [s2, s3] : [s1, s2, s3] });
     try { h.saveBlob(h.XL.build(rep), rep.filename); $("edu-xst").textContent = "تم حفظ ملف Excel"; }
     catch (e) { console.error("education export failed", e); $("edu-xst").textContent = "تعذّر إنشاء الملف"; }
     setTimeout(() => { $("edu-xst").textContent = ""; }, 4000);
@@ -797,6 +812,7 @@
       if (t.name === "edu-lv") { E.lv = +t.value; E.opt = {}; return changed(true); }
       if (t.name === "edu-cls") { E.cls = +t.value; return changed(true); }
       if (t.dataset.ecls) { E.cls = +t.dataset.ecls; return changed(true); }
+      if (t.hasAttribute("data-ebqp")) { E.bqp = t.value === "u" ? "u" : "p"; save(); document.querySelectorAll("#edu select[data-ebqp]").forEach(x => { x.value = E.bqp; }); return; }
       if (t.dataset.eo && t.type === "checkbox") { outO()[t.dataset.eo] = t.checked ? 1 : 0; save(); return renderOut(); }
       if (t.dataset.opt) { E.opt[t.dataset.opt] = t.checked ? 1 : 0; return changed(); }
       if (t.hasAttribute("data-power")) { E.opt.gen = /gen|both/.test(t.value) ? 1 : 0; E.opt.solar = /solar|both/.test(t.value) ? 1 : 0; return changed(); }
