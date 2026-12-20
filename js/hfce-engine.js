@@ -1723,6 +1723,14 @@ function boqSummary(sh, R, k, secs, res, K, full) {
     cells.push(line(String(s.no), s.title, r.cell ? { f: r.cell, v: r.sum } : Math.round(r.sum * 100) / 100, `عدد البنود: ${s.groups.reduce((t, g) => t + g.lines.length, 0)}`));
   });
   const tb = line("", "إجمالي جداول الكميات", { f: `SUM(${cells.join(",")})`, v: sum }, "أسعار المدن الرئيسية قبل معامل الموقع", "tot");
+  const W = secs.some(s => s.id === "works") && R.wk ? (k && R.rh ? R.rh[k] : R.wk) : null;
+  if (W) {   // uncertainty of the works, as on the works screen
+    const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread);
+    sh.blank(); sh.full("تحليل عدم اليقين للأعمال الإنشائية (محاكاة مونت كارلو 4,000 حالة)", "section", 24);
+    [["P10", SIM.p10, "حد 10%"], ["P50", SIM.p50, "احتمال 50%"], ["P80", SIM.p80, "احتمال 80%"], ["P90", SIM.p90, "حد 90%"]].forEach(([c2, v, t]) => line(c2, t, Math.round(v), "بعد معامل الموقع"));
+    SIM.ev.forEach(e => line("", e.ar, Math.round(e.ev), `احتمال ${Math.round(e.p * 100)}%، أثر ${(e.i * 100).toFixed(1)}%`));
+    line("", "مجموع القيمة المتوقعة للمخاطر", Math.round(SIM.evTot), "", "tot");
+  }
   if (!full) return;
   sh.blank();
   sh.full("التسوية مع الإجمالي التقديري للمشروع", "section", 24);
