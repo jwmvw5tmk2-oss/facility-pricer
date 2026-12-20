@@ -2221,40 +2221,57 @@ function cfResultHtml(res) {
    of evidence, so the estimate can be defended line by line: published standards and official indices first, then
    quotations and published cost guides, and the team's calibrated estimates stated plainly as such. */
 const DX = (() => {
+  // programme palette, as in the indicative quotation: deep teal, teal, gold, light rule and wash
+  const C1 = "1B4644", C2 = "2E6B68", GD = "C79B57", RL = "D9E2E0", WS = "F3F7F6", MU = "5C6F6D", INK = "16302E";
   const x = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
   const run = (t, o) => { o = o || {}; const sz = o.sz || 21;
-    return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? "<w:b/><w:bCs/>" : ""}${o.c ? `<w:color w:val="${o.c}"/>` : ""}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`; };
-  const para = (t, o) => { o = o || {}; return `<w:p><w:pPr>${o.keep ? "<w:keepNext/>" : ""}<w:bidi/><w:spacing w:before="${o.before || 0}" w:after="${o.after != null ? o.after : 100}" w:line="300" w:lineRule="auto"/>${o.ind ? `<w:ind w:start="${o.ind}"/>` : ""}<w:jc w:val="${o.jc || "both"}"/></w:pPr>${(Array.isArray(t) ? t : [[t, o]]).map(([s, ro]) => run(s, Object.assign({}, o, ro))).join("")}</w:p>`; };
-  const cell = (t, w, o) => { o = o || {};
-    return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${para(t, { sz: o.sz || 19, b: o.b, c: o.c, jc: o.jc || "right", after: 40 })}</w:tc>`; };
-  const B = '<w:top w:val="single" w:sz="4" w:color="A6A6A6"/><w:left w:val="single" w:sz="4" w:color="A6A6A6"/><w:bottom w:val="single" w:sz="4" w:color="A6A6A6"/><w:right w:val="single" w:sz="4" w:color="A6A6A6"/><w:insideH w:val="single" w:sz="4" w:color="A6A6A6"/><w:insideV w:val="single" w:sz="4" w:color="A6A6A6"/>';
-  // rows: [[text, ...]]; widths in twentieths of a point (the A4 text width is 9,638); num: indexes of number columns
+    return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? "<w:b/><w:bCs/>" : ""}<w:color w:val="${o.c || INK}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`; };
+  const para = (t, o) => { o = o || {};
+    const bd = o.rule ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="4" w:color="${GD}"/></w:pBdr>` : "";
+    return `<w:p><w:pPr>${o.list ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>' : ""}${o.keep ? "<w:keepNext/>" : ""}${bd}<w:bidi/><w:spacing w:before="${o.before || 0}" w:after="${o.after != null ? o.after : 100}" w:line="300" w:lineRule="auto"/><w:jc w:val="${o.jc || "both"}"/></w:pPr>${(Array.isArray(t) ? t : [[t, {}]]).map(([s, ro]) => run(s, Object.assign({}, o, ro))).join("")}</w:p>`; };
+  const BD = c => `<w:top w:val="single" w:sz="4" w:color="${c}"/><w:left w:val="single" w:sz="4" w:color="${c}"/><w:bottom w:val="single" w:sz="4" w:color="${c}"/><w:right w:val="single" w:sz="4" w:color="${c}"/><w:insideH w:val="single" w:sz="4" w:color="${c}"/><w:insideV w:val="single" w:sz="4" w:color="${c}"/>`;
+  const NB = '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>';
+  const tc = (inner, w, o) => { o = o || {};
+    return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ""}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}${o.top ? `<w:tcBorders><w:top w:val="single" w:sz="18" w:color="${o.top}"/></w:tcBorders>` : ""}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`; };
+  const cell = (t, w, o) => tc(para(t, { sz: o.sz || 19, b: o.b, c: o.c, jc: o.jc || "right", after: 30 }), w, o);
+  const tblPr = (widths, borders, mar) => `<w:tblPr><w:bidiVisual/><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${mar}" w:type="dxa"/><w:start w:w="100" w:type="dxa"/><w:bottom w:w="${mar}" w:type="dxa"/><w:end w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>`;
+  // a data table: teal header with a gold top rule, alternate rows washed, numbers centred; widths must add up to 9,638
   const table = (head, rows, widths, num) => {
     num = num || [];
-    const tr = (cells, h) => `<w:tr>${h ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells.map((c, i) => cell(c, widths[i], h ? { fill: "0E4A36", c: "FFFFFF", b: 1, jc: "center" } : { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill })).join("")}</w:tr>`;
     const txt = c => (c && typeof c === "object" ? c.t : c);
-    return `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${B}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:start w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:end w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>` +
-      tr(head, 1) + rows.map(r => `<w:tr>${r.map((c, i) => cell(txt(c), widths[i], { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill })).join("")}</w:tr>`).join("") + "</w:tbl>" + para("", { after: 120 });
+    const hr = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${head.map((h, i) => cell(h, widths[i], { fill: C1, c: "FFFFFF", b: 1, jc: "center", top: GD })).join("")}</w:tr>`;
+    const br = rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, i) => cell(txt(c), widths[i], { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill ? c.fill : ri % 2 ? WS : null })).join("")}</w:tr>`).join("");
+    return `<w:tbl>${tblPr(widths, BD(RL), 50)}${hr}${br}</w:tbl>` + para("", { after: 140, sz: 8 });
   };
+  // the title band of the first page: teal block with the title, a gold rule, then the project line
+  const band = (title, sub) => `<w:tbl>${tblPr([9638], NB, 140)}<w:tr>${tc(para(title, { sz: 40, b: 1, c: "FFFFFF", jc: "right", after: 20 }) + para(sub, { sz: 20, c: "E6EFEE", jc: "right", after: 0 }), 9638, { fill: C1 })}</w:tr><w:tr><w:trPr><w:trHeight w:val="70" w:hRule="exact"/></w:trPr>${tc(para("", { sz: 2, after: 0 }), 9638, { fill: GD })}</w:tr></w:tbl>` + para("", { after: 120, sz: 8 });
+  // key facts as two-column cards
+  const facts = rows => `<w:tbl>${tblPr([3400, 6238], BD(RL), 70)}${rows.map(([a, b]) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(a, 3400, { fill: WS, b: 1, c: C1 })}${cell(b, 6238, {})}</w:tr>`).join("")}</w:tbl>` + para("", { after: 140, sz: 8 });
   const doc = body => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
-  const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
-  function build(body, title) {
+  const footer = t => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="4" w:color="${GD}"/></w:pBdr><w:bidi/><w:tabs><w:tab w:val="left" w:pos="9638"/></w:tabs><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${MU}"/><w:sz w:val="16"/><w:szCs w:val="16"/><w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:tab/></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${C1}"/><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
+  // bullets from a real list definition (gold square), not typed characters
+  const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#x25AA;"/><w:lvlJc w:val="left"/><w:pPr><w:bidi/><w:ind w:start="360" w:hanging="260"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${GD}"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
+  function build(body, title, foot) {
     const enc = new TextEncoder(), H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     const files = {
-      "[Content_Types].xml": `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+      "[Content_Types].xml": `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
       "_rels/.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
       "docProps/core.xml": `${H}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(title)}</dc:title><dc:creator>Facility Pricer</dc:creator></cp:coreProperties>`,
-      "word/_rels/document.xml.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`,
-      "word/footer1.xml": footer,
+      "word/_rels/document.xml.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>`,
+      "word/footer1.xml": footer(foot || title),
+      "word/numbering.xml": numbering,
       "word/document.xml": doc(body)
     };
     return tbZip(Object.keys(files).map(n => ({ name: n, data: enc.encode(files[n]) })), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
   }
-  const h1 = t => para(t, { sz: 34, b: 1, c: "0E4A36", jc: "right", after: 60 });
-  const h2 = t => para(t, { sz: 26, b: 1, c: "0E4A36", jc: "right", before: 220, after: 80, keep: 1 });
+  // section heading: gold number, teal title, gold rule under it
+  const h2 = t => { const m = String(t).match(/^([\d.]+)\s+(.*)$/);
+    return para(m ? [[m[1].replace(/\.$/, "") + "  ", { c: GD }], [m[2], {}]] : [[t, {}]], { sz: 26, b: 1, c: C1, jc: "right", before: 240, after: 100, keep: 1, rule: 1 }); };
+  const h1 = t => para(t, { sz: 34, b: 1, c: C1, jc: "right", after: 60 });
   const p = (t, o) => para(t, o);
-  const li = t => para("• " + t, { ind: 240, after: 60 });
-  return { build, h1, h2, p, li, table, para };
+  const li = t => para(t, { list: 1, after: 60, jc: "right" });
+  const note = t => para(t, { c: MU, sz: 19 });
+  return { build, h1, h2, p, li, note, table, facts, band, para };
 })();
 
 // the evidence behind each line: quantity (drawing, published standard, team allowance) and price (quotation, published
@@ -2285,18 +2302,18 @@ function boeBlob() {
   const RG = M.RG, date = todayISO(), title = o.name || `${t.ar} ${fmt(R.n)} ${t.unit}`;
   const IX = R.IX || {}, X = (A.idx || {}), pre = R.eff === 1;
   const D = DX, body = [];
-  body.push(D.h1("أساس التقدير (Basis of Estimate)"));
-  body.push(D.p([[title, { b: 1, sz: 24 }]], { jc: "right", after: 40 }));
-  body.push(D.p(`${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²، ${R.C.full || R.C.name}، ${R.loc.name}، مستوى ${R.lvl.name}، ${A.scopes[k]}. رقم المرجع ${outRef()}، التاريخ ${date}${o.by ? "، إعداد " + o.by : ""}.`, { jc: "right" }));
+  body.push(D.band("أساس التقدير (Basis of Estimate)", title));
+  body.push(D.facts([["نوع المنشأة والسعة", `${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²`], ["الموقع", `${R.C.full || R.C.name}، ${R.loc.name}`],
+    ["نوع المشروع ومستوى التسعير", `${A.scopes[k]}، مستوى ${R.lvl.name}`], ["رقم المرجع والتاريخ", `${outRef()}، ${date}`]].concat(o.by ? [["إعداد", o.by]] : [])));
   body.push(D.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير والدفاع عنه بندا بندا. القيم في الجداول بأسعار سنة الأساس للمدن الرئيسية قبل معامل الموقع والاحتياطي والتحديث بالمؤشرات، ما لم يذكر غير ذلك."));
   // 1 summary
   body.push(D.h2("1. ملخص التقدير"));
-  body.push(D.table(["البيان", "القيمة"], [
+  body.push(D.facts([
     ["القيمة التقديرية الإجمالية", `${fmt(M.grand)} ر.س`],
     ["مستوى التقدير", `${clsTxt(R)} وفق تصنيف AACE 56R-08 للمباني`],
     ["المدى المتوقع", `${RG[2]}: ${fmt(c.total * RG[0])} إلى ${fmt(c.total * RG[1])} ر.س`],
     ["القيمة المؤكدة بمصادرها (مخططات وعروض)", `${Math.floor((RB.conf || 0) * 100 + 1e-9)}%`],
-    ["سنة التنفيذ المتوقعة", String(M.d.year || A.baseYear)]], [4200, 5400]));
+    ["سنة التنفيذ المتوقعة", String(M.d.year || A.baseYear)]]));
   // the basis of the level itself: what each level rests on (AACE 56R-08 methodology by class)
   body.push(D.h2("1.1 أساس المستوى المختار"));
   if (pre) {
@@ -2307,8 +2324,8 @@ function boeBlob() {
       ["سعر المتر المربع للبناء", `${fmt(R.rate * t.cf)} ر.س`, `سعر المتر للمستوى ${R.lvl.name} في ${R.C.name} (${fmt(R.rate)} ر.س) × معامل نوع المنشأة ${t.cf}، والسعر يقابل جدول الكميات التفصيلي (البند 9)`],
       ["أعمال الموقع", pct(A.ext), "نسبة من تكلفة المبنى"],
       ["الأجهزة الطبية", `${fmt(R.oldE)} ر.س`, `${fmt(t.eq)} ر.س لكل ${t.unit} × معامل المستوى والدولة، ويقابل جدول التجهيز التفصيلي`],
-      ["الأثاث وتقنية المعلومات", `${fmt(R.oldF)} ر.س`, `${pct(t.ffe != null ? t.ffe : A.ffe)} من تكلفة المبنى المرجعية`]], [2400, 1900, 5300], [1]));
-    body.push(D.p("الجداول التالية تفصل جدول الكميات التفصيلي للمشروع نفسه، وهو ما يقاس عليه التقدير المبدئي، ويبين أساس كل كمية وكل سعر فيه.", { c: "595959" }));
+      ["الأثاث وتقنية المعلومات", `${fmt(R.oldF)} ر.س`, `${pct(t.ffe != null ? t.ffe : A.ffe)} من تكلفة المبنى المرجعية`]], [2438, 1900, 5300], [1]));
+    body.push(D.note("الجداول التالية تفصل جدول الكميات التفصيلي للمشروع نفسه، وهو ما يقاس عليه التقدير المبدئي، ويبين أساس كل كمية وكل سعر فيه.", {}));
   } else if (R.eff === 2) {
     body.push(D.p(R.pend ? `التقدير محسوب بالمستوى التفصيلي (Class 4) في طريقه للنهائي، لأن القيمة المؤكدة بمصادرها ${Math.floor(R.conf * 100 + 1e-9)}% وأقل من 60%. يتحول للنهائي تلقائيا عند تأكيد 60% من القيمة بكميات المخططات وعروض الأسعار.`
       : "التقدير التفصيلي (Class 4) بجداول كميات تشتق كمياتها من البرنامج الوظيفي وهندسة المبنى، وتسعر بندا بندا. هذه طريقة النماذج التجميعية والكميات شبه التفصيلية في تصنيف AACE 56R-08."));
@@ -2317,18 +2334,18 @@ function boeBlob() {
   }
   // 2 evidence
   body.push(D.h2("2. درجة الأدلة في التقدير"));
-  body.push(D.p("أساس الكميات:", { b: 1, after: 40 }));
-  body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pc(v)]), [4400, 1400, 2200, 1600], [1, 2, 3]));
-  body.push(D.p("أساس الأسعار:", { b: 1, after: 40 }));
-  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", BOE_P).map(([b, n, v]) => [BOE_P[b], fmt(n), fmt(v), pc(v)]), [4400, 1400, 2200, 1600], [1, 2, 3]));
-  body.push(D.p("ترتيب قوة الأدلة: عروض الأسعار وكميات المخططات أقواها، ثم المعايير وأدلة التكلفة المنشورة والمؤشرات الرسمية، ثم تقديرات الفريق المعايرة. البند القائم على تقدير الفريق يستبدل بعرض سعر أو بكمية من المخططات عبر قوالب التأكيد في المستوى النهائي.", { c: "595959" }));
+  body.push(D.p("أساس الكميات:", { b: 1, keep: 1, after: 40 }));
+  body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pc(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.p("أساس الأسعار:", { b: 1, keep: 1, after: 40 }));
+  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", BOE_P).map(([b, n, v]) => [BOE_P[b], fmt(n), fmt(v), pc(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.note("ترتيب قوة الأدلة: عروض الأسعار وكميات المخططات أقواها، ثم المعايير وأدلة التكلفة المنشورة والمؤشرات الرسمية، ثم تقديرات الفريق المعايرة. البند القائم على تقدير الفريق يستبدل بعرض سعر أو بكمية من المخططات عبر قوالب التأكيد في المستوى النهائي.", {}));
   // 3 quantity basis
   body.push(D.h2("3. أساس الكميات"));
   body.push(D.p(R.wk || RB.wk ? `كميات الأعمال محسوبة من البرنامج الوظيفي للمنشأة (الأسرة والغرف والأقسام) ومن هندسة مبنى افتراضية${RB.wk ? ` من ${tbFloors(RB.wk.G.F)}` : ""}، وتقاس وفق قواعد الحصر في RICS NRM2، وتستبدل بكميات المخططات المعتمدة عند رفعها. كميات التجهيز من نسب تخطيطية حسب ${(BQ.STD[RB.C.id] || BQ.STD.YE)[0]}.`
     : "التقدير بسعر المتر المربع، ولا يوجد جدول أعمال تفصيلي لهذا النوع أو هذه المساحة."));
   { const refs = {}; L.filter(l => l.g === "w" && l.qr).forEach(l => { refs[l.qr] = (refs[l.qr] || 0) + l.v; });
     const rr = Object.keys(refs).sort((a, b) => refs[b] - refs[a]);
-    if (rr.length) body.push(D.table(["المعيار أو الدليل المستخدم في الكميات", "قيمة البنود (ر.س)", "النسبة"], rr.map(r => [r, fmt(refs[r]), pc(refs[r])]), [6000, 2200, 1400], [1, 2])); }
+    if (rr.length) body.push(D.table(["المعيار أو الدليل المستخدم في الكميات", "قيمة البنود (ر.س)", "النسبة"], rr.map(r => [r, fmt(refs[r]), pc(refs[r])]), [6038, 2200, 1400], [1, 2])); }
   // 4 cost basis
   body.push(D.h2("4. أساس الأسعار"));
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.works && A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل.`));
@@ -2336,9 +2353,9 @@ function boeBlob() {
   body.push(D.li(BQ.CAL ? `أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)، معايرة على ${BQ.CAL.refs} جدول كميات مسعر لمشروع مرجعي بوزن متساو مع السعر الأساسي، في ${fmt(BQ.CAL.items)} بندا.` : "أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)."));
   { const g = {}; L.filter(l => l.pb === "guide").forEach(l => { (g[l.pr] = g[l.pr] || []).push(l); });
     const gs = Object.keys(g);
-    if (gs.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور للمقارنة"], gs.flatMap(s => g[s].map(l => [l.ar, fmt(l.p), s])).slice(0, 40), [3600, 1800, 4200], [1])); }
+    if (gs.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور للمقارنة"], gs.flatMap(s => g[s].map(l => [l.ar, fmt(l.p), s])).slice(0, 40), [3638, 1800, 4200], [1])); }
   { const Q = (inp.cf && inp.cf.t === t.en ? inp.cf.offers : []) || [];
-    if (Q.length) body.push(D.table(["عرض السعر", "المقدم", "التاريخ", "الحالة"], Q.map(q => [q.ref, q.by, q.at || "", cfLive(q) ? "ساري" : "منتهي، لا يدخل"]), [2200, 3600, 1800, 2000], [2])); }
+    if (Q.length) body.push(D.table(["عرض السعر", "المقدم", "التاريخ", "الحالة"], Q.map(q => [q.ref, q.by, q.at || "", cfLive(q) ? "ساري" : "منتهي، لا يدخل"]), [2238, 3600, 1800, 2000], [2])); }
   // 5 indices and factors
   body.push(D.h2("5. تحديث الأسعار ومعاملات المشروع"));
   const cci = X.cci, med = X.med;
@@ -2348,14 +2365,14 @@ function boeBlob() {
     ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض الفريق بعد آخر نشرة للمؤشر"],
     ["معامل الموقع", R.loc.f.toFixed(2), R.loc.name],
     ["معامل نوع المنشأة", String(t.cf), t.ar],
-    ["مستوى التسعير", R.lvl.name, "حسب المقاول وفق قرار المالك"]], [3600, 3000, 3000]));
+    ["مستوى التسعير", R.lvl.name, "حسب المقاول وفق قرار المالك"]], [3638, 3000, 3000]));
   // 6 allowances and contingency
   body.push(D.h2("6. البدلات والاحتياطي"));
   body.push(D.table(["البند", "النسبة", "الأساس"], [
     ["التصميم والإشراف", pct(S.soft[k]), "من قيمة الأعمال، إعداد المالك"],
     ["احتياطي التنفيذ للأعمال", pct(S.cont[k]), "إعداد المالك، أعلى في التأهيل"],
     ["احتياطي التصميم حسب المستوى", pct(R.dcr || 0), "GSA P-120، الجدول 2"],
-    ["احتياطي التجهيز", pct(S.cont[0]), "إعداد المالك"]], [3600, 1600, 4400], [1]));
+    ["احتياطي التجهيز", pct(S.cont[0]), "إعداد المالك"]], [3638, 1600, 4400], [1]));
   { const W = RB.wk && RB.pk.w ? (k && RB.rh ? RB.rh[k] : RB.wk) : null;
     if (W) { const SIM = WK.simulate(W, R.loc.f, A.works.risks, A.works.spread), cont = S.cont[k] + (R.dcr || 0), cov = SIM.le(SIM.base * (1 + cont));
       body.push(D.p(`تحليل المخاطر (محاكاة مونت كارلو 4,000 حالة على أسعار وكميات الأعمال ومخاطر المشروع): التكلفة الأرجح P50 ${fmt(SIM.p50)} ر.س، والميزانية الآمنة P80 ${fmt(SIM.p80)} ر.س. الاحتياطي الحالي للأعمال ${pct(cont)} يغطي ${Math.round(cov * 100)}% من الحالات.`)); } }
@@ -2369,16 +2386,16 @@ function boeBlob() {
   body.push(D.h2("8. أكبر البنود قيمة"));
   body.push(D.p("البنود القليلة الأعلى قيمة تحمل معظم التكلفة، ومراجعتها أولى خطوات التحقق من التقدير."));
   const top = L.slice().sort((a, b) => b.v - a.v).slice(0, 15);
-  body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], top.map(l => [l.ar, fmt(l.v), pc(l.v), BOE_Q[l.qb], BOE_P[l.pb]]), [3000, 1500, 900, 2000, 2200], [1, 2]));
+  body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], top.map(l => [l.ar, fmt(l.v), pc(l.v), BOE_Q[l.qb], BOE_P[l.pb]]), [3038, 1500, 900, 2000, 2200], [1, 2]));
   // 9 checks
   body.push(D.h2("9. التحقق والمقارنة"));
   { const alt = computeProject(Object.assign({}, M.d, { cls: R.eff === 1 ? 2 : 1 }), A), at = (alt.cols[k] || alt.cols[0]).total, d = c.total > 0 ? at / c.total - 1 : 0;
     body.push(D.li(`${R.eff === 1 ? "التقدير التفصيلي بجداول الكميات" : "التقدير المبدئي بسعر المتر المربع"} لنفس المشروع: ${fmt(at)} ر.س، بفرق ${sgnPct(d)} عن هذا التقدير.`)); }
   { const ac = typeof prjAcc === "function" ? prjAcc() : null;
     body.push(D.li(ac ? `الدقة المقاسة من ${ac.n} مشروع بسعر ترسية فعلي: متوسط الخطأ ${pct(ac.mape)}، والانحياز ${sgnPct(ac.bias)}، و${pct(ac.in15)} من المشاريع داخل ±15%.` : "لا توجد بعد مشاريع بسعر ترسية فعلي لقياس الدقة. تدخل من زر السعر الفعلي في مشاريعي.")); }
-  body.push(D.p("مقارنة بأرقام منشورة لمشاريع البرنامج، المصدر الرسمي أولا:", { b: 1, after: 40, before: 80 }));
+  body.push(D.p("مقارنة بأرقام منشورة لمشاريع البرنامج، المصدر الرسمي أولا:", { b: 1, keep: 1, after: 40, before: 80 }));
   body.push(D.table(["المشروع", "المصدر الرسمي", "تحديث لاحق", "المعتمد للمقارنة"], [
-    ["مدينة الملك سلمان الطبية والتعليمية بالمهرة، المرحلة الأولى، مستشفى تعليمي 110 أسرة", "وكالة الأنباء السعودية (واس)، مارس 2021، عند انطلاق المشروع: 213 مليون ر.س", "جريدة الرياض بعد بدء التنفيذ في 2021: 225.6 مليون ر.س", "225.6 مليون ر.س، لأنه أحدث رقم للنطاق نفسه بعد بدء التنفيذ"]], [2600, 2600, 2300, 2100]));
+    ["مدينة الملك سلمان الطبية والتعليمية بالمهرة، المرحلة الأولى، مستشفى تعليمي 110 أسرة", "وكالة الأنباء السعودية (واس)، مارس 2021، عند انطلاق المشروع: 213 مليون ر.س", "جريدة الرياض بعد بدء التنفيذ في 2021: 225.6 مليون ر.س", "225.6 مليون ر.س، لأنه أحدث رقم للنطاق نفسه بعد بدء التنفيذ"]], [2638, 2600, 2300, 2100]));
   // 10 references
   body.push(D.h2("10. المراجع"));
   ["AACE International 34R-05 أساس التقدير، و56R-08 تصنيف تقديرات المباني، و31R-03 مراجعة التقدير",
@@ -2386,7 +2403,7 @@ function boeBlob() {
    "GSA P-120 جدول احتياطي الموقع والتصميم حسب مرحلة التصميم",
    ...(k ? ["NHS Estatecode منهجية تقييم الحالة المادية للمباني الصحية القائمة"] : []),
    ...[...new Set(L.filter(l => l.qr).map(l => l.qr))]].forEach(s => body.push(D.li(s)));
-  return { blob: DX.build(body.join(""), "أساس التقدير"), name: `أساس التقدير ${String(title).replace(/[\\/:*?"<>|]+/g, " ").trim()}.docx` };
+  return { blob: DX.build(body.join(""), "أساس التقدير", `أساس التقدير، ${title}، ${outRef()}`), name: `أساس التقدير ${String(title).replace(/[\\/:*?"<>|]+/g, " ").trim()}.docx` };
 }
 
 // ---- hospital pricer: templates from the calculator's project, uploads into the works and equipment bills
