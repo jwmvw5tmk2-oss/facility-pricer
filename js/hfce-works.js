@@ -18,14 +18,16 @@
     arc: { ar: "الأعمال المعمارية", en: "Architectural works", grp: "b" },
     ele: { ar: "الأعمال الكهربائية", en: "Electrical works", grp: "b" },
     lc: { ar: "التيار الخفيف وأنظمة الأمان", en: "Low current and safety systems", grp: "b" },
-    hvac: { ar: "التكييف والتهوية", en: "HVAC", grp: "b" },
-    plb: { ar: "الأعمال الصحية", en: "Plumbing and drainage", grp: "b" },
-    mgs: { ar: "الغازات الطبية", en: "Medical gases", grp: "b" },
-    ff: { ar: "مكافحة الحريق", en: "Fire fighting", grp: "b" },
-    vt: { ar: "المصاعد", en: "Lifts", grp: "b" },
+    hvac: { par: "mech", ar: "التكييف والتهوية", en: "HVAC", grp: "b" },
+    plb: { par: "mech", ar: "الأعمال الصحية", en: "Plumbing and drainage", grp: "b" },
+    mgs: { par: "mech", ar: "الغازات الطبية", en: "Medical gases", grp: "b" },
+    ff: { par: "mech", ar: "مكافحة الحريق", en: "Fire fighting", grp: "b" },
+    vt: { par: "mech", ar: "المصاعد", en: "Lifts", grp: "b" },
     img: { ar: "تجهيز مواقع أجهزة الأشعة", en: "Imaging site preparation", grp: "b" },
     ext: { ar: "أعمال الموقع العام", en: "External works", grp: "x" }
   };
+  // parent groups shown in the bills and the works screen
+  const PAR = { mech: { ar: "الأعمال الميكانيكية", en: "Mechanical works" } };
   const DORD = ["rh", "str", "arc", "ele", "lc", "hvac", "plb", "mgs", "ff", "vt", "img", "ext", "pre"];
 
   // ---------------------------------------------------------------- references (official and published sources)
@@ -331,6 +333,8 @@
   add("hv_chl", "hvac", "معدات التكييف", "مبردات مياه مبردة بالهواء مع المضخات والتحكم", "Air-cooled chillers with pumps and controls", "طن تبريد", (G, S, O) => on(O, "chill") ? R1(G.tr * 1.15) : 0, "الحمل الكلي + 15% احتياطي (N+1)", "vah", "chill");
   add("hv_fcu", "hvac", "معدات التكييف", "وحدات ملف ومروحة FCU", "Fan coil units", "عدد", (G, S, O) => on(O, "chill") ? G.idu : 0, "وحدة لكل 1.8 طن", "vah", "chill");
   add("hv_chwp", "hvac", "معدات التكييف", "تمديدات مياه مبردة معزولة", "Insulated chilled water piping", "م.ط", (G, S, O) => on(O, "chill") ? ceil(G.tr * 6) : 0, "6 م لكل طن", "vah", "chill");
+  add("hv_chwv", "hvac", "معدات التكييف", "صمامات وملحقات شبكة المياه المبردة (صمامات موازنة وعزل ومصافي وعدادات حرارة)", "Chilled water valves and accessories (balancing, isolation, strainers, energy meters)", "طقم", (G, S, O) => on(O, "chill") ? G.idu + G.ahu : 0, "طقم لكل وحدة ملف ومروحة ووحدة مناولة هواء", "ashrae", "chill");
+  add("hv_chwt", "hvac", "معدات التكييف", "خزان تمدد ومنظومة معالجة كيميائية لشبكة المياه المبردة", "Chilled water expansion tank and chemical dosing", "طقم", (G, S, O) => on(O, "chill") ? R1(G.sf) : 0, "طقم لكل محطة تبريد", "ashrae", "chill");
   add("hv_ahu", "hvac", "معدات التكييف", "وحدات مناولة هواء خارجي 100% مع فلاتر HEPA للعمليات والعناية والعزل", "100% outdoor-air AHUs with HEPA", "لتر/ث", (G) => G.or * 1000 + G.cath * 900 + G.icu * 100 + G.nicu * 80 + G.iso * 150 + G.pacu * 60 + G.ldr * 250, "تدفق الهواء: 20 تغييرا في الساعة لغرفة العمليات، و6 للعناية والإفاقة، و12 للعزل (ASHRAE 170)", "ashrae");
   add("hv_ahutr", "hvac", "معدات التكييف", "سعة تبريد وحدات المناطق الحرجة", "Critical area cooling capacity", "طن تبريد", (G) => R1(G.trCrit), "8 م² لكل طن للمناطق ذات الهواء الخارجي الكامل", "ashrae");
   add("hv_fau", "hvac", "معدات التكييف", "وحدات هواء نقي مع استرجاع الطاقة للمناطق العامة", "Fresh air units with energy recovery", "عدد", (G) => G.F * max(1, G.comp), "وحدة لكل دور ومنطقة", "sbc501");
@@ -341,6 +345,8 @@
   add("hv_dmp", "hvac", "مجاري الهواء", "بوابات حريق ودخان", "Fire and smoke dampers", "عدد", (G) => G.comp * G.F * 4 + G.F * 4, "عند فواصل الحريق والدخان", "sbc801");
   add("hv_exf", "hvac", "التهوية", "مراوح شفط لدورات المياه والغرف المتسخة والعزل", "Exhaust fans", "عدد", (G) => ceil(G.toilets / 6) + G.iso + G.nu * 2 + 6, "دورات المياه والعزل والغرف المتسخة", "ashrae");
   add("hv_kexh", "hvac", "التهوية", "نظام شفط مطبخ مع الهود ووحدة الهواء البديل", "Kitchen hood exhaust and make-up air", "طقم", (G) => R1((G.isHosp ? 1 : 0) * G.sf), "المطبخ المركزي", "sbc501");
+  add("hv_plant", "hvac", "التهوية", "مراوح تهوية غرف المولدات والمحولات والمضخات والضواغط", "Plant room ventilation fans (generators, transformers, pumps, compressors)", "عدد", (G) => 6 + G.tx * 2, "مروحة تزويد وأخرى شفط لكل غرفة معدات رئيسية", "sbc501");
+  add("hv_stair", "hvac", "التهوية", "مراوح ضغط السلالم مع مجاري الهواء ولوحات التحكم", "Stair pressurisation fans with ductwork and controls", "عدد", (G) => G.F > 3 ? G.stairs : 0, "مروحة لكل سلم هروب في المباني فوق ثلاثة أدوار", "sbc801");
   add("hv_cond", "hvac", "التهوية", "تمديدات صرف التكثيف", "Condensate drain piping", "م.ط", (G) => G.idu * 8, "8 م لكل وحدة داخلية", "sbc501");
   add("hv_ctrl", "hvac", "التحكم", "منظمات حرارة وحساسات وضغط فرقي للغرف الحرجة", "Thermostats, sensors and room pressure monitors", "عدد", (G) => G.idu + G.or + G.iso + G.icuU * 2, "منظم لكل منطقة ومراقب ضغط للعمليات والعزل", "ashrae");
   add("hv_bms", "hvac", "التحكم", "نظام إدارة المبنى BMS بالنقاط والبرمجيات", "Building management system", "نقطة", (G) => G.ahu * 30 + G.F * 40 + G.lifts * 4 + 120, "نقاط المراقبة والتحكم للمعدات", "vah", "bms");
@@ -360,8 +366,12 @@
   add("pl_rwp", "plb", "التمديدات", "مزاريب ومواسير صرف مياه الأمطار", "Roof drains and rainwater pipes", "م.ط", (G) => ceil(G.A0 / 150) * (G.F * G.fh + 6), "مزراب لكل 150 م² من السطح", "sbc701");
   add("pl_mh", "plb", "التمديدات", "غرف تفتيش خرسانية مع الأغطية", "RC inspection chambers with covers", "عدد", (G) => ceil(G.Pm / 20) + 4, "كل 20 م من محيط المبنى", "sbc701");
   add("pl_extd", "plb", "التمديدات", "مواسير صرف خارجية حتى خزان التحليل", "External drainage pipes to septic tank", "م.ط", (G) => ceil(G.Pm * 1.2 + 40), "حول المبنى وإلى الخزان أو محطة المعالجة", "sbc701");
+  add("pl_valv", "plb", "التمديدات", "صمامات عزل وعدادات مياه فرعية للأدوار والأقسام", "Isolation valves and sub-meters for floors and departments", "عدد", (G) => G.F * 4 + G.nu * 2 + 10, "عزل كل دور وكل وحدة تمريض", "sbc701");
+  add("pl_grease", "plb", "التمديدات", "مصيدة شحوم لصرف المطبخ المركزي", "Grease interceptor for the central kitchen", "عدد", (G) => G.isHosp ? 1 : 0, "قبل الربط على شبكة الصرف الخارجية", "sbc701");
+  add("pl_neut", "plb", "التمديدات", "خزان تعادل كيميائي لصرف المختبرات", "Laboratory waste neutralisation tank", "عدد", (G) => G.lab ? 1 : 0, "عند وجود مختبر", "sbc701");
   add("pl_whtr", "plb", "المياه الساخنة", "سخانات مياه كهربائية 80 لتر", "Electric water heaters 80 L", "عدد", (G, S, O) => on(O, "solarhw") ? 0 : G.showers + G.nu, "سخان لكل دش ومطبخ قسم", "sbc701");
   add("pl_solhw", "plb", "المياه الساخنة", "سخانات مياه شمسية مركزية مع خزانات التخزين والمضخات", "Central solar water heating", "لتر", (G, S, O) => on(O, "solarhw") ? ceil((G.beds * 26.7 * 3 + G.staff * 10) / 100) * 100 : 0, "26.7 لتر لكل سرير في الساعة × 3 ساعات ذروة", "who", "solarhw");
+  add("pl_hwr", "plb", "المياه الساخنة", "مضخات إرجاع المياه الساخنة مع خط الإرجاع المعزول", "Hot water return pumps and insulated return line", "طقم", (G, S, O) => on(O, "solarhw") ? R1(G.sf) : 0, "يحافظ على حرارة المياه عند المخارج البعيدة", "sbc701", "solarhw");
   add("pl_boost", "plb", "المضخات والخزانات", "مجموعة مضخات رفع ضغط بسرعات متغيرة (عاملة واحتياطية)", "Variable speed booster pump set (duty/standby)", "طقم", (G) => R1((1 + (G.F > 3 ? 1 : 0)) * G.sf), "طقم لكل منطقة ضغط", "sbc701");
   add("pl_trans", "plb", "المضخات والخزانات", "مضخات نقل من الخزان الأرضي إلى العلوي", "Transfer pumps", "طقم", (G) => R1((1) * G.sf), "عاملة واحتياطية", "sbc701");
   add("pl_rtank", "plb", "المضخات والخزانات", "خزانات مياه علوية من البولي إيثيلين أو الألياف الزجاجية", "Roof water tanks", "لتر", (G) => ceil(G.water * 0.5) * 1000, "نصف الاستهلاك اليومي", "who");
@@ -638,5 +648,5 @@
     return { lines, tot, b, x, total: b + x, k, G: W.G, S: W.S, O: W.O, lv: W.lv, rehab: true };
   }
 
-  window.HFCE_WORKS = { DISC, DORD, REFS, OPTS, IT, ITEM, geom, struct, build, options, simulate, regress, RISKS, SPREAD, RH, RHX, rehab };
+  window.HFCE_WORKS = { DISC, PAR, DORD, REFS, OPTS, IT, ITEM, geom, struct, build, options, simulate, regress, RISKS, SPREAD, RH, RHX, rehab };
 })();

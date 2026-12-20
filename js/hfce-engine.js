@@ -1373,7 +1373,9 @@ function rvScroll(id) {
 function rvTile(lab, v, sub, rv, on, cur) {
   return `<button type="button" class="card d-tile kt" data-act="rvgo" data-rv="${esc(rv)}" aria-pressed="${on}"><span class="lab">${esc(lab)}</span><span class="val"><span class="num">${esc(v)}</span><small>${cur || "ر.س"}</small></span>${sub ? `<span class="sub">${sub}</span>` : ""}<span class="go">${on ? "معروضة الآن" : "مراجعة البنود"}</span></button>`;
 }
-const WK_GRP = { "@b": "أعمال المبنى", "@x": "أعمال الموقع العام" };
+const WK_GRP = { "@b": "أعمال المبنى", "@m": "الأعمال الميكانيكية", "@x": "أعمال الموقع العام" };
+// a line belongs to a review group: building or site works by group, mechanical works by parent discipline
+const wkInGrp = (l, g) => g === "@m" ? WK.DISC[l.d].par === "mech" : WK.DISC[l.d].grp === g.slice(1);
 const WK_GEO = [
   ["floors", "عدد الأدوار", 1, 1, "الافتراضي دوران: أرضي وأول"],
   ["fh", "ارتفاع الدور (م)", 0.1, 3, "من منسوب البلاطة إلى البلاطة"],
@@ -1419,6 +1421,7 @@ function renderWorks() {
   $("wk-kpis").innerHTML = (md ? tile("أعمال التأهيل إلى البناء الجديد", pct(WN.total ? W.total / WN.total : 0), `أعمال المبنى ${pct(WN.b ? W.b / WN.b : 0)}، الموقع ${pct(WN.x ? W.x / WN.x : 0)}`, "", " ") : "") +
     tile(md ? "إجمالي أعمال التأهيل والموقع" : "إجمالي الأعمال الإنشائية والموقع", fmt(tot), `${numSpan(active)} بنداً، ${numSpan(tot / area)} ر.س لكل م²` + (lf !== 1 ? `<br>شامل معامل الموقع ${lf.toFixed(2)}` : ""), "hero") +
     rvTile("أعمال المبنى", fmt(W.b * lf), `${numSpan(W.b * lf / area)} ر.س لكل م²`, "@b", wkFilter.d === "@b") +
+    (mech => rvTile("الأعمال الميكانيكية", fmt(mech * lf), `${pct(tot ? mech * lf / tot : 0)} من الأعمال، تكييف وصحي وغازات طبية وحريق ومصاعد`, "@m", wkFilter.d === "@m"))(W.lines.filter(l => !l.off && WK.DISC[l.d].par === "mech").reduce((a, l) => a + l.amt, 0)) +
     rvTile("أعمال الموقع العام", fmt(W.x * lf), `${pct(tot ? W.x * lf / tot : 0)} من الأعمال`, "@x", wkFilter.d === "@x") +
     tile("سعر الوحدة للأعمال", fmt(R.n > 0 ? tot / R.n : 0), `لكل ${esc(t.unit)}`) +
     tile("في الحاسبة بعد نطاق العمل", fmt(col.b + col.x), md === (inp.scope | 0) ? "المبلغ المستخدم في التقدير الكلي" : `نوع المشروع في الحاسبة: ${esc(SCN[inp.scope | 0])}`);
@@ -1477,7 +1480,7 @@ function renderWorks() {
   }).join("");
   // table
   const f = wkFilter, needle = f.q.trim().toLowerCase();
-  const inRv = l => !f.d || (WK_GRP[f.d] ? WK.DISC[l.d].grp === f.d.slice(1) : l.d === f.d);
+  const inRv = l => !f.d || (WK_GRP[f.d] ? wkInGrp(l, f.d) : l.d === f.d);
   const pass = l => inRv(l) && (!f.ed || l.edited || l.off) && (!needle || (l.ar + " " + l.en).toLowerCase().includes(needle));
   // review bar
   if (rv) {
@@ -1597,9 +1600,12 @@ function boqSections(R, k) {
   if (pk.w) {
     const W = R.wk ? (k && R.rh ? R.rh[k] : R.wk) : null;
     const sec = { id: "works", sheet: k ? "أعمال التأهيل" : "الأعمال الإنشائية", title: k ? `أعمال التأهيل (${A.scopes[k]})` : "الأعمال الإنشائية وأعمال الموقع", groups: [] };
+    let par = null;
     if (W) WK.DORD.forEach(dk => {
       const rows = W.lines.filter(l => l.d === dk && !l.off && l.amt > 0);
-      if (rows.length) sec.groups.push({ title: EN ? WK.DISC[dk].en : WK.DISC[dk].ar, lines: rows.map(l => ({
+      const P = WK.DISC[dk].par, push = g => { if (!P) { par = null; sec.groups.push(g); return; }
+        if (!par || par.id !== P) { par = { id: P, title: EN ? WK.PAR[P].en : WK.PAR[P].ar, sub: [] }; sec.groups.push(par); } par.sub.push(g); };
+      if (rows.length) push({ title: EN ? WK.DISC[dk].en : WK.DISC[dk].ar, lines: rows.map(l => ({
         ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, p: l.u === "%" ? null : l.p, amt: l.amt,
         basis: (l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + (l.edited ? "معدل في المشروع، " : "") + (l.basis || ""),
         ref: wkRef(l.ref) + (A.works.src && A.works.src[l.id] ? `، سعر المقارنة: ${A.works.src[l.id]}` : "") })) });
@@ -1663,9 +1669,18 @@ function boqWrite(sh, secs, K) {
     const rs = row(); put(rs, "code", String(sec.no), "sec_c"); put(rs, "name", sec.title, "section");
     const r0 = sh.add(fill(rs, "section"), 24); sh.merges.push(`B${r0}:${last}${r0}`);
     const subs = []; let sum = 0;
-    sec.groups.forEach((g, gi) => {
-      const gc = `${sec.no}.${gi + 1}`, rg = row(); put(rg, "code", gc, "cat_c"); put(rg, "name", g.title, "cat");
-      const r1 = sh.add(fill(rg, "cat"), 22); sh.merges.push(`B${r1}:${last}${r1}`);
+    // one group of lines with its subtotal; a parent group (mechanical works) holds sub-groups and their total
+    const group = (g, gc, depth) => {
+      const rg = row(); put(rg, "code", gc, depth ? "sub_c" : "cat_c"); put(rg, "name", g.title, depth ? "sub" : "cat");
+      const r1 = sh.add(fill(rg, depth ? "sub" : "cat"), 22); sh.merges.push(`B${r1}:${last}${r1}`);
+      if (g.sub) {
+        const cells = []; let tot = 0;
+        g.sub.forEach((x, xi) => { const r = group(x, `${gc}.${xi + 1}`, 1); cells.push(r.cell); tot += r.sum; });
+        const rp = row(), rn = sh.rows.length + 1;
+        put(rp, "name", `إجمالي ${g.title}`, "tot_b"); put(rp, "amt", { f: `SUM(${cells.join(",")})`, v: tot }, "tot_n");
+        sh.add(fill(rp, "tot_b"), 22); sh.merges.push(`B${rn}:${L(c.amt - 1)}${rn}`, `${L(c.amt + 1)}${rn}:${last}${rn}`);
+        return { cell: `${L(c.amt)}${rn}`, sum: tot };
+      }
       let first = 0, gsum = 0;
       g.lines.forEach((l, li) => {
         const rr = row(), rn = sh.rows.length + 1, p = l.p == null ? null : r2(l.p), v = p == null ? Math.round(l.amt) : Math.round(l.q * p * 100) / 100;
@@ -1680,8 +1695,9 @@ function boqWrite(sh, secs, K) {
       const rt = row(), rn = sh.rows.length + 1;
       put(rt, "name", `إجمالي ${g.title}`, "lbl_b"); put(rt, "amt", { f: `SUM(${L(c.amt)}${first}:${L(c.amt)}${rn - 1})`, v: gsum }, "num_b");
       sh.add(fill(rt, "lbl_b")); sh.merges.push(`B${rn}:${L(c.amt - 1)}${rn}`, `${L(c.amt + 1)}${rn}:${last}${rn}`);
-      subs.push(`${L(c.amt)}${rn}`); sum += gsum;
-    });
+      return { cell: `${L(c.amt)}${rn}`, sum: gsum };
+    };
+    sec.groups.forEach((g, gi) => { const r = group(g, `${sec.no}.${gi + 1}`, 0); subs.push(r.cell); sum += r.sum; });
     const rT = row(), rn = sh.rows.length + 1;
     put(rT, "name", `إجمالي القسم ${sec.no}: ${sec.title}`, "tot_b"); put(rT, "amt", { f: `SUM(${subs.join(",")})`, v: sum }, "tot_n");
     sh.add(fill(rT, "tot_b"), 24); sh.merges.push(`B${rn}:${L(c.amt - 1)}${rn}`, `${L(c.amt + 1)}${rn}:${last}${rn}`);
@@ -1720,7 +1736,7 @@ function boqSummary(sh, R, k, secs, res, K, full) {
   const cells = []; let sum = 0;
   secs.forEach(s => {
     const r = res[s.id]; sum += r.sum;
-    cells.push(line(String(s.no), s.title, r.cell ? { f: r.cell, v: r.sum } : Math.round(r.sum * 100) / 100, `عدد البنود: ${s.groups.reduce((t, g) => t + g.lines.length, 0)}`));
+    cells.push(line(String(s.no), s.title, r.cell ? { f: r.cell, v: r.sum } : Math.round(r.sum * 100) / 100, `عدد البنود: ${s.groups.reduce((t, g) => t + (g.sub ? g.sub.reduce((u, x) => u + x.lines.length, 0) : g.lines.length), 0)}`));
   });
   const tb = line("", "إجمالي جداول الكميات", { f: `SUM(${cells.join(",")})`, v: sum }, "أسعار المدن الرئيسية قبل معامل الموقع", "tot");
   const W = secs.some(s => s.id === "works") && R.wk ? (k && R.rh ? R.rh[k] : R.wk) : null;
@@ -1949,9 +1965,16 @@ function quoteHtml(M) {
     const W = k && R.rh ? R.rh[k] : R.wk, tot = WK.DORD;
     h += `<section class="q-sec"><h2>تفصيل ${o.reh ? "أعمال التأهيل" : "أعمال الإنشاء"} حسب التخصص</h2><table class="q-table"><thead><tr><th class="c">م</th><th>التخصص</th><th class="n">عدد البنود</th><th class="n">القيمة (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
     let i = 0; const sum = c.b + c.x;
+    const cnt = f => W.lines.filter(l => f(l) && !l.off && l.amt > 0).length;
+    let par = null, j = 0;
     tot.filter(dk => W.tot[dk] > 0).forEach(dk => {
-      const v = W.tot[dk] * lf;
-      h += `<tr><td class="c">${++i}</td><td>${esc(WK.DISC[dk].ar)}</td><td class="n">${W.lines.filter(l => l.d === dk && !l.off).length}</td><td class="n">${fmt(v)}</td><td class="n">${pct1(sum ? v / sum : 0)}</td></tr>`;
+      const v = W.tot[dk] * lf, P = WK.DISC[dk].par;
+      if (P && par !== P) {                   // parent row: mechanical works and their total
+        par = P; j = 0;
+        const pv = tot.filter(x => WK.DISC[x].par === P).reduce((a, x) => a + W.tot[x], 0) * lf;
+        h += `<tr class="grp"><td class="c">${++i}</td><td>${esc(WK.PAR[P].ar)}</td><td class="n">${cnt(l => WK.DISC[l.d].par === P)}</td><td class="n">${fmt(pv)}</td><td class="n">${pct1(sum ? pv / sum : 0)}</td></tr>`;
+      } else if (!P) par = null;
+      h += `<tr><td class="c">${P ? `${i}.${++j}` : ++i}</td><td>${esc(WK.DISC[dk].ar)}</td><td class="n">${cnt(l => l.d === dk)}</td><td class="n">${fmt(v)}</td><td class="n">${pct1(sum ? v / sum : 0)}</td></tr>`;
     });
     h += `</tbody><tfoot><tr><td></td><td>إجمالي أعمال المبنى والموقع</td><td></td><td class="n">${fmt(sum)}</td><td class="n">100%</td></tr></tfoot></table>${o.reh ? `<p class="q-note">أعمال التأهيل محسوبة بنداً بنداً من جدول كميات التأهيل: كل بند من بنود البناء الجديد للمنشأة نفسها بنسبة تجديد حسب مستوى التأهيل، مع أعمال الإزالة والإصلاحات الإنشائية والعمل داخل مبنى قائم، وتُراجع النسب بعد المعاينة الفنية للمبنى.</p>` : ""}</section>`;
   }
@@ -3110,7 +3133,7 @@ const XL = (() => {
     cat: [8, 8, 1, 0, "right", 0], kpi_lbl: [9, 6, 1, 0, "right", 1], kpi: [10, 6, 1, 3, "center", 0], kpi_txt: [9, 6, 1, 0, "center", 0],
     note: [11, 0, 0, 0, "right", 1], num_mid: [7, 6, 1, 3, "center", 0],
     num2: [0, 0, 1, 4, "center", 0], num2_b: [7, 5, 1, 4, "center", 0], num2_tot: [8, 8, 1, 4, "center", 0],
-    qty1: [0, 0, 1, 168, "center", 0], lbl_en: [0, 0, 1, 0, "left", 1], code: [0, 0, 1, 0, "center", 0], cat_c: [8, 8, 1, 0, "center", 0], sec_c: [3, 2, 1, 0, "center", 0],
+    qty1: [0, 0, 1, 168, "center", 0], lbl_en: [0, 0, 1, 0, "left", 1], sub: [13, 13, 1, 0, "right", 0], sub_c: [13, 13, 1, 0, "center", 0], code: [0, 0, 1, 0, "center", 0], cat_c: [8, 8, 1, 0, "center", 0], sec_c: [3, 2, 1, 0, "center", 0],
     sec_n: [3, 2, 1, 3, "center", 0], tot_b: [9, 6, 1, 0, "right", 1], tot_n: [10, 6, 1, 3, "center", 0], neg: [0, 0, 1, 169, "center", 0],
     // programme colours for the comparison of two projects
     c_title: [12, 0, 0, 0, "right", 0], c_sec: [3, 9, 1, 0, "right", 0], c_hdr: [4, 10, 1, 0, "center", 1], c_gold: [5, 11, 1, 0, "center", 1],

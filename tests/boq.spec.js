@@ -45,7 +45,7 @@ test("one bill holds every section, with live formulas, a frozen header and a to
   // every item line: code, quantity, rate and a formula total equal to quantity times rate
   let lines = 0;
   ws.eachRow((r, i) => {
-    if (i <= hdr || !/^\d+\.\d+\.\d+$/.test(String(r.getCell(1).value || ""))) return;
+    if (i <= hdr || !/^\d+(\.\d+){2,3}$/.test(String(r.getCell(1).value || "")) || r.getCell(2).isMerged) return;   // group headings are merged across the row
     const q = r.getCell(5).value, p = r.getCell(6).value, t = r.getCell(7).value;
     expect(typeof q, `row ${i}`).toBe("number");
     if (p !== null && p !== undefined) {
@@ -55,6 +55,12 @@ test("one bill holds every section, with live formulas, a frozen header and a to
     lines++;
   });
   expect(lines).toBeGreaterThan(30);
+  // mechanical works are one group of the works, with HVAC, plumbing, medical gases, fire fighting and lifts under it
+  const mech = R.findIndex(r => r && r[2] === "الأعمال الميكانيكية");
+  expect(mech).toBeGreaterThan(hdr);
+  expect(String(R[mech][1])).toMatch(/^1\.\d+$/);
+  expect(String(R[mech + 1][1])).toBe(`${R[mech][1]}.1`);
+  expect(R.some(r => r && typeof r[2] === "string" && r[2].startsWith("إجمالي الأعمال الميكانيكية"))).toBe(true);
   // every row is tall enough for its wrapped text, and no merged label sits in the narrow code column
   ws.eachRow(r => { expect(r.height).toBeGreaterThanOrEqual(18); });
   // the summary reconciles the bill with the quotation total
