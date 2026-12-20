@@ -181,6 +181,7 @@ function migrateA(a) {
     if (DEFAULTS.opsC) a.opsC = clone(DEFAULTS.opsC); else delete a.opsC;
     if (DEFAULTS.works) a.works = clone(DEFAULTS.works); else delete a.works;   // works unit rates always come from the server
     if (DEFAULTS.brand) a.brand = clone(DEFAULTS.brand); else delete a.brand;
+    if (DEFAULTS.idx) a.idx = clone(DEFAULTS.idx); else delete a.idx;   // price indices always come from the server
     return validA(a) ? a : null;
   } catch (e) { return null; }
 }
@@ -2339,6 +2340,60 @@ function barRow(lab, v, max, sel, act, tip, valText) {
     <span class="l">${esc(lab)}</span><span class="t"><span class="f" style="width:${w.toFixed(2)}%"></span></span><span class="v num">${esc(valText != null ? valText : fmtC(v))}</span></div>`;
 }
 
+/* ---------------- price indices: shown on the dashboard, the global index can be checked against its source on demand ---------------- */
+const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const monTxt = m => { const p = String(m || "").split("-"); return p.length > 1 && MONTHS[(+p[1]) - 1] ? `${MONTHS[(+p[1]) - 1]} ${p[0]}` : String(m || ""); };
+let idxMsg = "", idxBusy = false;
+function renderIdx() {
+  const box = $("d-idx"); if (!box) return;
+  const X = A.idx;
+  if (!X || !X.cci || !X.med) { box.hidden = true; return; }
+  box.hidden = false;
+  const one = (o, nm, src, tag, applies) => {
+    const f = o.base && o.base.v > 0 ? o.now.v / o.base.v : 1, ch = (f - 1) * 100;
+    return `<div class="ix-i">
+      <div class="ix-top"><span class="ix-tag">${esc(tag)}</span><a class="ix-src" href="${esc(o.src || "#")}" target="_blank" rel="noopener">المصدر الرسمي</a></div>
+      <div class="ix-nm">${esc(nm)}</div><div class="ix-by">${esc(src)}</div>
+      <div class="ix-v"><span class="num">${Number(o.now.v).toLocaleString("en-US", { maximumFractionDigits: 3 })}</span><small>آخر نشرة ${esc(monTxt(o.now.m))}</small></div>
+      <div class="ix-row"><span>سنة الأساس ${esc(monTxt(o.base.m))}: <b class="num">${Number(o.base.v).toLocaleString("en-US", { maximumFractionDigits: 3 })}</b></span>
+        <span class="ix-ch ${ch > 0 ? "up" : ch < 0 ? "dn" : ""}">التغير منذ الأساس <b class="num" dir="ltr">${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%</b></span></div>
+      <div class="ix-ap">${esc(applies)}، المعامل <b class="num">${f.toFixed(4)}</b></div></div>`;
+  };
+  const chk = X.fetchedAt || X.checked || "";
+  box.innerHTML = `<div class="ix-h"><h2 id="d-idx-h">مؤشرات الأسعار المرتبطة</h2>
+      <p class="hint">الأسعار تتحدث من سنة الأساس بهذه المؤشرات، ويتم التحقق منها يومياً من مصادرها الرسمية.</p></div>
+    <div class="ix-g">${one(X.cci, "الرقم القياسي لتكاليف البناء", "الهيئة العامة للإحصاء، أساس 2023 = 100", "محلي، الأعمال الإنشائية", "يطبق على الأعمال الإنشائية والموقع والتصميم والاحتياطي")}
+      ${one(X.med, "مؤشر أسعار الأجهزة الطبية العالمي", "مكتب إحصاءات العمل الأمريكي WPU11790541", "عالمي، الأجهزة الطبية", "يطبق على الأجهزة الطبية والأجهزة الكبرى")}</div>
+    <div class="ix-f"><span class="ix-chk">آخر تحقق من المصدر <b class="num" dir="ltr">${esc(chk)}</b></span>
+      <button type="button" class="btn" id="ix-go" ${idxBusy ? "disabled" : ""}>${idxBusy ? "جاري التحقق من المصدر" : "تحديث المؤشر"}</button>
+      <span class="ix-msg" id="ix-msg" role="status" aria-live="polite">${esc(idxMsg)}</span></div>`;
+}
+async function idxRefresh() {
+  if (idxBusy) return;
+  if (!window.__rpc) { idxMsg = "التحديث يحتاج اتصالاً بالخادم."; return renderIdx(); }
+  idxBusy = true; idxMsg = ""; renderIdx();
+  try {
+    const r = await window.__rpc("idx_refresh"), X = r && r.idx;
+    if (X && X.med && X.cci) {
+      const before = JSON.stringify([A.idx && A.idx.med && A.idx.med.now, A.idx && A.idx.cci && A.idx.cci.now]);
+      A.idx = clone(X); if (typeof DEFAULTS === "object" && DEFAULTS) DEFAULTS.idx = clone(X); save(KEY_A, A);
+      const moved = before !== JSON.stringify([X.med.now, X.cci.now]);
+      const last = `آخر نشرة ${monTxt(X.med.now.m)}: ${X.med.now.v}`;
+      idxMsg = r.med === "unreachable" ? "تعذر الوصول إلى مصدر المؤشر العالمي الآن، والأسعار على آخر قيمة معتمدة."
+        : r.med === "rejected" ? "القيمة المنشورة تختلف عن السابقة بأكثر من 5%، ولم تعتمد آلياً حتى تراجع."
+        : r.med === "unreadable" ? "تعذرت قراءة بيانات المصدر، والأسعار على آخر قيمة معتمدة."
+        : moved ? `صدرت نشرة جديدة للمؤشر العالمي، ${last}، وتم تحديث الأسعار في كل الصفحات.`
+        : `المؤشر العالمي محدث، ${last}.`;
+      idxBusy = false;
+      if (moved) changed(); else renderIdx();
+      return;
+    }
+    idxMsg = "لم يصل رد صالح من الخادم.";
+  } catch (e) { idxMsg = "تعذر التحديث الآن، حاول بعد قليل."; }
+  idxBusy = false; renderIdx();
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#ix-go")) idxRefresh(); });
+
 function renderDash() {
   const pd = $("p-dash"); if (!pd || pd.hidden) { dashWasHidden = true; return; }
   dashRenderedW = pd.clientWidth;
@@ -2365,6 +2420,7 @@ function renderDash() {
     tile("التكلفة الشاملة للمتر المربع", perM2 > 0 ? fmt(perM2) : "—", perM2 > 0 ? "ر.س / م²" : "", `على مساحة ${numSpan(R.area)} م² (${numSpan(R.gfaC)} م² لكل ${esc(unit)})`) +
     tile("حصة الأجهزة والتأثيث", pct(share), "", "من الإجمالي التقديري", `<div class="d-meter" aria-hidden="true"><span style="width:${(share * 100).toFixed(1)}%"></span></div>`);
   countUp($("d-total"), dashWasHidden ? 0 : dashPrevTotal, col.total); dashPrevTotal = col.total;
+  renderIdx();
   {   // بقية المؤشرات تعدّ بنفس الطريقة
     const kEls = $("d-kpis").querySelectorAll(".d-tile:not(.hero) .val .num"), kNow = [col.perUnit, bldM2, perM2];
     kNow.forEach((v, i) => { if (kEls[i] && v > 0) countUp(kEls[i], dashWasHidden ? 0 : dashPrevK ? dashPrevK[i] : null, v); });
