@@ -48,3 +48,24 @@ test("the sector page is fully translated and left to right in English", async (
   expect(t2.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);
   expect(errors).toEqual([]);
 });
+
+test("going back to the sectors and in again keeps the page that was open", async ({ page }) => {
+  const errors = await openHub(page);
+  await page.click("[data-hub-go]");
+  await expect(page.locator("#p-calc")).toBeVisible();
+  await page.click("#t-boq");
+  await expect(page.locator("#p-boq")).toBeVisible();
+  await page.click("#btn-hub");
+  await expect(page.locator("#hub")).toBeVisible();
+  await expect(page.locator("#btn-hub")).not.toHaveAttribute("aria-selected", "true");
+  await page.click("[data-hub-go]");
+  await expect(page.locator("#hub")).toBeHidden();
+  await expect(page.locator("#p-boq")).toBeVisible();
+  await expect(page.locator("#t-boq")).toHaveAttribute("aria-selected", "true");
+  // even if every page ends up hidden, coming back from the sectors opens one
+  await page.evaluate(() => document.querySelectorAll("[id^='p-']").forEach(p => { if (p.closest("main, .app")) p.hidden = true; }));
+  await page.click("#btn-hub");
+  await page.click("[data-hub-go]");
+  await expect(page.locator("#p-boq")).toBeVisible();
+  expect(errors).toEqual([]);
+});

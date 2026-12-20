@@ -214,9 +214,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const numSpan = v => `<span class="num">${fmt(v)}</span>`;
 
 /* ---------------- tabs ---------------- */
-document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
+document.querySelectorAll(".tab[data-tab]").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
 function showTab(name) {
-  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  if (!name || !$("p-" + name)) name = "calc";
+  document.querySelectorAll(".tab[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
   ["calc", "dash", "boq", "wk", "out", "ops", "trk", "ref", "brk", "as", "meth", "users", "prj"].forEach(p => { const el = $("p-" + p); if (el) el.hidden = p !== name; });
   if (name === "boq") { renderBoq(); window.scrollTo({ top: 0 }); }
   if (name === "wk") { renderWorks(); window.scrollTo({ top: 0 }); }

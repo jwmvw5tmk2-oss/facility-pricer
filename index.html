@@ -1108,24 +1108,28 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 }
 </style>
 <style id="fit-one-screen">
-/* ===== calculator on one screen (desktop): the inputs panel fills the column height, results stack beside it; fitCalc scales only if needed ===== */
+/* ===== one frame for every page (desktop): same width, same header and tab bar size, so pages never jump between a small and a large layout.
+   The calculator additionally fits one screen: the inputs panel fills the column height, results stack beside it; fitCalc scales only if needed ===== */
 @media screen and (min-width:1000px) and (min-height:560px){
+  .app{max-width:1760px;padding:10px 18px 32px}
+  .app .top{padding:6px 14px}
+  .app .top h1{font-size:1.1rem}
+  .app .top p{font-size:.74rem}
+  .app .tabs{margin-bottom:12px}
   body:has(#p-calc:not([hidden])){overflow:hidden}
-  .app:has(#p-calc:not([hidden])){max-width:1760px;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:10px 18px 12px}
-  .app:has(#p-calc:not([hidden])) .top{flex:none;padding:6px 14px}
-  .app:has(#p-calc:not([hidden])) .top h1{font-size:1.1rem}
-  .app:has(#p-calc:not([hidden])) .top p{font-size:.74rem}
+  .app:has(#p-calc:not([hidden])){height:100vh;height:100dvh;display:flex;flex-direction:column;padding-bottom:12px}
+  .app:has(#p-calc:not([hidden])) .top{flex:none}
 }
 @media screen and (min-width:1000px) and (min-height:560px) and (max-height:820px){
-  .app:has(#p-calc:not([hidden])) .top p{display:none}
+  .app .top p{display:none}
 }
 @media screen and (min-width:1000px) and (min-height:560px){
-  .app:has(#p-calc:not([hidden])) .mark{width:38px;height:38px;border-radius:10px}
-  .app:has(#p-calc:not([hidden])) .mark svg{width:24px;height:24px}
-  .app:has(#p-calc:not([hidden])) .top .btn{padding:7px 13px}
-  .app:has(#p-calc:not([hidden])) .top .lang-btn{height:32px}
-  .app:has(#p-calc:not([hidden])) .tabs{position:static;flex:none;margin-bottom:12px}
-  .app:has(#p-calc:not([hidden])) .tab{padding:6px 14px 5px;font-size:.86rem}
+  .app .mark{width:38px;height:38px;border-radius:10px}
+  .app .mark svg{width:24px;height:24px}
+  .app .top .btn{padding:7px 13px}
+  .app .top .lang-btn{height:32px}
+  .app .tab{padding:6px 14px 5px;font-size:.86rem}
+  .app:has(#p-calc:not([hidden])) .tabs{position:static;flex:none}
   .app:has(#p-calc:not([hidden])) main{flex:1;min-height:0}
   #p-calc{height:100%}
   #p-calc .calc-grid{height:100%;grid-template-columns:minmax(380px,33%) minmax(0,1fr);gap:14px;align-items:stretch}
@@ -2323,7 +2327,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.39.1";
+  const APP_VER = "2.39.2";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -2561,7 +2565,12 @@ function hubShow(d) {
   g("hub").hidden = false; document.body.classList.add("hub-open");
   const t = g("hub").querySelector(`[data-sec="${hubSel}"]`); if (t) t.focus({ preventScroll: true });
 }
-function hubHide() { g("hub").hidden = true; document.body.classList.remove("hub-open"); }
+function hubHide() {
+  g("hub").hidden = true; document.body.classList.remove("hub-open");
+  const on = document.querySelector(".tabs .tab[data-tab][aria-selected=\"true\"]");
+  const pane = on && document.getElementById("p-" + on.dataset.tab);
+  if (!pane || pane.hidden) (on || g("t-calc")).click();
+}
 (() => {
   const hub = g("hub"); let data = null;
   window.__hub = d => { data = d; };
@@ -2878,8 +2887,8 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.39.1"></script>
-<script defer src="js/hfce-works.js?v=2.39.1"></script>
-<script defer src="js/hfce-engine.js?v=2.39.1"></script>
+<script defer src="js/hfce-equipment.js?v=2.39.2"></script>
+<script defer src="js/hfce-works.js?v=2.39.2"></script>
+<script defer src="js/hfce-engine.js?v=2.39.2"></script>
 </body>
 </html>
