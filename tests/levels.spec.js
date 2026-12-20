@@ -95,3 +95,18 @@ test("a final estimate below the works bill area keeps the building per m2 value
   await expect(page.locator("#k-range")).not.toContainText("−5% / +10%");
   expect(errors).toEqual([]);
 });
+
+test("each level carries its own design contingency, so the detailed and final prices differ", async ({ page }) => {
+  const errors = await openApp(page, { works: true });
+  const at = async i => { await page.locator("#in-cls .chip").nth(i).click(); await page.waitForTimeout(150); return settled(page); };
+  const pre = await at(0);
+  await expect(page.locator("#cls-note")).toContainText("احتياطي التصميم 10%");
+  const det = await at(1);
+  await expect(page.locator("#cls-note")).toContainText("احتياطي التصميم 7%");
+  const fin = await at(2);
+  await expect(page.locator("#cls-note")).toContainText("احتياطي التصميم 5%");
+  expect(pre).toBeGreaterThan(0);
+  expect(fin).toBeLessThan(det);
+  expect(det).not.toEqual(fin);
+  expect(errors).toEqual([]);
+});

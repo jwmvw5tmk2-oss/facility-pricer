@@ -59,6 +59,17 @@ function computeProject(inp, A) {
   const rh = wk ? [null, 1, 2, 3].map(k => k && window.HFCE_WORKS.rehab(wk, k, A, inp.works && inp.works.t === t.en ? inp.works : null)) : null;   // rehabilitation bills, line by line
   const oldE = eqUnits * t.eq * lvl.eq * C.eq, oldF = Bn * (t.ffe != null ? t.ffe : A.ffe);
   const ops = opsOf(inp, A, C, t, n, escF), cap = ops && ops.only ? 0 : 1, opT = ops && ops.on ? ops.cur.total : 0;   // hospital operation; "operation only" drops the capital works
+  // value share of the lines whose quantity or price was entered for this project (taken from drawings or quotations)
+  let cAll = 0, cOk = 0;
+  if (wk && pk.w) wk.lines.forEach(l => { if (l.off || l.u === "%") return; cAll += l.amt; if (l.edited) cOk += l.amt; });
+  if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { if (l.off) return; cAll += l.tot; if (l.edited || l.added) cOk += l.tot; });
+  // without a works bill the building is priced by the rate per m2: its value counts as unconfirmed
+  if (!wk && pk.w && cap) cAll += Bn * (S.bld[0] + A.ext * S.ext[0]);
+  const conf = cAll > 0 ? cOk / cAll : 0;
+  // design contingency on the building and site works by estimate level (GSA P120 table 2): programme and planning 10%,
+  // concept design 7% to 10%, design development 5% to 7.5%, construction documents 2% to 5% and 0% when final.
+  // It sits on top of the construction contingency (scope.cont); a final estimate releases it as lines are confirmed.
+  const DC = Array.isArray(S.dcont) ? S.dcont : DCONT, dcr = cls === 3 ? (DC[3] || 0) * (1 - conf) : (DC[cls] || 0);
   const cols = [0, 1, 2, 3].map(k => {
     const b = (wk ? (k ? rh[k].b : wk.b) : Bn * S.bld[k]) * loc.f * pk.w * cap;
     const x = (wk ? (k ? rh[k].x : wk.x) : Bn * A.ext * S.ext[k]) * loc.f * pk.w * cap;
@@ -66,25 +77,19 @@ function computeProject(inp, A) {
     const ad = addTotal * pk.e * cap;
     const ff = (bq ? bq.f : oldF) * S.ffe[k] * pk.f * cap;
     const s = (b + x) * S.soft[k];
-    const c = (b + x + s) * S.cont[k] + (e + ad + ff) * S.cont[0];
+    const dc = (b + x) * dcr, c = (b + x + s) * S.cont[k] + dc + (e + ad + ff) * S.cont[0];
     const base = b + x + e + ad + ff + s + c;
     const medB = (e + ad) * (1 + S.cont[0]), escv = IX.on ? (base - medB) * (kC - 1) + medB * (kM - 1) : base * (escF - 1);
     const total = base + escv;
-    return { b, x, e, ad, ff, s, c, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
+    return { b, x, e, ad, ff, s, c, dc, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
   });
   cols.forEach(cl => { cl.ratio = cols[0].total > 0 ? cl.total / cols[0].total : 0; });
-  // value share of the lines whose quantity or price was entered for this project (taken from drawings or quotations)
-  let cAll = 0, cOk = 0;
-  if (wk && pk.w) wk.lines.forEach(l => { if (l.off || l.u === "%") return; cAll += l.amt; if (l.edited) cOk += l.amt; });
-  if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { if (l.off) return; cAll += l.tot; if (l.edited || l.added) cOk += l.tot; });
-  // without a works bill the building is priced by the rate per m2: its value counts as unconfirmed
-  if (!wk && pk.w && cap && cols[0].b + cols[0].x > 0) cAll += (cols[0].b + cols[0].x) / ((loc.f || 1) * pk.w);
-  const conf = cAll > 0 ? cOk / cAll : 0;
-  return { cls, conf, t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
+  return { cls, conf, dcr, t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
 }
 
 // accuracy range: a detailed works bill of quantities narrows the estimate from AACE class 5 to class 4
-const CLS = [null, { ar: "مبدئي", en: "preliminary", aace: "Class 5" }, { ar: "تفصيلي", en: "detailed", aace: "Class 3" }, { ar: "نهائي", en: "final", aace: "Class 2" }];
+const DCONT = [0, 0.1, 0.07, 0.05];
+const CLS = [null, { ar: "مبدئي", en: "preliminary", aace: "Class 5" }, { ar: "تفصيلي", en: "detailed", aace: "Class 4" }, { ar: "نهائي", en: "final", aace: "Class 2" }];
 const pctTxt = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
 function rangeOf(R) {
   let r;
@@ -1101,6 +1106,7 @@ function renderCalc() {
     : R.cls === 2 ? "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي."
     : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.round(R.conf * 100)}% من القيمة، ويضيق المدى كلما زادت.`
   if (R.cls > 1 && !R.wk && R.pk.w) $("cls-note").textContent += " " + WK_PM;
+  if (R.pk.w && R.dcr != null) $("cls-note").textContent += ` احتياطي التصميم ${pct(R.dcr)} على الأعمال الإنشائية وفق GSA P120${R.cls === 3 ? "، ويقل حتى صفر كلما زادت البنود المؤكدة" : ""}.`;
   $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} – ${numSpan(grand * RG[1])} ر.س`;
   { const sc = document.querySelector(".rule-scale"); if (sc) { sc.querySelector(".lo").textContent = RG[3]; sc.querySelector(".hi").textContent = RG[4]; } }
   { const sm = typeof similarRefs === "function" && !capOff ? similarRefs(R) : [], kr = $("k-ref");
@@ -1601,7 +1607,9 @@ function renderWorks() {
     (W.O.power !== "solar" ? gi("المولد الاحتياطي", fmt(G.gens), "ك.ف.أ") : "") + gi("حمل التبريد", fmt(G.tr), "طن تبريد") +
     gi("الاستهلاك اليومي للمياه", fmt(G.water), "م³") + gi("الخزان الأرضي", fmt(G.gwt), "م³") + gi("المصاعد", fmt(G.lifts)) + gi("مساحة الموقع", fmt(G.site), "م²");
   // uncertainty, risk and comparison with reference projects
-  const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread), cont = A.scope.cont[inp.scope] || A.scope.cont[0];
+  const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread), cont0 = A.scope.cont[inp.scope] || A.scope.cont[0];
+  // the design contingency of the chosen level counts with the construction contingency (a preliminary estimate keeps its own)
+  const dcA = +inp.cls === 1 ? ((Array.isArray(A.scope.dcont) ? A.scope.dcont : DCONT)[1] || 0) : (R.dcr || 0), cont = cont0 + dcA;
   RK = { SIM, cont, EN };
   const reg = WK.regress(refPts(), A.works.baseYear || A.baseYear, A.esc), sim = similarRefs(R), rq = (lab, v, sub) => `<div>${esc(lab)}<b><span class="num">${fmt(v)}</span> ر.س</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   let regHtml;
@@ -1919,7 +1927,7 @@ function boqSummary(sh, R, k, secs, res, K, full) {
   if (k && (has("med") || has("ffe"))) { const E0 = R.bq ? R.bq.e : R.oldE, F0 = R.bq ? R.bq.f : R.oldF;
     adj.push([`نسبة التجهيز ضمن ${A.scopes[k]}`, (R.pk.e ? col.e - E0 : 0) + (R.pk.f ? col.ff - F0 : 0), `الأجهزة الطبية ${pct(S.eq[k])}، الأثاث وتقنية المعلومات ${pct(S.ffe[k])}`]); }
   if (col.s) adj.push([`التصميم والإشراف (${pct(S.soft[k])} من الأعمال)`, col.s, ""]);
-  if (col.c) adj.push(["الاحتياطي", col.c, `الأعمال الإنشائية ${pct(S.cont[k])}، الأجهزة والأثاث ${pct(S.cont[0])}`]);
+  if (col.c) adj.push(["الاحتياطي", col.c, `الأعمال الإنشائية ${pct(S.cont[k])}${R.dcr ? `، احتياطي التصميم ${pct(R.dcr)}` : ""}، الأجهزة والأثاث ${pct(S.cont[0])}`]);
   if (Math.abs(col.escv) >= 1) adj.push([`تحديث الأسعار بالمؤشرات والتصعيد حتى سنة ${Number(inp.year) || A.baseYear}`, col.escv, R.IX && R.IX.on ? "الرقم القياسي لتكاليف البناء ومؤشر أسعار الأجهزة الطبية" : `${pct(A.esc)} سنويا`]);
   const known = sum + adj.reduce((t, a) => t + a[1], 0), diff = col.total - known;
   if (Math.abs(diff) >= 1) adj.push(["فروق تقريب الكميات والأسعار", diff, "تقريب الكمية إلى رقم عشري واحد وسعر الوحدة إلى هللتين"]);
@@ -2069,7 +2077,7 @@ function outModel() {
   const works = !!(o.con || o.reh), eq = !!o.eqp, ops = !!(o.ops && R.ops && R.ops.on), cap = works || eq;
   const escOf = v => c.base > 0 ? c.escv * v / c.base : 0, G = [];
   if (works) {
-    const cw = (c.b + c.x + c.s) * S.cont[k], sub = c.b + c.x + c.s + cw;
+    const cw = (c.b + c.x + c.s) * S.cont[k] + (c.dc || 0), sub = c.b + c.x + c.s + cw;
     G.push({ id: o.reh ? "reh" : "con", title: o.reh ? `تأهيل المستشفى (${A.scopes[k]})` : "إنشاء المستشفى", lines: [["أعمال المبنى بكامل أنظمته", c.b], ["أعمال الموقع العام", c.x], ["التصميم والإشراف", c.s], [`الاحتياطي (${pct(S.cont[k])})`, cw]].concat(c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(sub)]] : []) });
   }
   if (eq) {
@@ -2610,12 +2618,12 @@ function renderDash() {
   {
     const ar = R.area > 0 ? R.area : 1, cont = A.scope.cont, S = A.scope;
     const sel = R.pk.w ? col : computeProject(Object.assign({}, inp, { pkg: Math.max(0, A.packages.findIndex(p => p.w && p.e && p.f)) }), A).cols[0];
-    const bc = (sel.b + sel.x + sel.s) * cont[kb], eqf = (sel.e + sel.ad + sel.ff) * (1 + cont[0]);
+    const bc = (sel.b + sel.x + sel.s) * cont[kb] + (sel.dc || 0), eqf = (sel.e + sel.ad + sel.ff) * (1 + cont[0]);
     const steps = [
       ["أعمال المبنى شاملة التشطيبات", sel.b / ar, "step", "إنشائي ومعماري وتشطيبات وكهروميكانيكي وغازات طبية"],
       ["أعمال الموقع والبنية التحتية", sel.x / ar, "step", `${pct(R.wk ? sel.x / Math.max(sel.b, 1e-9) : A.ext * S.ext[kb] / Math.max(S.bld[kb], 1e-9))} من أعمال المبنى`],
       ["التصميم والإشراف", sel.s / ar, "step", `${pct(S.soft[kb])} من الأعمال`],
-      ["الاحتياطي", bc / ar, "step", `${pct(cont[kb])} من أعمال البناء`],
+      ["الاحتياطي", bc / ar, "step", `${pct(cont[kb])} من أعمال البناء${R.dcr ? `، واحتياطي التصميم ${pct(R.dcr)}` : ""}`],
       ["تكلفة البناء الكاملة للمتر المربع", (sel.b + sel.x + sel.s + bc) / ar, "sub", "دون الأجهزة والتأثيث"],
       ["الأجهزة الطبية والتأثيث", eqf / ar, "step", "مع احتياطيها"],
       ["التصعيد حتى سنة التنفيذ", sel.escv / ar, "step", `سنة التنفيذ ${inp.year}`],

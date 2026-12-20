@@ -473,16 +473,19 @@
     const rB = W0.G.gfa > 0 ? (W0.b + W0.x) / W0.G.gfa : 0, rF = W0.P.S > 0 ? W0.f / W0.P.S : 0;
     const cls = [1, 2, 3].includes(+E.cls) ? +E.cls : 2;
     const wk = (cls === 1 ? W.G.gfa * rB : W.b + W.x) * (loc.f || 1) * (pk.w ? 1 : 0), ffe = (cls === 1 ? W.P.S * rF : W.f) * (pk.f ? 1 : 0);
-    const S = A.scope || { soft: [0.1], cont: [0.1] }, soft = wk * S.soft[0], cont = (wk + soft) * S.cont[0] + ffe * S.cont[0];
+    let all = 0, ok = 0; W.lines.forEach(l => { if (l.off || l.u === "%") return; all += l.amt; if (l.edited) ok += l.amt; });
+    const conf = all > 0 ? ok / all : 0;
+    // design contingency on the building works by estimate level (GSA P120 table 2), on top of the construction contingency
+    const S = A.scope || { soft: [0.1], cont: [0.1] }, DC = Array.isArray(S.dcont) ? S.dcont : [0, 0.1, 0.07, 0.05];
+    const dcr = cls === 3 ? (DC[3] || 0) * (1 - conf) : (DC[cls] || 0);
+    const soft = wk * S.soft[0], dc = wk * dcr, cont = (wk + soft) * S.cont[0] + dc + ffe * S.cont[0];
     const IX = H().idxState(A), yr = Number(E.year) || A.baseYear;
     const fwd = Math.pow(1 + A.esc, Math.max(0, yr - (IX.on ? Math.floor(IX.y) : A.baseYear))), k = (IX.on ? IX.cci : 1) * fwd;
     const base = wk + ffe + soft + cont, total = base * k;
-    let all = 0, ok = 0; W.lines.forEach(l => { if (l.off || l.u === "%") return; all += l.amt; if (l.edited) ok += l.amt; });
-    const conf = all > 0 ? ok / all : 0;
     let rg = cls === 1 ? [0.7, 1.5] : [0.85, 1.25];
     if (cls === 3) rg = [rg[0] + (0.95 - rg[0]) * conf, rg[1] + (1.1 - rg[1]) * conf];
     const alt = cls === 1 ? (W.b + W.x) * (loc.f || 1) + W.f : W.G.gfa * rB * (loc.f || 1) + W.P.S * rF;
-    return { W, W0, rB, rF, cls, wk, ffe, soft, cont, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe, pk, yr };
+    return { W, W0, rB, rF, cls, wk, ffe, soft, cont, dc, dcr, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe, pk, yr };
   }
 
   // ---------------------------------------------------------------- form
@@ -587,7 +590,7 @@
   function outRef(R) { const o = outO(); return o.ref || ("EDU-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + String(Math.round(R.total) % 9973).padStart(4, "0")); }
   function outM() {
     const o = outO(), R = price(E, { w: o.w, f: o.f }), G = [], S = R.A.scope || { cont: [0.1], soft: [0.1] }, ix = R.k - 1;
-    if (o.w) { const c = (R.wk + R.soft) * S.cont[0], sub = R.wk + R.soft + c;
+    if (o.w) { const c = (R.wk + R.soft) * S.cont[0] + (R.dc || 0), sub = R.wk + R.soft + c;
       G.push({ title: `إنشاء ${kindAr()}`, lines: [["أعمال المبنى بكامل أنظمته", R.cls === 1 ? R.wk * (R.W.b / Math.max(1, R.W.b + R.W.x)) : R.W.b * (R.loc.f || 1)], ["أعمال الموقع العام والمباني الملحقة", R.cls === 1 ? R.wk * (R.W.x / Math.max(1, R.W.b + R.W.x)) : R.W.x * (R.loc.f || 1)],
         ["التصميم والإشراف", R.soft], ["الاحتياطي", c]].concat(ix ? [["تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", sub * ix]] : []) }); }
     if (o.f) { const c = R.ffe * S.cont[0], sub = R.ffe + c;
@@ -622,7 +625,7 @@
       ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(typ))}
       ${row("السعة", sc ? `${money(W.P.n)} فصلا، ${money(W.P.S)} طالبا` : `${money(W.P.S)} طالب`)}${row("المساحة الإجمالية للبناء", `${money(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دورين" : "دور"}`)}
       ${row("الموقع", `${esc([o.dist, o.gov ? "محافظة " + o.gov.replace(/^محافظة\s+/, "") : ""].filter(Boolean).join("، ") || "اليمن")}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc((R.A.levels[E.lv] || {}).name || ""))}
-      ${row("مستوى التقدير", `تقدير ${CLSN[R.cls][0]} (${["", "Class 5", "Class 3", "Class 2"][R.cls]})، المدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`)}${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}
+      ${row("مستوى التقدير", `تقدير ${CLSN[R.cls][0]} (${["", "Class 5", "Class 4", "Class 2"][R.cls]})، المدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`)}${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}
       ${row("سنة التنفيذ المتوقعة", `<span class="num">${esc(R.yr)}</span>`)}
     </div></section>
     <section class="q-total"><div><span>القيمة التقديرية الإجمالية</span><strong><span class="num">${fmt(M.grand)}</span> <small>ريال سعودي</small></strong></div>
@@ -756,7 +759,7 @@
     const s1 = h.sheetBuilder("الملخص", [8, 60, 22]);
     s1.full(`${NAME[E.kind]}: القيمة التقديرية`, "title", 28);
     s1.full($("edu-desc").textContent, "subtitle", 30);
-    s1.full(`التاريخ ${date}، المبالغ بالريال السعودي، تقدير ${["", "مبدئي (Class 5)", "تفصيلي (Class 3)", "نهائي (Class 2)"][R.cls]} بمدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`, "note", 20);
+    s1.full(`التاريخ ${date}، المبالغ بالريال السعودي، تقدير ${["", "مبدئي (Class 5)", "تفصيلي (Class 4)", "نهائي (Class 2)"][R.cls]} بمدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`, "note", 20);
     s1.blank();
     s1.add([["م", "hdr"], ["البيان", "hdr"], ["القيمة (ر.س)", "hdr"]], 24);
     let i = 0;
