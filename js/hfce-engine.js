@@ -1431,10 +1431,19 @@ function renderWorks() {
   if (wkFilter.d && !(WK_GRP[wkFilter.d] || ds.includes(wkFilter.d))) wkFilter.d = "";
   const rv = wkFilter.d, dName = k => WK_GRP[k] || (EN ? WK.DISC[k].en : WK.DISC[k].ar);
   pw.classList.toggle("rv-on", !!rv);
-  $("wk-disc").innerHTML = ds.map(k => `<button type="button" class="wk-d" data-act="rvgo" data-rv="${k}" aria-pressed="${rv === k}" title="${EN ? "Review the lines of " + esc(WK.DISC[k].en) : "مراجعة بنود " + esc(WK.DISC[k].ar)}">
-    <span class="nm">${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</span><span class="am num">${fmt(W.tot[k] * lf)}</span>
-    <span class="br"><i style="width:${(mx ? W.tot[k] / mx * 100 : 0).toFixed(1)}%"></i></span>
-    <span class="sh">${pct(tot ? W.tot[k] * lf / tot : 0)}، <span class="num">${fmt(W.tot[k] * lf / area)}</span> ر.س/م²</span></button>`).join("");
+  // the mechanical works appear as one group tile, followed by its disciplines (HVAC, plumbing, medical gases, fire, lifts)
+  const isM = k => WK.DISC[k].par === "mech", mT = ds.filter(isM).reduce((a, k) => a + W.tot[k], 0), mxAll = Math.max(mx, mT);
+  const dTile = (k, nm, v, cls, ttl, sub) => `<button type="button" class="wk-d${cls}" data-act="rvgo" data-rv="${k}" aria-pressed="${rv === k}" title="${esc(ttl)}">
+    <span class="nm">${esc(nm)}</span><span class="am num">${fmt(v * lf)}</span>
+    <span class="br"><i style="width:${(mxAll ? v / mxAll * 100 : 0).toFixed(1)}%"></i></span>
+    <span class="sh">${pct(tot ? v * lf / tot : 0)}، <span class="num">${fmt(v * lf / area)}</span> ر.س/م²${sub || ""}</span></button>`;
+  let mDone = false;
+  $("wk-disc").innerHTML = ds.map(k => {
+    const one = dTile(k, EN ? WK.DISC[k].en : WK.DISC[k].ar, W.tot[k], isM(k) ? " ch" : "", EN ? "Review the lines of " + WK.DISC[k].en : "مراجعة بنود " + WK.DISC[k].ar);
+    if (!isM(k) || mDone || !(mT > 0)) return one;
+    mDone = true;
+    return dTile("@m", EN ? "Mechanical works" : "الأعمال الميكانيكية", mT, " grp", EN ? "Review all mechanical lines" : "مراجعة كل بنود الأعمال الميكانيكية", "") + one;
+  }).join("");
   $("wk-basis").innerHTML = `المستوى ${esc(R.lvl.name)}: ${esc(tiers.desc || "")}. الكميات محسوبة من البرنامج الوظيفي (الأسرّة والغرف والأقسام) ومن هندسة مبنى افتراضية قابلة للتعديل، بنسب كود البناء السعودي SBC و FGI و ASHRAE 170 و NFPA ومنظمة الصحة العالمية. ` +
     `الأسعار بالريال السعودي بأسعار ${A.works.baseYear || A.baseYear} شاملة التوريد والتركيب للمدن الرئيسية${lf !== 1 ? `، ومضروبة في معامل الموقع ${lf.toFixed(2)}` : ""}. ${esc(A.works.note || "")}` +
     (md ? `<br><b>${EN ? "" : "جدول "}${esc(SCN[md])}:</b> كل بند من بنود البناء الجديد للمنشأة نفسها بنسبة تجديد حسب مستوى التأهيل وبنفس سعر الوحدة، والهيكل الإنشائي قائم عدا الإصلاحات، وتضاف أعمال الإزالة والإصلاحات الإنشائية والعمل داخل مبنى قائم، وتُحسب الأعمال التمهيدية على قيمة التأهيل. نسب التجديد افتراضات فريق تُعدَّل لكل بند من عمود الكمية بعد المسح الفني للمبنى.` : "");

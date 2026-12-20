@@ -15,3 +15,26 @@ test("discipline tiles keep the same grid when one is opened", async ({ page }) 
     expect(after.tw).toBe(before.tw); expect(after.th).toBe(before.th);
   }
 });
+
+test("the works tiles include a mechanical works group before its disciplines, and it opens the group review", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1040 });
+  await openApp(page, { works: true });
+  await page.evaluate(c => window.__hubShow(c), cfg); await page.click("[data-hub-go]");
+  await page.click("#t-wk");
+  const tiles = page.locator("#wk-disc .wk-d");
+  const names = (await tiles.locator(".nm").allTextContents()).map(s => s.trim());
+  const g = names.indexOf("الأعمال الميكانيكية");
+  expect(g).toBeGreaterThan(-1);
+  expect(names[g + 1]).toBe("التكييف والتهوية");
+  const kids = await page.locator("#wk-disc .wk-d.ch").count();
+  expect(kids).toBeGreaterThanOrEqual(4);
+  // the group amount equals the sum of its disciplines
+  const num = s => Number(s.replace(/[^\d]/g, ""));
+  const amts = await page.locator("#wk-disc .wk-d.ch .am").allTextContents();
+  const grp = num(await page.locator('#wk-disc .wk-d.grp .am').textContent());
+  expect(Math.abs(grp - amts.reduce((a, s) => a + num(s), 0))).toBeLessThanOrEqual(kids);
+  await page.locator('#wk-disc [data-rv="@m"]').click();
+  await expect(page.locator('#wk-disc [data-rv="@m"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#wk-rv")).toContainText("الأعمال الميكانيكية");
+  await page.screenshot({ path: "/tmp/mech.png" });
+});
