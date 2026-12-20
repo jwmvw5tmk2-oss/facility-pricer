@@ -165,7 +165,7 @@ test("bills of quantities workbook downloads as a valid right-to-left Excel file
   await wb.xlsx.readFile(file);
   const names = wb.worksheets.map(s => s.name);
   expect(names[0]).toBe("عرض السعر");
-  expect(names.length).toBe(3); // quotation, construction works, equipment
+  expect(names).toEqual(["عرض السعر", "جدول الكميات"]); // quotation, then one bill with every item
   expect(new Set(names).size).toBe(names.length);
   for (const ws of wb.worksheets) {
     expect(ws.views[0] && ws.views[0].rightToLeft, ws.name).toBe(true);

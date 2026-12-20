@@ -1297,35 +1297,6 @@ function renderBoq() {
   $("bq-to-calc").addEventListener("click", () => showTab("calc"));
 })();
 
-// Excel: the bill of quantities sheet
-// pkOnly: the outputs workbook lists only the groups the package includes (furnishing is left out with equipment only)
-function boqSheet(R, pkOnly) {
-  const bq0 = R.bq; if (!bq0) return null;
-  const keep = l => !pkOnly || (BQ.CATS[l.cat].grp === "e" ? R.pk.e : R.pk.f);
-  const bq = pkOnly ? { r: { lines: bq0.r.lines.filter(keep) }, e: R.pk.e ? bq0.e : 0, f: R.pk.f ? bq0.f : 0 } : bq0;
-  const EN = bqEN(), sh = sheetBuilder("جدول الكميات", [6, 46, 40, 20, 10, 15, 17, 40]);
-  const std = BQ.STD[R.C.id] || BQ.STD.YE;
-  sh.full(`جدول كميات التجهيزات، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}`, "title", 28);
-  sh.full(`${R.C.full}، مستوى ${R.lvl.name}، المبالغ بالريال السعودي بأسعار ${A.baseYear} شاملة التوريد والتركيب والتشغيل، مرجع الكميات: ${EN ? std[2] : std[0]}`, "subtitle", 34);
-  sh.blank();
-  sh.add([["م", "hdr"], ["البند", "hdr"], [EN ? "" : "Description", "hdr"], ["الفئة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["الإجمالي (ر.س)", "hdr"], ["أساس الكمية", "hdr"]], 26);
-  let no = 0;
-  BQ.ord.forEach(dk => {
-    const rows = bq.r.lines.filter(l => l.dep === dk && !l.off && l.q > 0);
-    if (!rows.length) return;
-    sh.full(EN ? BQ.D[dk][1] : BQ.D[dk][0], "cat", 22);
-    rows.forEach(l => sh.add([[++no, "int"], [EN ? (l.en || l.ar || "") : (l.ar || ""), "lbl"], [EN ? "" : (l.en || ""), "lbl"], [EN ? BQ.CATS[l.cat].en : BQ.CATS[l.cat].ar, "txt_c"], [l.q, "num"], [Math.round(l.up), "num"], [Math.round(l.tot), "num"], [l.added ? "بند مضاف" : (l.q !== l.q0 ? "معدلة يدوياً، والمحسوبة " + fmt(l.q0) + ": " : "") + (EN ? (l.bEn || "") : (l.bAr || "")), "lbl"]]));
-    sh.add([[null, "lbl_b"], ["إجمالي القسم", "lbl_b"], [null, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [Math.round(rows.reduce((s, l) => s + l.tot, 0)), "num_b"], [null, "lbl_b"]]);
-  });
-  sh.blank();
-  sh.full("الملخص حسب الفئة", "section", 22);
-  Object.keys(BQ.CATS).filter(c => !pkOnly || bq.r.lines.some(l => l.cat === c)).forEach(c => sh.kv(EN ? BQ.CATS[c].en : BQ.CATS[c].ar, Math.round(bq.r.lines.filter(l => l.cat === c).reduce((s, l) => s + l.tot, 0)), "lbl", "num"));
-  sh.kv("إجمالي التجهيزات (ر.س)", Math.round(bq.e + bq.f), "lbl_tot", "num_tot", 22);
-  sh.blank();
-  sh.full(`يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الكميات مبنية على نسب تخطيطية قابلة للتعديل، وتُراجع مع البرنامج الوظيفي المعتمد قبل الطرح.`, "note", 34);
-  return sh;
-}
-
 /* ---------------- works bill of quantities (الأعمال الإنشائية) ---------------- */
 const WK = window.HFCE_WORKS;
 // reference projects: completed or awarded projects kept on the server (names visible to admins only)
@@ -1460,7 +1431,7 @@ function renderWorks() {
     <span class="nm">${esc(EN ? WK.DISC[k].en : WK.DISC[k].ar)}</span><span class="am num">${fmt(W.tot[k] * lf)}</span>
     <span class="br"><i style="width:${(mx ? W.tot[k] / mx * 100 : 0).toFixed(1)}%"></i></span>
     <span class="sh">${pct(tot ? W.tot[k] * lf / tot : 0)}، <span class="num">${fmt(W.tot[k] * lf / area)}</span> ر.س/م²</span></button>`).join("");
-  $("wk-basis").innerHTML = `المستوى ${esc(R.lvl.name)}: ${esc(tiers.desc || "")}. الكميات محسوبة من البرنامج الوظيفي (الأسرّة والغرف والأقسام) ومن هندسة مبنى افتراضية قابلة للتعديل، بنسب كود البناء السعودي SBC وFGI وASHRAE 170 وNFPA ومنظمة الصحة العالمية. ` +
+  $("wk-basis").innerHTML = `المستوى ${esc(R.lvl.name)}: ${esc(tiers.desc || "")}. الكميات محسوبة من البرنامج الوظيفي (الأسرّة والغرف والأقسام) ومن هندسة مبنى افتراضية قابلة للتعديل، بنسب كود البناء السعودي SBC و FGI و ASHRAE 170 و NFPA ومنظمة الصحة العالمية. ` +
     `الأسعار بالريال السعودي بأسعار ${A.works.baseYear || A.baseYear} شاملة التوريد والتركيب للمدن الرئيسية${lf !== 1 ? `، ومضروبة في معامل الموقع ${lf.toFixed(2)}` : ""}. ${esc(A.works.note || "")}` +
     (md ? `<br><b>${EN ? "" : "جدول "}${esc(SCN[md])}:</b> كل بند من بنود البناء الجديد للمنشأة نفسها بنسبة تجديد حسب مستوى التأهيل وبنفس سعر الوحدة، والهيكل الإنشائي قائم عدا الإصلاحات، وتضاف أعمال الإزالة والإصلاحات الإنشائية والعمل داخل مبنى قائم، وتُحسب الأعمال التمهيدية على قيمة التأهيل. نسب التجديد افتراضات فريق تُعدَّل لكل بند من عمود الكمية بعد المسح الفني للمبنى.` : "");
   const G = W.G, S = W.S;
@@ -1611,40 +1582,207 @@ function renderWorks() {
   $("wk-to-calc").addEventListener("click", () => showTab("calc"));
 })();
 
-// Excel: the works bill of quantities sheet
-function worksSheet(R, kk) {
-  const k = kk == null ? (inp.scope | 0) : kk, W = k && R.rh ? R.rh[k] : R.wk; if (!W) return null;
-  const SCN = A.scopes || ["بناء جديد", "إعادة تأهيل خفيف", "إعادة تأهيل متوسط", "إعادة تأهيل شامل"];
-  const EN = bqEN(), lf = R.loc.f, sh = sheetBuilder(k ? "أعمال التأهيل" : "الأعمال الإنشائية", [6, 46, 36, 10, 12, 14, 17, 44]);
-  sh.full(`${k ? "جدول كميات " + SCN[k] : "جدول كميات الأعمال الإنشائية"}، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²`, "title", 28);
-  sh.full(`${R.C.full}، مستوى ${R.lvl.name}، الريال السعودي بأسعار ${A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب`, "subtitle", 30);
-  sh.blank();
-  sh.add([["م", "hdr"], ["البند", "hdr"], [EN ? "" : "Description", "hdr"], ["الوحدة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة (ر.س)", "hdr"], ["الإجمالي (ر.س)", "hdr"], ["أساس الكمية والمرجع", "hdr"]], 26);
-  let no = 0;
-  WK.DORD.forEach(dk => {
-    const rows = W.lines.filter(l => l.d === dk && !l.off && l.amt > 0);
-    if (!rows.length) return;
-    sh.full(EN ? WK.DISC[dk].en : WK.DISC[dk].ar, "cat", 22);
-    rows.forEach(l => sh.add([[++no, "int"], [EN ? l.en : l.ar, "lbl"], [EN ? "" : l.en, "lbl"], [EN && l.u === "م" ? "m" : l.u, "txt_c"], [l.q, "num"], [l.u === "%" ? null : Math.round(l.p * 100) / 100, "num"], [Math.round(l.amt), "num"], [(l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + l.basis + "، " + wkRef(l.ref) + "، السعر: " + (A.works.srcDefault || "") + (A.works.src && A.works.src[l.id] ? "؛ للمقارنة " + A.works.src[l.id] : ""), "lbl"]]));
-    sh.add([[null, "lbl_b"], ["إجمالي التخصص", "lbl_b"], [null, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [Math.round(W.tot[dk]), "num_b"], [null, "lbl_b"]]);
-  });
-  sh.blank();
-  sh.full("الملخص حسب التخصص", "section", 22);
-  WK.DORD.filter(k => W.tot[k] > 0).forEach(k => sh.kv(EN ? WK.DISC[k].en : WK.DISC[k].ar, Math.round(W.tot[k]), "lbl", "num"));
-  sh.kv("إجمالي الأعمال قبل معامل الموقع (ر.س)", Math.round(W.total), "lbl_tot", "num_tot", 22);
-  if (lf !== 1) sh.kv(`إجمالي الأعمال بعد معامل الموقع ${lf.toFixed(2)} (ر.س)`, Math.round(W.total * lf), "lbl_tot", "num_tot", 22);
-  const SIM = WK.simulate(W, lf, A.works.risks, A.works.spread);
-  sh.blank();
-  sh.full("تحليل عدم اليقين والمخاطر (محاكاة مونت كارلو 4,000 حالة)", "section", 22);
-  sh.kv("احتمال 50% (P50)", Math.round(SIM.p50), "lbl", "num"); sh.kv("احتمال 80% (P80)", Math.round(SIM.p80), "lbl", "num");
-  sh.kv("حد 10% (P10)", Math.round(SIM.p10), "lbl", "num"); sh.kv("حد 90% (P90)", Math.round(SIM.p90), "lbl", "num");
-  SIM.ev.forEach(e => sh.kv(`${e.ar} (احتمال ${Math.round(e.p * 100)}%، أثر ${(e.i * 100).toFixed(1)}%)`, Math.round(e.ev), "lbl", "num"));
-  sh.kv("مجموع القيمة المتوقعة للمخاطر", Math.round(SIM.evTot), "lbl_tot", "num_tot", 22);
-  sh.blank();
-  if (k) sh.full(`نسب التجديد لكل بند افتراضات فريق حسب مستوى التأهيل، وتُراجع بعد المسح الفني للمبنى القائم. قيمة التأهيل ${pct(R.wk.total ? W.total / R.wk.total : 0)} من جدول البناء الجديد للمنشأة نفسها.`, "note", 30);
-  sh.full(`الكميات تقديرية من البرنامج الوظيفي وهندسة مبنى افتراضية، وتُستبدل بكميات المخططات المعتمدة عند توفرها. ${A.works.note || ""}`, "note", 34);
-  return sh;
+/* ---------------- unified bill of quantities (Excel): works, medical equipment, furnishing and IT ---------------- */
+// what the exported bill holds: every item in one sheet (default), every section on its own sheet, or one part only
+const BQX = [["all", "كل البنود في جدول كميات واحد"], ["split", "كل البنود، وكل قسم في ورقة منفصلة"], ["works", "الأعمال الإنشائية فقط"],
+  ["equip", "التجهيز كاملا فقط"], ["med", "الأجهزة الطبية والأثاث الطبي فقط"], ["ffe", "الأثاث العام وتقنية المعلومات فقط"]];
+const bqxSel = () => (BQX.some(o => o[0] === inp.bqx) ? inp.bqx : "all");
+const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+
+// sections of the bill for result R and scope k. Unit prices are base-year prices for the main cities, before the
+// location factor and the scope share; the summary reconciles the bill with the estimate total.
+function boqSections(R, k) {
+  const S = A.scope, pk = R.pk, EN = bqEN(), out = [];
+  if (R.ops && R.ops.only) return out;
+  if (pk.w) {
+    const W = R.wk ? (k && R.rh ? R.rh[k] : R.wk) : null;
+    const sec = { id: "works", sheet: k ? "أعمال التأهيل" : "الأعمال الإنشائية", title: k ? `أعمال التأهيل (${A.scopes[k]})` : "الأعمال الإنشائية وأعمال الموقع", groups: [] };
+    if (W) WK.DORD.forEach(dk => {
+      const rows = W.lines.filter(l => l.d === dk && !l.off && l.amt > 0);
+      if (rows.length) sec.groups.push({ title: EN ? WK.DISC[dk].en : WK.DISC[dk].ar, lines: rows.map(l => ({
+        ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, p: l.u === "%" ? null : l.p, amt: l.amt,
+        basis: (l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + (l.edited ? "معدل في المشروع، " : "") + (l.basis || ""),
+        ref: wkRef(l.ref) + (A.works.src && A.works.src[l.id] ? `، سعر المقارنة: ${A.works.src[l.id]}` : "") })) });
+    });
+    else {
+      const ar = Math.round(R.area) || 1, b0 = R.Bn * S.bld[k], x0 = R.Bn * A.ext * S.ext[k];
+      sec.groups.push({ title: "تقدير بسعر المتر المربع", lines: [
+        { ar: "أعمال المبنى بكامل أنظمته", en: "Building works with all systems", u: "م²", q: ar, p: b0 / ar, amt: b0,
+          basis: `سعر البناء ${fmt(R.rate)} ر.س للمتر المربع × معامل نوع المنشأة ${R.t.cf}` + (k ? ` × ${pct(S.bld[k])} لنطاق العمل` : ""), ref: "لا يوجد جدول كميات تفصيلي لهذا النوع أو هذه المساحة" },
+        { ar: "أعمال الموقع العام والبنية التحتية", en: "Site works and infrastructure", u: "مقطوع", q: 1, p: x0, amt: x0,
+          basis: `${pct(A.ext)} من تكلفة المبنى` + (k ? ` × ${pct(S.ext[k])} لنطاق العمل` : ""), ref: "" }] });
+    }
+    if (sec.groups.length) out.push(sec);
+  }
+  const bq = R.bq;
+  const eqSec = (grp, id, sheet, title) => {
+    const sec = { id, sheet, title, groups: [] };
+    if (bq) BQ.ord.forEach(dk => {
+      const rows = bq.r.lines.filter(l => l.dep === dk && !l.off && l.q > 0 && BQ.CATS[l.cat].grp === grp);
+      if (rows.length) sec.groups.push({ title: EN ? BQ.D[dk][1] : BQ.D[dk][0], lines: rows.map(l => ({
+        ar: l.ar, en: l.en || l.ar, u: "عدد", q: l.q, p: l.up, amt: l.tot,
+        basis: l.added ? "بند مضاف في المشروع" : (l.q !== l.q0 ? `كمية معدلة في المشروع، والمحسوبة ${fmt(l.q0)}، ` : "") + ((EN ? l.bEn : l.bAr) || ""),
+        ref: (EN ? BQ.CATS[l.cat].en : BQ.CATS[l.cat].ar) + (l.pOv != null ? "، سعر معدل في المشروع" : "") })) });
+    });
+    return sec;
+  };
+  if (pk.e) {
+    const sec = eqSec("e", "med", "الأجهزة الطبية", "الأجهزة الطبية والأثاث الطبي");
+    if (!bq) sec.groups.push({ title: "تقدير بمعدل الوحدة", lines: [{ ar: "الأجهزة الطبية حسب المعدل القياسي لنوع المنشأة", en: "Medical equipment at the standard rate", u: "مقطوع", q: 1, p: R.oldE, amt: R.oldE,
+      basis: `${fmt(R.t.eq)} ر.س لكل ${R.t.unit} × معامل المستوى والدولة`, ref: "لا يوجد جدول كميات تجهيز لهذا النوع" }] });
+    const adds = A.addons.map((a, i) => ({ a, q: Number(inp.addons && inp.addons[i]) || 0 })).filter(z => z.q > 0);
+    if (adds.length) sec.groups.push({ title: "أجهزة كبرى إضافية مختارة", lines: adds.map(z => ({ ar: z.a.name, en: z.a.en || z.a.name, u: "عدد", q: z.q, p: z.a.price, amt: z.q * z.a.price, basis: "مختارة في الحاسبة", ref: "" })) });
+    if (sec.groups.length) out.push(sec);
+  }
+  if (pk.f) {
+    const sec = eqSec("f", "ffe", "الأثاث وتقنية المعلومات", "الأثاث العام وتقنية المعلومات");
+    if (!bq) sec.groups.push({ title: "تقدير بنسبة من المبنى", lines: [{ ar: "التأثيث وتقنية المعلومات", en: "Furnishing and IT", u: "مقطوع", q: 1, p: R.oldF, amt: R.oldF,
+      basis: `${pct(R.t.ffe != null ? R.t.ffe : A.ffe)} من تكلفة المبنى المرجعية`, ref: "لا يوجد جدول كميات تجهيز لهذا النوع" }] });
+    if (sec.groups.length) out.push(sec);
+  }
+  out.forEach((s, i) => { s.no = i + 1; });
+  return out;
 }
+
+// column layout of a bill sheet; the English export drops the second-language column
+function boqCols() {
+  const EN = bqEN(), keys = EN ? ["code", "name", "u", "q", "p", "amt", "basis", "ref"] : ["code", "name", "en", "u", "q", "p", "amt", "basis", "ref"];
+  const W = { code: 9, name: 44, en: 34, u: 8, q: 11, p: 14, amt: 16, basis: 38, ref: 34 };
+  const c = {}; keys.forEach((k2, i) => { c[k2] = i; });
+  const L = i => String.fromCharCode(65 + i);
+  return { keys, widths: keys.map(k2 => W[k2]), c, L, n: keys.length };
+}
+
+// writes the sections into a sheet; returns the cell of each section total and the rounded line sum
+function boqWrite(sh, secs, K) {
+  const { c, L, n } = K, row = () => Array(n).fill(null), last = L(n - 1);
+  const put = (r, key, v, st) => { r[c[key]] = [v, st]; };
+  const fill = (r, st) => r.map(z => z || [null, st]);
+  const res = {};
+  secs.forEach(sec => {
+    const rs = row(); put(rs, "code", String(sec.no), "sec_c"); put(rs, "name", sec.title, "section");
+    const r0 = sh.add(fill(rs, "section"), 24); sh.merges.push(`B${r0}:${last}${r0}`);
+    const subs = []; let sum = 0;
+    sec.groups.forEach((g, gi) => {
+      const gc = `${sec.no}.${gi + 1}`, rg = row(); put(rg, "code", gc, "cat_c"); put(rg, "name", g.title, "cat");
+      const r1 = sh.add(fill(rg, "cat"), 22); sh.merges.push(`B${r1}:${last}${r1}`);
+      let first = 0, gsum = 0;
+      g.lines.forEach((l, li) => {
+        const rr = row(), rn = sh.rows.length + 1, p = l.p == null ? null : r2(l.p), v = p == null ? Math.round(l.amt) : Math.round(l.q * p * 100) / 100;
+        put(rr, "code", `${gc}.${li + 1}`, "code"); put(rr, "name", bqEN() ? (l.en || l.ar) : l.ar, "lbl"); if (c.en != null) put(rr, "en", l.en || "", "lbl_en");
+        put(rr, "u", l.u, "txt_c"); put(rr, "q", l.q, Number.isInteger(l.q) ? "num" : "qty1");
+        put(rr, "p", p, "num2");
+        put(rr, "amt", p == null ? v : { f: `${L(c.q)}${rn}*${L(c.p)}${rn}`, v }, "num");
+        put(rr, "basis", l.basis || "", "txt"); put(rr, "ref", l.ref || "", "txt");
+        sh.add(fill(rr, "txt"));
+        if (!first) first = rn; gsum += v;
+      });
+      const rt = row(), rn = sh.rows.length + 1;
+      put(rt, "name", `إجمالي ${g.title}`, "lbl_b"); put(rt, "amt", { f: `SUM(${L(c.amt)}${first}:${L(c.amt)}${rn - 1})`, v: gsum }, "num_b");
+      sh.add(fill(rt, "lbl_b")); sh.merges.push(`B${rn}:${L(c.amt - 1)}${rn}`, `${L(c.amt + 1)}${rn}:${last}${rn}`);
+      subs.push(`${L(c.amt)}${rn}`); sum += gsum;
+    });
+    const rT = row(), rn = sh.rows.length + 1;
+    put(rT, "name", `إجمالي القسم ${sec.no}: ${sec.title}`, "tot_b"); put(rT, "amt", { f: `SUM(${subs.join(",")})`, v: sum }, "tot_n");
+    sh.add(fill(rT, "tot_b"), 24); sh.merges.push(`B${rn}:${L(c.amt - 1)}${rn}`, `${L(c.amt + 1)}${rn}:${last}${rn}`);
+    sh.blank();
+    res[sec.id] = { cell: `${L(c.amt)}${rn}`, sum };
+  });
+  return res;
+}
+
+// heading rows and the frozen column header of a bill sheet
+function boqHead(sh, R, k, title, K) {
+  const std = BQ.STD[R.C.id] || BQ.STD.YE, EN = bqEN();
+  sh.full(`${title}، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²`, "title", 28);
+  sh.full(`${R.C.full}، ${R.loc.name}، مستوى ${R.lvl.name}${k ? "، " + A.scopes[k] : ""}، التاريخ ${todayISO()}`, "subtitle", 22);
+  sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل، وقبل معامل الموقع ونسبة نطاق العمل والتصميم والإشراف والاحتياطي، وتسوية ذلك في ملخص الجدول. مرجع كميات التجهيز: ${EN ? std[2] : std[0]}.`, "note", 30);
+  sh.blank();
+  const H = { code: "الرمز", name: "البند", en: "Description", u: "الوحدة", q: "الكمية", p: "سعر الوحدة (ر.س)", amt: "الإجمالي (ر.س)", basis: "أساس الكمية", ref: "الفئة والمرجع" };
+  sh.freeze = sh.add(K.keys.map(k2 => [H[k2], "hdr"]), 30);
+}
+
+// summary of the bill and its reconciliation with the estimate total; refs are cells on this sheet or null (values only)
+function boqSummary(sh, R, k, secs, res, K, full) {
+  const { c, L, n } = K, last = L(n - 1), S = A.scope, col = R.cols[k], lf = R.loc.f, row = () => Array(n).fill(null);
+  const put = (r, key, v, st) => { r[c[key]] = [v, st]; };
+  const line = (code, label, v, note, st) => {
+    const r = row(), rn = sh.rows.length + 1;
+    put(r, "code", code, st === "tot" ? "tot_b" : "code"); put(r, "name", label, st === "tot" ? "tot_b" : "lbl");
+    put(r, "amt", v, st === "tot" ? "tot_n" : (typeof v === "number" && v < 0 ? "neg" : "num")); put(r, "basis", note || "", st === "tot" ? "tot_b" : "txt");
+    sh.add(r.map(z => z || [null, st === "tot" ? "tot_b" : "txt"]), st === "tot" ? 24 : 20);
+    sh.merges.push(`B${rn}:${L(c.amt - 1)}${rn}`, `${L(c.amt + 1)}${rn}:${last}${rn}`);
+    return `${L(c.amt)}${rn}`;
+  };
+  const r0 = sh.full("ملخص جدول الكميات", "section", 24);
+  const hr = row(); put(hr, "code", "م", "hdr"); put(hr, "name", "البيان", "hdr"); put(hr, "amt", "القيمة (ر.س)", "hdr"); put(hr, "basis", "ملاحظات", "hdr");
+  const rh = sh.add(hr.map(z => z || [null, "hdr"]), 24); sh.merges.push(`B${rh}:${L(c.amt - 1)}${rh}`, `${L(c.amt + 1)}${rh}:${last}${rh}`);
+  const cells = []; let sum = 0;
+  secs.forEach(s => {
+    const r = res[s.id]; sum += r.sum;
+    cells.push(line(String(s.no), s.title, r.cell ? { f: r.cell, v: r.sum } : Math.round(r.sum * 100) / 100, `عدد البنود: ${s.groups.reduce((t, g) => t + g.lines.length, 0)}`));
+  });
+  const tb = line("", "إجمالي جداول الكميات", { f: `SUM(${cells.join(",")})`, v: sum }, "أسعار المدن الرئيسية قبل معامل الموقع", "tot");
+  if (!full) return;
+  sh.blank();
+  sh.full("التسوية مع الإجمالي التقديري للمشروع", "section", 24);
+  const adj = [], has = id => secs.some(s => s.id === id);
+  if (has("works") && lf !== 1) adj.push([`أثر معامل الموقع ${lf.toFixed(2)} على الأعمال`, (col.b + col.x) * (1 - 1 / lf), R.loc.name]);
+  if (k && (has("med") || has("ffe"))) { const E0 = R.bq ? R.bq.e : R.oldE, F0 = R.bq ? R.bq.f : R.oldF;
+    adj.push([`نسبة التجهيز ضمن ${A.scopes[k]}`, (R.pk.e ? col.e - E0 : 0) + (R.pk.f ? col.ff - F0 : 0), `الأجهزة الطبية ${pct(S.eq[k])}، الأثاث وتقنية المعلومات ${pct(S.ffe[k])}`]); }
+  if (col.s) adj.push([`التصميم والإشراف (${pct(S.soft[k])} من الأعمال)`, col.s, ""]);
+  if (col.c) adj.push(["الاحتياطي", col.c, `الأعمال الإنشائية ${pct(S.cont[k])}، الأجهزة والأثاث ${pct(S.cont[0])}`]);
+  if (Math.abs(col.escv) >= 1) adj.push([`تحديث الأسعار بالمؤشرات والتصعيد حتى سنة ${Number(inp.year) || A.baseYear}`, col.escv, R.IX && R.IX.on ? "الرقم القياسي لتكاليف البناء ومؤشر أسعار الأجهزة الطبية" : `${pct(A.esc)} سنويا`]);
+  const known = sum + adj.reduce((t, a) => t + a[1], 0), diff = col.total - known;
+  if (Math.abs(diff) >= 1) adj.push(["فروق تقريب الكميات والأسعار", diff, "تقريب الكمية إلى رقم عشري واحد وسعر الوحدة إلى هللتين"]);
+  const ac = adj.map((a, i) => line(String(i + 1), a[0], Math.round(a[1] * 100) / 100, a[2]));
+  line("", "الإجمالي التقديري للمشروع", { f: `SUM(${[tb].concat(ac).join(",")})`, v: Math.round(col.total * 100) / 100 }, "يطابق الإجمالي في الحاسبة وعرض السعر", "tot");
+}
+
+// the bill as one or more sheets for the selection sel ("all", "split", "works", "equip", "med", "ffe")
+function boqBook(R, k, sel) {
+  const all = boqSections(R, k), want = { works: ["works"], equip: ["med", "ffe"], med: ["med"], ffe: ["ffe"] }[sel];
+  const secs = want ? all.filter(s => want.includes(s.id)) : all;
+  if (!secs.length) return [];
+  const K = boqCols(), full = !want, notes = [];
+  if (secs.some(s => s.id === "works")) notes.push(`الكميات تقديرية من البرنامج الوظيفي وهندسة مبنى افتراضية، وتستبدل بكميات المخططات المعتمدة عند توفرها. ${A.works && A.works.srcDefault ? "أسعار الأعمال: " + A.works.srcDefault + "." : ""}`);
+  if (secs.some(s => s.id !== "works")) notes.push("كميات التجهيز من نسب تخطيطية قابلة للتعديل، وتراجع مع البرنامج الوظيفي المعتمد قبل الطرح.");
+  const tail = sh => { notes.forEach(t => sh.full(t, "note", 20)); };
+  if (sel !== "split") {
+    const sh = sheetBuilder("جدول الكميات", K.widths);
+    boqHead(sh, R, k, full ? "جدول الكميات الشامل" : secs.map(s => "جدول كميات " + s.title).join(" و"), K);
+    const res = boqWrite(sh, secs, K);
+    boqSummary(sh, R, k, secs, res, K, full); sh.blank(); tail(sh);
+    return [sh];
+  }
+  const out = secs.map(s => {
+    const sh = sheetBuilder(s.sheet, K.widths);
+    boqHead(sh, R, k, "جدول كميات " + s.title, K);
+    const res = boqWrite(sh, [s], K);
+    s._sum = res[s.id].sum; tail(sh);
+    return sh;
+  });
+  const sm = sheetBuilder("ملخص جدول الكميات", K.widths);
+  boqHead(sm, R, k, "ملخص جدول الكميات الشامل", K);
+  sm.rows.pop(); sm.freeze = 0;
+  const res = {}; secs.forEach(s => { res[s.id] = { cell: null, sum: s._sum }; });
+  boqSummary(sm, R, k, secs, res, K, true); sm.blank(); tail(sm);
+  return [sm].concat(out);
+}
+
+// the bill of quantities content selector, shown next to each Excel export of a bill
+function fillBqx() {
+  const v = bqxSel();
+  document.querySelectorAll("select[data-bqx]").forEach(el => {
+    if (!el.options.length) el.innerHTML = BQX.map(([k2, lab]) => `<option value="${k2}">${esc(lab)}</option>`).join("");
+    el.value = v;
+  });
+}
+document.addEventListener("change", e => {
+  const el = e.target; if (!el || !el.matches || !el.matches("select[data-bqx]")) return;
+  inp.bqx = BQX.some(o => o[0] === el.value) ? el.value : "all"; save(KEY_I, inp); fillBqx();
+});
+fillBqx();
 
 // admin: the reference projects registry
 let refEdit = null;
@@ -1859,7 +1997,7 @@ function outReport() {
   sh.blank();
   sh.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً.", "note", 22);
   let sheets;
-  try { inp = M.d; sheets = [sh, M.works ? worksSheet(R) : null, M.eq ? boqSheet(R, true) : null, M.ops ? opxSheet(R) : null, M.ops ? opsSheet(R) : null].filter(Boolean); }
+  try { inp = M.d; sheets = [sh].concat(boqBook(R, M.k, bqxSel()), [M.ops ? opxSheet(R) : null, M.ops ? opsSheet(R) : null]).filter(Boolean); }
   finally { inp = keepInp; }
   return { filename: `جداول الكميات - ${M.o.name || R.t.ar} - ${todayISO()}.xlsx`, title: `جداول الكميات، ${M.o.name || R.t.ar}`, sheets };
 }
@@ -2791,7 +2929,7 @@ function buildReport() {
   const s1 = sheetBuilder("التقدير", [46, 21, 21, 21, 21]);
   const C = R.C;
   s1.full("تقدير تكلفة منشأة صحية، " + C.full, "title", 28);
-  s1.full(`تاريخ التقدير: ${date}، المبالغ بالريال السعودي، أسعار سنة الأساس ${A.baseYear}، تقدير من الفئة الخامسة (Class 5) بدقة −30% / +50%`, "subtitle", 30);
+  s1.full(`تاريخ التقدير: ${date}، المبالغ بالريال السعودي، أسعار سنة الأساس ${A.baseYear}، ${R.wk ? "تقدير من الفئة الرابعة (Class 4) بجدول كميات تفصيلي" : "تقدير من الفئة الخامسة (Class 5)"} بمدى ${rangeOf(R)[2]}`, "subtitle", 30);
   s1.blank();
   s1.full("أولاً: بيانات المشروع", "section", 22);
   s1.kv("الدولة", `${C.full}، درجة ثقة التقدير: ${C.conf}`, "lbl_b", "txt");
@@ -2814,7 +2952,7 @@ function buildReport() {
   s1.kv(`سعر الوحدة لكل ${unit} (ر.س)`, c.perUnit, "kpi_lbl", "kpi", 24);
   s1.kv("ما يعادل بالدولار الأمريكي", c.usd, "kpi_lbl", "kpi", 24);
   if (C.cur && C.fx > 0) s1.kv(`ما يعادل بالعملة المحلية (${C.cur})`, c.local, "kpi_lbl", "kpi", 24);
-  s1.kv(`المدى المتوقع للتقدير (${rangeOf(R)[2]})`, `${fmt(c.total * rangeOf(R)[0])} – ${fmt(c.total * rangeOf(R)[1])} ر.س`, "kpi_lbl", "kpi_txt", 24);
+  s1.kv(`المدى المتوقع للتقدير (${rangeOf(R)[2]})`, `من ${fmt(c.total * rangeOf(R)[0])} إلى ${fmt(c.total * rangeOf(R)[1])} ر.س`, "kpi_lbl", "kpi_txt", 24);
   }
   if (O) {
     s1.kv("تشغيل المستشفى", `${opsName(O)} لمدة ${yrsTxt(O.years)}` + (O.adj ? `، تعديل التكلفة ${adjTxt(O.adj)}` + (O.why ? `: ${O.why}` : "") : ""), "kpi_lbl", "kpi_txt", 24);
@@ -2937,7 +3075,7 @@ function buildReport() {
   return {
     filename: `تقدير ${R.t.ar} - ${C.name} - ${R.n} ${unit} - ${scopeNames(R.pk)[k]} - ${date}.xlsx`,
     title: `تقدير ${R.t.ar}، ${scopeNames(R.pk)[k]}`,
-    sheets: [s1, opsSheet(R), opxSheet(R), (O && O.only) ? null : boqSheet(R), (O && O.only) ? null : worksSheet(R), s2, s3].filter(Boolean)
+    sheets: [s1, opsSheet(R), opxSheet(R)].concat(boqBook(R, k, bqxSel()), [s2, s3]).filter(Boolean)
   };
 }
 
@@ -2964,12 +3102,16 @@ const XL = (() => {
     cat: [8, 8, 1, 0, "right", 0], kpi_lbl: [9, 6, 1, 0, "right", 1], kpi: [10, 6, 1, 3, "center", 0], kpi_txt: [9, 6, 1, 0, "center", 0],
     note: [11, 0, 0, 0, "right", 1], num_mid: [7, 6, 1, 3, "center", 0],
     num2: [0, 0, 1, 4, "center", 0], num2_b: [7, 5, 1, 4, "center", 0], num2_tot: [8, 8, 1, 4, "center", 0],
+    qty1: [0, 0, 1, 168, "center", 0], lbl_en: [0, 0, 1, 0, "left", 1], code: [0, 0, 1, 0, "center", 0], cat_c: [8, 8, 1, 0, "center", 0], sec_c: [3, 2, 1, 0, "center", 0],
+    sec_n: [3, 2, 1, 3, "center", 0], tot_b: [9, 6, 1, 0, "right", 1], tot_n: [10, 6, 1, 3, "center", 0], neg: [0, 0, 1, 169, "center", 0],
     // programme colours for the comparison of two projects
     c_title: [12, 0, 0, 0, "right", 0], c_sec: [3, 9, 1, 0, "right", 0], c_hdr: [4, 10, 1, 0, "center", 1], c_gold: [5, 11, 1, 0, "center", 1],
     c_lbl: [0, 0, 1, 0, "right", 1], c_txt: [0, 0, 1, 0, "right", 1], c_num: [0, 0, 1, 3, "center", 0], c_dif: [0, 0, 1, 166, "center", 0],
     c_pct: [0, 0, 1, 167, "center", 0], c_tl: [13, 12, 1, 0, "right", 1], c_tn: [13, 12, 1, 3, "center", 0], c_td: [13, 12, 1, 166, "center", 0],
     c_tp: [13, 12, 1, 167, "center", 0], c_dl: [13, 13, 1, 0, "right", 1], c_dt: [13, 13, 1, 0, "right", 1], c_dc: [13, 13, 1, 0, "center", 0], c_same: [0, 0, 1, 0, "center", 0]
   };
+  // left-to-right twins of the right-aligned styles, for English sheets
+  Object.keys(defs).forEach(n => { const d = defs[n]; defs[n + "_ltr"] = d[4] === "right" ? d.slice(0, 4).concat("left", d[5]) : d; });
   const order = Object.keys(defs), idx = Object.fromEntries(order.map((n, i) => [n, i]));
   const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
   const col = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
@@ -2977,23 +3119,43 @@ const XL = (() => {
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   function styles() {
     const xfs = order.map(n => { const [f, fl, b, nf, al, w] = defs[n];
-      return `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${al}" vertical="center"${w ? ' wrapText="1"' : ""}${al === "right" ? ' readingOrder="2"' : ""}/></xf>`; }).join("");
-    return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="167" formatCode="+0.0%;-0.0%;0.0%"/></numFmts>` +
+      return `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${al}" vertical="center"${w ? ' wrapText="1"' : ""}${al === "right" ? ' readingOrder="2"' : al === "left" ? ' readingOrder="1"' : ""}/></xf>`; }).join("");
+    return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="6"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="167" formatCode="+0.0%;-0.0%;0.0%"/><numFmt numFmtId="168" formatCode="#,##0.0"/><numFmt numFmtId="169" formatCode="#,##0;(#,##0);0"/></numFmts>` +
       `<fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="2">${borders.join("")}</borders>` +
       `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${order.length}">${xfs}</cellXfs>` +
       `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>`;
   }
+  // font size of each style, to fit the row height to wrapped text
+  const fsz = fonts.map(f => Number((f.match(/<sz val="(\d+)"/) || [0, 10])[1]));
+  const colOf = a => a.split("").reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  function lines(text, width, size) {
+    const cap = Math.max(4, Math.floor(width * 1.12 * 10 / size));
+    return String(text).split("\n").reduce((n, seg) => n + Math.max(1, Math.ceil(seg.length / cap)), 0);
+  }
   function sheet(sh, first) {
-    let s = `${head}<worksheet ${NS}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${sh.rtl ? ' rightToLeft="1"' : ""}${first ? ' tabSelected="1"' : ""}/></sheetViews><sheetFormatPr defaultRowHeight="18"/>`;
+    const pane = sh.freeze ? `<pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${sh.freeze + 1}" sqref="A${sh.freeze + 1}"/>` : "";
+    let s = `${head}<worksheet ${NS}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${sh.rtl ? ' rightToLeft="1"' : ""}${first ? ' tabSelected="1"' : ""}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>`;
+    // width available to a cell: its column, or the whole merged range on one row
+    const span = {};
+    sh.merges.forEach(m => { const g = m.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/); if (!g || g[2] !== g[4]) return;
+      const a = colOf(g[1]), b = colOf(g[3]); span[g[2] + ":" + a] = sh.cols.slice(a, b + 1).reduce((t, w) => t + w, 0); });
     s += "<cols>" + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("") + "</cols><sheetData>";
     sh.rows.forEach((row, ri) => {
       if (!row.c || !row.c.length) return;
       const r = ri + 1;
-      s += `<row r="${r}" ht="${row.h || 20}" customHeight="1">`;
+      let ht = row.h || 20;
+      row.c.forEach((cell, ci) => {
+        if (!cell || typeof cell[0] !== "string" || !cell[0]) return;
+        const d = defs[cell[1]] || defs.default; if (!d[5]) return;
+        const size = fsz[d[0]] || 10, w = span[r + ":" + ci] || sh.cols[ci] || 10;
+        ht = Math.max(ht, Math.ceil(lines(cell[0], w - 1, size) * size * 1.32 + 6));
+      });
+      s += `<row r="${r}" ht="${Math.min(409, ht)}" customHeight="1">`;
       row.c.forEach((cell, ci) => {
         if (!cell) return;
-        const [v, st] = cell, si = idx[st] || 0, ref = col(ci) + r;
-        if (typeof v === "number" && isFinite(v)) s += `<c r="${ref}" s="${si}"><v>${v}</v></c>`;
+        const [v, st] = cell, si = (!sh.rtl && idx[st + "_ltr"]) || idx[st] || 0, ref = col(ci) + r;
+        if (v && typeof v === "object" && v.f) s += `<c r="${ref}" s="${si}"><f>${x(v.f)}</f><v>${isFinite(v.v) ? v.v : 0}</v></c>`;
+        else if (typeof v === "number" && isFinite(v)) s += `<c r="${ref}" s="${si}"><v>${v}</v></c>`;
         else if (typeof v === "string") s += `<c r="${ref}" s="${si}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
         else if (si) s += `<c r="${ref}" s="${si}"/>`;
       });
@@ -3001,7 +3163,7 @@ const XL = (() => {
     });
     s += "</sheetData>";
     if (sh.merges.length) s += `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>`;
-    return s + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    return s + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
   }
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -3036,8 +3198,10 @@ const XL = (() => {
         sh.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("") +
         `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
       { name: "_rels/.rels", body: `${head}<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>` },
-      { name: "docProps/core.xml", body: `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(rep.title || "")}</dc:title><dc:creator>مسعّر المنشآت الصحية</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created></cp:coreProperties>` },
-      { name: "xl/workbook.xml", body: `${head}<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sh.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>` },
+      { name: "docProps/core.xml", body: `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(rep.title || "")}</dc:title><dc:creator>Facility Pricer</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created></cp:coreProperties>` },
+      { name: "xl/workbook.xml", body: `${head}<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sh.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>` +
+        (sh.some(s => s.freeze) ? `<definedNames>${sh.map((s, i) => s.freeze ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${x(s.name.slice(0, 31).replace(/'/g, "''"))}'!$${s.freeze}:$${s.freeze}</definedName>` : "").join("")}</definedNames>` : "") +
+        `<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
       { name: "xl/_rels/workbook.xml.rels", body: `${head}<Relationships xmlns="${pkg}">${sh.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sh.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>` },
       { name: "xl/styles.xml", body: styles() },
       ...sh.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, body: sheet(s, i === 0) }))

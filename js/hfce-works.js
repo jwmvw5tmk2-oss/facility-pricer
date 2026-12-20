@@ -41,7 +41,7 @@
     cap: ["معايير الكلية الأمريكية لعلم الأمراض (CAP) لاعتماد المختبرات", "CAP laboratory accreditation checklists"],
     fgi: ["دليل FGI لتصميم وإنشاء المستشفيات 2022 (الجداول 2.1-1 و2.1-2 و2.1-3)", "FGI Guidelines for Hospitals 2022 (Tables 2.1-1, 2.1-2, 2.1-3)"],
     ashrae: ["ASHRAE/ASHE 170 تهوية منشآت الرعاية الصحية", "ANSI/ASHRAE/ASHE 170"],
-    nfpa99: ["NFPA 99 للمنشآت الصحية وHTM 02-01 للغازات الطبية", "NFPA 99 and HTM 02-01"],
+    nfpa99: ["NFPA 99 للمنشآت الصحية و HTM 02-01 للغازات الطبية", "NFPA 99 and HTM 02-01"],
     ihfg: ["الأدلة الدولية للمنشآت الصحية iHFG والجزء E (الخدمات الهندسية) من أدلة دبي", "iHFG and DHA HFG Part E"],
     vae: ["دليل التصميم الكهربائي PG-18-10 لوزارة شؤون المحاربين القدامى الأمريكية (VA)", "VA Electrical Design Manual PG-18-10"],
     vah: ["دليل VA لتصميم التكييف والسباكة والحماية من الحريق", "VA HVAC, plumbing and fire protection design manuals"],
@@ -278,7 +278,7 @@
   add("ele_cmain", "ele", "الكابلات", "كابلات رئيسية نحاسية XLPE من اللوحة الرئيسية إلى اللوحات الفرعية", "Main LV feeders XLPE/Cu", "م.ط", (G) => G.F * max(2, G.comp) * 2 * (45 + G.F * G.fh) * 4, "عدد اللوحات الفرعية × المسافة × 4 موصلات", "sbc401");
   add("ele_csub", "ele", "الكابلات", "كابلات فرعية من اللوحات الفرعية إلى اللوحات النهائية", "Sub-main cables to DBs", "م.ط", (G) => ceil(G.gfa / 250 * 1.4) * 30, "عدد اللوحات × 30 م", "sbc401");
   add("ele_tray", "ele", "الكابلات", "مجاري كابلات معدنية (Cable Tray) مع الحوامل", "Cable trays with supports", "م.ط", (G) => G.corr * 1.6 + G.F * G.fh * G.stairs * 2, "طول الممرات + الصواعد", "sbc401");
-  add("ele_lfix", "ele", "الإنارة", "وحدات إنارة LED بأنواعها للمناطق السريرية والعامة والإدارية", "LED luminaires, all types", "عدد", (G) => ceil(G.gfa * 400 / (3600 * 0.5)), "شدة إضاءة 400 لوكس في المتوسط (IES RP-29 وFGI) ووحدة 3600 لومن", "fgi");
+  add("ele_lfix", "ele", "الإنارة", "وحدات إنارة LED بأنواعها للمناطق السريرية والعامة والإدارية", "LED luminaires, all types", "عدد", (G) => ceil(G.gfa * 400 / (3600 * 0.5)), "شدة إضاءة 400 لوكس في المتوسط (IES RP-29 و FGI) ووحدة 3600 لومن", "fgi");
   add("ele_lexam", "ele", "الإنارة", "وحدات إنارة فحص فوق السرير وإنارة ليلية", "Examination and night lights at bedhead", "عدد", (G) => G.ward + G.icu + G.er + G.pacu, "وحدة لكل سرير (FGI)", "fgi");
   add("ele_lemg", "ele", "الإنارة", "وحدات إنارة طوارئ ببطارية 3 ساعات", "Emergency luminaires, 3 h battery", "عدد", (G) => ceil(G.gfa * 400 / (3600 * 0.5) * 0.2), "20% من الوحدات على مسارات الهروب", "sbc801");
   add("ele_exit", "ele", "الإنارة", "لوحات مخارج مضيئة EXIT وأسهم اتجاه", "Illuminated exit signs", "عدد", (G) => G.stairs * G.F * 2 + G.comp * G.F * 2 + ceil(G.corr / 20), "المخارج وفواصل الدخان وكل 20 م من الممرات", "sbc801");
@@ -312,7 +312,7 @@
   add("lc_ncdome", "lc", "استدعاء التمريض", "مصابيح مؤشرة فوق أبواب الغرف", "Corridor dome lights", "عدد", (G) => G.wardRooms + G.icuU * 2 + ceil(G.opd / 2), "فوق كل غرفة مرضى", "fgi");
   add("lc_ncmst", "lc", "استدعاء التمريض", "محطات استدعاء رئيسية في محطات التمريض", "Nurse master stations", "عدد", (G) => G.nu + G.icuU + (G.er ? 1 : 0) + (G.or ? 1 : 0) + (G.ldr ? 1 : 0), "محطة لكل وحدة تمريض", "fgi");
   add("lc_ncblue", "lc", "استدعاء التمريض", "أزرار الإنعاش Code Blue", "Code blue stations", "عدد", (G) => G.icu + G.or + G.resus + G.pacu + G.nicu, "العناية والعمليات والإنعاش", "fgi");
-  add("lc_dpt", "lc", "الشبكات", "نقاط بيانات Cat6 مع اللوحات والتوصيل", "Cat6 data points", "نقطة", (G) => G.ward * 2 + G.icu * 4 + G.nicu * 2 + G.or * 8 + G.opd * 4 + G.staffW * 2 + ceil(G.gfa / 100) + ceil(G.gfa / 250), "FGI وiHFG: نقطتان للسرير، 4 للعناية، 8 للعمليات + نقاط الشبكة اللاسلكية", "ihfg", "net");
+  add("lc_dpt", "lc", "الشبكات", "نقاط بيانات Cat6 مع اللوحات والتوصيل", "Cat6 data points", "نقطة", (G) => G.ward * 2 + G.icu * 4 + G.nicu * 2 + G.or * 8 + G.opd * 4 + G.staffW * 2 + ceil(G.gfa / 100) + ceil(G.gfa / 250), "FGI و iHFG: نقطتان للسرير، 4 للعناية، 8 للعمليات + نقاط الشبكة اللاسلكية", "ihfg", "net");
   add("lc_fib", "lc", "الشبكات", "كابلات ألياف ضوئية للعمود الفقري بين غرف الاتصالات", "Fibre optic backbone", "م.ط", (G) => G.F * max(1, ceil(G.A0 / 2500)) * (60 + G.F * G.fh), "من غرفة الخوادم إلى غرف الاتصالات", "ihfg", "net");
   add("lc_sw", "lc", "الشبكات", "مبدلات شبكة 48 منفذ PoE", "48-port PoE access switches", "عدد", (G) => ceil((G.ward * 2 + G.icu * 4 + G.or * 8 + G.opd * 4 + G.staffW * 2 + G.gfa / 80) / 40), "منفذ لكل نقطة مع احتياطي 20%", "ihfg", "net");
   add("lc_core", "lc", "الشبكات", "مبدلات رئيسية Core مزدوجة", "Redundant core switches", "عدد", (G) => G.gfa > 3000 ? 2 : 1, "مبدلان للاعتمادية", "ihfg", "net");
@@ -401,7 +401,7 @@
   add("ff_clean", "ff", "الطفايات", "نظام إطفاء بالغاز النظيف لغرف الخوادم والكهرباء", "Clean agent system for server and electrical rooms", "م³", (G) => R1(80 + G.F * 30), "حجم غرف الخوادم والكهرباء الرئيسية", "sbc801", "clean");
 
   // ---- lifts
-  add("vt_bed", "vt", "المصاعد", "مصاعد أسرة ونقالات 1600 كغ", "Bed and stretcher lifts 1600 kg", "عدد", (G) => G.F > 1 && G.isHosp ? (G.beds < 60 ? 1 : max(2, ceil(G.beds / 100) + 1)) : 0, "مصعد أسرّة للمستشفى الصغير، ومصعدان على الأقل من 60 سريراً (FGI وHTM 08-02)", "fgi");
+  add("vt_bed", "vt", "المصاعد", "مصاعد أسرة ونقالات 1600 كغ", "Bed and stretcher lifts 1600 kg", "عدد", (G) => G.F > 1 && G.isHosp ? (G.beds < 60 ? 1 : max(2, ceil(G.beds / 100) + 1)) : 0, "مصعد أسرّة للمستشفى الصغير، ومصعدان على الأقل من 60 سريراً (FGI و HTM 08-02)", "fgi");
   add("vt_pass", "vt", "المصاعد", "مصاعد ركاب 1000 كغ", "Passenger lifts 1000 kg", "عدد", (G) => G.F > 1 && !(G.isHosp && G.beds < 60) ? max(1, ceil(G.gfa / 6000)) : 0, "مصعد لكل 6000 م²، ومصعد الأسرّة يخدم الركاب في المستشفى الصغير", "fgi");
   add("vt_serv", "vt", "المصاعد", "مصعد خدمات ونقل المواد", "Service lift", "عدد", (G) => G.F > 1 && G.beds >= 100 ? 1 : 0, "فصل حركة النظيف والمتسخ", "fgi");
   add("vt_stop", "vt", "المصاعد", "توقفات إضافية فوق دورين", "Additional landings above two", "توقف", (G) => G.lifts * max(0, G.F - 2), "عدد المصاعد × الأدوار الزائدة", "fgi");
@@ -439,7 +439,7 @@
   add("ex_wellh", "ext", "مصدر المياه", "غرفة رأس البئر والسور الواقي", "Well head chamber and protective enclosure", "عدد", (G, S, O) => O.well ? (G.beds >= 150 ? 2 : 1) : 0, "منطقة حماية صحية حول البئر (منظمة الصحة العالمية)", "who", "well");
   add("ex_bwro", "ext", "مصدر المياه", "محطة تحلية مياه الآبار بالتناضح العكسي مع المعالجة الأولية والتعقيم", "Brackish water RO plant with pre-treatment and disinfection", "م³ يومياً", (G, S, O) => O.bwro ? ceil(G.water) : 0, "سعة الاستهلاك اليومي", "who", "bwro");
   add("ex_brine", "ext", "مصدر المياه", "التخلص من مياه الرجيع (حوض تبخير أو بئر حقن)", "Brine disposal (evaporation pond or injection)", "م³ يومياً", (G, S, O) => O.bwro ? ceil(G.water * 0.35) : 0, "35% من المياه الداخلة للمحطة", "who", "bwro");
-  add("ex_wtu", "ext", "النفايات الطبية", "وحدة معالجة نفايات معدية بالتعقيم والتقطيع (Autoclave وShredder)", "Infectious waste autoclave and shredder unit", "كغ يومياً", (G, S, O) => O.wtu && G.beds >= 50 ? G.wasteKg : 0, "0.5 كغ نفايات معدية لكل سرير يومياً (منظمة الصحة العالمية)", "who", "wtu");
+  add("ex_wtu", "ext", "النفايات الطبية", "وحدة معالجة نفايات معدية بالتعقيم والتقطيع (Autoclave و Shredder)", "Infectious waste autoclave and shredder unit", "كغ يومياً", (G, S, O) => O.wtu && G.beds >= 50 ? G.wasteKg : 0, "0.5 كغ نفايات معدية لكل سرير يومياً (منظمة الصحة العالمية)", "who", "wtu");
   add("ex_wtub", "ext", "النفايات الطبية", "مبنى وحدة المعالجة مع منطقة الاستقبال والغسيل والتخزين", "Waste treatment building with reception, wash-down and storage", "م²", (G, S, O) => O.wtu && G.beds >= 50 ? ceil(60 + G.wasteKg * 0.15) : 0, "حسب سعة الوحدة", "who", "wtu");
   add("ex_sharps", "ext", "النفايات الطبية", "حفرة آمنة للأدوات الحادة والمخلفات التشريحية", "Sharps and anatomical waste pit", "عدد", (G) => G.isHosp ? 1 : 0, "منظمة الصحة العالمية: الإدارة الآمنة لنفايات الرعاية الصحية", "who");
   // ---- radiotherapy (vendor pre-installation manuals, NCRP 151 / IAEA SRS 47 shielding)
