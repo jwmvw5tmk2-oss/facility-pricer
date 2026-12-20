@@ -461,14 +461,15 @@
   const CLSN = [null, ["مبدئي", "preliminary"], ["تفصيلي", "detailed"], ["نهائي", "final"]];
 
   // ---------------------------------------------------------------- pricing
-  function price(E) {
+  function price(E, pk) {
+    pk = pk || { w: 1, f: 1 };
     const A = H().A(), Lb = L(), YE = A.countries.find(c => c.id === "YE") || A.countries[0], loc = YE.locations[E.loc] || YE.locations[0];
     const W = Lb.build(E, A);
     // preliminary: rate per m2 and furniture per student of a standard size at the same tier and options
     const std = Object.assign({}, E, { classes: 24, students: 1000, spc: "", floors: "", q: {}, p: {}, off: [] }), W0 = Lb.build(std, A);
     const rB = W0.G.gfa > 0 ? (W0.b + W0.x) / W0.G.gfa : 0, rF = W0.P.S > 0 ? W0.f / W0.P.S : 0;
     const cls = [1, 2, 3].includes(+E.cls) ? +E.cls : 2;
-    const wk = (cls === 1 ? W.G.gfa * rB : W.b + W.x) * (loc.f || 1), ffe = cls === 1 ? W.P.S * rF : W.f;
+    const wk = (cls === 1 ? W.G.gfa * rB : W.b + W.x) * (loc.f || 1) * (pk.w ? 1 : 0), ffe = (cls === 1 ? W.P.S * rF : W.f) * (pk.f ? 1 : 0);
     const S = A.scope || { soft: [0.1], cont: [0.1] }, soft = wk * S.soft[0], cont = (wk + soft) * S.cont[0] + ffe * S.cont[0];
     const IX = H().idxState(A), yr = Number(E.year) || A.baseYear;
     const fwd = Math.pow(1 + A.esc, Math.max(0, yr - (IX.on ? Math.floor(IX.y) : A.baseYear))), k = (IX.on ? IX.cci : 1) * fwd;
@@ -478,7 +479,7 @@
     let rg = cls === 1 ? [0.7, 1.5] : [0.85, 1.25];
     if (cls === 3) rg = [rg[0] + (0.95 - rg[0]) * conf, rg[1] + (1.1 - rg[1]) * conf];
     const alt = cls === 1 ? (W.b + W.x) * (loc.f || 1) + W.f : W.G.gfa * rB * (loc.f || 1) + W.P.S * rF;
-    return { W, W0, rB, rF, cls, wk, ffe, soft, cont, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe };
+    return { W, W0, rB, rF, cls, wk, ffe, soft, cont, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe, pk, yr };
   }
 
   // ---------------------------------------------------------------- form
@@ -504,9 +505,18 @@
     h += `<div class="row2"><label class="field"><span>عدد الأدوار</span><input type="number" data-k="floors" min="1" max="6" step="1" inputmode="numeric" placeholder="تلقائي" value="${esc(E.floors)}"></label>`;
     h += `<label class="field"><span>سنة التنفيذ</span><input type="number" data-k="year" min="2026" max="2045" step="1" value="${esc(E.year)}"></label></div>`;
     const O = Lb.options(E), set = Lb.OPTS[E.kind];
-    h += `<fieldset class="field"><legend>بنود اختيارية</legend><div class="edu-opts">` + Object.keys(set).map(k =>
-      `<label class="edu-opt"><input type="checkbox" data-opt="${k}" ${O[k] ? "checked" : ""}><span>${esc(nm(set[k]))}</span></label>`).join("") + `</div>
-      <p class="hint">الاختيار الافتراضي حسب مستوى التسعير، ويمكن تعديله لكل مشروع.</p></fieldset>`;
+    // optional items in groups; standby power is one choice (none, solar, generator or both) as in the health works
+    const box = k => set[k] ? `<label class="edu-opt"><input type="checkbox" data-opt="${k}" ${O[k] ? "checked" : ""}><span>${esc(nm(set[k]))}</span></label>` : "";
+    const pw = O.gen && O.solar ? "both" : O.gen ? "gen" : O.solar ? "solar" : "none";
+    const grp = (t, inner) => `<div class="edu-og"><span class="edu-ogt">${esc(t)}</span><div class="edu-opts">${inner}</div></div>`;
+    h += `<fieldset class="field"><legend>بنود اختيارية</legend>` +
+      grp(T("المباني الملحقة والموقع", "Ancillary buildings and site"), ["guard", "canteen", "wall", "shade", "court", "hall", "mosque"].map(box).join("")) +
+      `<div class="edu-og"><span class="edu-ogt">${T("الطاقة والمياه", "Power and water")}</span><label class="field"><span>${T("مصدر الطاقة الاحتياطية", "Standby power source")}</span><select data-power>` +
+      [["none", "بدون", "None"], ["solar", "طاقة شمسية", "Solar PV"], ["gen", "مولد ديزل", "Diesel generator"], ["both", "مولد وطاقة شمسية", "Generator and solar PV"]].map(([v, a, e]) =>
+        `<option value="${v}" ${pw === v ? "selected" : ""}>${esc(T(a, e))}</option>`).join("") + `</select></label><div class="edu-opts">${box("well")}</div></div>` +
+      grp(T("الأنظمة", "Systems"), ["ac", "fa", "cctv", "net", "smart"].map(box).join("")) +
+      grp(T("التشطيب والتأثيث", "Finishes and furniture"), ["stone", "ffe"].map(box).join("")) +
+      `<p class="hint">الاختيار الافتراضي حسب مستوى التسعير، ويمكن تعديله لكل مشروع.</p></fieldset>`;
     h += `<div class="edu-btns"><button type="button" class="btn ghost" data-edu-reset>إعادة المثال الافتراضي</button>${Object.keys(E.q).length + Object.keys(E.p).length + E.off.length ? `<button type="button" class="btn ghost" data-edu-clear>إلغاء تعديلات البنود</button>` : ""}</div>`;
     $("edu-form").innerHTML = h;
   }
@@ -546,7 +556,141 @@
       [T("التصميم والإشراف", "Design and supervision"), R.soft], [T("الاحتياطي", "Contingency"), R.cont],
       [T("تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", "Index update and escalation to the execution year"), R.total - R.base]].map(([a, v]) => `<tr><td data-no-tr>${esc(a)}</td><td class="n num">${fmt(v)}</td></tr>`).join("") +
       `<tr class="total"><td data-no-tr>${T("الإجمالي التقديري", "Estimated total")}</td><td class="n num">${fmt(R.total)}</td></tr>`;
-    renderVal(R); renderProg(R); renderBoq(R);
+    renderVal(R); renderProg(R); renderBoq(R); eclsBars(R); renderOut();
+  }
+  // the estimate level, the same selector on the calculator, the bill and the deliverables
+  const ENOTE = [null, ["التقدير الحالي مبدئي بسعر المتر المربع لمبنى قياسي، والجدول التفصيلي هنا للمراجعة ولا يدخل في الإجمالي.", "The current estimate is preliminary at the rate per m² of a standard building; the detailed bill here is for review and does not enter the total."],
+    ["جدول كميات تفصيلي تشتق كمياته من البرنامج الوظيفي، لمرحلة التصميم المبدئي.", "A detailed bill of quantities derived from the functional programme, for the concept design stage."],
+    ["الكميات من المخططات والأسعار من العروض تدخل في البنود فتصبح مؤكدة، ويضيق المدى كلما زادت.", "Quantities from drawings and prices from quotations entered in the lines become confirmed, and the range narrows as they grow."]];
+  function eclsBars(R) {
+    document.querySelectorAll("[data-eclsbar]").forEach((el, j) => {
+      el.innerHTML = `<span class="cls-l">${T("مستوى التقدير", "Estimate level")}</span><div class="seg">${[[1, T("مبدئي", "Preliminary")], [2, T("تفصيلي", "Detailed")], [3, T("نهائي", "Final")]].map(([v, n]) =>
+        `<label class="chip"><input type="radio" name="ecls-${j}" data-ecls="${v}" ${R.cls === v ? "checked" : ""}><span>${n}</span></label>`).join("")}</div>
+        <span class="cls-n" data-no-tr>${esc(T(ENOTE[R.cls][0], ENOTE[R.cls][1]))} ${T("المدى", "Range")} ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}.</span>`;
+      el.classList.toggle("pre", R.cls === 1);
+    });
+  }
+  // ---------------------------------------------------------------- deliverables: packages, document data, quotation, bills, booklet
+  function outO() {
+    if (!E.out || typeof E.out !== "object") E.out = {};
+    const o = E.out; if (o.w == null) o.w = 1; if (o.f == null) o.f = 1;
+    return o;
+  }
+  const OF = [["name", "اسم المشروع", "text", 200], ["ref", "رقم المرجع", "text", 60], ["by", "اسم المعد", "text", 120], ["valid", "صلاحية التقدير بالأيام (اختياري)", "number", 365],
+    ["gov", "المحافظة", "text", 80, "مثال: حضرموت"], ["dist", "المديرية أو المدينة", "text", 80, "مثال: مديرية القطن"], ["dur", "مدة التنفيذ (شهر)", "number", 60, "للكراسة"]];
+  const kindAr = () => E.kind === "college" ? "الكلية" : "المدرسة";
+  function outRef(R) { const o = outO(); return o.ref || ("EDU-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + String(Math.round(R.total) % 9973).padStart(4, "0")); }
+  function outM() {
+    const o = outO(), R = price(E, { w: o.w, f: o.f }), G = [], S = R.A.scope || { cont: [0.1], soft: [0.1] }, ix = R.k - 1;
+    if (o.w) { const c = (R.wk + R.soft) * S.cont[0], sub = R.wk + R.soft + c;
+      G.push({ title: `إنشاء ${kindAr()}`, lines: [["أعمال المبنى بكامل أنظمته", R.cls === 1 ? R.wk * (R.W.b / Math.max(1, R.W.b + R.W.x)) : R.W.b * (R.loc.f || 1)], ["أعمال الموقع العام والمباني الملحقة", R.cls === 1 ? R.wk * (R.W.x / Math.max(1, R.W.b + R.W.x)) : R.W.x * (R.loc.f || 1)],
+        ["التصميم والإشراف", R.soft], ["الاحتياطي", c]].concat(ix ? [["تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", sub * ix]] : []) }); }
+    if (o.f) { const c = R.ffe * S.cont[0], sub = R.ffe + c;
+      G.push({ title: `تأثيث وتجهيز ${kindAr()}`, lines: [["التأثيث والتجهيزات التعليمية وتقنية المعلومات", R.ffe], ["الاحتياطي", c]].concat(ix ? [["تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", sub * ix]] : []) }); }
+    G.forEach(g => { g.total = g.lines.reduce((a, l) => a + l[1], 0); });
+    return { o, R, G, grand: G.reduce((a, g) => a + g.total, 0), any: !!(o.w || o.f) };
+  }
+  function renderOut() {
+    const po = $("edu-p-out"); if (!po || po.hidden) return;
+    const M = outM(), o = M.o, act = document.activeElement;
+    $("edu-out-pk").innerHTML = [["w", `إنشاء ${kindAr()}`, "بناء جديد بكامل أعماله وأعمال الموقع"], ["f", `تأثيث وتجهيز ${kindAr()}`, "الأثاث التعليمي والمعامل وتقنية المعلومات"]].map(([k, lab, sub]) =>
+      `<label class="out-pk ${o[k] ? "on" : ""}"><input type="checkbox" data-eo="${k}" ${o[k] ? "checked" : ""}><span><b>${esc(lab)}</b><small>${esc(sub)}</small></span></label>`).join("");
+    if (!$("edu-out-f").children.length) $("edu-out-f").innerHTML = OF.map(([k, lab, ty, mx, ph]) =>
+      `<label class="field"><span>${esc(lab)}</span><input type="${ty}" data-eo="${k}" ${ty === "number" ? `min="1" max="${mx}" step="1"` : `maxlength="${mx}" autocomplete="off"`} ${ph ? `placeholder="${esc(ph)}"` : ""}></label>`).join("");
+    OF.forEach(([k]) => { const el = po.querySelector(`#edu-out-f [data-eo="${k}"]`); if (el && el !== act) el.value = o[k] || ""; });
+    po.querySelector('#edu-out-f [data-eo="ref"]').placeholder = outRef(M.R);
+    const tpl = !!(M.R.A.tpl && M.R.A.tpl.con && M.R.A.tpl.con.k);
+    po.querySelectorAll("[data-eout]").forEach(b => { b.disabled = !M.any || (b.dataset.eout === "tender" && !(tpl && o.w)); });
+    $("edu-out-hint").textContent = !tpl ? "نموذج كراسة الإنشاء غير متاح حاليا." : !o.w ? "كراسة الإنشاء تحتاج اختيار الإنشاء." : `كراسة الإنشاء بنموذج البرنامج، تعبأ من بيانات ${kindAr()} وعناصرها المختارة.`;
+    $("edu-q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2></div>`;
+  }
+  function quoteHtml(M) {
+    const { o, R, G } = M, W = R.W, Lb = L(), sc = E.kind === "school", B = R.A.brand || {};
+    const dt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" }).format(new Date());
+    const row = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, money = v => `<span class="num">${fmt(v)}</span>`;
+    const typ = sc ? `مدرسة ${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}، ${(Lb.GENDER[E.gender] || {}).ar || ""}` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}`;
+    let h = `<article class="q-sheet" id="edu-q-sheet" dir="rtl" lang="ar">
+    <header class="q-head"><div class="q-brand">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org && !B.logo ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+      <div class="q-title"><h1>عرض سعر استرشادي</h1><p>القيمة التقديرية للمشروع</p></div></header>
+    <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef(R))}</span>`)}${row("التاريخ", esc(dt))}${o.valid ? row("صلاحية التقدير", `${esc(o.valid)} يوما`) : ""}</div>
+    <section class="q-sec"><h2>بيانات المشروع</h2><div class="q-grid">
+      ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(typ))}
+      ${row("السعة", sc ? `${money(W.P.n)} فصلا، ${money(W.P.S)} طالبا` : `${money(W.P.S)} طالب`)}${row("المساحة الإجمالية للبناء", `${money(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دورين" : "دور"}`)}
+      ${row("الموقع", `${esc([o.dist, o.gov ? "محافظة " + o.gov.replace(/^محافظة\s+/, "") : ""].filter(Boolean).join("، ") || "اليمن")}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc((R.A.levels[E.lv] || {}).name || ""))}
+      ${row("مستوى التقدير", `تقدير ${CLSN[R.cls][0]} (${["", "Class 5", "Class 3", "Class 2"][R.cls]})، المدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`)}${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}
+      ${row("سنة التنفيذ المتوقعة", `<span class="num">${esc(R.yr)}</span>`)}
+    </div></section>
+    <section class="q-total"><div><span>القيمة التقديرية الإجمالية</span><strong><span class="num">${fmt(M.grand)}</span> <small>ريال سعودي</small></strong></div>
+      <ul><li>ما يعادل <span class="num">${fmt(M.grand / (R.A.fx || 3.75))}</span> دولار أمريكي</li><li>تكلفة الطالب <span class="num">${fmt(M.grand / W.P.S)}</span> ر.س${sc ? `، وتكلفة الفصل <span class="num">${fmt(M.grand / W.P.n)}</span> ر.س` : ""}</li>
+      <li>المدى المتوقع من <span class="num">${fmt(M.grand * R.rg[0])}</span> إلى <span class="num">${fmt(M.grand * R.rg[1])}</span> ر.س</li></ul></section>
+    <section class="q-sec"><h2>ملخص القيمة التقديرية</h2><table class="q-table"><thead><tr><th class="c">م</th><th>البيان</th><th class="n">القيمة (ر.س)</th></tr></thead><tbody>`;
+    G.forEach((g, gi) => { h += `<tr class="grp"><td class="c">${gi + 1}</td><td>${esc(g.title)}</td><td class="n">${fmt(g.total)}</td></tr>`;
+      g.lines.forEach((l, li) => { h += `<tr><td class="c">${gi + 1}.${li + 1}</td><td>${esc(l[0])}</td><td class="n">${fmt(l[1])}</td></tr>`; }); });
+    h += `</tbody><tfoot><tr><td></td><td>الإجمالي</td><td class="n">${fmt(M.grand)}</td></tr></tfoot></table></section>`;
+    if (R.cls > 1) {
+      const lf = R.loc.f || 1, ds = Lb.DORD.filter(d => (d === "ffe" ? o.f : o.w) && W.tot[d] > 0), sum = ds.reduce((a, d) => a + W.tot[d] * (d === "ffe" ? 1 : lf), 0);
+      const cnt = f => W.lines.filter(l => f(l) && !l.off && l.amt > 0).length;
+      h += `<section class="q-sec"><h2>تفصيل الأعمال حسب التخصص</h2><table class="q-table"><thead><tr><th class="c">م</th><th>التخصص</th><th class="n">عدد البنود</th><th class="n">القيمة (ر.س)</th><th class="n">النسبة</th></tr></thead><tbody>`;
+      let i = 0, par = null, j = 0;
+      ds.forEach(d => {
+        const v = W.tot[d] * (d === "ffe" ? 1 : lf), P = Lb.DISC[d].par;
+        if (P && par !== P) { par = P; j = 0; const pv = ds.filter(x => Lb.DISC[x].par === P).reduce((a, x) => a + W.tot[x] * lf, 0);
+          h += `<tr class="grp"><td class="c">${++i}</td><td>${esc(Lb.PAR[P].ar)}</td><td class="n">${cnt(l => Lb.DISC[l.d].par === P)}</td><td class="n">${fmt(pv)}</td><td class="n">${(sum ? pv / sum * 100 : 0).toFixed(1)}%</td></tr>`; }
+        else if (!P) par = null;
+        h += `<tr><td class="c">${P ? `${i}.${++j}` : ++i}</td><td>${esc(Lb.DISC[d].ar)}</td><td class="n">${cnt(l => l.d === d)}</td><td class="n">${fmt(v)}</td><td class="n">${(sum ? v / sum * 100 : 0).toFixed(1)}%</td></tr>`;
+      });
+      h += `</tbody><tfoot><tr><td></td><td>الإجمالي قبل التصميم والاحتياطي والتحديث</td><td></td><td class="n">${fmt(sum)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
+    }
+    const O = W.O, inc = Object.keys(Lb.OPTS[E.kind]).filter(k => O[k] && k !== "ffe" && k !== "stone" && k !== "net").map(k => Lb.OPTS[E.kind][k].ar);
+    const basis = ["هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما ولا يغني عن التسعير التفصيلي عند الطرح.",
+      `الأسعار بالريال السعودي بأسعار سنة ${R.A.baseYear}، مع تحديث بالمؤشر الرسمي وتصعيد سنوي حتى سنة التنفيذ ${R.yr}.`, `معامل موقع المشروع ${(R.loc.f || 1).toFixed(2)} (${R.loc.name}).`,
+      R.cls === 1 ? "القيمة محسوبة بسعر المتر المربع لمبنى قياسي بنفس المستوى والبنود الاختيارية." : `القيمة محسوبة من جدول كميات تفصيلي، كمياته مشتقة من البرنامج الوظيفي وفق معايير ${sc ? "وزارة التربية والتعليم ومنظمة الصحة العالمية للمدارس" : "تخطيط المساحات الجامعية ومنظمة الصحة العالمية"} وكود البناء السعودي.`,
+      `البرنامج الوظيفي ${fmt(W.P.net)} م² صافية و${fmt(W.G.gfa)} م² إجمالية، ودورات المياه ${fmt(W.P.wc)} مرحاضا.`];
+    if (inc.length) basis.push(`يشمل العرض: ${inc.join("، ")}.`);
+    basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
+    h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+    <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer></article>`;
+    return h;
+  }
+  function printQuote() {
+    const st = document.createElement("style"); st.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(st);
+    document.body.classList.add("print-equote");
+    const done = () => { document.body.classList.remove("print-equote"); st.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
+  }
+  // construction booklet: the programme's template (the school model), filled from the education estimate
+  async function booklet(btn) {
+    const h = H(), M = outM(), o = M.o, R = M.R, W = R.W, Lb = L(), st = $("edu-out-st"), sc = E.kind === "school";
+    btn.disabled = true; st.textContent = "جارٍ إعداد الكراسة…";
+    try {
+      const T = await h.tbGetTpl("con"), O = W.O, F0 = W.G.F;
+      const gov = (o.gov || "").replace(/^محافظة\s+/, ""), dist = o.dist || "", YE = R.A.countries.find(c => c.id === "YE") || R.A.countries[0];
+      const base = sc ? `مدرسة ${E.stage === "basic" ? "أساسية" : E.stage === "all" ? "مجمع تعليمي" : "ثانوية"} (${W.P.n}) فصل` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar.replace(/\s*\(.*\)$/, "")} (${fmt(W.P.S)}) طالب`;
+      const name = o.name || base, full = [name, h.tbFloors(F0), dist].filter(Boolean).join(" - ");
+      const verb = o.f ? "إنشاء وتجهيز وتأثيث" : "إنشاء", where = (gov ? `محافظة ${gov} - ` : "") + (YE.full || YE.name);
+      const on = id => W.lines.some(l => l.id === id && !l.off && l.amt > 0);
+      const EL = [`مبنى ${sc ? "المدرسة" : "الكلية"} الرئيسي (${h.tbFloors(F0)} بمساحة إجمالية ${fmt(W.G.gfa)} م²).`];
+      if (on("ex_fence")) EL.push("أعمال الموقع العام والسور والبوابات."); else EL.push("أعمال الموقع العام.");
+      const anc = [on("ed_guardb") ? "غرفة حارس" : "", on("ed_canb") ? "مقصف" : ""].filter(Boolean);
+      if (anc.length) EL.push(anc.join(" و") + ".");
+      if (on("ex_canopy")) EL.push("مظلة ساحة الطابور.");
+      if (on("ed_court")) EL.push("الملاعب الرياضية.");
+      if (on("ex_sub")) EL.push("غرفة المولد والمحول والمضخات.");
+      if (on("ex_well")) EL.push("البئر الارتوازي.");
+      const SC = []; let n = 4;
+      ["plb", "hvac", "ff", "ele", "lc", "vt"].forEach(k => {
+        const secs = [...new Set(W.lines.filter(l => l.d === k && !l.off && l.amt > 0).map(l => l.s))];
+        if (secs.length) SC.push(`2-${n++} ${Lb.DISC[k].ar}: وتشمل ${secs.join("، ")}، وفق المخططات وجداول الكميات والمواصفات.`);
+      });
+      const F = { TITLE: `مشروع ${verb} ${full}`, PLACE: where, WHAT: `${verb} ${full} ب${where}`,
+        LOC: dist || gov ? `${dist ? dist + " - " : ""}${gov ? "محافظة " + gov + " " : ""}ب${YE.full || YE.name}` : `يحدد موقع المشروع (المحافظة والمديرية) ب${YE.full || YE.name}`,
+        OBJ: `يهدف المشروع إلى توفير ${sc ? "بيئة تعليمية آمنة وملائمة للطلاب" : "مبنى أكاديمي حديث بقاعاته ومعامله"} تستوعب ${fmt(W.P.S)} ${sc ? "طالبا" : "طالب"}، وتحسين جودة التعليم، وتطوير البنية الأساسية لقطاع ${sc ? "التعليم العام" : "التعليم العالي"}${dist ? " في " + dist : ""}${gov ? " بمحافظة " + gov : ""}.`,
+        DUR: o.dur ? String(o.dur) : "....", EXP: "إنشاء المباني التعليمية" };
+      const blob = h.tbDocx(T, h.tbFill(T["word/document.xml"], F, { EL, EL2: EL, SC }, { IFEQP: !!o.f }));
+      h.saveBlob(blob, ("كراسة الشروط والمواصفات - " + name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx");
+      st.textContent = "تم تنزيل الكراسة.";
+    } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج الكراسة غير متاح حاليا." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة."; }
+    finally { btn.disabled = false; setTimeout(() => { st.textContent = ""; }, 5000); }
   }
   function renderVal(R) {
     const W = R.W, sc = E.kind === "school", rows = [], tag = d => d == null ? ["na", T("غير متاح", "Not available")] : Math.abs(d) <= 0.15 ? ["ok", T("متسق", "Consistent")] : Math.abs(d) <= 0.3 ? ["mid", T("يحتاج مراجعة", "Needs review")] : ["bad", T("فرق كبير", "Large gap")];
@@ -650,8 +794,11 @@
       if (t.name === "edu-kind") { E.kind = t.value; E.q = {}; E.p = {}; E.off = []; E.opt = {}; F.d = ""; return changed(true); }
       if (t.name === "edu-gender") { E.gender = t.value; return changed(); }
       if (t.name === "edu-lv") { E.lv = +t.value; E.opt = {}; return changed(true); }
-      if (t.name === "edu-cls") { E.cls = +t.value; return changed(); }
+      if (t.name === "edu-cls") { E.cls = +t.value; return changed(true); }
+      if (t.dataset.ecls) { E.cls = +t.dataset.ecls; return changed(true); }
+      if (t.dataset.eo && t.type === "checkbox") { outO()[t.dataset.eo] = t.checked ? 1 : 0; save(); return renderOut(); }
       if (t.dataset.opt) { E.opt[t.dataset.opt] = t.checked ? 1 : 0; return changed(); }
+      if (t.hasAttribute("data-power")) { E.opt.gen = /gen|both/.test(t.value) ? 1 : 0; E.opt.solar = /solar|both/.test(t.value) ? 1 : 0; return changed(); }
       if (t.dataset.k) {
         const k = t.dataset.k, v = t.value;
         const lim = { classes: [3, 120], spc: [15, 60], students: [100, 20000], floors: [1, 6], year: [2026, 2045] }[k];
@@ -668,7 +815,12 @@
         return changed();
       }
     });
-    root.addEventListener("input", e => { if (e.target.id === "edu-q") { F.q = e.target.value; renderBoq(last); } });
+    root.addEventListener("input", e => {
+      if (e.target.id === "edu-q") { F.q = e.target.value; renderBoq(last); return; }
+      const k = e.target.dataset && e.target.dataset.eo;
+      if (k && e.target.type !== "checkbox") { const o = outO(), v = e.target.value; o[k] = e.target.type === "number" ? (v === "" ? "" : String(Math.max(1, Math.round(+v) || 1))) : v.trim().slice(0, 200); save();
+        $("edu-q-wrap").innerHTML = quoteHtml(outM()); }
+    });
     root.addEventListener("click", e => {
       const b = e.target.closest("button, [data-edu-d]"); if (!b) return;
       if (b.hasAttribute("data-edu-back")) { close(); window.__hubShow && window.__hubShow(); return; }
@@ -676,6 +828,10 @@
       if (b.hasAttribute("data-edu-reset")) { E = JSON.parse(JSON.stringify(Object.assign({}, DEF, { kind: E.kind }))); return changed(true); }
       if (b.hasAttribute("data-edu-clear")) { E.q = {}; E.p = {}; E.off = []; return changed(true); }
       if (b.hasAttribute("data-edu-x")) return exportXlsx();
+      if (b.dataset.etab) return tab(b.dataset.etab);
+      if (b.dataset.eout === "quote") return printQuote();
+      if (b.dataset.eout === "boq") return exportXlsx();
+      if (b.dataset.eout === "tender") return booklet(b);
       if (b.hasAttribute("data-edu-ed")) { F.ed = !F.ed; b.setAttribute("aria-pressed", F.ed); return renderBoq(last); }
       if (b.dataset.eduD != null) { F.d = F.d === b.dataset.eduD ? "" : b.dataset.eduD; render(); return; }
       if (b.dataset.eact) {
@@ -686,6 +842,13 @@
         return changed(true);
       }
     });
+  }
+  let TAB = "calc";
+  function tab(t) {
+    TAB = ["calc", "boq", "out"].includes(t) ? t : "calc";
+    document.querySelectorAll("#edu [data-etab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.etab === TAB)));
+    ["calc", "boq", "out"].forEach(k => { $("edu-p-" + k).hidden = k !== TAB; });
+    render(); $("edu").scrollTop = 0;
   }
   let bound = false;
   function open(kind) {

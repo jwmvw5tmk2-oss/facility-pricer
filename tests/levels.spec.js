@@ -42,3 +42,20 @@ test("the estimate levels and validation read in English", async ({ page }) => {
   expect(/[\u0600-\u06FF]/.test(t)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test("a preliminary estimate keeps the detailed bills open for review with the level bar on each page", async ({ page }) => {
+  const errors = await openApp(page, { works: true });
+  await page.locator("#in-cls .chip").nth(0).click();
+  await page.click("#t-wk");
+  await expect(page.locator("#p-wk .cls-bar")).toContainText("للمراجعة");
+  await expect(page.locator("#wk-none")).toBeHidden();
+  await page.click("#t-boq");
+  await expect(page.locator("#p-boq .cls-bar")).toBeVisible();
+  await page.locator('#p-boq .cls-bar label.chip:has([data-cls="2"])').click();
+  await expect(page.locator("#p-boq .cls-bar")).not.toContainText("للمراجعة");
+  await page.click("#t-calc");
+  await expect(page.locator("#cls-2")).toBeChecked();
+  await page.click("#t-out");
+  await expect(page.locator("#q-wrap")).toContainText("مستوى التقدير");
+  expect(errors).toEqual([]);
+});

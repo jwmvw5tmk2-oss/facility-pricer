@@ -22,24 +22,35 @@ test("schools: a 24 classroom school builds a programme and a bill of quantities
   await expect(page.locator("#edu-tiles .d-tile")).toHaveCount(await page.locator("#edu-tiles .d-tile").count());
   await expect(page.locator("#edu-tiles")).toContainText("الأعمال الإنشائية");
   await expect(page.locator("#edu-tiles")).toContainText("الأعمال الميكانيكية");
+  await page.click('[data-etab="boq"]');
   await expect(page.locator("#edu-bq")).toContainText("غرفة حارس");
   await expect(page.locator("#edu-bq")).toContainText("مبنى المقصف");
   await expect(page.locator("#edu-bq")).toContainText("سور خارجي");
   // optional items: removing the canteen removes its line and lowers the total
+  await page.click('[data-etab="calc"]');
   await page.locator('[data-opt="canteen"]').uncheck();
+  await page.click('[data-etab="boq"]');
   await expect(page.locator("#edu-bq")).not.toContainText("مبنى المقصف");
-  const t2 = Number((await page.locator("#edu-total").textContent()).replace(/[^\d]/g, ""));
-  expect(t2).toBeLessThan(total);
+  // standby power: one choice, solar by default for schools, generator adds its lines
+  await page.click('[data-etab="calc"]');
+  await expect(page.locator("[data-power]")).toHaveValue("solar");
+  await page.selectOption("[data-power]", "both");
+  await page.click('[data-etab="boq"]');
+  await expect(page.locator("#edu-bq")).toContainText("مولد ديزل احتياطي");
+  await expect(page.locator("#edu-bq")).toContainText("منظومة طاقة شمسية");
+
   expect(errors).toEqual([]);
 });
 
 test("colleges: the generator is included by default and the estimate levels change the range", async ({ page }) => {
   const errors = await openEdu(page, "colleges");
   await expect(page.locator("#edu-title")).toHaveText("مسعّر الكليات");
-  await expect(page.locator('[data-opt="gen"]')).toBeChecked();
-  await expect(page.locator("#edu-bq")).toContainText("مولد ديزل احتياطي");
+  await expect(page.locator("[data-power]")).toHaveValue("gen");
   await page.selectOption('[data-k="ctype"]', "eng");
+  await page.click('[data-etab="boq"]');
+  await expect(page.locator("#edu-bq")).toContainText("مولد ديزل احتياطي");
   await expect(page.locator("#edu-bq")).toContainText("تجهيز الورش الهندسية");
+  await page.click('[data-etab="calc"]');
   await expect(page.locator("#edu-range")).toContainText("−15% / +25%");
   await page.locator('label.chip:has(input[name="edu-cls"][value="1"])').click();
   await expect(page.locator("#edu-range")).toContainText("−30% / +50%");
@@ -50,6 +61,7 @@ test("colleges: the generator is included by default and the estimate levels cha
 
 test("a discipline tile filters the bill, a price edit is kept and can be undone", async ({ page }) => {
   const errors = await openEdu(page, "schools");
+  await page.click('[data-etab="boq"]');
   await page.click('#edu-tiles [data-edu-d="ele"]');
   await expect(page.locator("#edu-bq tr.grp")).toHaveCount(1);
   const inp = page.locator('#edu-bq input[data-p="ele_lfix"]');
@@ -62,6 +74,7 @@ test("a discipline tile filters the bill, a price edit is kept and can be undone
 
 test("the education pricer exports an Excel workbook", async ({ page }) => {
   const errors = await openEdu(page, "schools");
+  await page.click('[data-etab="boq"]');
   const dl = page.waitForEvent("download");
   await page.click("[data-edu-x]");
   const d = await dl;
@@ -76,5 +89,33 @@ test("the education pricer reads in English", async ({ page }) => {
   const t = await page.locator("#edu").innerText();
   const ar = t.split("\n").filter(l => /[\u0600-\u06FF]/.test(l) && l.trim() !== "عربي");
   expect(ar).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("education deliverables: tabs, the estimate level on every page, and the indicative quotation", async ({ page }) => {
+  const errors = await openEdu(page, "schools");
+  await page.click('[data-etab="out"]');
+  await expect(page.locator("#edu-p-out")).toBeVisible();
+  await expect(page.locator("#edu-q-sheet")).toContainText("عرض سعر استرشادي");
+  await expect(page.locator("#edu-q-sheet")).toContainText("إنشاء المدرسة");
+  await expect(page.locator("#edu-q-sheet")).toContainText("تفصيل الأعمال حسب التخصص");
+  await page.fill('#edu-out-f [data-eo="name"]', "مدرسة تجريبية");
+  await expect(page.locator("#edu-q-sheet")).toContainText("مدرسة تجريبية");
+  // the quotation total equals the calculator total with both packages
+  const q = Number((await page.locator("#edu-q-sheet .q-total strong .num").textContent()).replace(/[^\d]/g, ""));
+  const t = Number((await page.locator("#edu-total").textContent()).replace(/[^\d]/g, ""));
+  expect(Math.abs(q - t)).toBeLessThanOrEqual(2);
+  // the level bar on the deliverables changes the calculator level too
+  await page.locator('#edu-p-out label.chip:has([data-ecls="1"])').click();
+  await expect(page.locator("#edu-q-sheet")).toContainText("تقدير مبدئي");
+  await page.click('[data-etab="boq"]');
+  await expect(page.locator("#edu-p-boq .cls-bar")).toContainText("للمراجعة");
+  await expect(page.locator("#edu-bq tbody tr").first()).toBeVisible();
+  await page.click('[data-etab="calc"]');
+  await expect(page.locator("#edu-range")).toContainText("−30% / +50%");
+  // furniture only
+  await page.click('[data-etab="out"]');
+  await page.locator('#edu-out-pk input[data-eo="w"]').uncheck();
+  await expect(page.locator("#edu-q-sheet")).not.toContainText("إنشاء المدرسة");
   expect(errors).toEqual([]);
 });

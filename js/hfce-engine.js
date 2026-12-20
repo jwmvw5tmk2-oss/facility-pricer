@@ -94,6 +94,27 @@ function rangeOf(R) {
   }
   return r;
 }
+// the bills stay open for review in a preliminary estimate: the review pages compute them at the detailed level
+const detR = () => computeProject(+inp.cls === 1 ? Object.assign({}, inp, { cls: 2 }) : inp, A);
+const CLS_NOTE = ["", "التقدير الحالي مبدئي بسعر المتر المربع وتكلفة التجهيز للوحدة، والجدول التفصيلي هنا للمراجعة ولا يدخل في الإجمالي.",
+  "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي.", "الكميات من المخططات والأسعار من العروض تدخل في البنود فتصبح مؤكدة، ويضيق المدى كلما زادت."];
+// the estimate level selector, the same on the calculator, the bills, the works and the deliverables
+function clsBars() {
+  const c = [1, 2, 3].includes(+inp.cls) ? +inp.cls : 2;
+  let R = null; try { R = computeProject(inp, A); } catch (e) {}
+  const RG = R ? rangeOf(R) : null;
+  document.querySelectorAll("[data-clsbar]").forEach((el, j) => {
+    el.innerHTML = `<span class="cls-l">مستوى التقدير</span><div class="seg">${["مبدئي", "تفصيلي", "نهائي"].map((n, i) =>
+      `<label class="chip"><input type="radio" name="clsb-${j}" data-cls="${i + 1}" ${c === i + 1 ? "checked" : ""}><span>${n}</span></label>`).join("")}</div>
+      <span class="cls-n">${esc(CLS_NOTE[c])}${RG ? ` المدى ${esc(RG[3])} / ${esc(RG[4])}.` : ""}</span>`;
+    el.classList.toggle("pre", c === 1);
+  });
+}
+document.addEventListener("change", ev => {
+  const el = ev.target; if (!el.dataset || !el.dataset.cls || !el.closest("[data-clsbar]")) return;
+  inp.cls = +el.dataset.cls; syncInputs(); changed(); clsBars();
+  if (typeof renderWorks === "function") renderWorks(); renderBoq(); if (typeof renderOut === "function") renderOut();
+});
 const clsTxt = R => { const c = CLS[R && R.cls || 2]; return `تقدير ${c.ar} (${c.aace})`; };
 // works bill of quantities: applies where the server has unit rates for the country (Yemen for now)
 function worksOn(A, C) { return !!(window.HFCE_WORKS && A.works && A.works.rates && (A.works.countries || ["YE"]).includes(C.id)); }
@@ -1182,7 +1203,8 @@ function bqCommit() { save(KEY_I, inp); changed(); renderBoq(); }
 function renderBoq() {
   const pb = $("p-boq"); if (!pb || pb.hidden) return;
   const act = document.activeElement, keep = act && act.dataset && act.dataset.k ? [act.dataset.k, act.dataset.f] : null;
-  const R = computeProject(inp, A), t = R.t, bq = R.bq, EN = bqEN();
+  clsBars();
+  const R = detR(), t = R.t, bq = R.bq, EN = bqEN();
   $("bq-none").hidden = !!bq; ["bq-kpis", "bq-nav", "bq-basis", "bq-drv-box", "bq-tools", "bq-card"].forEach(id => { $(id).hidden = !bq; });
   if (!bq) { pb.classList.remove("rv-on"); $("bq-rv").hidden = true; }
   $("bq-desc").textContent = `${t.ar}، ${fmt(R.n)} ${t.unit}، ${R.C.name}، مستوى ${R.lvl.name}`;
@@ -1289,7 +1311,7 @@ function renderBoq() {
   pb.addEventListener("change", ev => {
     const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
     const o = bqOv(), v = el.type === "number" ? Math.max(0, Number(el.value) || 0) : el.value;
-    const R = computeProject(inp, A), line = R.bq && R.bq.r.lines.find(l => l.key === k);
+    const R = detR(), line = R.bq && R.bq.r.lines.find(l => l.key === k);
     if (fld === "drv") { const dk = k.slice(4); if (R.bq && Number(R.bq.r.base[dk]) === v) delete o.drv[dk]; else o.drv[dk] = Math.round(v); }
     else if (fld === "q" && line) { if (v === line.q0) delete o.q[k]; else o.q[k] = Math.round(v); }
     else if (fld === "p" && line) { if (Math.round(line.p0 * R.bq.pf) === Math.round(v)) delete o.p[k]; else o.p[k] = v; }
@@ -1475,7 +1497,8 @@ const wkRef = id => (WK.REFS[id] || ["", ""])[bqEN() ? 1 : 0];
 function renderWorks() {
   const pw = $("p-wk"); if (!pw || pw.hidden) return;
   const act = document.activeElement, keep = act && act.dataset && act.dataset.k ? [act.dataset.k, act.dataset.f] : null;
-  const R = computeProject(inp, A), t = R.t, md = R.wk ? wkMd() : 0, W = md ? R.rh[md] : R.wk, WN = R.wk, EN = bqEN();
+  clsBars();
+  const R = detR(), t = R.t, md = R.wk ? wkMd() : 0, W = md ? R.rh[md] : R.wk, WN = R.wk, EN = bqEN();
   const ids = ["wk-kpis", "wk-disc", "wk-basis", "wk-geo", "wk-in-box", "wk-tools", "wk-card"];
   $("wk-none").hidden = !!W; ids.forEach(id => { $(id).hidden = !W; }); $("wk-mode").hidden = !W;
   $("wk-desc").textContent = `${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²، ${R.C.name}، مستوى ${R.lvl.name}`;
@@ -1618,7 +1641,7 @@ function renderWorks() {
   const pw = $("p-wk"); if (!pw) return;
   pw.addEventListener("change", ev => {
     const el = ev.target, k = el.dataset && el.dataset.k, fld = el.dataset && el.dataset.f; if (!k || !fld) return;
-    const o = wkOv(), R = computeProject(inp, A), md = R.wk ? wkMd() : 0, W = md ? R.rh[md] : R.wk; if (!W) return;
+    const o = wkOv(), R = detR(), md = R.wk ? wkMd() : 0, W = md ? R.rh[md] : R.wk; if (!W) return;
     if (fld === "geo") {
       const gk = k.slice(4); let v = Math.max(0, Number(el.value) || 0);
       if (gk === "floors") v = Math.max(1, Math.min(12, Math.round(v)) );
@@ -1986,12 +2009,13 @@ function outModel() {
   if (ops) G.push({ id: "ops", title: `تشغيل المستشفى (${OPS_LVN[R.ops.lv]})`, lines: [[`التشغيل لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} بتكلفة سنوية ${fmt(R.ops.cur.annual)} ر.س`, R.ops.cur.total]] });
   G.forEach(g => { g.total = g.lines.reduce((s, l) => s + l[1], 0); });
   const capex = cap && !(R.ops && R.ops.only) ? c.total : 0, opTot = ops ? R.ops.cur.total : 0;
-  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : null) };
+  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : { cls: R.cls, conf: R.conf }) };
 }
 function outRef() { const o = outSel(); return o.ref || ("HFCE-" + todayISO().replace(/-/g, "") + "-" + String(Math.round(computeProject(outInp(), A).cols[0].total) % 9973).padStart(4, "0")); }
 
 function renderOut() {
   const po = $("p-out"); if (!po || po.hidden) return;
+  clsBars();
   const act = document.activeElement, keep = act && act.dataset && act.dataset.o ? act.dataset.o : null;
   const M = outModel(), o = M.o, R = M.R, hasOps = !!(R.t.unit === "سرير" && opsSrc(A, R.C));
   const cpk = A.packages[inp.pkg] || {}, noF = !!(cpk.e && !cpk.f);   // the calculator's package has medical equipment without furnishing
@@ -2031,7 +2055,7 @@ function quoteHtml(M) {
   <section class="q-sec"><h2>بيانات المشروع</h2><div class="q-grid">
     ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(t.ar))}
     ${row("السعة", R.n > 0 ? `${money(R.n)} ${esc(t.unit)}` : "غير محددة")}${row("المساحة الإجمالية للبناء", `${money(R.area)} م²`)}
-    ${row("الموقع", `${esc(R.C.name)}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc(R.lvl.name))}
+    ${row("الموقع", `${esc(R.C.name)}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc(R.lvl.name))}${row("مستوى التقدير", `${esc(clsTxt(R))}، المدى ${esc(M.RG[3])} / ${esc(M.RG[4])}`)}
     ${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}${row("سنة التنفيذ المتوقعة", `<span class="num">${esc(d.year || A.baseYear)}</span>`)}
   </div></section>
   <section class="q-total"><div><span>القيمة التقديرية الإجمالية</span><strong><span class="num">${fmt(M.grand)}</span> <small>ريال سعودي</small></strong></div>
@@ -2110,7 +2134,9 @@ function outReport() {
   sh.blank();
   sh.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً.", "note", 22);
   let sheets;
-  try { inp = M.d; sheets = [sh].concat(boqBook(R, M.k, bqxSel()), [M.ops ? opxSheet(R) : null, M.ops ? opsSheet(R) : null]).filter(Boolean); }
+  if (R.cls === 1) sh.full("القيمة أعلاه تقدير مبدئي بسعر المتر المربع، وجداول الكميات المرفقة تفصيلية للمراجعة.", "note", 22);
+  const RB = R.cls === 1 ? computeProject(Object.assign({}, M.d, { cls: 2 }), A) : R;
+  try { inp = R.cls === 1 ? Object.assign({}, M.d, { cls: 2 }) : M.d; sheets = [sh].concat(boqBook(RB, M.k, bqxSel()), [M.ops ? opxSheet(R) : null, M.ops ? opsSheet(R) : null]).filter(Boolean); }
   finally { inp = keepInp; }
   return { filename: `جداول الكميات - ${M.o.name || R.t.ar} - ${todayISO()}.xlsx`, title: `جداول الكميات، ${M.o.name || R.t.ar}`, sheets };
 }
@@ -2259,7 +2285,7 @@ async function tbConBooklet(btn) {
   if (!M.o.con) { st.textContent = "اختر حزمة إنشاء المستشفى أولاً."; return; }
   btn.disabled = true; st.textContent = "جارٍ إعداد الكراسة…";
   try {
-    const T = await tbGetTpl("con"), D = tbConData(M);
+    const T = await tbGetTpl("con"), D = tbConData(M.R.cls === 1 ? Object.assign({}, M, { R: computeProject(Object.assign({}, M.d, { cls: 2 }), A) }) : M);
     const blob = tbDocx(T, tbFill(T["word/document.xml"], D.F, D.L, D.C));
     const fn = ("كراسة الشروط والمواصفات - " + D.name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx";
     saveBlob(blob, fn);
@@ -3773,7 +3799,7 @@ window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
-window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob };
+window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
 buildInputs(); syncInputs(); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
