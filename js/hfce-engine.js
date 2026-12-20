@@ -77,6 +77,8 @@ function computeProject(inp, A) {
   let cAll = 0, cOk = 0;
   if (wk && pk.w) wk.lines.forEach(l => { if (l.off || l.u === "%") return; cAll += l.amt; if (l.edited) cOk += l.amt; });
   if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { if (l.off) return; cAll += l.tot; if (l.edited || l.added) cOk += l.tot; });
+  // without a works bill the building is priced by the rate per m2: its value counts as unconfirmed
+  if (!wk && pk.w && cap && cols[0].b + cols[0].x > 0) cAll += (cols[0].b + cols[0].x) / ((loc.f || 1) * pk.w);
   const conf = cAll > 0 ? cOk / cAll : 0;
   return { cls, conf, t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
 }
@@ -89,13 +91,14 @@ function rangeOf(R) {
   if (R && R.wk) { const m = typeof refRange === "function" ? refRange() : null; r = m || [0.85, 1.25, "−15% / +25%", "−15%", "+25%"]; }
   else r = [0.7, 1.5, "−30% / +50%", "−30%", "+50%"];
   if (R && R.cls === 3) {   // final: the band narrows toward AACE class 2 (−5% / +10%) as confirmed lines cover the value
-    const s = Math.max(0, Math.min(1, R.conf || 0)), lo = r[0] + (0.95 - r[0]) * s, hi = r[1] + (1.1 - r[1]) * s;
+    const s = Math.max(0, Math.min(1, R.conf || 0)), lo = r[0] + (Math.max(r[0], 0.95) - r[0]) * s, hi = r[1] + (Math.min(r[1], 1.1) - r[1]) * s;
     r = [lo, hi, `${pctTxt(lo)} / ${pctTxt(hi)}، بنود مؤكدة ${Math.round(s * 100)}% من القيمة`, pctTxt(lo), pctTxt(hi)];
   }
   return r;
 }
 // the bills stay open for review in a preliminary estimate: the review pages compute them at the detailed level
 const detR = () => computeProject(+inp.cls === 1 ? Object.assign({}, inp, { cls: 2 }) : inp, A);
+const WK_PM = "الأعمال الإنشائية هنا بسعر المتر المربع، لأن جدول الأعمال التفصيلي يعمل في اليمن للمستشفيات والمراكز من مساحة 1,500 م².";
 const CLS_NOTE = ["", "التقدير الحالي مبدئي بسعر المتر المربع وتكلفة التجهيز للوحدة، والجدول التفصيلي هنا للمراجعة ولا يدخل في الإجمالي.",
   "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي.", "الكميات من المخططات والأسعار من العروض تدخل في البنود فتصبح مؤكدة، ويضيق المدى كلما زادت."];
 // the estimate level selector, the same on the calculator, the bills, the works and the deliverables
@@ -1096,7 +1099,8 @@ function renderCalc() {
   const RG = rangeOf(R);
   $("cls-note").textContent = R.cls === 1 ? "سعر المتر المربع وتكلفة التجهيز للوحدة، لمرحلة الاحتياج والجدوى."
     : R.cls === 2 ? "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي."
-    : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.round(R.conf * 100)}% من القيمة، ويضيق المدى كلما زادت.`;
+    : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.round(R.conf * 100)}% من القيمة، ويضيق المدى كلما زادت.`
+  if (R.cls > 1 && !R.wk && R.pk.w) $("cls-note").textContent += " " + WK_PM;
   $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} – ${numSpan(grand * RG[1])} ر.س`;
   { const sc = document.querySelector(".rule-scale"); if (sc) { sc.querySelector(".lo").textContent = RG[3]; sc.querySelector(".hi").textContent = RG[4]; } }
   { const sm = typeof similarRefs === "function" && !capOff ? similarRefs(R) : [], kr = $("k-ref");

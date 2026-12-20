@@ -76,3 +76,22 @@ test("the uncertainty card answers in plain words and its bars can be tapped to 
   await expect(box.locator(".rk-r").first()).toContainText("احتمال وقوعه");
   expect(errors).toEqual([]);
 });
+
+test("a final estimate below the works bill area keeps the building per m2 value unconfirmed", async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = await openApp(page, { works: true });
+  await page.fill("#in-units", "10"); await page.locator("#in-units").dispatchEvent("input"); await page.locator("#in-units").dispatchEvent("change");
+  await page.locator("#in-cls .chip").nth(1).click();
+  await expect(page.locator("#cls-note")).toContainText("بسعر المتر المربع");
+  await page.locator("#in-cls .chip").nth(2).click();
+  await page.click("#t-boq");
+  // confirm every equipment line by entering its price
+  const keys = await page.$$eval('#p-boq input[data-f="p"]:not([disabled])', a => a.map(i => i.dataset.k));
+  for (const k of keys) await page.evaluate(k => { const i = document.querySelector(`#p-boq input[data-f="p"][data-k="${k}"]`); if (!i) return; i.value = String(Number(i.value) + 1); i.dispatchEvent(new Event("change", { bubbles: true })); }, k);
+  await page.click("#t-calc");
+  const pc = await page.evaluate(() => Number((document.querySelector("#cls-note").textContent.match(/(\d+)%/) || [])[1]));
+  expect(keys.length).toBeGreaterThan(5);
+  expect(pc).toBeLessThan(100);
+  await expect(page.locator("#k-range")).not.toContainText("−5% / +10%");
+  expect(errors).toEqual([]);
+});
