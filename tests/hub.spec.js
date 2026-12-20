@@ -69,3 +69,15 @@ test("going back to the sectors and in again keeps the page that was open", asyn
   await expect(page.locator("#p-boq")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("every sector is named as a pricer and the sector page uses the same width as the app pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1040 });
+  await openHub(page);
+  const names = await page.locator("#hub-grid .hub-t b").allTextContents();
+  expect(names.length).toBe(6);
+  for (const n of names) expect(n.trim().startsWith("مسعّر ")).toBe(true);
+  const hubW = await page.evaluate(() => Math.round(document.querySelector(".hub-in").getBoundingClientRect().width - 36));
+  await page.click("[data-hub-go]");
+  const appW = await page.evaluate(() => Math.round(document.querySelector(".app .top").getBoundingClientRect().width));
+  expect(Math.abs(hubW - appW)).toBeLessThanOrEqual(2);
+});
