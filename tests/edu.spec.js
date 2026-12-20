@@ -153,3 +153,21 @@ test("the education bill exports unpriced for contractors", async ({ page }, inf
   await expect(page.locator("#edu-p-out select[data-ebqp]")).toHaveValue("u");
   expect(errors).toEqual([]);
 });
+
+test("schools and colleges: the basis of estimate names the evidence behind each price", async ({ page }) => {
+  const { execFileSync } = require("child_process"), path = require("path"), os = require("os"), fs = require("fs");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eboe-"));
+  for (const kind of ["schools", "colleges"]) {
+    const errors = await openEdu(page, kind);
+    await page.click('[data-etab="out"]');
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-eout="boe"]')]);
+    expect(dl.suggestedFilename()).toMatch(/^أساس التقدير .*\.docx$/);
+    const f = path.join(tmp, kind + ".docx"); await dl.saveAs(f);
+    const t = execFileSync("python3", ["-c", 'import zipfile,re,sys;x=zipfile.ZipFile(sys.argv[1]).read("word/document.xml").decode();print(" ".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>",x)))', f]).toString();
+    expect(t).toContain("AACE International 34R-05");
+    expect(t).toContain("أساس الأسعار");
+    expect(t).toContain("طريقة معامل تجريبية");
+    expect(t).toContain("أكبر البنود قيمة");
+    expect(errors).toEqual([]);
+  }
+});

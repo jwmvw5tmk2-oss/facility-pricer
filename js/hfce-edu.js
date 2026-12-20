@@ -729,6 +729,18 @@
     const done = () => { document.body.classList.remove("print-equote"); st.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
   }
+  // basis of estimate (Word, AACE 34R-05) for the chosen estimate level
+  function boeDoc(btn) {
+    const h = H(), M = outM(), R = M.R, W = R.W, Lb = L(), sc = E.kind === "school", st = $("edu-out-st");
+    btn.disabled = true;
+    try {
+      const kindAr = sc ? `مدرسة ${E.stage === "basic" ? "أساسية" : E.stage === "all" ? "مجمع تعليمي" : "ثانوية"}` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}`;
+      const cap = sc ? `${fmt(W.P.n)} فصلا، ${fmt(W.P.S)} طالبا` : `${fmt(W.P.S)} طالب`;
+      const r = h.boe({ title: M.o.name || `${kindAr} ${cap}`, kindAr, cap, E, R, M, Lb, ref: outRef(R), cfS: E.cf });
+      h.saveBlob(r.blob, r.name); st.textContent = "تم حفظ مستند أساس التقدير";
+    } catch (e) { st.textContent = "تعذر إعداد مستند أساس التقدير"; }
+    finally { btn.disabled = false; setTimeout(() => { st.textContent = ""; }, 5000); }
+  }
   // construction booklet: the programme's template (the school model), filled from the education estimate
   async function booklet(btn) {
     const h = H(), M = outM(), o = M.o, R = M.R, W = R.W, Lb = L(), st = $("edu-out-st"), sc = E.kind === "school";
@@ -800,7 +812,7 @@
       const ls = W.lines.filter(l => l.d === d && pass(l)); if (!ls.length) return;
       h += `<tr class="grp"><td colspan="8" data-no-tr>${esc(nm(Lb.DISC[d]))}</td></tr>`;
       ls.forEach(l => {
-        shown++; const pc = l.u === "%", s = src[l.id];
+        shown++; const pc = l.u === "%", rk = (Lb.ITEM[l.id] || {}).rk, s = src[l.id] || (!pc && rk && rk[0] !== "@" && typeof wkPrice === "function" && H().D && H().D.works && H().D.works.cat && H().D.works.cat[rk] ? wkPrice(rk, W.lv) : "");
         h += `<tr class="${(l.off ? "off " : "") + (l.edited ? "ed" : "")}"><td class="num">${++no}</td>
           <td data-no-tr>${esc(en ? l.en : l.ar)}${s ? ` <span class="edu-src" title="${esc(s)}">${T("مصدر السعر", "Price source")}</span>` : ""}</td><td>${esc(pc ? "%" : l.u)}</td>
           <td class="n"><input type="number" class="edu-in" data-q="${l.id}" value="${pc ? l.q : fmt1(l.q).replace(/,/g, "")}" step="any" min="0" aria-label="الكمية" ${l.off ? "disabled" : ""}></td>
@@ -923,6 +935,7 @@
       if (b.dataset.eout === "quote") return printQuote();
       if (b.dataset.eout === "boq") return exportXlsx();
       if (b.dataset.eout === "tender") return booklet(b);
+      if (b.dataset.eout === "boe") return boeDoc(b);
       if (b.hasAttribute("data-edu-ed")) { F.ed = !F.ed; b.setAttribute("aria-pressed", F.ed); return renderBoq(last); }
       if (b.dataset.eduD != null) { F.d = F.d === b.dataset.eduD ? "" : b.dataset.eduD; render(); return; }
       if (b.dataset.eact) {

@@ -1815,6 +1815,7 @@ body.hub-open{overflow:hidden}
           <button type="button" class="btn" data-eout="boq">جداول الكميات (Excel)</button>
           <label class="bqx-f"><span>تسعير الجدول</span><select data-ebqp aria-label="جدول مسعر أو غير مسعر"></select></label>
           <button type="button" class="btn" data-eout="tender">كراسة الشروط والمواصفات للإنشاء (Word)</button>
+          <button type="button" class="btn" data-eout="boe">أساس التقدير (Word)</button>
           <span class="hint" id="edu-out-st" role="status"></span>
         </div>
         <p class="hint" id="edu-out-hint"></p>
@@ -2572,7 +2573,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.47.0";
+  const APP_VER = "2.48.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3148,9 +3149,9 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.47.0"></script>
-<script defer src="js/hfce-works.js?v=2.47.0"></script>
-<script defer src="js/hfce-edu.js?v=2.47.0"></script>
-<script defer src="js/hfce-engine.js?v=2.47.0"></script>
+<script defer src="js/hfce-equipment.js?v=2.48.0"></script>
+<script defer src="js/hfce-works.js?v=2.48.0"></script>
+<script defer src="js/hfce-edu.js?v=2.48.0"></script>
+<script defer src="js/hfce-engine.js?v=2.48.0"></script>
 </body>
 </html>

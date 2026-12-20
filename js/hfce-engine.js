@@ -2378,9 +2378,9 @@ function boeBlob() {
     ["الرقم القياسي لتكاليف البناء", cci && cci.now ? `${cci.base.m} = ${cci.base.v}، ${cci.now.m} = ${cci.now.v}` : "غير مفعل", "الهيئة العامة للإحصاء، stats.gov.sa"],
     ["مؤشر أسعار الأجهزة الطبية WPU11790541", med && med.now ? `${med.base.m} = ${med.base.v}، ${med.now.m} = ${med.now.v}` : "غير مفعل", "مكتب إحصاءات العمل الأمريكي، data.bls.gov"],
     ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض الفريق بعد آخر نشرة للمؤشر"],
-    ["معامل الموقع", R.loc.f.toFixed(2), R.loc.name],
+    ["معامل الموقع", R.loc.f.toFixed(2), R.loc.comp ? `${R.loc.name}: ${R.loc.comp}` : R.loc.name],
     ["معامل نوع المنشأة", String(t.cf), t.ar],
-    ["مستوى التسعير", R.lvl.name, "حسب المقاول وفق قرار المالك"]], [3638, 3000, 3000]));
+    ["مستوى التسعير", R.lvl.name, "حسب المقاول وفق قرار المالك"]], [2838, 1400, 5400]));
   // 6 allowances and contingency
   body.push(D.h2("6. البدلات والاحتياطي"));
   body.push(D.table(["البند", "النسبة", "الأساس"], [
@@ -2419,6 +2419,77 @@ function boeBlob() {
    ...(k ? ["NHS Estatecode منهجية تقييم الحالة المادية للمباني الصحية القائمة"] : []),
    ...[...new Set(L.filter(l => l.qr).map(l => l.qr))]].forEach(s => body.push(D.li(s)));
   return { blob: DX.build(body.join(""), "أساس التقدير", `أساس التقدير، ${title}، ${outRef()}`), name: `أساس التقدير ${String(title).replace(/[\\/:*?"<>|]+/g, " ").trim()}.docx` };
+}
+
+// ---- basis of estimate for the school and college pricers (AACE 34R-05), same structure as the health facilities
+// I: { title, kindAr, cap, E, R (education price), M (education outputs), ref, Lb (education library), cfS (confirmation state) }
+function boeEduBlob(I) {
+  const R = I.R, W = R.W, E = I.E, M = I.M, Lb = I.Lb, D = DX, body = [], S = A.scope || { soft: [0.1], cont: [0.1] };
+  const CF = I.cfS && typeof I.cfS === "object" ? I.cfS : null, live = CF ? cfPriceMap(CF) : {};
+  const qOk = (key, q) => !!(CF && CF.qs[key] && Math.abs(Number(CF.qs[key].v) - q) < 1e-6), pOk = (key, p) => live[key] != null && Math.abs(live[key] - p) < 0.005;
+  const src = (A.edu && A.edu.src) || {}, ref = r => (Lb.REFS[r] || [r])[0];
+  const L = W.lines.filter(l => !l.off && l.amt > 0 && (l.d === "ffe" ? R.pk.f : R.pk.w)).map(l => {
+    const it = Lb.ITEM[l.id] || {}, rk = it.rk, key = "d:" + l.id, pc = l.u === "%";
+    const pb = pc ? "pct" : pOk(key, l.p) ? "quote" : rk === "@bld" ? "bld" : src[l.id] ? (/تقدير|بدل تصميمي/.test(src[l.id]) ? "team" : "pub") : (A.works && A.works.cat && A.works.cat[rk]) ? wkCat(rk) : "team";
+    return { ar: l.ar, d: Lb.DISC[l.d] ? Lb.DISC[l.d].ar : "", v: l.amt, p: l.p,
+      qb: pc ? "std" : qOk(key, l.q) ? "drw" : l.ref && l.ref !== "team" ? "std" : "team", qr: pc ? "" : ref(l.ref),
+      pb, pr: pb === "pub" || pb === "team" && src[l.id] ? src[l.id] : pb === "guide" ? wkPrice(rk, W.lv) : "" };
+  });
+  const P = Object.assign({}, BOE_P, { pub: "سعر منشور في السوق مؤرخ (متاجر ومواقع موردين)", bld: "سعر متر المبنى الرئيسي للمشروع نفسه" });
+  const tot = L.reduce((a, l) => a + l.v, 0) || 1, pcv = v => `${(v / tot * 100).toFixed(1)}%`;
+  const sum = (key, map) => Object.keys(map).map(b => { const ls = L.filter(l => l[key] === b); return [b, ls.length, ls.reduce((a, l) => a + l.v, 0)]; }).filter(r => r[1]);
+  const lv = A.levels[W.lv] || { name: "" }, YE = A.countries.find(c => c.id === "YE") || A.countries[0], date = todayISO();
+  const clsN = R.eff === 1 ? "مبدئي (Class 5)" : R.eff === 2 ? (R.pend ? `تفصيلي (Class 4)، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%` : "تفصيلي (Class 4)") : "نهائي (Class 3)";
+  body.push(D.band("أساس التقدير (Basis of Estimate)", I.title));
+  body.push(D.facts([["نوع المبنى والسعة", `${I.kindAr}، ${I.cap}، ${fmt(W.G.gfa)} م²`], ["الموقع", `${YE.full || YE.name}، ${R.loc.name}`],
+    ["مستوى التسعير", `${lv.name}`], ["رقم المرجع والتاريخ", `${I.ref}، ${date}`]].concat(M.o.by ? [["إعداد", M.o.by]] : [])));
+  body.push(D.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير والدفاع عنه بندا بندا. القيم في الجداول بأسعار سنة الأساس للمدن الرئيسية قبل معامل الموقع والاحتياطي والتحديث بالمؤشرات."));
+  body.push(D.h2("1. ملخص التقدير"));
+  body.push(D.facts([["القيمة التقديرية الإجمالية", `${fmt(M.grand)} ر.س`], ["مستوى التقدير", `${clsN} وفق تصنيف AACE 56R-08 للمباني`],
+    ["المدى المتوقع", `${fmt(R.total * R.rg[0])} إلى ${fmt(R.total * R.rg[1])} ر.س`], ["القيمة المؤكدة بمصادرها (مخططات وعروض)", `${Math.floor((R.conf || 0) * 100 + 1e-9)}%`],
+    ["سنة التنفيذ المتوقعة", String(R.yr)]]));
+  body.push(D.p(R.eff === 1 ? `التقدير المبدئي بطريقة المساحة وسعر المتر المربع: سعر المتر ${fmt(R.rB)} ر.س مأخوذ من جدول الكميات التفصيلي لمبنى قياسي بنفس المستوى والخيارات، والأثاث ${fmt(R.rF)} ر.س للطالب. الجداول التالية تفصل جدول الكميات الذي يقاس عليه.`
+    : "التقدير بجداول كميات تشتق كمياتها من البرنامج الوظيفي وهندسة المبنى، وتسعر بندا بندا." + (R.eff === 3 ? " وفي المستوى النهائي تؤكد الكميات من المخططات والأسعار من عروض المقاولين عبر قوالب التأكيد." : "")));
+  body.push(D.h2("2. درجة الأدلة في التقدير"));
+  body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pcv(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", P).map(([b, n, v]) => [P[b], fmt(n), fmt(v), pcv(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.h2("3. أساس الكميات"));
+  body.push(D.p(`المساحات من البرنامج الوظيفي (${E.kind === "college" ? "عدد الطلاب ونوع الكلية" : "عدد الفصول والمرحلة"}) وهندسة مبنى افتراضية من ${tbFloors(W.G.F)}، وتقاس الكميات وفق قواعد الحصر في RICS NRM2، وتستبدل بكميات المخططات المعتمدة عند رفعها.`));
+  { const refs = {}; L.filter(l => l.qr).forEach(l => { refs[l.qr] = (refs[l.qr] || 0) + l.v; });
+    const rr = Object.keys(refs).sort((a, b) => refs[b] - refs[a]);
+    if (rr.length) body.push(D.table(["المعيار أو الدليل المستخدم في الكميات", "قيمة البنود (ر.س)", "النسبة"], rr.map(r => [r, fmt(refs[r]), pcv(refs[r])]), [6038, 2200, 1400], [1, 2])); }
+  body.push(D.h2("4. أساس الأسعار"));
+  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير الفريق"}، وهي نفس أسعار بنود المنشآت الصحية للبنود المشتركة.`));
+  body.push(D.li("أسعار الأثاث والتجهيزات التعليمية: أسعار منشورة مؤرخة في السوق السعودي، والبنود التي لا سعر منشورا لها تقدير فريق يستبدل بعروض الموردين."));
+  { const Y = A.works && A.works.yf;
+    if (Y && Y.f) { body.push(D.p(`${Y.method}. معامل المستوى المختار (${lv.name}) هو ${Y.f[W.lv]}.`));
+      body.push(D.table(["المستوى", "المعامل", "ما يمثله"], Y.comp, [1838, 1200, 6600], [1]));
+      body.push(D.table(["مكون المعامل", "الأساس والمصدر"], Y.parts, [2638, 7000])); } }
+  { const g = L.filter(l => (l.pb === "guide" || l.pb === "pub") && l.pr).sort((a, b) => b.v - a.v).slice(0, 40);
+    if (g.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور والسعر"], g.map(l => [l.ar, fmt(l.p), l.pr]), [3438, 1800, 4400], [1])); }
+  body.push(D.h2("5. تحديث الأسعار ومعاملات المشروع"));
+  const X = A.idx || {}, cci = X.cci;
+  body.push(D.table(["البيان", "القيمة", "المصدر"], [
+    ["الرقم القياسي لتكاليف البناء", cci && cci.now ? `${cci.base.m} = ${cci.base.v}، ${cci.now.m} = ${cci.now.v}` : "غير مفعل", "الهيئة العامة للإحصاء، stats.gov.sa"],
+    ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض الفريق بعد آخر نشرة للمؤشر"],
+    ["معامل الموقع", (R.loc.f || 1).toFixed(2), R.loc.comp ? `${R.loc.name}: ${R.loc.comp}` : R.loc.name],
+    ["مستوى التسعير", lv.name, "حسب المقاول وفق قرار المالك"]], [2838, 1400, 5400]));
+  body.push(D.h2("6. البدلات والاحتياطي"));
+  body.push(D.table(["البند", "النسبة", "الأساس"], [
+    ["التصميم والإشراف", pct(S.soft[0]), "من قيمة الأعمال، إعداد المالك"],
+    ["احتياطي التنفيذ", pct(S.cont[0]), "إعداد المالك"],
+    ["احتياطي التصميم حسب المستوى", pct(R.dcr || 0), "GSA P-120، الجدول 2"]], [3638, 1600, 4400], [1]));
+  body.push(D.h2("7. الافتراضات والاستثناءات"));
+  ["هندسة المبنى وعدد الأدوار افتراضية من البرنامج الوظيفي حتى تتوفر المخططات.", "الأسعار للمدن الرئيسية، ويطبق معامل الموقع للمحافظة المختارة.",
+   "المباني الملحقة (غرفة الحارس والمقصف) بسعر متر المبنى الرئيسي مضافا إليه 10%."].forEach(t => body.push(D.li(t)));
+  body.push(D.p("لا يشمل التقدير: قيمة الأرض، وتكاليف التمويل، والتكاليف الداخلية للمالك غير التصميم والإشراف، وتكلفة التشغيل.", { b: 1 }));
+  body.push(D.h2("8. أكبر البنود قيمة"));
+  body.push(D.p("البنود القليلة الأعلى قيمة تحمل معظم التكلفة، ومراجعتها أولى خطوات التحقق من التقدير."));
+  body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], L.slice().sort((a, b) => b.v - a.v).slice(0, 15).map(l => [l.ar, fmt(l.v), pcv(l.v), BOE_Q[l.qb], P[l.pb]]), [3038, 1500, 900, 2000, 2200], [1, 2]));
+  body.push(D.h2("9. المراجع"));
+  ["AACE International 34R-05 أساس التقدير، و56R-08 تصنيف تقديرات المباني", "RICS NRM2 قواعد الحصر التفصيلي لجداول الكميات", "GSA P-120 جدول احتياطي الموقع والتصميم حسب مرحلة التصميم",
+   ...[...new Set(L.filter(l => l.qr).map(l => l.qr))]].forEach(t => body.push(D.li(t)));
+  return { blob: DX.build(body.join(""), "أساس التقدير", `أساس التقدير، ${I.title}، ${I.ref}`), name: `أساس التقدير ${String(I.title).replace(/[\\/:*?"<>|]+/g, " ").trim()}.docx` };
 }
 
 // ---- hospital pricer: templates from the calculator's project, uploads into the works and equipment bills
@@ -3657,7 +3728,7 @@ function renderAssumptions() {
     scopeRows.map(([lab, key]) => `<tr><td>${esc(lab)}</td>${S[key].map((v, k) => `<td>${numInput(`scope.${key}.${k}`, { pct: 1, label: lab + " " + A.scopes[k] })}</td>`).join("")}</tr>`).join("") +
     `</tbody></table></div><p class="hint" style="margin-top:8px">الاحتياطي الأعلى في التأهيل يُطبق على الأعمال الإنشائية فقط، وتأخذ الأجهزة والأثاث نسبة البناء الجديد.</p></div>`;
   h += `<div class="card as-sec"><h2>معاملات الموقع، ${esc(C.name)}</h2><div class="tablewrap"><table><thead><tr><th>الموقع</th><th>المعامل</th><th>أمثلة</th></tr></thead><tbody>` +
-    C.locations.map((l, i) => `<tr><td>${esc(l.name)}</td><td>${numInput(`countries.${ci}.locations.${i}.f`, { step: 0.05, label: "معامل " + l.name })}</td><td class="hint">${esc(l.ex)}</td></tr>`).join("") +
+    C.locations.map((l, i) => `<tr><td>${esc(l.name)}</td><td>${numInput(`countries.${ci}.locations.${i}.f`, { step: 0.05, label: "معامل " + l.name })}</td><td class="hint">${esc(l.ex)}${l.comp ? `<br>${esc(l.comp)}` : ""}</td></tr>`).join("") +
     `</tbody></table></div></div>`;
   h += `<div class="card as-sec"><h2>الأجهزة الكبرى الإضافية</h2><div class="tablewrap"><table><thead><tr><th>البند</th><th>سعر الوحدة (ر.س)</th></tr></thead><tbody>` +
     A.addons.map((a, i) => `<tr><td>${esc(a.name)}<span class="en">${esc(a.en)}</span></td><td>${numInput(`addons.${i}.price`, { step: 100000, label: a.name })}</td></tr>`).join("") +
@@ -4411,7 +4482,7 @@ window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
-window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO,
+window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob,
   cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
