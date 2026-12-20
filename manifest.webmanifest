@@ -1,15 +1,20 @@
 {
   "name": "Facility Pricer",
   "short_name": "Facility Pricer",
-  "description": "تقدير تكلفة إنشاء وتأهيل وتجهيز وتأثيث المنشآت الصحية، الجمهورية اليمنية",
+  "description": "تقدير تكلفة المشاريع في مرحلة التخطيط بجداول كميات ومؤشرات أسعار رسمية، يبدأ بالمنشآت الصحية",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0E4A36",
-  "theme_color": "#0E4A36",
+  "background_color": "#1B4644",
+  "theme_color": "#1B4644",
   "icons": [
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
     {
       "src": "icon-192.png",
       "sizes": "192x192",
