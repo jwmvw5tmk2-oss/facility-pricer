@@ -1561,7 +1561,6 @@ body.hub-open{overflow:hidden}
 .hub-cols h3{margin:0 0 8px;font-size:.95rem;color:var(--hi)}
 .hub-cols ul{margin:0;padding-inline-start:18px;display:grid;gap:6px;line-height:1.7;font-size:.9rem}
 .hub-go{min-height:46px;padding:0 26px;font-size:1rem}
-.edu-bar .edu-kind{grid-template-columns:repeat(2,minmax(0,1fr));min-width:300px}
 .edu-bar .sp{flex:1}
 .edu-hd h1{margin:14px 0 10px;font-size:clamp(1.5rem,3vw,2.1rem)}
 .edu-tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 14px}
@@ -1712,10 +1711,6 @@ body.hub-open{overflow:hidden}
   <div class="hub-in">
     <div class="hub-bar edu-bar">
       <button type="button" class="btn ghost" data-edu-back>الأقسام</button>
-      <div class="seg edu-kind" id="edu-kind" role="radiogroup" aria-label="القسم">
-        <label class="chip"><input type="radio" name="edu-kind" value="school"><span>مسعّر المدارس</span></label>
-        <label class="chip"><input type="radio" name="edu-kind" value="college"><span>مسعّر الكليات</span></label>
-      </div>
       <span class="sp"></span>
       <button type="button" class="lang-btn theme-btn" data-theme-toggle></button>
       <button type="button" class="lang-btn" data-lang-toggle aria-label="English / عربي">EN</button>
@@ -2507,7 +2502,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.42.1";
+  const APP_VER = "2.42.2";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3083,9 +3078,9 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.42.1"></script>
-<script defer src="js/hfce-works.js?v=2.42.1"></script>
-<script defer src="js/hfce-edu.js?v=2.42.1"></script>
-<script defer src="js/hfce-engine.js?v=2.42.1"></script>
+<script defer src="js/hfce-equipment.js?v=2.42.2"></script>
+<script defer src="js/hfce-works.js?v=2.42.2"></script>
+<script defer src="js/hfce-edu.js?v=2.42.2"></script>
+<script defer src="js/hfce-engine.js?v=2.42.2"></script>
 </body>
 </html>

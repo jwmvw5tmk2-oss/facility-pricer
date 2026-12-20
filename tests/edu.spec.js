@@ -119,3 +119,19 @@ test("education deliverables: tabs, the estimate level on every page, and the in
   await expect(page.locator("#edu-q-sheet")).not.toContainText("إنشاء المدرسة");
   expect(errors).toEqual([]);
 });
+
+test("schools and colleges open separately from the sectors page, each keeping its own inputs", async ({ page }) => {
+  const errors = await openEdu(page, "schools");
+  await expect(page.locator('#edu input[name="edu-kind"]')).toHaveCount(0);
+  await page.fill('[data-k="classes"]', "30"); await page.locator('[data-k="classes"]').dispatchEvent("change");
+  await page.click("[data-edu-back]");
+  await expect(page.locator("#hub")).toBeVisible();
+  await page.click('[data-sec="colleges"]'); await page.click("[data-hub-go]");
+  await expect(page.locator("#edu-title")).toHaveText("مسعّر الكليات");
+  await expect(page.locator('[data-k="classes"]')).toHaveCount(0);
+  await page.click("[data-edu-back]");
+  await page.click('[data-sec="schools"]'); await page.click("[data-hub-go]");
+  await expect(page.locator("#edu-title")).toHaveText("مسعّر المدارس");
+  await expect(page.locator('[data-k="classes"]')).toHaveValue("30");
+  expect(errors).toEqual([]);
+});

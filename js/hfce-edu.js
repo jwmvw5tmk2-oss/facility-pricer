@@ -445,11 +445,14 @@
   const H = () => window.__eduHost;
   const EN = () => !!(window.__i18n && window.__i18n.EN);
   const L = () => window.HFCE_EDU;
-  function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") return Object.assign({}, DEF, s); } catch (e) {}
-    return JSON.parse(JSON.stringify(DEF));
+  // schools and colleges are separate sectors, each with its own saved project
+  const keyOf = k => KEY + "-" + (k === "college" ? "college" : "school");
+  function load(kind) {
+    const k = kind === "college" ? "college" : "school";
+    try { const s = JSON.parse(localStorage.getItem(keyOf(k)) || "null"); if (s && typeof s === "object") return Object.assign({}, DEF, s, { kind: k }); } catch (e) {}
+    return Object.assign(JSON.parse(JSON.stringify(DEF)), { kind: k });
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) {} }
+  function save() { try { localStorage.setItem(keyOf(E.kind), JSON.stringify(E)); } catch (e) {} }
   const fmt = v => new Intl.NumberFormat("en-US").format(Math.round(Number(v) || 0));
   const fmt1 = v => new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(Math.round((Number(v) || 0) * 10) / 10);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -525,7 +528,6 @@
   function render() {
     if (!E || !H()) return;
     const Lb = L(), R = price(E), W = R.W, sc = E.kind === "school", en = EN(); last = R;
-    document.querySelectorAll("#edu-kind input").forEach(r => { r.checked = r.value === E.kind; });
     $("edu-title").textContent = NAME[E.kind];
     const lvN = (R.A.levels[E.lv] || {}).name || "";
     $("edu-desc").textContent = EN()
@@ -791,7 +793,6 @@
     const root = $("edu");
     root.addEventListener("change", e => {
       const t = e.target;
-      if (t.name === "edu-kind") { E.kind = t.value; E.q = {}; E.p = {}; E.off = []; E.opt = {}; F.d = ""; return changed(true); }
       if (t.name === "edu-gender") { E.gender = t.value; return changed(); }
       if (t.name === "edu-lv") { E.lv = +t.value; E.opt = {}; return changed(true); }
       if (t.name === "edu-cls") { E.cls = +t.value; return changed(true); }
@@ -853,8 +854,9 @@
   let bound = false;
   function open(kind) {
     if (!H()) return false;
-    if (!E) E = load();
-    if (kind) E.kind = kind === "colleges" || kind === "college" ? "college" : "school";
+    const k = kind === "colleges" || kind === "college" ? "college" : kind ? "school" : (E ? E.kind : "school");
+    if (!E || E.kind !== k) { E = load(k); F.d = ""; F.q = ""; TAB = "calc"; document.querySelectorAll("#edu [data-etab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.etab === "calc"))); ["calc", "boq", "out"].forEach(x => { $("edu-p-" + x).hidden = x !== "calc"; }); }
+    if ($("edu-q")) $("edu-q").value = "";
     if (!bound) { bind(); bound = true; }
     save(); renderForm(); render();
     $("edu").hidden = false; document.body.classList.add("hub-open");
