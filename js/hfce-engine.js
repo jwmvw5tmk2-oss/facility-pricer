@@ -61,8 +61,11 @@ function computeProject(inp, A) {
   const ops = opsOf(inp, A, C, t, n, escF), cap = ops && ops.only ? 0 : 1, opT = ops && ops.on ? ops.cur.total : 0;   // hospital operation; "operation only" drops the capital works
   // value share of the lines whose quantity or price was entered for this project (taken from drawings or quotations)
   let cAll = 0, cOk = 0;
-  if (wk && pk.w) wk.lines.forEach(l => { if (l.off || l.u === "%") return; cAll += l.amt; if (l.edited) cOk += l.amt; });
-  if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { if (l.off) return; cAll += l.tot; if (l.edited || l.added) cOk += l.tot; });
+  // a line is confirmed by its sources only (quantity from a drawing, price from a valid quotation), see the confirmation templates
+  const CF = inp.cf && inp.cf.t === t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {};
+  if (wk && pk.w) wk.lines.forEach(l => { if (l.off || l.u === "%") return; cAll += l.amt; cOk += l.amt * cfShare(CF, live, "w:" + l.id, l.q, l.p); });
+  if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { const g = window.HFCE_BOQ.CATS[l.cat].grp; if (l.off || !((pk.e && g === "e") || (pk.f && g === "f"))) return;
+    cAll += l.tot; cOk += l.tot * cfShare(CF, live, "e:" + l.key, l.q, l.up); });
   // without a works bill the building is priced by the rate per m2: its value counts as unconfirmed
   if (!wk && pk.w && cap) cAll += Bn * (S.bld[0] + A.ext * S.ext[0]);
   const conf = cAll > 0 ? cOk / cAll : 0;
@@ -97,7 +100,7 @@ function rangeOf(R) {
   else r = [0.7, 1.5, "−30% / +50%", "−30%", "+50%"];
   if (R && R.cls === 3) {   // final: the band narrows toward AACE class 2 (−5% / +10%) as confirmed lines cover the value
     const s = Math.max(0, Math.min(1, R.conf || 0)), lo = r[0] + (Math.max(r[0], 0.95) - r[0]) * s, hi = r[1] + (Math.min(r[1], 1.1) - r[1]) * s;
-    r = [lo, hi, `${pctTxt(lo)} / ${pctTxt(hi)}، بنود مؤكدة ${Math.round(s * 100)}% من القيمة`, pctTxt(lo), pctTxt(hi)];
+    r = [lo, hi, `${pctTxt(lo)} / ${pctTxt(hi)}، بنود مؤكدة ${Math.floor(s * 100 + 1e-9)}% من القيمة`, pctTxt(lo), pctTxt(hi)];
   }
   return r;
 }
@@ -1104,7 +1107,7 @@ function renderCalc() {
   const RG = rangeOf(R);
   $("cls-note").textContent = R.cls === 1 ? "سعر المتر المربع وتكلفة التجهيز للوحدة، لمرحلة الاحتياج والجدوى."
     : R.cls === 2 ? "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي."
-    : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.round(R.conf * 100)}% من القيمة، ويضيق المدى كلما زادت.`
+    : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.floor(R.conf * 100 + 1e-9)}% من القيمة، ويضيق المدى كلما زادت.`
   if (R.cls > 1 && !R.wk && R.pk.w) $("cls-note").textContent += " " + WK_PM;
   if (R.pk.w && R.dcr != null) $("cls-note").textContent += ` احتياطي التصميم ${pct(R.dcr)} على الأعمال الإنشائية وفق GSA P120${R.cls === 3 ? "، ويقل حتى صفر كلما زادت البنود المؤكدة" : ""}.`;
   $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} – ${numSpan(grand * RG[1])} ر.س`;
@@ -1757,6 +1760,11 @@ const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
 // location factor and the scope share; the summary reconciles the bill with the estimate total.
 function boqSections(R, k) {
   const S = A.scope, pk = R.pk, EN = bqEN(), out = [];
+  // the source of each confirmed line, for the basis column (AACE 34R-05)
+  const CF = inp.cf && inp.cf.t === R.t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {};
+  const src = (key, q, p) => { if (!CF) return ""; const x = CF.qs[key], qOk = x && Math.abs(Number(x.v) - q) < 1e-6, pOk = live[key] != null && Math.abs(live[key] - p) < 0.005;
+    const nO = pOk ? CF.offers.filter(o => cfLive(o) && o.p && o.p[key] != null).length : 0;
+    return (qOk ? `كمية من المخطط ${x.d}${x.r ? " نسخة " + x.r : ""} (${x.by})، ` : "") + (pOk ? `سعر من ${nO > 1 ? nO + " عروض" : "عرض " + (CF.offers.find(o => cfLive(o) && o.p && o.p[key] != null) || {}).by}، ` : ""); };
   if (R.ops && R.ops.only) return out;
   if (pk.w) {
     const W = R.wk ? (k && R.rh ? R.rh[k] : R.wk) : null;
@@ -1768,7 +1776,7 @@ function boqSections(R, k) {
         if (!par || par.id !== P) { par = { id: P, title: EN ? WK.PAR[P].en : WK.PAR[P].ar, sub: [] }; sec.groups.push(par); } par.sub.push(g); };
       if (rows.length) push({ title: EN ? WK.DISC[dk].en : WK.DISC[dk].ar, lines: rows.map(l => ({
         ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, p: l.u === "%" ? null : l.p, amt: l.amt,
-        basis: (l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + (l.edited ? "معدل في المشروع، " : "") + (l.basis || ""),
+        basis: (l.sh != null ? `تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}، ` : "") + (k ? "" : src("w:" + l.id, l.q, l.p)) + (l.edited ? "معدل في المشروع، " : "") + (l.basis || ""),
         ref: wkRef(l.ref) + (A.works.src && A.works.src[l.id] ? `، سعر المقارنة: ${A.works.src[l.id]}` : "") })) });
     });
     else {
@@ -1788,7 +1796,7 @@ function boqSections(R, k) {
       const rows = bq.r.lines.filter(l => l.dep === dk && !l.off && l.q > 0 && BQ.CATS[l.cat].grp === grp);
       if (rows.length) sec.groups.push({ title: EN ? BQ.D[dk][1] : BQ.D[dk][0], lines: rows.map(l => ({
         ar: l.ar, en: l.en || l.ar, u: "عدد", q: l.q, p: l.up, amt: l.tot,
-        basis: l.added ? "بند مضاف في المشروع" : (l.q !== l.q0 ? `كمية معدلة في المشروع، والمحسوبة ${fmt(l.q0)}، ` : "") + ((EN ? l.bEn : l.bAr) || ""),
+        basis: l.added ? "بند مضاف في المشروع" : src("e:" + l.key, l.q, l.up) + (l.q !== l.q0 ? `كمية معدلة في المشروع، والمحسوبة ${fmt(l.q0)}، ` : "") + ((EN ? l.bEn : l.bAr) || ""),
         ref: (EN ? BQ.CATS[l.cat].en : BQ.CATS[l.cat].ar) + (l.pOv != null ? "، سعر معدل في المشروع" : "") })) });
     });
     return sec;
@@ -1991,6 +1999,274 @@ document.addEventListener("change", e => {
 });
 fillBqx();
 
+/* ---------------- confirmation of quantities and prices (final estimate) ----------------
+   Two locked Excel templates built for each project. They follow RICS NRM2 practice (a coded bill whose items others
+   measure or price without changing them) and AACE 34R-05 (every quantity and price keeps its basis): the designer fills
+   the quantities measured from the drawings with the drawing number and revision, and each bidder fills unit prices with
+   the quotation reference and date. Uploading a filled template confirms those lines; a line counts half for a sourced
+   quantity and half for a sourced price, and only while the value in the estimate still equals the sourced one. */
+const CF_SIG = "FP-CF";
+const TT = (ar, en) => (bqEN() ? en : ar);
+const cfNum = v => (v === null || v === undefined || v === "" ? null : typeof v === "number" ? v : Number(String(v).replace(/[,\s]/g, "")));
+const cfStr = v => (v === null || v === undefined ? "" : String(v).trim());
+// an Excel date serial or typed text as YYYY-MM-DD
+const cfDate = v => { if (typeof v === "number" && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + v * 864e5).toISOString().slice(0, 10);
+  const s = cfStr(v), m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/) || s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (!m) return ""; const [y, mo, d] = m[1].length === 4 ? [m[1], m[2], m[3]] : [m[3], m[2], m[1]];
+  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; };
+
+// reads an .xlsx file into {sheets: [{name, get(ref)}]}, inflating with the browser's own stream
+async function cfReadXlsx(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), dec = new TextDecoder();
+  let e = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error("zip");
+  const n = dv.getUint16(e + 10, true), ents = {}; let p = dv.getUint32(e + 16, true);
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("zip");
+    const m = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    ents[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = { m, cs, off: dv.getUint32(p + 42, true) }; p += 46 + nl + xl + cl;
+  }
+  const read = async name => {
+    const z = ents[name]; if (!z) return null;
+    const st = z.off + 30 + dv.getUint16(z.off + 26, true) + dv.getUint16(z.off + 28, true), raw = u8.slice(st, st + z.cs);
+    if (z.m === 0) return dec.decode(raw);
+    if (z.m !== 8 || typeof DecompressionStream !== "function") throw new Error("zip");
+    return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  };
+  const X = t => new DOMParser().parseFromString(t || "<x/>", "application/xml"), tags = (d, t) => Array.from(d.getElementsByTagNameNS("*", t));
+  const wb = X(await read("xl/workbook.xml")), rels = X(await read("xl/_rels/workbook.xml.rels")), sst = [], tgt = {};
+  { const t = await read("xl/sharedStrings.xml"); if (t) tags(X(t), "si").forEach(si => sst.push(tags(si, "t").map(x => x.textContent).join(""))); }
+  tags(rels, "Relationship").forEach(r => { tgt[r.getAttribute("Id")] = r.getAttribute("Target"); });
+  const sheets = [];
+  for (const sEl of tags(wb, "sheet")) {
+    const rid = sEl.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sEl.getAttribute("r:id");
+    const t = String(tgt[rid] || "").replace(/^\//, "").replace(/^xl\//, ""), txt = await read("xl/" + t); if (!txt) continue;
+    const cells = {};
+    tags(X(txt), "c").forEach(c => {
+      const r = c.getAttribute("r"), ty = c.getAttribute("t"), v = tags(c, "v")[0]; let val = null;
+      if (ty === "s") val = v ? sst[Number(v.textContent)] : null;
+      else if (ty === "inlineStr") val = tags(c, "t").map(x => x.textContent).join("");
+      else if (ty === "str" || ty === "e") val = v ? v.textContent : null;
+      else if (ty === "b") val = v ? v.textContent === "1" : null;
+      else val = v && v.textContent !== "" ? Number(v.textContent) : null;
+      if (r) cells[r] = val;
+    });
+    sheets.push({ name: sEl.getAttribute("name"), get: ref => (cells[ref] === undefined ? null : cells[ref]) });
+  }
+  return { sheets };
+}
+
+// builds the template sheets. kind "q": quantities for the designer, "p": unit prices for a bidder.
+// lines: [{key, ar, en, u, q, grp}] in order; info: {t, sector, title, sub}
+function cfBook(kind, lines, info) {
+  const EN = bqEN(), Q = kind === "q";
+  const keys = Q ? ["code", "name", "u", "q", "dwg", "rev", "note", "key"] : ["code", "name", "u", "q", "p", "amt", "brand", "note", "key"];
+  const W = { code: 9, name: 52, u: 9, q: 14, dwg: 18, rev: 11, note: 28, key: 16, p: 16, amt: 17, brand: 26 };
+  const sh = sheetBuilder(Q ? "قالب الكميات" : "قالب الأسعار", keys.map(k => W[k]));
+  const c = {}; keys.forEach((k, i) => { c[k] = i; });
+  const n = keys.length, L = i => String.fromCharCode(65 + i), lastVis = L(n - 2), row = () => Array(n).fill(null);
+  sh.hide = [c.key]; sh.protect = true; sh.rtl = !EN; sh.dv = [];
+  sh.full(info.title, "title", 28);
+  sh.full(info.sub, "subtitle", 22);
+  sh.full(Q ? "يعبئ المصمم أو مهندس الحصر الخلايا الملونة فقط: الكمية المحصورة من المخططات المعتمدة لكل بند، ورقم المخطط ونسخته، وفق قواعد الحصر في عقد التصميم. البند الذي لا يخص المشروع يترك فارغا. لا تعدل البنود ولا ترتيبها، ثم يرفع الملف في التطبيق من شاشة المخرجات."
+    : "يعبئ المقدم الخلايا الملونة فقط: سعر الوحدة بالريال السعودي شاملا التوريد والتركيب والتشغيل والاختبار وجميع الرسوم والضرائب، والعلامة التجارية وبلد المنشأ. البند غير المسعر يترك فارغا. لا تعدل البنود ولا الكميات، ثم يرفع الملف في التطبيق من شاشة المخرجات.", "note", 46);
+  sh.blank();
+  const head = {}, hd = (id, label) => {
+    const r = row(); r[0] = [label, "lbl_b"]; r[1] = [null, "lbl_b"]; r[2] = [null, "lbl_b"]; r[3] = ["", "in_head"];
+    for (let i = 4; i < n - 1; i++) r[i] = [null, "in_head"];
+    const rn = sh.add(r, 24); sh.merges.push(`A${rn}:C${rn}`, `D${rn}:${lastVis}${rn}`); head[id] = `D${rn}`;
+  };
+  if (Q) { hd("by", "الجهة المعدة للحصر"); hd("eng", "المهندس المسؤول"); }
+  else { hd("by", "اسم المقدم"); hd("ref", "رقم العرض"); hd("at", "تاريخ العرض (YYYY-MM-DD)"); hd("valid", "مدة صلاحية العرض بالأيام"); }
+  sh.blank();
+  const H = { code: "الرمز", name: "البند", u: "الوحدة", q: Q ? "الكمية من المخططات" : "الكمية", dwg: "رقم المخطط", rev: "نسخة المخطط", note: "ملاحظات", key: "المعرف", p: "سعر الوحدة (ر.س)", amt: "الإجمالي (ر.س)", brand: "العلامة التجارية وبلد المنشأ" };
+  sh.freeze = sh.add(keys.map(k => [H[k], "hdr"]), 30);
+  let r0 = 0, r1 = 0, gi = 0, li = 0, grp = null;
+  lines.forEach(l => {
+    if (l.grp !== grp) { grp = l.grp; gi++; li = 0;
+      const rg = row(); rg[0] = [String(gi), "cat_c"]; rg[1] = [grp, "cat"]; for (let i = 2; i < n; i++) rg[i] = [null, "cat"];
+      const rn = sh.add(rg, 22); sh.merges.push(`B${rn}:${lastVis}${rn}`); }
+    li++;
+    const r = row(), rn = sh.rows.length + 1;
+    r[c.code] = [`${gi}.${li}`, "code"]; r[c.name] = [EN ? (l.en || l.ar) : l.ar, "lbl"]; r[c.u] = [l.u, "txt_c"]; r[c.key] = [l.key, "txt"];
+    if (Q) { r[c.q] = [null, "in_num"]; r[c.dwg] = [null, "in_txt_c"]; r[c.rev] = [null, "in_txt_c"]; r[c.note] = [null, "in_txt"]; }
+    else { const q = Math.round(l.q * 100) / 100; r[c.q] = [q, Number.isInteger(q) ? "num" : "qty1"]; r[c.p] = [null, "in_num"];
+      r[c.amt] = [{ f: `IF(${L(c.p)}${rn}="","",${L(c.q)}${rn}*${L(c.p)}${rn})`, v: 0 }, "num"]; r[c.brand] = [null, "in_txt"]; r[c.note] = [null, "in_txt"]; }
+    sh.add(r); if (!r0) r0 = rn; r1 = rn;
+  });
+  const vc = Q ? c.q : c.p;
+  sh.dv.push({ ref: `${L(vc)}${r0}:${L(vc)}${r1}`, title: "قيمة غير صحيحة", msg: "أدخل رقما يساوي صفرا أو أكبر" });
+  if (!Q) { const rt = row(), rn = sh.rows.length + 1; rt[c.name] = ["إجمالي العرض", "tot_b"]; for (let i = 0; i < n; i++) if (!rt[i]) rt[i] = [null, "tot_b"];
+    rt[c.amt] = [{ f: `SUM(${L(c.amt)}${r0}:${L(c.amt)}${r1})`, v: 0 }, "tot_n"]; sh.add(rt, 24); sh.merges.push(`A${rn}:${L(c.amt - 1)}${rn}`); }
+  const cols = {}; keys.forEach(k => { cols[k] = L(c[k]); });
+  const meta = sheetBuilder("بيانات القالب", [12, 90]); meta.hiddenSheet = true; meta.protect = true;
+  meta.add([[CF_SIG, "txt"], [JSON.stringify({ v: 1, kind, t: info.t, sector: info.sector, k: info.k || 0, at: todayISO(), sheet: sh.name, cols, head, r0, r1 }), "txt"]]);
+  return [sh, meta];
+}
+
+// reads a filled template; returns {kind, head, rows, err: [messages]}
+function cfParse(wb, want) {
+  const ms = wb.sheets.find(s => s.get("A1") === CF_SIG);
+  const bad = msg => ({ err: [msg] });
+  if (!ms) return bad(TT("الملف ليس قالب تأكيد من التطبيق. نزل القالب من شاشة المخرجات وعبئه ثم ارفعه.", "This file is not a confirmation template from the app. Download the template from the deliverables page, fill it and upload it."));
+  let M; try { M = JSON.parse(ms.get("B1")); } catch (e) { return bad(TT("بيانات القالب تالفة. نزل قالبا جديدا.", "The template data is damaged. Download a new template.")); }
+  if (M.t !== want.t || M.sector !== want.sector) return bad(TT(`القالب لمشروع آخر (${M.t}). نزل قالب هذا المشروع.`, `The template belongs to another project (${M.t}). Download this project's template.`));
+  const sh = wb.sheets.find(s => s.name === M.sheet) || wb.sheets[0], C = M.cols, head = {};
+  Object.keys(M.head || {}).forEach(k => { head[k] = sh.get(M.head[k]); });
+  const rows = [], err = [], miss = [], neg = [];
+  for (let r = M.r0; r <= M.r1; r++) {
+    const key = cfStr(sh.get(C.key + r)); if (!key) continue;
+    const code = cfStr(sh.get(C.code + r)), name = cfStr(sh.get(C.name + r));
+    if (M.kind === "q") {
+      const raw = sh.get(C.q + r); if (raw === null || raw === "") continue;
+      const q = cfNum(raw); if (q == null || !isFinite(q) || q < 0) { neg.push(code); continue; }
+      const dwg = cfStr(sh.get(C.dwg + r)); if (!dwg) { miss.push(code); continue; }
+      rows.push({ key, code, name, q, dwg, rev: cfStr(sh.get(C.rev + r)), note: cfStr(sh.get(C.note + r)) });
+    } else {
+      const raw = sh.get(C.p + r); if (raw === null || raw === "") continue;
+      const p = cfNum(raw); if (p == null || !isFinite(p) || p < 0) { neg.push(code); continue; }
+      rows.push({ key, code, name, p, brand: cfStr(sh.get(C.brand + r)), note: cfStr(sh.get(C.note + r)) });
+    }
+  }
+  const list = a => a.slice(0, 12).join("، ") + (a.length > 12 ? TT(` و${a.length - 12} غيرها`, ` and ${a.length - 12} more`) : "");
+  if (neg.length) err.push(TT(`قيم غير صحيحة في البنود: ${list(neg)}.`, `Invalid values in items: ${list(neg)}.`));
+  if (miss.length) err.push(TT(`كميات بدون رقم مخطط في البنود: ${list(miss)}. كل كمية تحتاج رقم المخطط الذي حصرت منه.`, `Quantities without a drawing number in items: ${list(miss)}. Every quantity needs the drawing it was measured from.`));
+  if (M.kind === "q") {
+    head.by = cfStr(head.by); head.eng = cfStr(head.eng);
+    if (!head.by) err.push(TT("اكتب الجهة المعدة للحصر في أعلى القالب.", "Enter who prepared the take-off at the top of the template."));
+  } else {
+    head.by = cfStr(head.by); head.ref = cfStr(head.ref); head.at = cfDate(head.at); head.valid = cfNum(head.valid);
+    if (!head.by) err.push(TT("اكتب اسم المقدم في أعلى القالب.", "Enter the bidder's name at the top of the template."));
+    if (!head.ref) err.push(TT("اكتب رقم العرض في أعلى القالب.", "Enter the quotation number at the top of the template."));
+    if (!head.at) err.push(TT("اكتب تاريخ العرض بالشكل YYYY-MM-DD.", "Enter the quotation date as YYYY-MM-DD."));
+  }
+  if (!rows.length && !err.length) err.push(M.kind === "q" ? TT("القالب لا يحوي أي كمية معبأة.", "The template has no quantities filled in.") : TT("القالب لا يحوي أي سعر معبأ.", "The template has no prices filled in."));
+  return { kind: M.kind, k: M.k || 0, head, rows, err };
+}
+
+// offer state shared by the hospital and education pricers: S = {qs, offers, meth, applied}
+const CF_METH = [["avg", "متوسط العروض", "Average of the quotations"], ["min", "أقل عرض", "Lowest quotation"], ["last", "آخر عرض", "Latest quotation"]];
+function cfLive(o) { return !o.valid || !o.at || Date.parse(o.at) + Number(o.valid) * 864e5 >= Date.parse(todayISO()); }
+// the price of each key from the quotations still valid, by the chosen method
+function cfPriceMap(S) {
+  const by = {}, offers = (S.offers || []).filter(cfLive).sort((a, b) => (a.at || "").localeCompare(b.at || "") || a.id - b.id);
+  offers.forEach(o => Object.keys(o.p || {}).forEach(k => { (by[k] = by[k] || []).push(Number(o.p[k])); }));
+  const out = {};
+  Object.keys(by).forEach(k => { const v = by[k];
+    out[k] = S.meth === "min" ? Math.min(...v) : S.meth === "last" ? v[v.length - 1] : Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100; });
+  return out;
+}
+// share of a line that is confirmed: half for a sourced quantity, half for a sourced price, while the estimate still uses them
+function cfShare(S, live, key, q, p) {
+  if (!S) return 0;
+  const qs = S.qs && S.qs[key], lp = live[key];
+  return (qs && Math.abs(Number(qs.v) - q) < 1e-6 ? 0.5 : 0) + (lp != null && Math.abs(lp - p) < 0.005 ? 0.5 : 0);
+}
+// the offers and quantity sources as HTML for the confirmation card; acts: data-cfx="del:<id>" and "clearq"
+function cfStatusHtml(S, conf, nLines) {
+  const qn = Object.keys(S.qs || {}).length, qby = [...new Set(Object.values(S.qs || {}).map(x => x.by))].filter(Boolean);
+  const offers = (S.offers || []).slice().sort((a, b) => (a.at || "").localeCompare(b.at || ""));
+  let h = `<p class="cf-st" data-no-tr>${TT(`القيمة المؤكدة بمصادر <b>${Math.floor(conf * 100 + 1e-9)}%</b>. البنود في القالب ${fmt(nLines)}، والمؤكدة كمياتها من المخططات ${fmt(qn)}${qby.length ? ` (${esc(qby.join("، "))})` : ""}.`,
+    `Value confirmed with sources <b>${Math.floor(conf * 100 + 1e-9)}%</b>. Template items ${fmt(nLines)}, quantities confirmed from drawings ${fmt(qn)}${qby.length ? ` (${esc(qby.join(", "))})` : ""}.`)}</p>`;
+  if (offers.length) h += `<div class="tablewrap"><table class="bq-table cf-tb" data-no-tr><thead><tr><th>${TT("المقدم", "Bidder")}</th><th>${TT("رقم العرض", "Quotation")}</th><th>${TT("التاريخ", "Date")}</th><th class="n">${TT("البنود المسعرة", "Priced items")}</th><th>${TT("الحالة", "Status")}</th><th></th></tr></thead><tbody>${offers.map(o => `<tr><td>${esc(o.by)}</td><td>${esc(o.ref)}</td><td class="num">${esc(o.at || "")}</td><td class="n">${fmt(Object.keys(o.p || {}).length)}</td><td>${cfLive(o) ? TT("ساري", "Valid") : `<b class="cf-exp">${TT("منتهي الصلاحية", "Expired")}</b>`}</td><td><button type="button" class="linkbtn" data-cfx="del:${o.id}">${TT("حذف", "Delete")}</button></td></tr>`).join("")}</tbody></table></div>`;
+  if (qn) h += `<button type="button" class="linkbtn" data-cfx="clearq">${TT("إلغاء الكميات المرفوعة", "Remove the uploaded quantities")}</button>`;
+  return h;
+}
+// result of an upload: errors reject the whole file; warnings list quantities far from the programme estimate
+function cfResultHtml(res) {
+  if (!res) return "";
+  if (res.err && res.err.length) return `<div class="cf-res bad" role="alert" data-no-tr><b>${TT("لم يرفع الملف", "The file was not uploaded")}</b><ul>${res.err.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
+  return `<div class="cf-res ok" role="status" data-no-tr><b>${esc(res.msg)}</b>${res.warn && res.warn.length ? `<p>${TT("كميات تختلف كثيرا عن تقدير البرنامج الوظيفي (أقل من النصف أو أكثر من الضعف)، راجعها مع المصمم:", "Quantities far from the programme estimate (under half or over double), review them with the designer:")}</p><ul>${res.warn.slice(0, 15).map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}${res.skip ? `<p>${TT(`بنود لم تعد في المشروع وتم تجاهلها: ${res.skip}.`, `Items no longer in the project, ignored: ${res.skip}.`)}</p>` : ""}</div>`;
+}
+
+// ---- hospital pricer: templates from the calculator's project, uploads into the works and equipment bills
+function cfState() {
+  const t = A.types[inp.type];
+  if (!inp.cf || inp.cf.t !== t.en) inp.cf = { t: t.en, qs: {}, offers: [], meth: "avg", applied: {} };
+  ["qs", "applied"].forEach(k => { if (!inp.cf[k] || typeof inp.cf[k] !== "object") inp.cf[k] = {}; });
+  if (!Array.isArray(inp.cf.offers)) inp.cf.offers = [];
+  return inp.cf;
+}
+// the template lines: new-building works by discipline (not in a rehabilitation estimate) and equipment by department
+function cfLines(R) {
+  const out = [], EN = bqEN();
+  if (R.pk.w && R.wk && !Number(inp.scope)) WK.DORD.forEach(dk => R.wk.lines.filter(l => l.d === dk && !l.off && l.u !== "%" && l.q > 0)
+    .forEach(l => out.push({ key: "w:" + l.id, ar: l.ar, en: l.en, u: EN && l.u === "م" ? "m" : l.u, q: l.q, q0: l.q0, grp: EN ? WK.DISC[dk].en : WK.DISC[dk].ar })));
+  if (R.bq && (R.pk.e || R.pk.f)) BQ.ord.forEach(dk => R.bq.r.lines.filter(l => l.dep === dk && !l.off && !l.added && l.q > 0 && ((R.pk.e && BQ.CATS[l.cat].grp === "e") || (R.pk.f && BQ.CATS[l.cat].grp === "f")))
+    .forEach(l => out.push({ key: "e:" + l.key, ar: l.ar, en: l.en || l.ar, u: EN ? "No." : "عدد", q: l.q, q0: l.q0, grp: EN ? BQ.D[dk][1] : BQ.D[dk][0] })));
+  return out;
+}
+const cfOvOf = (key, f) => (key[0] === "w" ? wkOv() : bqOv())[f];
+// prices from the valid quotations go into the bills; a price edited by hand afterwards is kept
+function cfApplyPrices() {
+  const S = cfState(), live = cfPriceMap(S), prev = S.applied || {};
+  Object.keys(prev).forEach(k => { const o = cfOvOf(k, "p"), id = k.slice(2); if (!(k in live) && o[id] === prev[k]) delete o[id]; });
+  Object.keys(live).forEach(k => { const o = cfOvOf(k, "p"), id = k.slice(2); if (o[id] == null || o[id] === prev[k]) o[id] = live[k]; });
+  S.applied = live;
+}
+async function cfUpload(file) {
+  const R = detR(), lines = cfLines(R), map = Object.fromEntries(lines.map(l => [l.key, l]));
+  let res;
+  try { res = cfParse(await cfReadXlsx(await file.arrayBuffer()), { t: R.t.en, sector: "hc" }); }
+  catch (e) { res = { err: [TT("تعذرت قراءة الملف. احفظه بصيغة Excel (xlsx) ثم ارفعه.", "The file could not be read. Save it as an Excel workbook (xlsx) and upload it again.")] }; }
+  if (res.err && res.err.length) return res;
+  const S = cfState(), warn = []; let skip = 0, n = 0;
+  if (res.kind === "q") {
+    res.rows.forEach(r => {
+      const l = map[r.key]; if (!l) { skip++; return; }
+      const v = r.key[0] === "e" ? Math.round(r.q) : Math.round(r.q * 1000) / 1000;
+      cfOvOf(r.key, "q")[r.key.slice(2)] = v; n++;
+      S.qs[r.key] = { v, d: r.dwg, r: r.rev, by: res.head.by, eng: res.head.eng, at: todayISO() };
+      if (l.q0 > 0 && (v > l.q0 * 2 || v < l.q0 / 2)) warn.push(TT(`${r.code} ${r.name}: ${fmt1(v)} مقابل ${fmt1(l.q0)}`, `${r.code} ${r.name}: ${fmt1(v)} against ${fmt1(l.q0)}`));
+    });
+    res.msg = TT(`رفعت كميات ${fmt(n)} بند من حصر ${res.head.by}.`, `Quantities of ${fmt(n)} items uploaded from the take-off by ${res.head.by}.`);
+  } else {
+    const p = {}, b = {};
+    res.rows.forEach(r => { if (!map[r.key]) { skip++; return; } p[r.key] = r.p; if (r.brand) b[r.key] = r.brand; n++; });
+    S.offers = S.offers.filter(o => !(o.by === res.head.by && o.ref === res.head.ref));
+    const off = { id: Date.now(), by: res.head.by, ref: res.head.ref, at: res.head.at, valid: res.head.valid > 0 ? Math.round(res.head.valid) : null, p, b };
+    S.offers.push(off); cfApplyPrices();
+    res.msg = TT(`رفع عرض ${res.head.by} رقم ${res.head.ref} بأسعار ${fmt(n)} بند.`, `Quotation ${res.head.ref} from ${res.head.by} uploaded with prices for ${fmt(n)} items.`)
+      + (cfLive(off) ? "" : TT(" العرض منتهي الصلاحية، فأسعاره لا تدخل في التقدير.", " The quotation has expired, so its prices are not used."));
+  }
+  res.warn = warn; res.skip = skip; save(KEY_I, inp); changed(); return res;
+}
+let cfLast = null;
+function cfRender() {
+  const box = $("cf-card"); if (!box) return;
+  const R = detR(), lines = cfLines(R), S = cfState();
+  $("cf-tq").disabled = !lines.length; $("cf-tp").disabled = !lines.length;
+  const m = $("cf-meth"); if (!m.options.length) m.innerHTML = CF_METH.map(([k2, a]) => `<option value="${k2}">${esc(a)}</option>`).join(""); m.value = S.meth || "avg";
+  $("cf-res").innerHTML = cfResultHtml(cfLast);
+  $("cf-st").innerHTML = (lines.length ? cfStatusHtml(S, R.conf, lines.length) : `<p class="hint">${TT("لا توجد بنود تفصيلية لهذا المشروع. القوالب متاحة عندما يكون للمشروع جدول أعمال أو جدول تجهيز تفصيلي.", "This project has no detailed lines. The templates are available when the project has a detailed works or equipment bill.")}</p>`)
+    + (Number(inp.scope) && R.pk.w ? `<p class="hint">${TT("في التأهيل تشمل القوالب التجهيز فقط، وكميات أعمال التأهيل تعدل من شاشة الأعمال الإنشائية.", "In a rehabilitation estimate the templates hold the equipment only; rehabilitation works are edited on the works page.")}</p>` : "");
+}
+(() => {
+  const box = $("cf-card"); if (!box) return;
+  const dl = kind => {
+    const R = detR(), lines = cfLines(R); if (!lines.length) return;
+    const tn = R.t.ar.replace(/[\\/:*?"<>|]+/g, " ").trim();
+    const sheets = cfBook(kind, lines, { t: R.t.en, sector: "hc",
+      title: `${kind === "q" ? "قالب حصر الكميات من المخططات" : "قالب تسعير البنود"}، ${R.t.ar}`,
+      sub: `${R.C.full}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²، التاريخ ${todayISO()}` });
+    const name = `${kind === "q" ? "قالب الكميات" : "قالب الأسعار"} ${tn}.xlsx`;
+    saveBlob(XL.build({ title: name, sheets }), name);
+  };
+  $("cf-tq").addEventListener("click", () => dl("q"));
+  $("cf-tp").addEventListener("click", () => dl("p"));
+  $("cf-file").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = "";
+    cfLast = await cfUpload(f); cfRender(); });
+  $("cf-meth").addEventListener("change", e => { const S = cfState(); S.meth = CF_METH.some(x => x[0] === e.target.value) ? e.target.value : "avg"; cfApplyPrices(); save(KEY_I, inp); changed(); cfRender(); });
+  box.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-cfx]"); if (!b) return;
+    const S = cfState(), a = b.dataset.cfx;
+    if (a.startsWith("del:")) { S.offers = S.offers.filter(o => String(o.id) !== a.slice(4)); cfApplyPrices(); }
+    else if (a === "clearq") { Object.keys(S.qs).forEach(k => { const o = cfOvOf(k, "q"), id = k.slice(2); if (o[id] === S.qs[k].v) delete o[id]; }); S.qs = {}; }
+    cfLast = null; save(KEY_I, inp); changed(); cfRender();
+  });
+})();
+
 // admin: the reference projects registry
 let refEdit = null;
 function refAdminHtml() {
@@ -2115,6 +2391,7 @@ function renderOut() {
       : "كراسة الإنشاء وجدول كميات التجهيز ومواصفاته بنماذج البرنامج، تعبأ من بيانات المشروع. كراسات التأهيل والتجهيز والتشغيل تضاف بعد وصول نماذجها."; }
   $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
   { const B = A.brand || {}; [["out-org", B.org], ["out-unit", B.unit]].forEach(([id, v]) => { const el = $(id); if (el !== act && !el.dataset.t) { el.value = v || ""; } }); }
+  cfRender();
   $("q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2><p class="hint">حدد ما يشمله المشروع من الإنشاء أو التأهيل أو التجهيز أو التشغيل ليظهر عرض السعر.</p></div>`;
   if (keep) { const el = po.querySelector(`[data-o="${CSS.escape(keep)}"]`); if (el && el !== document.activeElement && el.type !== "checkbox") el.focus(); }
 }
@@ -3362,7 +3639,7 @@ const XL = (() => {
   const solid = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
   const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
     solid("FF0E4A36"), solid("FFC9A227"), solid("FFE1EDE6"), solid("FFF2F2F2"), solid("FFF8EFD2"), solid("FFEBD48A"), solid("FFE8F0EB"),
-    solid("FF1B4644"), solid("FF2E6B68"), solid("FFC79B57"), solid("FFF6EEDF"), solid("FFE6EFEE")];
+    solid("FF1B4644"), solid("FF2E6B68"), solid("FFC79B57"), solid("FFF6EEDF"), solid("FFE6EFEE"), solid("FFFFF6D5")];
   const side = s => `<${s} style="thin"><color rgb="FFA6A6A6"/></${s}>`;
   const borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>", `<border>${side("left")}${side("right")}${side("top")}${side("bottom")}<diagonal/></border>`];
   // name: [font, fill, border, numFmt, align, wrap]
@@ -3382,18 +3659,20 @@ const XL = (() => {
     c_title: [12, 0, 0, 0, "right", 0], c_sec: [3, 9, 1, 0, "right", 0], c_hdr: [4, 10, 1, 0, "center", 1], c_gold: [5, 11, 1, 0, "center", 1],
     c_lbl: [0, 0, 1, 0, "right", 1], c_txt: [0, 0, 1, 0, "right", 1], c_num: [0, 0, 1, 3, "center", 0], c_dif: [0, 0, 1, 166, "center", 0],
     c_pct: [0, 0, 1, 167, "center", 0], c_tl: [13, 12, 1, 0, "right", 1], c_tn: [13, 12, 1, 3, "center", 0], c_td: [13, 12, 1, 166, "center", 0],
-    c_tp: [13, 12, 1, 167, "center", 0], c_dl: [13, 13, 1, 0, "right", 1], c_dt: [13, 13, 1, 0, "right", 1], c_dc: [13, 13, 1, 0, "center", 0], c_same: [0, 0, 1, 0, "center", 0]
+    c_tp: [13, 12, 1, 167, "center", 0], c_dl: [13, 13, 1, 0, "right", 1], c_dt: [13, 13, 1, 0, "right", 1], c_dc: [13, 13, 1, 0, "center", 0], c_same: [0, 0, 1, 0, "center", 0],
+    // cells left open for the designer or the bidder when the sheet is protected
+    in_num: [0, 14, 1, 4, "center", 0, 1], in_txt: [0, 14, 1, 0, "right", 1, 1], in_txt_c: [0, 14, 1, 0, "center", 1, 1], in_head: [7, 14, 1, 0, "right", 1, 1]
   };
   // left-to-right twins of the right-aligned styles, for English sheets
-  Object.keys(defs).forEach(n => { const d = defs[n]; defs[n + "_ltr"] = d[4] === "right" ? d.slice(0, 4).concat("left", d[5]) : d; });
+  Object.keys(defs).forEach(n => { const d = defs[n]; defs[n + "_ltr"] = d[4] === "right" ? d.slice(0, 4).concat("left", d[5], d[6] || 0) : d; });
   const order = Object.keys(defs), idx = Object.fromEntries(order.map((n, i) => [n, i]));
   const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
   const col = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   function styles() {
-    const xfs = order.map(n => { const [f, fl, b, nf, al, w] = defs[n];
-      return `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${al}" vertical="center"${w ? ' wrapText="1"' : ""}${al === "right" ? ' readingOrder="2"' : al === "left" ? ' readingOrder="1"' : ""}/></xf>`; }).join("");
+    const xfs = order.map(n => { const [f, fl, b, nf, al, w, un] = defs[n];
+      return `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"${un ? ' applyProtection="1"' : ""}><alignment horizontal="${al}" vertical="center"${w ? ' wrapText="1"' : ""}${al === "right" ? ' readingOrder="2"' : al === "left" ? ' readingOrder="1"' : ""}/>${un ? '<protection locked="0"/>' : ""}</xf>`; }).join("");
     return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="6"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="167" formatCode="+0.0%;-0.0%;0.0%"/><numFmt numFmtId="168" formatCode="#,##0.0"/><numFmt numFmtId="169" formatCode="#,##0;(#,##0);0"/></numFmts>` +
       `<fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="2">${borders.join("")}</borders>` +
       `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${order.length}">${xfs}</cellXfs>` +
@@ -3413,7 +3692,7 @@ const XL = (() => {
     const span = {};
     sh.merges.forEach(m => { const g = m.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/); if (!g || g[2] !== g[4]) return;
       const a = colOf(g[1]), b = colOf(g[3]); span[g[2] + ":" + a] = sh.cols.slice(a, b + 1).reduce((t, w) => t + w, 0); });
-    s += "<cols>" + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("") + "</cols><sheetData>";
+    s += "<cols>" + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${sh.hide && sh.hide.includes(i) ? ' hidden="1"' : ""}/>`).join("") + "</cols><sheetData>";
     sh.rows.forEach((row, ri) => {
       if (!row.c || !row.c.length) return;
       const r = ri + 1;
@@ -3436,7 +3715,10 @@ const XL = (() => {
       s += "</row>";
     });
     s += "</sheetData>";
+    // a protected sheet keeps every cell locked except the input styles; columns stay resizable
+    if (sh.protect) s += '<sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0"/>';
     if (sh.merges.length) s += `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>`;
+    if (sh.dv && sh.dv.length) s += `<dataValidations count="${sh.dv.length}">${sh.dv.map(d => `<dataValidation type="decimal" operator="greaterThanOrEqual" allowBlank="1" showErrorMessage="1" errorTitle="${x(d.title || "")}" error="${x(d.msg || "")}" sqref="${d.ref}"><formula1>0</formula1></dataValidation>`).join("")}</dataValidations>`;
     return s + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
   }
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -3473,7 +3755,7 @@ const XL = (() => {
         `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
       { name: "_rels/.rels", body: `${head}<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>` },
       { name: "docProps/core.xml", body: `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(rep.title || "")}</dc:title><dc:creator>Facility Pricer</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created></cp:coreProperties>` },
-      { name: "xl/workbook.xml", body: `${head}<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sh.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>` +
+      { name: "xl/workbook.xml", body: `${head}<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sh.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}"${s.hiddenSheet ? ' state="hidden"' : ""} r:id="rId${i + 1}"/>`).join("")}</sheets>` +
         (sh.some(s => s.freeze) ? `<definedNames>${sh.map((s, i) => s.freeze ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${x(s.name.slice(0, 31).replace(/'/g, "''"))}'!$${s.freeze}:$${s.freeze}</definedName>` : "").join("")}</definedNames>` : "") +
         `<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
       { name: "xl/_rels/workbook.xml.rels", body: `${head}<Relationships xmlns="${pkg}">${sh.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sh.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>` },
@@ -3879,7 +4161,8 @@ window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
-window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO };
+window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO,
+  cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
 buildInputs(); syncInputs(); renderCalc(); renderRef(); renderBrk(); renderAssumptions();

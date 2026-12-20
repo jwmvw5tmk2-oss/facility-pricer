@@ -473,7 +473,9 @@
     const rB = W0.G.gfa > 0 ? (W0.b + W0.x) / W0.G.gfa : 0, rF = W0.P.S > 0 ? W0.f / W0.P.S : 0;
     const cls = [1, 2, 3].includes(+E.cls) ? +E.cls : 2;
     const wk = (cls === 1 ? W.G.gfa * rB : W.b + W.x) * (loc.f || 1) * (pk.w ? 1 : 0), ffe = (cls === 1 ? W.P.S * rF : W.f) * (pk.f ? 1 : 0);
-    let all = 0, ok = 0; W.lines.forEach(l => { if (l.off || l.u === "%") return; all += l.amt; if (l.edited) ok += l.amt; });
+    // confirmed only by sources: a quantity from a drawing and a price from a valid quotation (confirmation templates)
+    const CF = H().cf, S0 = E.cf && typeof E.cf === "object" ? E.cf : null, live = S0 ? CF.price(S0) : {};
+    let all = 0, ok = 0; W.lines.forEach(l => { if (l.off || l.u === "%" || !(l.d === "ffe" ? pk.f : pk.w)) return; all += l.amt; ok += l.amt * CF.share(S0, live, "d:" + l.id, l.q, l.p); });
     const conf = all > 0 ? ok / all : 0;
     // design contingency on the building works by estimate level (GSA P120 table 2), on top of the construction contingency
     const S = A.scope || { soft: [0.1], cont: [0.1] }, DC = Array.isArray(S.dcont) ? S.dcont : [0, 0.1, 0.07, 0.05];
@@ -544,7 +546,7 @@
     $("edu-pc-l").textContent = sc ? T("تكلفة الفصل", "Cost per classroom") : T("التكلفة بالدولار", "Cost in US dollars");
     $("edu-pc").textContent = fmt(sc ? R.total / W.P.n : R.total / (R.A.fx || 3.75));
     $("edu-pc-c").textContent = sc ? T("ر.س", "SAR") : "$";
-    $("edu-range").innerHTML = `${T("المدى المتوقع للتقدير", "Expected estimate range")} (${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}${R.cls === 3 ? T(`، بنود مؤكدة ${Math.round(R.conf * 100)}% من القيمة`, `, confirmed lines ${Math.round(R.conf * 100)}% of the value`) : ""}): <span class="num">${fmt(R.total * R.rg[0])}</span> ${T("إلى", "to")} <span class="num">${fmt(R.total * R.rg[1])}</span> ${T("ر.س", "SAR")}`;
+    $("edu-range").innerHTML = `${T("المدى المتوقع للتقدير", "Expected estimate range")} (${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}${R.cls === 3 ? T(`، بنود مؤكدة ${Math.floor(R.conf * 100 + 1e-9)}% من القيمة`, `, confirmed lines ${Math.floor(R.conf * 100 + 1e-9)}% of the value`) : ""}): <span class="num">${fmt(R.total * R.rg[0])}</span> ${T("إلى", "to")} <span class="num">${fmt(R.total * R.rg[1])}</span> ${T("ر.س", "SAR")}`;
     const warn = [];
     if (R.cls === 3 && R.conf < 0.6) warn.push(T("التقدير النهائي يحتاج تأكيد كميات وأسعار 60% من القيمة على الأقل من المخططات أو العروض، عدلها في جدول الكميات أدناه.", "A final estimate needs quantities and prices confirmed for at least 60% of the value from drawings or quotations. Edit them in the bill of quantities below."));
     const miss = W.lines.filter(l => l.missing && !l.off).length;
@@ -598,6 +600,64 @@
     G.forEach(g => { g.total = g.lines.reduce((a, l) => a + l[1], 0); });
     return { o, R, G, grand: G.reduce((a, g) => a + g.total, 0), any: !!(o.w || o.f) };
   }
+  // ---------------------------------------------------------------- confirmation templates (as in the hospital pricer)
+  function cfS() { if (!E.cf || typeof E.cf !== "object") E.cf = { qs: {}, offers: [], meth: "avg", applied: {} };
+    ["qs", "applied"].forEach(k => { if (!E.cf[k] || typeof E.cf[k] !== "object") E.cf[k] = {}; }); if (!Array.isArray(E.cf.offers)) E.cf.offers = []; return E.cf; }
+  function cfLines() {
+    const R = price(E), o = outO(), Lb = L(), out = [];
+    Lb.DORD.forEach(d => R.W.lines.filter(l => l.d === d && !l.off && l.u !== "%" && l.q > 0 && (d === "ffe" ? o.f : o.w))
+      .forEach(l => out.push({ key: "d:" + l.id, ar: l.ar, en: l.en, u: EN() && l.u === "م" ? "m" : l.u, q: l.q, q0: l.q0, grp: EN() ? Lb.DISC[d].en : Lb.DISC[d].ar })));
+    return out;
+  }
+  function cfPrices() {
+    const S = cfS(), live = H().cf.price(S), prev = S.applied || {};
+    Object.keys(prev).forEach(k => { const id = k.slice(2); if (!(k in live) && E.p[id] === prev[k]) delete E.p[id]; });
+    Object.keys(live).forEach(k => { const id = k.slice(2); if (E.p[id] == null || E.p[id] === prev[k]) E.p[id] = live[k]; });
+    S.applied = live;
+  }
+  let cfLast = null;
+  async function cfUpload(file) {
+    const h = H(), CF = h.cf, lines = cfLines(), map = Object.fromEntries(lines.map(l => [l.key, l]));
+    let res;
+    try { res = CF.parse(await CF.read(await file.arrayBuffer()), { t: E.kind, sector: "edu" }); }
+    catch (e) { res = { err: [T("تعذرت قراءة الملف. احفظه بصيغة Excel (xlsx) ثم ارفعه.", "The file could not be read. Save it as an Excel workbook (xlsx) and upload it again.")] }; }
+    if (res.err && res.err.length) return res;
+    const S = cfS(), warn = []; let skip = 0, n = 0;
+    if (!E.q || typeof E.q !== "object") E.q = {}; if (!E.p || typeof E.p !== "object") E.p = {};
+    if (res.kind === "q") {
+      res.rows.forEach(r => { const l = map[r.key]; if (!l) { skip++; return; }
+        const v = Math.round(r.q * 1000) / 1000; E.q[r.key.slice(2)] = v; n++;
+        S.qs[r.key] = { v, d: r.dwg, r: r.rev, by: res.head.by, eng: res.head.eng, at: h.todayISO() };
+        if (l.q0 > 0 && (v > l.q0 * 2 || v < l.q0 / 2)) warn.push(`${r.code} ${r.name}: ${fmt(v)} ${T("مقابل", "against")} ${fmt(l.q0)}`); });
+      res.msg = T(`رفعت كميات ${fmt(n)} بند من حصر ${res.head.by}.`, `Quantities of ${fmt(n)} items uploaded from the take-off by ${res.head.by}.`);
+    } else {
+      const p = {}, b = {};
+      res.rows.forEach(r => { if (!map[r.key]) { skip++; return; } p[r.key] = r.p; if (r.brand) b[r.key] = r.brand; n++; });
+      S.offers = S.offers.filter(o => !(o.by === res.head.by && o.ref === res.head.ref));
+      const off = { id: Date.now(), by: res.head.by, ref: res.head.ref, at: res.head.at, valid: res.head.valid > 0 ? Math.round(res.head.valid) : null, p, b };
+      S.offers.push(off); cfPrices();
+      res.msg = T(`رفع عرض ${res.head.by} رقم ${res.head.ref} بأسعار ${fmt(n)} بند.`, `Quotation ${res.head.ref} from ${res.head.by} uploaded with prices for ${fmt(n)} items.`)
+        + (CF.live(off) ? "" : T(" العرض منتهي الصلاحية، فأسعاره لا تدخل في التقدير.", " The quotation has expired, so its prices are not used."));
+    }
+    res.warn = warn; res.skip = skip; return res;
+  }
+  function cfRender() {
+    const CF = H().cf, lines = cfLines(), S = cfS(), R = price(E, { w: outO().w ? 1 : 0, f: outO().f ? 1 : 0 });
+    $("edu-cf-tq").disabled = !lines.length; $("edu-cf-tp").disabled = !lines.length;
+    const m = $("edu-cf-meth"); if (!m.options.length) m.innerHTML = CF.meth.map(([k, a, en]) => `<option value="${k}">${esc(T(a, en))}</option>`).join(""); m.value = S.meth || "avg";
+    $("edu-cf-res").innerHTML = CF.result(cfLast);
+    $("edu-cf-st").innerHTML = CF.status(S, R.conf, lines.length);
+  }
+  function cfDownload(kind) {
+    const h = H(), lines = cfLines(); if (!lines.length) return;
+    const R = price(E), W = R.W, nm = E.kind === "college" ? "كلية" : "مدرسة";
+    const sheets = h.cf.book(kind, lines, { t: E.kind, sector: "edu",
+      title: `${kind === "q" ? "قالب حصر الكميات من المخططات" : "قالب تسعير البنود"}، ${nm}`,
+      sub: `${E.kind === "college" ? fmt(W.P.S) + " طالب" : fmt(E.classes) + " فصلا"}، ${fmt(W.G.gfa)} م²، التاريخ ${h.todayISO()}` });
+    const name = `${kind === "q" ? "قالب الكميات" : "قالب الأسعار"} ${nm}.xlsx`;
+    h.saveBlob(h.XL.build({ title: name, sheets }), name);
+  }
+
   function renderOut() {
     const po = $("edu-p-out"); if (!po || po.hidden) return;
     const M = outM(), o = M.o, act = document.activeElement;
@@ -609,6 +669,7 @@
     po.querySelector('#edu-out-f [data-eo="ref"]').placeholder = outRef(M.R);
     const tpl = !!(M.R.A.tpl && M.R.A.tpl.con && M.R.A.tpl.con.k);
     po.querySelectorAll("[data-eout]").forEach(b => { b.disabled = !M.any || (b.dataset.eout === "tender" && !(tpl && o.w)); });
+    cfRender();
     $("edu-out-hint").textContent = !tpl ? "نموذج كراسة الإنشاء غير متاح حاليا." : !o.w ? "كراسة الإنشاء تحتاج اختيار الإنشاء." : `كراسة الإنشاء بنموذج البرنامج، تعبأ من بيانات ${kindAr()} وعناصرها المختارة.`;
     $("edu-q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2></div>`;
   }
@@ -815,6 +876,8 @@
       if (t.name === "edu-lv") { E.lv = +t.value; E.opt = {}; return changed(true); }
       if (t.name === "edu-cls") { E.cls = +t.value; return changed(true); }
       if (t.dataset.ecls) { E.cls = +t.dataset.ecls; return changed(true); }
+      if (t.id === "edu-cf-file") { const f = t.files && t.files[0]; if (!f) return; t.value = ""; cfUpload(f).then(r => { cfLast = r; save(); render(); }); return; }
+      if (t.id === "edu-cf-meth") { const S = cfS(); S.meth = ["avg", "min", "last"].includes(t.value) ? t.value : "avg"; cfPrices(); return changed(); }
       if (t.hasAttribute("data-ebqp")) { E.bqp = t.value === "u" ? "u" : "p"; save(); document.querySelectorAll("#edu select[data-ebqp]").forEach(x => { x.value = E.bqp; }); return; }
       if (t.dataset.eo && t.type === "checkbox") { outO()[t.dataset.eo] = t.checked ? 1 : 0; save(); return renderOut(); }
       if (t.dataset.opt) { E.opt[t.dataset.opt] = t.checked ? 1 : 0; return changed(); }
@@ -848,6 +911,12 @@
       if (b.hasAttribute("data-edu-reset")) { E = JSON.parse(JSON.stringify(Object.assign({}, DEF, { kind: E.kind }))); return changed(true); }
       if (b.hasAttribute("data-edu-clear")) { E.q = {}; E.p = {}; E.off = []; return changed(true); }
       if (b.hasAttribute("data-edu-x")) return exportXlsx();
+      if (b.id === "edu-cf-tq") return cfDownload("q");
+      if (b.id === "edu-cf-tp") return cfDownload("p");
+      if (b.dataset.cfx) { const S = cfS(), x = b.dataset.cfx;
+        if (x.startsWith("del:")) { S.offers = S.offers.filter(o => String(o.id) !== x.slice(4)); cfPrices(); }
+        else if (x === "clearq") { Object.keys(S.qs).forEach(k => { const id = k.slice(2); if (E.q[id] === S.qs[k].v) delete E.q[id]; }); S.qs = {}; }
+        cfLast = null; return changed(); }
       if (b.dataset.etab) return tab(b.dataset.etab);
       if (b.dataset.eout === "quote") return printQuote();
       if (b.dataset.eout === "boq") return exportXlsx();
