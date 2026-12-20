@@ -326,6 +326,18 @@ body.rasd-trial .side .client{padding-inline:0;margin-inline:0;width:auto;align-
       if (typeof session !== 'undefined' && !session && document.querySelector('#root .auth')) reopen();
     });
   });
+  // ملاحظة ضيف (18 ديسمبر): خانة تاريخ الإنجاز في نموذج المهمة ما فيها شرح. نضيف سطر توضيح تحتها (في التجربة بس، ملفات رصد الأصلية ما تتغير)
+  // والخانة ما تقبل تاريخ بعد اليوم، لأن تاريخ الإنجاز يعني إنها خلصت فعلا
+  const doneHint = () => {
+    const d = document.getElementById('tDone'); if (!d || d.dataset.tHint) return;
+    d.dataset.tHint = '1'; d.max = todayISO();
+    const f = d.closest('.field'); if (!f) return;
+    const h = document.createElement('div'); h.className = 'hint'; h.id = 'tDoneHint'; h.style.cssText = 'margin-top:6px;font-size:12px;line-height:1.7';
+    h.textContent = L('اتركها فاضية لين تخلص المهمة. موعد التسليم يحسبه رصد من الوزن والمدة. لو كتبت تاريخ إنجاز تنحسب المهمة منجزة وتوقف تنبيهاتها.', 'Leave this empty until the task is finished. Rasd works out the due date from the weight and duration. A completion date marks the task done and stops its reminders.');
+    f.appendChild(h);
+  };
+  let hraf = 0;
+  new MutationObserver(() => { if (hraf) return; hraf = requestAnimationFrame(() => { hraf = 0; doneHint(); }); }).observe(document.body, { childList: true, subtree: true });
   const root = document.getElementById('root');
   if (root) mo.observe(root, { childList: true, subtree: true });
   paintPill();

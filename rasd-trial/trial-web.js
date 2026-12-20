@@ -216,5 +216,5 @@
       if (S.me) render();
     }
   } catch (e) { }
-  await load(HERE + 'trial.js?v=11');
+  await load(HERE + 'trial.js?v=12');
 })();
