@@ -1,0 +1,50 @@
+// Sector picker: the first page after sign-in lists the sectors, opens the health facilities app and shows the others as coming soon.
+// Fake configuration only.
+const { test, expect } = require("@playwright/test");
+const { openApp, cfg } = require("./helpers");
+
+async function openHub(page, en) {
+  const errors = await openApp(page, { en });
+  await page.evaluate(c => window.__hubShow(c), cfg);
+  await expect(page.locator("#hub")).toBeVisible();
+  return errors;
+}
+
+test("six sectors, only health facilities open, the others show coming soon", async ({ page }) => {
+  const errors = await openHub(page);
+  const tiles = page.locator("#hub-grid .hub-t");
+  await expect(tiles).toHaveCount(6);
+  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(5);
+  await expect(page.locator(".hub-hero h1")).toContainText("مسعّر المنشآت");
+  await expect(page.locator(".hub-hero h1")).toContainText("Facility Pricer");
+  // health facilities: the description, the figures, the linked indices and the standards
+  const d = page.locator("#hub-d");
+  await expect(d).toContainText("المؤشرات المرتبطة");
+  await expect(d).toContainText("المعايير المعتمدة");
+  await expect(d.locator(".hub-stats div")).toHaveCount(4);
+  // a coming-soon sector shows its planned scope and a disabled button
+  await page.click('#hub-grid [data-sec="schools"]');
+  await expect(page.locator('#hub-grid [data-sec="schools"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(d).toContainText("النطاق المخطط");
+  await expect(d.locator(".hub-go")).toBeDisabled();
+  // health facilities opens the app and is remembered for the session; the header button brings the page back
+  await page.click('#hub-grid [data-sec="health"]');
+  await page.click("[data-hub-go]");
+  await expect(page.locator("#hub")).toBeHidden();
+  expect(await page.evaluate(() => sessionStorage.getItem("hcp-sector"))).toBe("health");
+  await page.click("#btn-hub");
+  await expect(page.locator("#hub")).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("hcp-sector"))).toBe(null);
+  expect(errors).toEqual([]);
+});
+
+test("the sector page is fully translated and left to right in English", async ({ page }) => {
+  const errors = await openHub(page, true);
+  await expect(page.locator("#hub")).toHaveAttribute("dir", "ltr");
+  const txt = await page.locator("#hub").innerText();
+  expect(txt.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);   // only the language button keeps its Arabic label
+  await page.click('#hub-grid [data-sec="roads"]');
+  const t2 = await page.locator("#hub").innerText();
+  expect(t2.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);
+  expect(errors).toEqual([]);
+});

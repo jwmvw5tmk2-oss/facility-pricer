@@ -45,6 +45,10 @@ async function start(page, { en = false, enabled = true } = {}) {
     } catch (e) {}
   }, en ? "en" : "ar");
   await page.goto("/index.html");
+  // the sector page opens first after sign-in; health facilities opens the app
+  await expect(page.locator("#hub")).toBeVisible();
+  await page.click("[data-hub-go]");
+  await expect(page.locator("#hub")).toBeHidden();
   await expect(page.locator(".app")).toBeVisible();
   await expect(page.locator("#k-total")).not.toBeEmpty();
   return { errors, calls, db };
