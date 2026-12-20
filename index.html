@@ -202,6 +202,20 @@ details summary{cursor:pointer;font-weight:600;font-size:.8125rem;list-style-pos
   border:1px solid var(--brass-line)}
 .rule-pin{position:absolute;top:50%;inset-inline-start:37.5%;width:14px;height:14px;margin-inline-start:-7px;margin-top:-7px;
   border-radius:50%;background:var(--pine);box-shadow:0 0 0 3px var(--panel-solid)}
+.vchk summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-weight:700}
+.vchk summary::-webkit-details-marker{display:none}
+.vchk summary::after{content:"";margin-inline-start:auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+.vchk[open] summary::after{transform:rotate(-135deg)}
+.vchk-v{font-size:.8rem;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--panel-2);color:var(--muted)}
+.vchk-v.ok{background:var(--ok-soft);color:var(--ok)}
+.vchk-v.mid{background:rgba(199,155,87,.16);color:#8a6420}
+.vchk-v.bad{background:rgba(180,40,40,.12);color:#a12a2a}
+.vchk table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.88rem}
+.vchk th,.vchk td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+.vchk td.n{text-align:end;white-space:nowrap}
+.vchk .tag{font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.vchk .tag.ok{background:var(--ok-soft);color:var(--ok)} .vchk .tag.mid{background:rgba(199,155,87,.16);color:#8a6420} .vchk .tag.bad{background:rgba(180,40,40,.12);color:#a12a2a} .vchk .tag.na{background:var(--panel-2);color:var(--muted)}
+.vchk ol{margin:12px 0 0;padding-inline-start:20px;display:grid;gap:5px;font-size:.86rem;line-height:1.7;color:var(--muted)}
 .rule-scale{position:relative;height:1.2em;margin-top:4px;font-size:.72rem;color:var(--muted);direction:ltr}
 .rule-scale span{position:absolute;top:0}
 [dir="rtl"] .rule-scale span.lo{right:0} [dir="rtl"] .rule-scale span.hi{left:0}
@@ -1533,6 +1547,37 @@ body.hub-open{overflow:hidden}
 .hub-cols h3{margin:0 0 8px;font-size:.95rem;color:var(--hi)}
 .hub-cols ul{margin:0;padding-inline-start:18px;display:grid;gap:6px;line-height:1.7;font-size:.9rem}
 .hub-go{min-height:46px;padding:0 26px;font-size:1rem}
+.edu-bar .edu-kind{grid-template-columns:repeat(2,minmax(0,1fr));min-width:300px}
+.edu-bar .sp{flex:1}
+.edu-hd h1{margin:14px 0 10px;font-size:clamp(1.5rem,3vw,2.1rem)}
+.edu-grid{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.edu-grid{grid-template-columns:1fr}}
+.edu-in{display:grid;gap:14px;padding:18px;position:sticky;top:10px}
+.edu-out{display:grid;gap:14px;min-width:0}
+.edu-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:700px){.edu-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.edu-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+.edu-opt{display:flex;align-items:center;gap:7px;font-size:.86rem;cursor:pointer}
+.edu-opt input{width:16px;height:16px;accent-color:var(--pine)}
+.edu-btns{display:flex;flex-wrap:wrap;gap:8px}
+.edu-build{width:100%;border-collapse:collapse;margin-top:12px;font-size:.88rem}
+.edu-build td{padding:6px 8px;border-top:1px solid var(--line)}
+.edu-build td.n{text-align:end}
+.edu-build tr.total td{font-weight:700;border-top:2px solid var(--line-2)}
+.edu-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.edu-tiles .d-tile{text-align:start;cursor:pointer;font:inherit;color:inherit}
+.edu-tiles .d-tile[aria-pressed="true"]{border-color:var(--hi);box-shadow:0 0 0 2px var(--hi-soft) inset}
+.edu-sum{cursor:pointer;font-weight:700}
+.edu-bqh{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.edu-bqh h2{margin:0;font-size:1.05rem;margin-inline-end:auto}
+.edu-bqh input[type=search]{min-width:200px}
+.edu-bq tr.grp td{font-weight:700;background:var(--panel-2)}
+.edu-bq tr.sub td{font-weight:600;border-top:1px solid var(--line-2)}
+.edu-bq tr.off td{opacity:.5}
+.edu-bq tr.ed td{background:var(--hi-soft)}
+.edu-bq .edu-in{width:96px;text-align:end;padding:4px 6px;font:inherit;font-size:.85rem}
+.edu-bq td.hint{font-size:.76rem;max-width:280px}
+.edu-src{font-size:.7rem;font-weight:700;color:var(--hi);border:1px solid var(--line-2);border-radius:999px;padding:0 6px;cursor:help;white-space:nowrap}
 .hub-foot{margin-top:18px;font-size:.8rem;color:var(--faint)}
 @media (max-width:860px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hub-cols{grid-template-columns:1fr}.hub-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.hub-hero{gap:14px}.hub-logo{width:74px;height:74px}.hub-t{padding:12px;gap:10px}.hub-b{width:44px;height:44px}.hub-d{padding:18px 16px}}
@@ -1643,6 +1688,53 @@ body.hub-open{overflow:hidden}
     <p class="hub-foot">الأقسام المعلمة بكلمة قريباً قيد الإعداد، وتضاف تباعا بعد اعتماد بياناتها.</p>
   </div>
 </div>
+<div id="edu" class="hub edu" dir="rtl" lang="ar" hidden>
+  <div class="hub-in">
+    <div class="hub-bar edu-bar">
+      <button type="button" class="btn ghost" data-edu-back>الأقسام</button>
+      <div class="seg edu-kind" id="edu-kind" role="radiogroup" aria-label="القسم">
+        <label class="chip"><input type="radio" name="edu-kind" value="school"><span>مسعّر المدارس</span></label>
+        <label class="chip"><input type="radio" name="edu-kind" value="college"><span>مسعّر الكليات</span></label>
+      </div>
+      <span class="sp"></span>
+      <button type="button" class="lang-btn theme-btn" data-theme-toggle></button>
+      <button type="button" class="lang-btn" data-lang-toggle aria-label="English / عربي">EN</button>
+      <button type="button" class="btn ghost" data-edu-out>خروج</button>
+    </div>
+    <header class="edu-hd"><h1 id="edu-title">مسعّر المدارس</h1></header>
+    <div class="edu-grid">
+      <form class="card edu-in" id="edu-form" onsubmit="return false"></form>
+      <div class="edu-out">
+        <div class="card summary" aria-live="polite">
+          <div class="eyebrow">الخيار المعتمد</div>
+          <p class="sum-desc" id="edu-desc"></p>
+          <div class="kpis edu-kpis">
+            <div class="kpi main"><div class="label">الإجمالي التقديري</div><div class="value"><span class="num" id="edu-total"></span><span class="cur">ر.س</span></div></div>
+            <div class="kpi"><div class="label">سعر المتر المربع</div><div class="value"><span class="num" id="edu-m2"></span><span class="cur">ر.س</span></div></div>
+            <div class="kpi"><div class="label">تكلفة الطالب</div><div class="value"><span class="num" id="edu-ps"></span><span class="cur">ر.س</span></div></div>
+            <div class="kpi"><div class="label" id="edu-pc-l">تكلفة الفصل</div><div class="value"><span class="num" id="edu-pc"></span><span class="cur" id="edu-pc-c">ر.س</span></div></div>
+          </div>
+          <p class="hint" id="edu-range"></p>
+          <div class="warn" id="edu-warn" hidden></div>
+          <table class="edu-build"><tbody id="edu-build"></tbody></table>
+        </div>
+        <details class="card vchk" id="edu-vchk">
+          <summary><span class="vchk-h">التحقق من السعر</span><span class="vchk-v" id="edu-vchk-v"></span></summary>
+          <div id="edu-vchk-b"></div>
+        </details>
+        <div class="edu-tiles" id="edu-tiles" role="group" aria-label="التخصصات"></div>
+        <details class="card" id="edu-prog"><summary class="edu-sum">البرنامج الوظيفي والمساحات</summary><div id="edu-prog-b"></div></details>
+        <div class="card bq-card">
+          <div class="edu-bqh"><h2>جدول الكميات</h2><input type="search" id="edu-q" placeholder="بحث في البنود" aria-label="بحث في البنود">
+            <button type="button" class="btn ghost" data-edu-ed aria-pressed="false">البنود المعدلة</button>
+            <button type="button" class="btn" data-edu-x>تصدير Excel</button><span id="edu-xst" role="status"></span></div>
+          <p class="hint" id="edu-bq-n"></p>
+          <div class="tablewrap"><table class="bq-table edu-bq" id="edu-bq"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="app" dir="rtl" lang="ar" hidden>
   <header class="top">
     <div class="mark" aria-hidden="true">
@@ -1695,6 +1787,7 @@ body.hub-open{overflow:hidden}
           <fieldset class="field"><legend>نطاق العمل</legend><div class="chips" id="in-pkg"></div></fieldset>
           <fieldset class="field"><legend>نوع المشروع المعتمد</legend><div class="seg" id="in-scope" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div></fieldset>
           <fieldset class="field"><legend>مستوى التسعير</legend><div class="seg" id="in-level"></div></fieldset>
+          <fieldset class="field"><legend>مستوى التقدير</legend><div class="seg" id="in-cls" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div><p class="hint" id="cls-note"></p></fieldset>
           <label class="field"><span>موقع المشروع</span><select id="in-loc"></select></label>
           <div class="row2">
             <label class="field"><span>المساحة الفعلية (م²)</span><input id="in-area" type="number" min="0" step="10" placeholder="القياسية"></label>
@@ -1747,6 +1840,11 @@ body.hub-open{overflow:hidden}
             </div>
             <textarea id="copy-fallback" readonly hidden aria-label="نص الملخص للنسخ"></textarea>
           </div>
+
+          <details class="card vchk" id="vchk">
+            <summary><span class="vchk-h">التحقق من السعر</span><span class="vchk-v" id="vchk-v"></span></summary>
+            <div id="vchk-b"></div>
+          </details>
 
           <div class="card">
             <h2 id="cmp-title">البناء الجديد وإعادة التأهيل بنفس نطاق العمل</h2>
@@ -2150,13 +2248,13 @@ body.hub-open{overflow:hidden}
         <p class="hint prj-st" id="prj-st" role="status"></p>
       </form>
       <div class="card">
-        <div class="u-head"><h2>المشاريع المحفوظة</h2><span class="hint" id="prj-count"></span><button type="button" class="btn" id="prj-cmp-btn" disabled>مقارنة المشروعين المحددين</button></div>
+        <div class="u-head"><h2>المشاريع المحفوظة</h2><span class="hint" id="prj-count"></span><span class="hint" id="prj-acc" hidden></span><button type="button" class="btn" id="prj-cmp-btn" disabled>مقارنة المشروعين المحددين</button></div>
         <div class="prj-tools">
           <label class="field"><span>بحث بالاسم أو الملاحظة</span><input type="text" id="prj-q" maxlength="120" placeholder="اكتب جزءاً من اسم المشروع"></label>
           <label class="field"><span>ترتيب القائمة</span><select id="prj-sort"><option value="new">الأحدث تعديلاً</option><option value="old">الأقدم تعديلاً</option><option value="name">الاسم أبجدياً</option><option value="hi">الإجمالي من الأعلى</option><option value="lo">الإجمالي من الأقل</option></select></label>
           <label class="field"><span>نوع المنشأة</span><select id="prj-type"><option value="">كل الأنواع</option></select></label>
         </div>
-        <div class="tablewrap"><table class="u-table prj-table"><thead><tr><th scope="col">مقارنة</th><th scope="col">المشروع</th><th scope="col">نوع المنشأة</th><th scope="col" class="n">الوحدات</th><th scope="col" class="n">المساحة (م²)</th><th scope="col" class="n">الإجمالي (ر.س)</th><th scope="col">آخر تعديل</th><th scope="col">إجراءات</th></tr></thead><tbody id="prj-rows"></tbody></table></div>
+        <div class="tablewrap"><table class="u-table prj-table"><thead><tr><th scope="col">مقارنة</th><th scope="col">المشروع</th><th scope="col">نوع المنشأة</th><th scope="col" class="n">الوحدات</th><th scope="col" class="n">المساحة (م²)</th><th scope="col" class="n">الإجمالي (ر.س)</th><th scope="col" class="n">السعر الفعلي (ر.س)</th><th scope="col">آخر تعديل</th><th scope="col">إجراءات</th></tr></thead><tbody id="prj-rows"></tbody></table></div>
         <p class="hint" style="margin-top:10px">حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه. زر النسخة البديلة يحفظ المشروع باسم جديد لتجربة بديل دون تغيير الأصل.</p>
       </div>
       <div class="card" id="prj-cmp" hidden>
@@ -2211,7 +2309,8 @@ const UI4 = {"غير متاح لهذا النوع أو هذه الدولة": "No
   "قيمة التجهيز محسوبة بمعدل مرجعي للوحدة حسب نوع المنشأة.": "The equipment value is calculated from a reference rate per unit for the facility type."};
 const UI5 = {"مشاريعي": "My projects", "احفظ التقدير الحالي باسم، وارجع إليه لاحقاً، وقارن بين مشروعين. تحفظ المشاريع في حسابك على الخادم المحمي ولا يطلع عليها غيرك.": "Save the current estimate under a name, return to it later and compare two projects. Projects are kept in your account on the protected server and no one else can see them.", "تحديث القائمة": "Refresh list", "اسم المشروع": "Project name", "مثال: مستشفى عام 100 سرير": "Example: general hospital, 100 beds", "حفظ كمشروع جديد": "Save as a new project", "حفظ التعديلات على المشروع المفتوح": "Save changes to the open project", "المشاريع المحفوظة": "Saved projects", "مقارنة المشروعين المحددين": "Compare the two selected projects", "مقارنة": "Compare", "المشروع": "Project", "نوع المنشأة": "Facility type", "الوحدات": "Units", "المساحة (م²)": "Area (m²)", "الإجمالي (ر.س)": "Total (SAR)", "آخر تعديل": "Last modified", "إجراءات": "Actions", "حدد مشروعين للمقارنة. الأرقام في القائمة كما كانت عند الحفظ، وتتحدث عند فتح المشروع وحفظ التعديلات عليه. زر النسخة البديلة يحفظ المشروع باسم جديد لتجربة بديل دون تغيير الأصل.": "Select two projects to compare. Figures in the list are as they were when saved, and update when the project is opened and its changes saved. The Duplicate button saves the project under a new name so you can try an alternative without changing the original.", "مقارنة مشروعين": "Comparison of two projects", "إغلاق المقارنة": "Close comparison", "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.": "The difference is the second project's value minus the first, and the percentage is relative to the first project. Costs are for the scope of work chosen in each project when it was saved.", "لا يوجد اتصال بالإنترنت. مشاريعي تحتاج الاتصال بالخادم، وتبقى الحاسبة تعمل كالمعتاد.": "No internet connection. My projects needs the server, and the calculator keeps working as usual.", "سجّل الدخول لاستخدام مشاريعي.": "Sign in to use My projects.", "خدمة مشاريعي غير مفعلة في الخادم بعد.": "My projects is not enabled on the server yet.", "حسابك لا يملك صلاحية استخدام مشاريعي.": "Your account is not allowed to use My projects.", "المشروع غير موجود، ربما حذف من جهاز آخر.": "The project was not found; it may have been deleted from another device.", "اكتب اسماً للمشروع لا يزيد على 120 حرفاً.": "Enter a project name of up to 120 characters.", "بيانات المشروع أكبر من الحد المسموح للحفظ.": "The project data is larger than the allowed limit.", "وصلت إلى الحد الأعلى وهو 200 مشروع. احذف بعض المشاريع القديمة ثم احفظ.": "You have reached the limit of 200 projects. Delete some older projects, then save.", "تعذر تنفيذ العملية. حاول مرة أخرى.": "The operation could not be completed. Please try again.", "تعذر تنفيذ العملية.": "The operation could not be completed.", "تحديد للمقارنة": "Select for comparison", "فتح": "Open", "إعادة تسمية": "Rename", "حذف": "Delete", "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى.": "No saved projects yet. Save the current estimate above.", "عدد المشاريع": "Projects", "المشروع المفتوح في الحاسبة": "Project open in the calculator", "جارٍ الحفظ…": "Saving…", "تم حفظ المشروع.": "Project saved.", "تم حفظ التعديلات على المشروع.": "Project changes saved.", "فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟": "Opening the project replaces the current inputs in the calculator. Continue?", "جارٍ فتح المشروع…": "Opening the project…", "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار.": "The project could not be opened because its data does not match this version.", "الاسم الجديد للمشروع:": "New project name:", "تمت إعادة التسمية.": "Renamed.", "حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.": "Delete this project permanently? This cannot be undone.", "تم حذف المشروع.": "Project deleted.", "جارٍ تجهيز المقارنة…": "Preparing the comparison…", "البند": "Item", "الفرق": "Difference", "نسبة الفرق": "Difference %", "المدخلات الرئيسية": "Main inputs", "بنود التكلفة (ر.س)": "Cost lines (SAR)", "الدولة": "Country", "عدد الوحدات": "Number of units", "المساحة المعتمدة (م²)": "Area used (m²)", "نطاق العمل": "Scope of work", "نوع العمل": "Type of work", "مستوى التسعير": "Pricing level", "الموقع": "Location", "سنة التنفيذ": "Year of execution", "التشغيل": "Operation", "مطابق": "Same", "مختلف": "Different", "غير مشمول": "Not included", "بدون تشغيل": "No operation", "سعر الوحدة (ر.س)": "Unit price (SAR)", "تكلفة التشغيل السنوية (ر.س)": "Annual operating cost (SAR)", "تكلفة التشغيل للمدة كاملة (ر.س)": "Operating cost for the full period (SAR)", "الإجمالي شامل التشغيل (ر.س)": "Total including operation (SAR)"};
 const UI6 = {"الثيم الأخضر": "Green theme", "الثيم الأبيض": "White theme", "لا توجد نتائج": "No results", "عقد تشغيل جديد": "New operation contract", "عقد تشغيل": "Operation contract", "اختر حزمة واحدة على الأقل": "Choose at least one package", "حدد ما يشمله المشروع من الإنشاء أو التأهيل أو التجهيز أو التشغيل ليظهر عرض السعر.": "Select what the project includes (construction, rehabilitation, equipment or operation) to show the quotation.", "تفصيل الأعمال الإنشائية متاح حالياً لمشاريع اليمن، وتُسعَّر بقية الدول بسعر المتر المربع كما في السابق.": "The construction works breakdown is currently available for projects in Yemen. Other countries are priced by the square metre as before.", "أدخل عدد الوحدات أو المساحة في الحاسبة ليظهر الجدول.": "Enter the number of units or the area in the calculator to show the table.", "التفصيل متاح للمستشفيات والمراكز الطبية من 1,500 م² فأكثر. هذا النوع أو هذا الحجم يُسعَّر بسعر المتر المربع كما في السابق.": "The breakdown is available for hospitals and medical centres of 1,500 m² or more. This type or size is priced by the square metre as before.", "ملاحظة اختيارية": "Optional note", "مثال: بديل بعدد أسرة أقل لتقليل التكلفة": "Example: alternative with fewer beds to reduce the cost", "بحث بالاسم أو الملاحظة": "Search by name or note", "اكتب جزءاً من اسم المشروع": "Type part of the project name", "ترتيب القائمة": "Sort by", "الأحدث تعديلاً": "Most recently modified", "الأقدم تعديلاً": "Least recently modified", "الاسم أبجدياً": "Name, alphabetical", "الإجمالي من الأعلى": "Total, highest first", "الإجمالي من الأقل": "Total, lowest first", "كل الأنواع": "All types", "تنزيل المقارنة Excel": "Download comparison (Excel)", "طباعة المقارنة أو حفظها PDF": "Print comparison or save as PDF", "نسخة بديلة": "Duplicate", "اسم النسخة الجديدة:": "Name of the new copy:", "جارٍ حفظ النسخة…": "Saving the copy…", "تم حفظ نسخة من المشروع باسم جديد. افتحها وعدّل عليها لتجربة البديل.": "A copy of the project was saved under a new name. Open it and edit it to try the alternative.", "لا توجد مشاريع مطابقة للبحث أو التصفية.": "No projects match the search or filter.", "الملاحظة لا تزيد على 500 حرف.": "The note can be up to 500 characters.", "ملاحظة": "Note", "تم حفظ ملف Excel للمقارنة.": "Comparison Excel file saved.", "تعذر إنشاء ملف Excel للمقارنة.": "The comparison Excel file could not be created."};
-let DICT = Object.assign({}, UI6, UI5, UI3, UI, UI2, UI4), RX = null;
+const UI7 = {"مستوى التقدير": "Estimate level", "مبدئي": "Preliminary", "تفصيلي": "Detailed", "نهائي": "Final", "تقدير مبدئي": "Preliminary estimate", "تقدير تفصيلي": "Detailed estimate", "تقدير نهائي": "Final estimate", "وفق تصنيف AACE.": "under the AACE classification.", "سعر المتر المربع وتكلفة التجهيز للوحدة، لمرحلة الاحتياج والجدوى.": "Rate per m² and equipment cost per unit, for the needs and feasibility stage.", "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي.": "Detailed bills of quantities derived from the functional programme, for the concept design stage.", "جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة": "Bills of quantities after entering quantities from drawings and prices from quotations. Confirmed lines are", "من القيمة، ويضيق المدى كلما زادت.": "of the value, and the range narrows as they grow.", "بنود مؤكدة": "confirmed lines", "من القيمة": "of the value", "التقدير النهائي يحتاج تأكيد كميات وأسعار 60% من القيمة على الأقل من المخططات أو العروض، عدلها في جدول الكميات والأعمال الإنشائية.": "A final estimate needs quantities and prices confirmed for at least 60% of the value from drawings or quotations. Edit them in the bill of quantities and the construction works.", "التحقق من السعر": "Price validation", "طريقة التحقق": "Check", "النتيجة": "Result", "الفرق": "Difference", "الحكم": "Verdict", "متسق": "Consistent", "يحتاج مراجعة": "Needs review", "فرق كبير": "Large gap", "غير متاح": "Not available", "لا توجد مقارنة": "No comparison", "أكبر فرق": "largest gap", "راجع البنود": "Review lines", "سليم": "Sound", "لا توجد بيانات": "No data", "التقدير التفصيلي بجداول الكميات": "Detailed estimate from the bills of quantities", "التقدير المبدئي بسعر المتر المربع وتكلفة التجهيز للوحدة": "Preliminary estimate from the rate per m² and equipment cost per unit", "طريقة تقدير ثانية مستقلة": "A second independent method", "لا تتوفر جداول كميات لهذا النوع أو هذه الدولة": "No bills of quantities for this type or country", "أقرب مشروع مرجعي": "Closest reference project", "لا يوجد في السجل مشروع من نفس النوع بحجم قريب": "No project of the same type and a close size in the register", "نطاق الانحدار من": "Regression band from", "مشاريع مرجعية للأعمال لكل م²": "reference projects for works per m²", "والتقدير": "and the estimate is", "بنود الأعمال بلا سعر أو بسعر معدل بعيد عن السعر القياسي": "Works lines without a price or with an edited price far from the standard", "بلا سعر": "without a price", "معدلة بأكثر من 50%": "edited by more than 50%", "دقة التطبيق المقاسة على مشاريعك بعد الترسية": "Measured accuracy of the app on your awarded projects", "سجل السعر الفعلي عند الترسية في صفحة مشاريعي ليقيس التطبيق خطأه": "Record the awarded price on the My projects page so the app measures its error", "متوسط الخطأ": "mean error", "الانحياز": "bias", "داخل ±15%": "within ±15%", "يكون السعر مقبولا عندما تتفق الطرق المستقلة في حدود 15%، وما زاد على 30% يعني خطأ في الكميات أو المساحة أو الأسعار.": "The price is acceptable when the independent methods agree within 15%. More than 30% points to an error in quantities, area or prices.", "راجع أولا البنود الأعلى قيمة في الأعمال والتجهيز، فهي التي تحرك الإجمالي.": "Review the highest-value works and equipment lines first, as they drive the total.", "عند الترسية سجل السعر الفعلي في صفحة مشاريعي، فيقاس خطأ التطبيق على مشاريعك الحقيقية.": "At award, record the actual price on the My projects page so the app's error is measured on your real projects.", "أضف المشاريع المنفذة إلى سجل المشاريع المرجعية، فتدخل في الانحدار وتضيق مدى التقدير.": "Add completed projects to the reference register so they enter the regression and narrow the estimate range.", "السعر الفعلي (ر.س)": "Actual price (SAR)", "السعر الفعلي": "Actual price", "خطأ التقدير": "Estimate error", "السعر الفعلي عند الترسية بالريال السعودي (اتركه فارغا لحذفه):": "Awarded price in SAR (leave empty to remove it):", "أدخل مبلغا موجبا بالأرقام.": "Enter a positive amount in figures.", "تم حذف السعر الفعلي.": "The actual price was removed.", "تم حفظ السعر الفعلي.": "The actual price was saved.", "دقة التقدير المقاسة على": "Estimate accuracy measured on", "مشاريع بعد الترسية": "awarded projects", "والانحياز": "bias", "وداخل ±15%:": "within ±15%:", "منها.": "of them.", "مشاريع": "projects", "المرحلة الدراسية": "School stage", "عدد الفصول": "Number of classrooms", "طلاب الفصل": "Students per class", "نوع المدرسة": "School type", "نوع الكلية": "College type", "عدد الطلاب": "Number of students", "عدد الأدوار": "Number of floors", "تلقائي": "Automatic", "بنود اختيارية": "Optional items", "الاختيار الافتراضي حسب مستوى التسعير، ويمكن تعديله لكل مشروع.": "Defaults follow the pricing level and can be changed per project.", "إلغاء تعديلات البنود": "Clear line edits", "مسعّر المدارس": "Schools Pricer", "مسعّر الكليات": "Colleges Pricer", "خروج": "Sign out", "الخيار المعتمد": "Selected option", "الإجمالي التقديري": "Estimated total", "سعر المتر المربع": "Rate per m²", "تكلفة الطالب": "Cost per student", "تكلفة الفصل": "Cost per classroom", "البرنامج الوظيفي والمساحات": "Functional programme and areas", "جدول الكميات": "Bill of quantities", "بحث في البنود": "Search lines", "البنود المعدلة": "Edited lines", "تصدير Excel": "Export Excel", "القسم": "Sector", "التخصصات": "Disciplines", "م": "No.", "البند": "Item", "الوحدة": "Unit", "الكمية": "Quantity", "سعر الوحدة (ر.س)": "Unit price (SAR)", "الإجمالي (ر.س)": "Total (SAR)", "أساس الكمية": "Quantity basis", "إجراء": "Action", "حذف": "Delete", "استعادة": "Restore", "القيمة القياسية": "Standard value", "الفراغ": "Space", "العدد": "Count", "مساحة الفراغ (م²)": "Space area (m²)", "الإجمالي (م²)": "Total (m²)", "م³ سعة": "m³ capacity", "ك.واط ذروة": "kWp", "ك.واط ساعة": "kWh", "طن تبريد": "TR", "مقعد": "seat", "جهاز": "unit", "محطة": "station", "معمل": "lab", "جسة": "borehole", "طقم": "set", "نقطة": "point", "م.ط": "lm", "ك.ف.أ": "kVA", "لتر": "L", "عدد": "No.", "طن": "t", "تم حفظ ملف Excel": "Excel file saved", "تعذّر إنشاء الملف": "Could not create the file", "القيمة المسموحة من": "Allowed range:", "إلى": "to", "مراحل دراسية": "school stages", "بندا في جدول الكميات": "lines in the bill of quantities", "تخصصات وأقسام": "disciplines and sections", "أنواع من الكليات": "college types", "ما يقدمه": "What it does", "المؤشرات المرتبطة": "Linked indices", "المعايير المعتمدة": "Adopted standards", "برنامج وظيفي من عدد الفصول والمرحلة: فصول ومعامل ومكتبة وإدارة ودورات مياه": "A functional programme from the number of classrooms and the stage: classrooms, labs, library, administration and toilets", "جدول كميات للأعمال الإنشائية والمعمارية والكهربائية والميكانيكية والموقع العام": "A bill of quantities for structural, architectural, electrical, mechanical and site works", "بنود اختيارية: غرفة حارس ومقصف وسور ومظلة وملعب ومولد وطاقة شمسية": "Optional items: guard room, canteen, boundary wall, shade, sports court, generator and solar power", "تأثيث الفصول والمعامل وتقنية المعلومات": "Furniture for classrooms and labs, and IT", "ثلاثة مستويات للتقدير: مبدئي وتفصيلي ونهائي، مع التحقق من السعر": "Three estimate levels, preliminary, detailed and final, with price validation", "برنامج وظيفي من عدد الطلاب ونوع الكلية: قاعات ومدرجات ومعامل وورش ومكتبة ومكاتب": "A functional programme from the number of students and the college type: classrooms, lecture theatres, labs, workshops, library and offices", "مولد احتياطي افتراضيا، ومصلى وكافتيريا وملاعب وسور": "A standby generator by default, with prayer hall, cafeteria, sports courts and boundary wall", "تجهيز المعامل والورش ومعامل المهارات وكراسي المدرجات": "Equipment for labs, workshops, skills labs and lecture theatre seating", "الرقم القياسي لتكاليف البناء، الهيئة العامة للإحصاء": "Construction cost index, General Authority for Statistics", "أسعار الوحدات المشتركة مع جداول كميات المنشآت الصحية": "Unit rates shared with the health facility bills of quantities", "تصعيد سنوي من آخر نشرة حتى سنة التنفيذ": "Yearly escalation from the latest release to the execution year", "معايير وزارة التربية والتعليم اليمنية للمباني المدرسية": "Yemen Ministry of Education school building standards", "دراسة جايكا للمدارس الأساسية في اليمن": "JICA study for basic schools in Yemen", "معايير منظمة الصحة العالمية للمياه والصرف الصحي في المدارس": "WHO water and sanitation standards for schools", "الحد الأدنى لمعايير التعليم INEE": "INEE Minimum Standards for Education", "كود البناء السعودي SBC": "Saudi Building Code SBC", "أدلة تخطيط المساحات الجامعية": "University space planning guidelines", "معايير منظمة الصحة العالمية للمياه والصرف الصحي": "WHO water and sanitation standards", "كود البناء السعودي SBC بإصداراته": "Saudi Building Code SBC series", "NFPA 101 و72 للحماية من الحريق": "NFPA 101 and 72 for fire protection", "تقدير تكلفة إنشاء المدارس وتأهيلها وتأثيثها حسب المرحلة التعليمية وعدد الفصول، بجداول كميات للأعمال والتأثيث والتجهيزات التعليمية.": "Estimates the cost of building, rehabilitating and furnishing schools by stage and number of classrooms, with bills of quantities for works, furniture and teaching equipment.", "تقدير تكلفة مباني الكليات والمعاهد بقاعاتها ومعاملها ومرافقها، وتجهيز المعامل التخصصية.": "Estimates the cost of college and institute buildings with their rooms, labs and facilities, and the equipment of specialist labs.", "مسعّر المدارس: القيمة التقديرية": "Schools Pricer: estimated value", "مسعّر الكليات: القيمة التقديرية": "Colleges Pricer: estimated value"};
+let DICT = Object.assign({}, UI7, UI6, UI5, UI3, UI, UI2, UI4), RX = null;
 // unit names are plural after a number ("100 beds") and singular after "per", "—" or "(" ("per bed")
 const SG = { "beds": "bed", "emergency beds": "emergency bed", "day beds": "day bed", "clinics": "clinic", "mobile clinics": "mobile clinic",
   "operating rooms": "operating room", "dental chairs": "dental chair", "dialysis chairs": "dialysis chair", "stations": "station",
@@ -2263,7 +2362,7 @@ function observe() {
 function applyDir() {
   const d = EN ? "ltr" : "rtl", l = EN ? "en" : "ar";
   document.documentElement.lang = l; document.documentElement.dir = d;
-  document.querySelectorAll("#gate, #hub, .app").forEach(e => { e.setAttribute("dir", d); e.setAttribute("lang", l); });
+  document.querySelectorAll("#gate, #hub, #edu, .app").forEach(e => { e.setAttribute("dir", d); e.setAttribute("lang", l); });
   document.title = EN ? NAME.en + " | " + NAME.abbrEn : NAME.ar + " | " + NAME.abbr;
   document.querySelectorAll("[data-lang-toggle]").forEach(b => {
     b.setAttribute("data-no-tr", "");
@@ -2356,7 +2455,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.40.1";
+  const APP_VER = "2.41.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -2527,7 +2626,8 @@ async function launch(cfg, offlineSince) {
   // the sector picker opens first, once per session; the health facilities app is already running behind it
   window.__hub(cfg.data);
   let sec = null; try { sec = sessionStorage.getItem("hcp-sector"); } catch (x) {}
-  if (sec !== "health") hubShow(cfg.data);
+  if ((sec === "schools" || sec === "colleges") && window.__eduOpen && window.__eduOpen(sec)) {}
+  else if (sec !== "health") hubShow(cfg.data);
   if (admin) initAdmin();
   if (!offlineSince && window.__loadRefs) window.__loadRefs();
 }
@@ -2537,10 +2637,10 @@ const HUB_SVG = {"master": "", "icons": {"health": "<svg viewBox=\"0 0 28 28\" f
 const HUB_SEC = [
   { id: "health", name: "مسعّر المنشآت الصحية", c: "#0B4D38", on: 1,
     lead: "تقدير تكلفة إنشاء المستشفيات والمراكز الصحية وتأهيلها وتجهيزها وتأثيثها وتشغيلها في مرحلة التخطيط، بجداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي لكل منشأة، وتتحدث أسعارها بمؤشرات رسمية منشورة." },
-  { id: "schools", name: "مسعّر المدارس", c: "#1D4F86",
+  { id: "schools", name: "مسعّر المدارس", c: "#1D4F86", on: 1,
     lead: "تقدير تكلفة إنشاء المدارس وتأهيلها وتأثيثها حسب المرحلة التعليمية وعدد الفصول، بجداول كميات للأعمال والتأثيث والتجهيزات التعليمية.",
     plan: ["المدارس الابتدائية والمتوسطة والثانوية والمجمعات التعليمية", "جداول كميات الأعمال الإنشائية والتأثيث والتجهيزات", "إعادة تأهيل المدارس القائمة"] },
-  { id: "colleges", name: "مسعّر الكليات", c: "#47377F",
+  { id: "colleges", name: "مسعّر الكليات", c: "#47377F", on: 1,
     lead: "تقدير تكلفة مباني الكليات والمعاهد بقاعاتها ومعاملها ومرافقها، وتجهيز المعامل التخصصية.",
     plan: ["القاعات الدراسية والمدرجات والمكتبات", "المعامل التخصصية وتجهيزها", "السكن والمرافق الخدمية"] },
   { id: "roads", name: "مسعّر الطرق", c: "#3A4452",
@@ -2571,6 +2671,19 @@ function hubHealth(d) {
     "ASHRAE/ASHE 170 للتهوية و NFPA 99 و101 و13 للغازات الطبية والحريق", "إرشادات منظمة الصحة العالمية للمياه والنفايات الطبية"];
   return { stats, cols: [["ما يقدمه", does], ["المؤشرات المرتبطة", idx], ["المعايير المعتمدة", std]] };
 }
+function hubEdu(id) {
+  const L = window.HFCE_EDU, sc = id === "schools";
+  const stats = sc ? [[3, "مراحل دراسية"], [L ? L.IT.length : 0, "بندا في جدول الكميات"], [L ? Object.keys(L.DISC).length : 0, "تخصصات وأقسام"], [L ? Object.keys(L.OPTS.school).length : 0, "بنود اختيارية"]]
+    : [[4, "أنواع من الكليات"], [L ? L.IT.length : 0, "بندا في جدول الكميات"], [L ? Object.keys(L.DISC).length : 0, "تخصصات وأقسام"], [L ? Object.keys(L.OPTS.college).length : 0, "بنود اختيارية"]];
+  const does = sc ? ["برنامج وظيفي من عدد الفصول والمرحلة: فصول ومعامل ومكتبة وإدارة ودورات مياه", "جدول كميات للأعمال الإنشائية والمعمارية والكهربائية والميكانيكية والموقع العام",
+      "بنود اختيارية: غرفة حارس ومقصف وسور ومظلة وملعب ومولد وطاقة شمسية", "تأثيث الفصول والمعامل وتقنية المعلومات", "ثلاثة مستويات للتقدير: مبدئي وتفصيلي ونهائي، مع التحقق من السعر"]
+    : ["برنامج وظيفي من عدد الطلاب ونوع الكلية: قاعات ومدرجات ومعامل وورش ومكتبة ومكاتب", "جدول كميات للأعمال الإنشائية والمعمارية والكهربائية والميكانيكية والموقع العام",
+      "مولد احتياطي افتراضيا، ومصلى وكافتيريا وملاعب وسور", "تجهيز المعامل والورش ومعامل المهارات وكراسي المدرجات", "ثلاثة مستويات للتقدير: مبدئي وتفصيلي ونهائي، مع التحقق من السعر"];
+  const idx = ["الرقم القياسي لتكاليف البناء، الهيئة العامة للإحصاء", "أسعار الوحدات المشتركة مع جداول كميات المنشآت الصحية", "تصعيد سنوي من آخر نشرة حتى سنة التنفيذ"];
+  const std = sc ? ["معايير وزارة التربية والتعليم اليمنية للمباني المدرسية", "دراسة جايكا للمدارس الأساسية في اليمن", "معايير منظمة الصحة العالمية للمياه والصرف الصحي في المدارس", "الحد الأدنى لمعايير التعليم INEE", "كود البناء السعودي SBC"]
+    : ["أدلة تخطيط المساحات الجامعية", "معايير منظمة الصحة العالمية للمياه والصرف الصحي", "كود البناء السعودي SBC بإصداراته", "NFPA 101 و72 للحماية من الحريق"];
+  return { stats, cols: [["ما يقدمه", does], ["المؤشرات المرتبطة", idx], ["المعايير المعتمدة", std]] };
+}
 const HUB_MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 function hubRender(d) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -2581,7 +2694,7 @@ function hubRender(d) {
   let h = `<div class="hub-dh"><span class="hub-b" style="background:${s.c}" aria-hidden="true">${HUB_SVG.icons[s.id]}</span><h2>${esc(s.name)}</h2><span class="sp"></span>` +
     (s.on ? `<button type="button" class="btn hub-go" data-hub-go>ابدأ التسعير</button>` : `<button type="button" class="btn ghost hub-go" disabled>قريباً</button>`) + `</div><p>${esc(s.lead)}</p>`;
   if (s.on) {
-    const H = hubHealth(d);
+    const H = s.id === "health" ? hubHealth(d) : hubEdu(s.id);
     h += `<div class="hub-stats">${H.stats.map(([n, t]) => `<div><b class="num">${Number(n).toLocaleString("en-US")}</b><span>${esc(t)}</span></div>`).join("")}</div>`;
     h += `<div class="hub-cols">${H.cols.map(([t, l]) => `<div><h3>${esc(t)}</h3><ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>`;
   } else {
@@ -2607,10 +2720,12 @@ function hubHide() {
   hub.addEventListener("click", e => {
     const t = e.target.closest("[data-sec]");
     if (t) { hubSel = t.dataset.sec; hubRender(data || {}); const n = hub.querySelector(`[data-sec="${hubSel}"]`); if (n) n.focus({ preventScroll: true }); return; }
-    if (e.target.closest("[data-hub-go]")) { try { sessionStorage.setItem("hcp-sector", "health"); } catch (x) {} hubHide(); window.scrollTo(0, 0); return; }
+    if (e.target.closest("[data-hub-go]")) {
+      if ((hubSel === "schools" || hubSel === "colleges") && window.__eduOpen) { g("hub").hidden = true; if (window.__eduOpen(hubSel)) return; g("hub").hidden = false; return; }
+      try { sessionStorage.setItem("hcp-sector", "health"); } catch (x) {} hubHide(); window.scrollTo(0, 0); return; }
     if (e.target.closest("[data-hub-out]")) g("btn-logout").click();
   });
-  g("btn-hub").addEventListener("click", () => { try { sessionStorage.removeItem("hcp-sector"); } catch (x) {} hubSel = "health"; hubShow(data || {}); });
+  g("btn-hub").addEventListener("click", () => { if (window.__eduClose) window.__eduClose(); try { sessionStorage.removeItem("hcp-sector"); } catch (x) {} hubSel = "health"; hubShow(data || {}); });
 })();
 
 async function boot() {
@@ -2916,8 +3031,9 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.40.1"></script>
-<script defer src="js/hfce-works.js?v=2.40.1"></script>
-<script defer src="js/hfce-engine.js?v=2.40.1"></script>
+<script defer src="js/hfce-equipment.js?v=2.41.0"></script>
+<script defer src="js/hfce-works.js?v=2.41.0"></script>
+<script defer src="js/hfce-edu.js?v=2.41.0"></script>
+<script defer src="js/hfce-engine.js?v=2.41.0"></script>
 </body>
 </html>

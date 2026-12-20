@@ -1,0 +1,706 @@
+/* Education pricer (schools and colleges): space programme from the number of classrooms or students, a parametric
+   building geometry, and a bill of quantities for the structural, architectural, electrical, mechanical and site works,
+   with furniture and teaching equipment. Unit rates are not stored here: they are loaded from the server
+   (data.works.rates, the same table as the health facilities for shared items) after sign-in.
+   Three tiers: 0 local Yemeni practice and contractors, 1 mixed, 2 Saudi specification (Ministry of Education) */
+(function () {
+  const ceil = Math.ceil, rnd = Math.round, max = Math.max, min = Math.min, sqrt = Math.sqrt;
+  const R1 = v => Math.round(v * 10) / 10;
+
+  const DISC = {
+    str: { ar: "الأعمال الإنشائية", en: "Structural works", grp: "b" },
+    arc: { ar: "الأعمال المعمارية", en: "Architectural works", grp: "b" },
+    ele: { ar: "الأعمال الكهربائية", en: "Electrical works", grp: "b" },
+    lc: { ar: "التيار الخفيف وأنظمة الأمان", en: "Low current and safety systems", grp: "b" },
+    hvac: { par: "mech", ar: "التكييف والتهوية", en: "HVAC and ventilation", grp: "b" },
+    plb: { par: "mech", ar: "الأعمال الصحية", en: "Plumbing and drainage", grp: "b" },
+    ff: { par: "mech", ar: "مكافحة الحريق", en: "Fire fighting", grp: "b" },
+    vt: { par: "mech", ar: "المصاعد", en: "Lifts", grp: "b" },
+    ext: { ar: "أعمال الموقع العام والمباني الملحقة", en: "Site works and ancillary buildings", grp: "x" },
+    ffe: { ar: "التأثيث والتجهيزات التعليمية", en: "Furniture and teaching equipment", grp: "f" },
+    pre: { ar: "الأعمال التمهيدية والعامة", en: "Preliminaries and general requirements", grp: "b" }
+  };
+  const PAR = { mech: { ar: "الأعمال الميكانيكية", en: "Mechanical works" } };
+  const DORD = ["str", "arc", "ele", "lc", "hvac", "plb", "ff", "vt", "ext", "ffe", "pre"];
+
+  const REFS = {
+    moe: ["معايير وزارة التربية والتعليم اليمنية للمباني المدرسية: سعة الفصل ونصيب الطالب من المساحة", "Yemen Ministry of Education school building standards"],
+    jica: ["دراسة جايكا لمشروع إنشاء المدارس الأساسية في اليمن (شبكة 7 × 7 م للفصل، دوران من ستة فصول)", "JICA basic design study, basic schools in Yemen"],
+    who: ["منظمة الصحة العالمية: معايير المياه والصرف الصحي والنظافة في المدارس 2009", "WHO water, sanitation and hygiene standards for schools, 2009"],
+    inee: ["الحد الأدنى لمعايير التعليم INEE إصدار 2024 (مساحات التعلم الآمنة)", "INEE Minimum Standards 2024"],
+    uni: ["أدلة تخطيط المساحات الجامعية (UConn و UVM و NC State) لنصيب الطالب من القاعات والمعامل", "University space planning guidelines (UConn, UVM, NC State)"],
+    sbc201: ["كود البناء السعودي العام SBC 201 (الإشغال التعليمي)", "Saudi Building Code SBC 201, educational occupancy"],
+    sbc301: ["كود الأحمال SBC 301 والخرسانة SBC 304 والتربة SBC 303", "SBC 301, 303, 304"],
+    sbc401: ["الكود الكهربائي السعودي SBC 401", "Saudi Electrical Code SBC 401"],
+    sbc501: ["الكود الميكانيكي السعودي SBC 501 وكود ترشيد الطاقة SBC 601", "SBC 501 and SBC 601"],
+    sbc701: ["الكود الصحي السعودي SBC 701 والصرف الخاص SBC 702", "SBC 701 and SBC 702"],
+    sbc801: ["كود الحماية من الحرائق SBC 801 مع NFPA 101 و72", "SBC 801 with NFPA 101 and 72"],
+    sdrpy: ["نموذج كراسة البرنامج لمدرسة ثانوية 24 فصلا (المبنى الرئيسي، الموقع العام والسور، غرفة حارس ومقصف، مظلة)", "Programme school tender model, 24 classrooms"],
+    team: ["تقدير تصميمي للفريق، يعدل من مخططات المشروع", "Team design allowance, to be replaced by project drawings"]
+  };
+
+  // school stages: students per class (Yemen MoE: 40 for basic, 50 for secondary in towns) and m2 per student in the classroom
+  const STAGE = {
+    basic: { ar: "أساسي (1 إلى 9)", en: "Basic (grades 1 to 9)", spc: 40, m2: 1.1 },
+    sec: { ar: "ثانوي (10 إلى 12)", en: "Secondary (grades 10 to 12)", spc: 45, m2: 1.3 },
+    all: { ar: "مجمع تعليمي (1 إلى 12)", en: "Education complex (grades 1 to 12)", spc: 42, m2: 1.2 }
+  };
+  const GENDER = { boys: { ar: "بنين", en: "Boys" }, girls: { ar: "بنات", en: "Girls" }, mixed: { ar: "مختلطة أو فترتان", en: "Mixed or two shifts" } };
+  // college types: teaching labs and workshops per student (university space guidelines)
+  const CTYPE = {
+    th: { ar: "نظرية (آداب، تربية، إدارة)", en: "Theory (arts, education, business)" },
+    sci: { ar: "علمية بمعامل (علوم، حاسب)", en: "Science with laboratories (sciences, computing)" },
+    eng: { ar: "هندسية وتقنية", en: "Engineering and technology" },
+    hlt: { ar: "صحية وطبية (تمريض، علوم صحية)", en: "Health and medical (nursing, health sciences)" }
+  };
+
+  // packages included by default per tier [low, medium, high]; site items are optional per project
+  const OPTS = {
+    school: {
+      guard: { ar: "غرفة حارس", en: "Guard room", def: [1, 1, 1] },
+      canteen: { ar: "مقصف", en: "Canteen", def: [1, 1, 1] },
+      wall: { ar: "سور خارجي وبوابات", en: "Boundary wall and gates", def: [1, 1, 1] },
+      shade: { ar: "مظلة ساحة الطابور", en: "Assembly yard shade", def: [1, 1, 1] },
+      court: { ar: "ملعب متعدد الاستخدام", en: "Multi-use sports court", def: [1, 1, 1] },
+      hall: { ar: "صالة متعددة الأغراض", en: "Multi-purpose hall", def: [0, 0, 1] },
+      gen: { ar: "مولد احتياطي", en: "Standby generator", def: [0, 0, 0] },
+      solar: { ar: "منظومة طاقة شمسية", en: "Solar PV system", def: [1, 1, 0] },
+      well: { ar: "بئر مياه", en: "Water well", def: [0, 0, 0] },
+      ac: { ar: "تكييف الفصول", en: "Air-conditioned classrooms", def: [0, 0, 1] },
+      fa: { ar: "نظام إنذار الحريق", en: "Fire alarm system", def: [0, 1, 1] },
+      cctv: { ar: "كاميرات المراقبة", en: "CCTV", def: [0, 1, 1] },
+      net: { ar: "الشبكات واللاسلكي", en: "Network and Wi-Fi", def: [1, 1, 1] },
+      smart: { ar: "شاشات تفاعلية في الفصول", en: "Interactive displays in classrooms", def: [0, 0, 1] },
+      stone: { ar: "تكسية الواجهات بالحجر", en: "Stone facade cladding", def: [1, 1, 1] },
+      ffe: { ar: "التأثيث والتجهيزات التعليمية", en: "Furniture and teaching equipment", def: [1, 1, 1] }
+    },
+    college: {
+      guard: { ar: "غرفة حارس", en: "Guard room", def: [1, 1, 1] },
+      canteen: { ar: "كافتيريا", en: "Cafeteria", def: [1, 1, 1] },
+      wall: { ar: "سور خارجي وبوابات", en: "Boundary wall and gates", def: [1, 1, 1] },
+      court: { ar: "ملاعب رياضية", en: "Sports courts", def: [1, 1, 1] },
+      mosque: { ar: "مصلى", en: "Prayer hall", def: [1, 1, 1] },
+      gen: { ar: "مولد احتياطي", en: "Standby generator", def: [1, 1, 1] },
+      solar: { ar: "منظومة طاقة شمسية", en: "Solar PV system", def: [0, 0, 0] },
+      well: { ar: "بئر مياه", en: "Water well", def: [0, 0, 0] },
+      ac: { ar: "تكييف القاعات", en: "Air-conditioned teaching spaces", def: [0, 1, 1] },
+      fa: { ar: "نظام إنذار الحريق", en: "Fire alarm system", def: [1, 1, 1] },
+      cctv: { ar: "كاميرات المراقبة", en: "CCTV", def: [1, 1, 1] },
+      net: { ar: "الشبكات واللاسلكي", en: "Network and Wi-Fi", def: [1, 1, 1] },
+      smart: { ar: "شاشات تفاعلية في القاعات", en: "Interactive displays in rooms", def: [0, 1, 1] },
+      stone: { ar: "تكسية الواجهات بالحجر", en: "Stone facade cladding", def: [1, 1, 1] },
+      ffe: { ar: "التأثيث والتجهيزات التعليمية", en: "Furniture and teaching equipment", def: [1, 1, 1] }
+    }
+  };
+  function options(E) {
+    const lv = E.lv | 0, set = OPTS[E.kind] || OPTS.school, o = {};
+    Object.keys(set).forEach(k => { const v = E.opt && E.opt[k]; o[k] = v != null ? !!v : !!set[k].def[lv]; });
+    return o;
+  }
+
+  // ---------------------------------------------------------------- space programme
+  // each space: [key, Arabic, English, count, net area per space, kind] kind: t teaching, l lab, a admin, w wet, s service
+  function programme(E, O) {
+    const sp = [], add = (k, ar, en, n, a, cat) => { if (n > 0 && a > 0) sp.push({ k, ar, en, n, a, cat, area: n * a }); };
+    const P = { kind: E.kind };
+    if (E.kind === "college") {
+      const S = max(100, rnd(Number(E.students) || 0)), ty = CTYPE[E.ctype] ? E.ctype : "th";
+      P.S = S; P.ty = ty;
+      const rooms = ceil(S * 0.6 / 40);                                 // 60% of students in class at the peak hour, 40 seats per room
+      add("lec", "قاعات دراسية 40 مقعدا", "Classrooms, 40 seats", rooms, 72, "t");
+      const th = max(1, ceil(S / 1000)), thSeats = 150;
+      add("thr", "مدرجات 150 مقعدا", "Lecture theatres, 150 seats", th, thSeats * 1.25, "t");
+      const lab = { th: [0, 0], sci: [ceil(S / 150), 0], eng: [ceil(S / 200), ceil(S / 400)], hlt: [ceil(S / 150), ceil(S / 200)] }[ty];
+      const comp = ceil(S / (ty === "th" ? 400 : ty === "eng" ? 250 : 300));
+      add("lab", ty === "eng" ? "معامل هندسية" : ty === "hlt" ? "معامل علوم صحية" : "معامل علمية", ty === "eng" ? "Engineering laboratories" : ty === "hlt" ? "Health science laboratories" : "Science laboratories", lab[0], ty === "eng" ? 120 : 100, "l");
+      if (ty === "eng") add("wsh", "ورش هندسية", "Engineering workshops", lab[1], 300, "l");
+      if (ty === "hlt") add("skl", "معامل المهارات السريرية", "Clinical skills laboratories", lab[1], 120, "l");
+      add("cmp", "معامل حاسب 30 جهازا", "Computer laboratories, 30 seats", comp, 90, "l");
+      add("prep", "غرف التحضير والمخازن الفنية للمعامل", "Lab preparation rooms and technical stores", lab[0] + lab[1] ? ceil((lab[0] + lab[1]) / 2) : 0, 30, "s");
+      P.fac = ceil(S / 20);                                              // faculty, one per 20 students
+      add("fac", "مكاتب أعضاء هيئة التدريس", "Faculty offices", ceil(P.fac / 2), 14, "a");
+      add("adm", "عمادة وإدارة وشؤون الطلاب", "Deanship, administration and student affairs", 1, 150 + S * 0.08, "a");
+      add("lib", "المكتبة وقاعات الاطلاع", "Library and reading rooms", 1, max(200, S * 0.5), "t");
+      if (O.mosque) add("mos", "مصلى", "Prayer hall", 1, max(60, S * 0.12), "s");
+      if (O.canteen) add("caf", "كافتيريا ومطبخ تجهيز", "Cafeteria and servery", 1, max(80, S * 0.12), "s");
+      add("clin", "عيادة وإسعافات أولية", "Clinic and first aid", 1, 30, "a");
+      add("store", "مخازن عامة وغرف خدمات", "General stores and service rooms", 1, max(40, S * 0.03), "s");
+      P.staff = P.fac + ceil(S / 60);
+      P.classes = rooms; P.labs = lab[0] + comp; P.comp = comp; P.thSeats = th * thSeats; P.wsh = ty === "eng" ? lab[1] : 0; P.skl = ty === "hlt" ? lab[1] : 0;
+    } else {
+      const st = STAGE[E.stage] || STAGE.sec, n = max(3, rnd(Number(E.classes) || 0)), spc = Number(E.spc) > 0 ? Number(E.spc) : st.spc;
+      const S = n * spc, ca = max(42, rnd(spc * st.m2));                 // classroom net area (JICA grid 7 x 7 = 49 m2)
+      P.S = S; P.n = n; P.spc = spc;
+      add("cls", `فصول دراسية ${spc} طالبا`, `Classrooms, ${spc} students`, n, ca, "t");
+      const sci = E.stage === "basic" ? (n >= 9 ? 1 : 0) : max(1, ceil(n / 8)), comp = n >= 9 ? (n >= 24 ? 2 : 1) : 0;
+      add("sci", "معامل علوم", "Science laboratories", sci, 90, "l");
+      add("cmp", "معامل حاسب", "Computer laboratories", comp, 70, "l");
+      add("prep", "غرفة تحضير المعامل", "Lab preparation room", sci ? 1 : 0, 20, "s");
+      add("lib", "مكتبة ومركز مصادر التعلم", "Library and learning resources centre", n >= 6 ? 1 : 0, 60 + n * 1.5, "t");
+      if (O.hall) add("hall", "صالة متعددة الأغراض", "Multi-purpose hall", 1, max(150, min(400, S * 0.25)), "t");
+      add("adm", "الإدارة: المدير والوكيل والسكرتارية والأرشيف", "Administration: principal, deputy, secretary, records", 1, 50 + n * 1.2, "a");
+      P.staff = ceil(n * 1.5) + 6;                                       // teachers 1.5 per class and administrative staff
+      add("tch", "غرف المعلمين", "Teachers' rooms", 1, max(25, P.staff * 2), "a");
+      add("cns", "المرشد الطلابي والعيادة الصحية", "Student counsellor and health room", 1, 30, "a");
+      add("mos", "مصلى", "Prayer room", n >= 12 ? 1 : 0, max(40, S * 0.08), "s");
+      add("store", "مخازن الكتب والأدوات", "Book and equipment stores", 1, 20 + n * 0.8, "s");
+      P.classes = n; P.labs = sci + comp; P.sci = sci; P.comp = comp;
+    }
+    // toilets: WHO 2009, one toilet per 25 girls and one toilet with one urinal per 50 boys; staff one per 15
+    const g = E.kind === "college" ? "mixed" : (GENDER[E.gender] ? E.gender : "mixed");
+    const girls = g === "girls" ? P.S : g === "boys" ? 0 : P.S / 2, boys = P.S - girls;
+    P.wc = ceil(girls / 25) + ceil(boys / 50) + ceil(P.staff / 15) + 1;   // one accessible toilet
+    P.uri = ceil(boys / 50);
+    P.wb = ceil(P.wc * 0.8) + P.uri;
+    add("wc", "دورات المياه للطلاب والمعلمين", "Toilets for students and staff", 1, P.wc * 3.0 + P.uri * 1.2 + P.wb * 0.8, "w");
+    P.sp = sp;
+    P.net = sp.reduce((s, x) => s + x.area, 0);
+    P.circ = E.kind === "college" ? 0.40 : 0.32;                         // corridors, stairs, walls and shafts
+    P.gfa = rnd(P.net * (1 + P.circ));
+    P.byCat = c => sp.filter(x => x.cat === c).reduce((s, x) => s + x.area, 0);
+    return P;
+  }
+
+  // ---------------------------------------------------------------- geometry (same method as the health works library)
+  function geom(E, P, O) {
+    const lv = E.lv | 0, G = { lv, P };
+    G.gfa = max(80, P.gfa);
+    G.F = max(1, min(6, rnd(Number(E.floors) || (E.kind === "college" ? (G.gfa > 6000 ? 3 : 2) : (P.classes >= 6 ? 2 : 1)))));
+    G.fh = E.kind === "college" ? 4.0 : 3.6;
+    G.A0 = G.gfa / G.F;
+    const asp = 2.4;                                                     // schools are long blocks with single loaded corridors
+    G.W = sqrt(G.A0 / asp); G.L = G.W * asp;
+    G.Pm = 2 * (G.L + G.W) * 1.15;
+    G.grid = 7.0;
+    G.nx = ceil(G.L / G.grid) + 1; G.ny = ceil(G.W / G.grid) + 1; G.cols = G.nx * G.ny;
+    G.gridLen = G.nx * G.W + G.ny * G.L;
+    G.wwr = 0.22;                                                        // classrooms need daylight from one side
+    G.extWall = G.Pm * G.fh * G.F; G.win = G.extWall * G.wwr;
+    G.depth = Number(E.depth) || (G.F <= 2 ? 1.6 : 2.0);
+    G.rock = E.rock != null && E.rock !== "" ? Number(E.rock) / 100 : 0.15;
+    G.soilrep = 0; G.impfill = 0;
+    G.stairs = max(G.F > 1 ? 2 : 0, ceil(G.Pm / 90));
+    G.rooms = P.sp.reduce((s, x) => s + (x.cat === "w" ? 0 : x.n), 0) + ceil(P.wc / 4);
+    G.doors = G.rooms + ceil(P.wc * 0.6) + G.stairs * G.F;
+    G.S = P.S; G.staff = P.staff;
+    // water (WHO schools: 5 L drinking and handwashing, 10 to 20 L with flush toilets) and sewage
+    G.water = (P.S * 15 + P.staff * 40 + (O.canteen ? P.S * 1 : 0)) / 1000;
+    G.gwt = ceil(G.water * 3 + 20);
+    G.septic = ceil(G.water * 0.8 * 2);
+    // electrical demand: fans and lighting about 35 VA/m2, air conditioning adds about 60 VA/m2 of conditioned area
+    G.cond = O.ac ? G.gfa * 0.75 : P.byCat("a") * 1.3 + P.byCat("l") * 1.3 + (E.kind === "college" ? P.byCat("t") * 0.3 : 0);
+    G.kva = G.gfa * 0.035 + G.cond * 0.06 + P.labs * 6;
+    G.tx = G.kva > 250 ? 1 : 0;
+    G.genKva = stdGen(G.kva * (E.kind === "college" ? 0.6 : 0.4));
+    G.tr = G.cond / 16;                                                  // dense teaching spaces: about 16 m2 per TR
+    G.site = max(G.A0 / 0.35, G.A0 + P.S * (E.kind === "college" ? 4 : 3.5));
+    G.sitePer = 4 * sqrt(G.site);
+    G.park = E.kind === "college" ? ceil(P.S * 0.08 + P.staff * 0.5) : ceil(P.staff / 3);
+    G.lifts = (E.kind === "college" && G.F > 1) || (lv === 2 && G.F > 1) ? max(1, ceil(G.gfa / 4000)) : 0;
+    return G;
+  }
+  function stdGen(k) { const s = [20, 30, 45, 60, 80, 100, 150, 200, 250, 300, 400, 500, 630, 800]; return s.find(v => v >= k) || ceil(k / 250) * 250; }
+
+  // ---------------------------------------------------------------- items: [id, discipline, section, Arabic, English, unit, quantity(G,S,O,P), basis, basis in English, ref, rate key]
+  const IT = [];
+  const add = (id, d, s, ar, en, u, q, basis, ben, ref, rk) => IT.push({ id, d, s, ar, en, u, q, basis, ben, ref, rk: rk || id });
+  const PD = 0.5;      // partition length per m2 of floor area (classrooms are large rooms)
+  const isC = G => G.P.kind === "college";
+
+  // structural: footing and frame quantities from the health works library (same loads and method)
+  [["str_exc", (G, S) => S.exc * (1 - G.rock), "مسقط المبنى + متر عمل × عمق التأسيس", "Footprint plus working space × depth"],
+   ["str_rock", (G, S) => S.exc * G.rock, "حجم الحفر × نسبة الصخر", "Excavation volume × rock share"],
+   ["str_fill", (G, S) => S.fill, "حجم الحفر ناقص المنشآت المدفونة", "Excavation less buried structure"],
+   ["str_term", (G, S) => G.A0 + S.ftgArea * 0.3, "مسقط المبنى وجوانب القواعد", "Footprint and footing sides"],
+   ["str_poly", G => G.A0 * 1.1, "مسقط المبنى مع التراكب", "Footprint with laps"],
+   ["str_blind", (G, S) => S.blind, "مساحة القواعد والميدات × 10 سم", "Footing and beam area × 100 mm"],
+   ["str_ftg", (G, S) => S.ftg, "عدد الأعمدة × مقاس القاعدة حسب الحمل", "Columns × footing size from load"],
+   ["str_neck", (G, S) => S.neck, "عدد الأعمدة × المقطع × الارتفاع", "Columns × section × height"],
+   ["str_tb", (G, S) => S.tb, "أطوال محاور الشبكة × 40 × 70 سم", "Grid lines × 400 × 700 mm"],
+   ["str_gs", (G, S) => S.gs, "مسقط المبنى × 15 سم", "Footprint × 150 mm"],
+   ["str_col", (G, S) => S.col, "الأعمدة × الأدوار × المقطع × الارتفاع", "Columns × floors × section × height"],
+   ["str_bm", (G, S) => S.bm, "محاور الشبكة × الأدوار × مقطع الجسر", "Grid lines × floors × beam section"],
+   ["str_slab", (G, S) => S.slab, "مساحة الأسقف × 22 سم", "Slab area × 220 mm"],
+   ["str_stair", (G, S) => S.stair, "السلالم × الأدوار × 4 م³", "Stairs × floors × 4 m³"],
+   ["str_lint", (G, S) => S.lint, "الأبواب والنوافذ × مقطع العتب", "Openings × lintel section"],
+   ["str_rebar", (G, S) => S.rebar, "نسب التسليح لكل عنصر (كغ/م³)", "Reinforcement ratio per element (kg/m³)"],
+   ["str_screed", (G, S) => S.screed, "مساحة السطح × 8 سم", "Roof area × 80 mm"],
+   ["str_bit", (G, S) => S.bit, "أسطح الخرسانة الملامسة للتربة", "Concrete faces in contact with soil"]
+  ].forEach(([id, q, b, be]) => {
+    const h = { str_exc: ["الحفر والردم", "حفر عام في تربة عادية حتى منسوب التأسيس شامل التسوية والنقل", "Bulk excavation in normal soil", "م³"],
+      str_rock: ["الحفر والردم", "حفر في تربة صخرية بالمعدات الثقيلة", "Excavation in rock", "م³"],
+      str_fill: ["الحفر والردم", "ردم من ناتج الحفر مدكوك على طبقات 25 سم", "Backfill from excavated material", "م³"],
+      str_term: ["الحفر والردم", "معالجة التربة ضد النمل الأبيض", "Anti-termite soil treatment", "م²"],
+      str_poly: ["الحفر والردم", "شرائح بولي إيثيلين تحت بلاطة الأرضية", "Polyethylene sheet under slab on grade", "م²"],
+      str_blind: ["الخرسانة العادية", "خرسانة عادية تحت القواعد والميدات سماكة 10 سم", "Blinding concrete", "م³"],
+      str_ftg: ["الخرسانة المسلحة", "خرسانة مسلحة للقواعد شاملة الشدات", "RC footings incl. formwork", "م³"],
+      str_neck: ["الخرسانة المسلحة", "خرسانة مسلحة لرقاب الأعمدة", "RC column necks", "م³"],
+      str_tb: ["الخرسانة المسلحة", "خرسانة مسلحة للميدات", "RC tie beams", "م³"],
+      str_gs: ["الخرسانة المسلحة", "بلاطة أرضية خرسانية سماكة 15 سم مع شبك حديد", "Slab on grade 150 mm with mesh", "م³"],
+      str_col: ["الخرسانة المسلحة", "خرسانة مسلحة للأعمدة", "RC columns", "م³"],
+      str_bm: ["الخرسانة المسلحة", "خرسانة مسلحة للجسور", "RC beams", "م³"],
+      str_slab: ["الخرسانة المسلحة", "بلاطات الأسقف الخرسانية المسلحة", "RC suspended slabs", "م³"],
+      str_stair: ["الخرسانة المسلحة", "خرسانة مسلحة للسلالم والبسطات", "RC stairs and landings", "م³"],
+      str_lint: ["الخرسانة المسلحة", "أعتاب خرسانية مسلحة فوق الفتحات", "RC lintels", "م³"],
+      str_rebar: ["حديد التسليح", "حديد تسليح عالي المقاومة Grade 60 مورد ومركب", "High-yield reinforcement Grade 60", "طن"],
+      str_screed: ["الخرسانة العادية", "خرسانة خفيفة لعمل الميول بالسطح", "Lightweight roof screed to falls", "م³"],
+      str_bit: ["الخزانات والصرف", "عزل الخرسانات الملامسة للتربة بالبيتومين", "Bitumen coating to buried concrete", "م²"] }[id];
+    add(id, "str", h[0], h[1], h[2], h[3], q, b, be, "sbc301");
+  });
+  add("str_gwt", "str", "الخزانات والصرف", "خزان مياه أرضي خرساني معزول شامل الحفر والعزل والفتحات", "RC underground water tank", "م³ سعة", G => G.gwt, "الاستهلاك اليومي × 3 أيام + احتياطي الحريق", "Daily demand × 3 days plus fire reserve", "who");
+  add("str_sep", "str", "الخزانات والصرف", "خزان تحليل خرساني للصرف الصحي من غرفتين", "RC two-chamber septic tank", "م³ سعة", G => G.septic, "80% من الاستهلاك × يومان (SBC 702)", "80% of demand × 2 days (SBC 702)", "sbc701");
+  add("str_soak", "str", "الخزانات والصرف", "بيارة امتصاص مرتبطة بخزان التحليل", "Soakaway pit", "عدد", G => max(1, ceil(G.septic / 40)), "بيارة لكل 40 م³ من خزان التحليل", "One per 40 m³ of septic tank", "sbc701");
+
+  // architectural
+  const partL = G => G.gfa * PD * G.fh;
+  add("arc_blk20", "arc", "المباني", "مباني طابوق خرساني مصمت للجدران الخارجية سماكة 20 سم", "200 mm solid block external walls", "م²", G => G.extWall - G.win, "محيط المبنى × الارتفاع × الأدوار − النوافذ", "Perimeter × height × floors less windows", "sbc201");
+  add("arc_blk15", "arc", "المباني", "مباني طابوق للقواطع الداخلية سماكة 15 سم", "150 mm internal partitions", "م²", G => partL(G) * 0.85, "0.5 م.ط من القواطع لكل م² × ارتفاع الدور", "0.5 m of partition per m² × storey height", "team");
+  add("arc_plint", "arc", "اللياسة", "لياسة داخلية بالإسمنت على طبقتين", "Internal cement plaster", "م²", G => partL(G) * 0.85 * 2 + (G.extWall - G.win) - G.P.wc * 8, "وجها القواطع والوجه الداخلي للخارجية ناقص التكسيات", "Both partition faces and inner face of external walls less tiling", "team");
+  add("arc_plext", "arc", "اللياسة", "لياسة خارجية بالإسمنت مع شبك عند الالتقاء", "External cement render", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.35 : G.extWall - G.win, "الواجهات، والجزء غير المكسو بالحجر", "Facades, or the part not stone clad", "team");
+  add("arc_pemul", "arc", "الدهانات", "دهان أكريليك للجدران الداخلية والأسقف", "Acrylic emulsion paint to walls and soffits", "م²", G => partL(G) * 0.85 * 2 + (G.extWall - G.win) - G.P.wc * 8 + G.gfa * (G.lv ? 0.3 : 0.9), "اللياسة الداخلية والأسقف غير المعلقة", "Internal plaster and exposed soffits", "team");
+  add("arc_pext", "arc", "الدهانات", "دهان خارجي مقاوم للعوامل الجوية", "External weatherproof paint", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.35 : G.extWall - G.win, "اللياسة الخارجية", "External render", "team");
+  add("arc_stone", "arc", "الواجهات", "تكسية الواجهات بالحجر الطبيعي المحلي مع التثبيت", "Local natural stone facade cladding", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.65 : 0, "65% من الواجهات", "65% of the facades", "sdrpy");
+  add("arc_wtile", "arc", "التكسيات", "تكسية جدران دورات المياه بالسيراميك حتى ارتفاع 2.1 م", "Ceramic wall tiling to toilets", "م²", G => G.P.wc * 8 + G.P.labs * 6, "8 م² لكل مرحاض و6 م² لكل معمل", "8 m² per toilet and 6 m² per lab", "team");
+  add("arc_porc", "arc", "الأرضيات", "بلاط بورسلين للفصول والممرات والإدارة", "Porcelain floor tiles", "م²", G => G.lv ? G.gfa * 0.9 - G.P.byCat("w") : 0, "مساحة الأدوار ناقص دورات المياه (المستوى المتوسط والأعلى)", "Floor area less toilets (medium and high)", "team");
+  add("arc_cer", "arc", "الأرضيات", "بلاط سيراميك أو موزايكو مانع للانزلاق", "Non-slip ceramic or terrazzo floor tiles", "م²", G => G.lv ? G.P.byCat("w") * 1.1 : G.gfa * 0.95, "دورات المياه، وكامل الأرضيات في المستوى الأدنى", "Toilets, and all floors in the low tier", "team");
+  add("arc_skirt", "arc", "الأرضيات", "وزرة للأرضيات", "Skirting", "م.ط", G => G.gfa * PD * 1.6, "طول القواطع والجدران", "Length of walls", "team");
+  add("arc_stairf", "arc", "الأرضيات", "تكسية درج السلالم بالجرانيت مع حافة مانعة للانزلاق", "Granite stair treads with nosing", "م.ط", G => G.stairs * (G.F - 1) * 24, "24 درجة × عرض 1.6 م لكل دور", "24 treads × 1.6 m per floor", "sbc201");
+  add("arc_ceil", "arc", "الأسقف المعلقة", "أسقف معلقة من البلاطات المعدنية أو الألياف المعدنية 60 × 60 سم", "Suspended mineral fibre ceiling", "م²", G => G.lv === 2 ? G.gfa * 0.8 : G.lv ? G.P.byCat("a") + G.P.byCat("l") : 0, "كل المبنى في المستوى الأعلى، والإدارة والمعامل في المتوسط", "Whole building in the high tier, admin and labs in the medium", "team");
+  add("arc_ceilmr", "arc", "الأسقف المعلقة", "أسقف جبسية مقاومة للرطوبة لدورات المياه", "Moisture-resistant gypsum ceiling to toilets", "م²", G => G.lv ? G.P.byCat("w") : 0, "مساحة دورات المياه", "Toilet area", "team");
+  add("arc_dsgl", "arc", "الأبواب", "أبواب خشب مصفح مفرد مع الحلق والإكسسوارات", "Flush timber doors with frames and ironmongery", "عدد", G => G.lv ? G.doors : ceil(G.doors * 0.3), "باب لكل فراغ ودورات المياه", "One per room and toilet", "team");
+  add("arc_dsteel", "arc", "الأبواب", "أبواب حديدية للفصول والمخازن ودورات المياه", "Steel doors to classrooms, stores and toilets", "عدد", G => G.lv ? ceil(G.doors * 0.15) : ceil(G.doors * 0.7), "المخازن والخدمات، وأغلب الأبواب في المستوى الأدنى", "Stores and services, most doors in the low tier", "team");
+  add("arc_dfire", "arc", "الأبواب", "أبواب مقاومة للحريق للسلالم", "Fire-rated stair doors", "عدد", G => G.F > 1 ? G.stairs * G.F : 0, "باب لكل سلم في كل دور (SBC 801)", "One per stair per floor (SBC 801)", "sbc801");
+  add("arc_win", "arc", "النوافذ", "نوافذ ألمنيوم بزجاج مع الشبك الواقي", "Aluminium windows with security mesh", "م²", G => G.win, "22% من الواجهات للإضاءة الطبيعية من جانب واحد", "22% of facades for one-sided daylight", "moe");
+  add("arc_wproof", "arc", "العزل", "عزل مائي للسطح بالأغشية البيتومينية على طبقتين مع الحماية", "Roof waterproofing membrane with protection", "م²", G => G.A0 * 1.05, "مساحة السطح مع الرفرفات", "Roof area with upstands", "team");
+  add("arc_tins", "arc", "العزل", "عزل حراري للسطح بألواح بوليسترين مبثوق 50 مم وبلاط سطح", "Roof thermal insulation and tiles", "م²", G => G.lv ? G.A0 : 0, "مساحة السطح (SBC 601)", "Roof area (SBC 601)", "sbc501");
+  add("arc_wpwet", "arc", "العزل", "عزل مائي لأرضيات دورات المياه", "Wet area waterproofing", "م²", G => G.P.byCat("w") * 1.2, "دورات المياه مع الرفرفات", "Toilets with upstands", "team");
+  add("arc_cub", "arc", "التجهيزات", "قواطع دورات المياه من ألواح HPL", "HPL toilet cubicles", "عدد", G => G.lv ? G.P.wc : 0, "مرحاض لكل قاطع (المستوى المتوسط والأعلى)", "One per toilet (medium and high)", "team");
+  add("arc_tacc", "arc", "التجهيزات", "إكسسوارات دورات المياه ومقابض ذوي الإعاقة", "Toilet accessories and grab bars", "طقم", G => ceil(G.P.wc / 2), "طقم لكل مرحاضين", "One set per two toilets", "sbc201");
+  add("arc_strail", "arc", "التجهيزات", "درابزين السلالم والممرات المفتوحة", "Stair and gallery handrails", "م.ط", G => G.stairs * (G.F - 1) * 14 + (G.F > 1 ? G.L * (G.F - 1) : 0), "السلالم والممرات المفتوحة في الأدوار العلوية", "Stairs and open galleries on upper floors", "sbc201");
+  add("arc_parap", "arc", "التجهيزات", "حواجز السطح مع غطاء", "Roof parapet with coping", "م.ط", G => G.Pm, "محيط السطح", "Roof perimeter", "sbc201");
+  add("arc_sign", "arc", "التجهيزات", "لوحات إرشادية وأرقام الغرف ولوحة اسم المدرسة", "Signage and room numbers", "عدد", G => G.rooms + 6, "لوحة لكل فراغ ولوحات المداخل", "One per room plus entrances", "team");
+
+  // electrical
+  add("ele_tx", "ele", "التغذية والتوزيع", "محول توزيع 11/0.4 ك.ف", "Distribution transformer 11/0.4 kV", "ك.ف.أ", G => G.tx ? [250, 400, 500, 630, 800, 1000].find(v => v >= G.kva * 1.2) || 1000 : 0, "الحمل × 1.2 مقربا لقدرة قياسية، عند حمل أكبر من 250 ك.ف.أ", "Load × 1.2 rounded, when above 250 kVA", "sbc401");
+  add("ele_rmu", "ele", "التغذية والتوزيع", "لوحة جهد متوسط حلقية RMU", "Ring main unit", "عدد", G => G.tx ? 1 : 0, "مع المحول", "With the transformer", "sbc401");
+  add("ele_smdb", "ele", "التغذية والتوزيع", "لوحة توزيع رئيسية للمبنى", "Main distribution board", "عدد", G => 1, "لوحة واحدة", "One board", "sbc401");
+  add("ele_db", "ele", "التغذية والتوزيع", "لوحات توزيع فرعية للأدوار والمعامل", "Sub-distribution boards", "عدد", G => G.F + ceil(G.P.labs / 2) + 1, "لوحة لكل دور ولكل معملين وللخدمات", "One per floor, per two labs and services", "sbc401");
+  add("ele_cmain", "ele", "الكابلات", "كابلات رئيسية نحاسية XLPE إلى اللوحات الفرعية", "Main XLPE copper cables", "م.ط", G => (G.F + ceil(G.P.labs / 2) + 1) * (G.L * 0.6 + G.fh * G.F), "لوحة × (نصف طول المبنى + الارتفاع)", "Boards × (half length + riser)", "sbc401");
+  add("ele_tray", "ele", "الكابلات", "مجاري كابلات مع الحوامل", "Cable trays with supports", "م.ط", G => G.L * G.F * 1.2, "طول الممر في كل دور", "Corridor length per floor", "sbc401");
+  add("ele_lfix", "ele", "الإنارة", "وحدات إنارة LED للفصول والممرات والإدارة", "LED light fittings", "عدد", G => ceil(G.gfa / 9), "وحدة لكل 9 م² لإنارة 300 إلى 500 لوكس للفصول", "One per 9 m² for 300 to 500 lux", "sbc401");
+  add("ele_lemg", "ele", "الإنارة", "وحدات إنارة طوارئ ببطارية 3 ساعات", "Emergency light fittings", "عدد", G => ceil(G.gfa / 60), "وحدة لكل 60 م² في الممرات والسلالم", "One per 60 m² on escape routes", "sbc801");
+  add("ele_exit", "ele", "الإنارة", "لوحات مخارج مضيئة وأسهم اتجاه", "Illuminated exit signs", "عدد", G => G.F * 4 + G.stairs * G.F, "مخارج كل دور والسلالم", "Exits per floor and stairs", "sbc801");
+  add("ele_lext", "ele", "الإنارة", "أعمدة إنارة خارجية للساحات والممرات", "External lighting poles", "عدد", G => ceil(G.sitePer / 30), "عمود كل 30 م من المحيط", "One per 30 m of perimeter", "team");
+  add("ele_plight", "ele", "النقاط والمآخذ", "نقاط إنارة شاملة الأسلاك والمواسير", "Lighting points", "نقطة", G => ceil(G.gfa / 9) + ceil(G.gfa / 60), "نقطة لكل وحدة إنارة", "One per fitting", "sbc401");
+  add("ele_psock", "ele", "النقاط والمآخذ", "مآخذ كهربائية مزدوجة 13 أمبير", "Twin 13 A socket outlets", "نقطة", G => G.P.classes * 3 + G.P.labs * 12 + ceil(G.P.byCat("a") / 8) + G.F * 4, "3 لكل فصل و12 لكل معمل ومأخذ لكل 8 م² إدارة", "3 per class, 12 per lab, one per 8 m² admin", "sbc401");
+  add("ele_psw", "ele", "النقاط والمآخذ", "مفاتيح إنارة شاملة الأسلاك", "Light switches", "نقطة", G => G.rooms + G.F * 4, "مفتاح لكل فراغ والممرات", "One per room and corridors", "sbc401");
+  add("ele_pac", "ele", "النقاط والمآخذ", "نقاط تغذية المكيفات مع مفاتيح العزل", "Air-conditioner power points", "نقطة", G => ceil(G.tr / 2), "نقطة لكل وحدة 2 طن", "One per 2 TR unit", "sbc401");
+  add("ed_fan", "ele", "النقاط والمآخذ", "مراوح سقف 56 بوصة شاملة النقطة ومنظم السرعة", "56 inch ceiling fans with point and regulator", "عدد", (G, S, O) => O.ac ? ceil(G.P.byCat("a") / 30) : ceil((G.P.byCat("t") + G.P.byCat("l")) / 14) + ceil(G.P.byCat("a") / 20), "مروحة لكل 14 م² من الفصول والمعامل غير المكيفة", "One per 14 m² of non-air-conditioned teaching space", "team");
+  add("ele_earth", "ele", "التأريض والصواعق", "نظام تأريض بحفر أرضية وقضبان توزيع", "Earthing system", "عدد", G => G.tx ? 3 : 2, "حفرتان، وثلاث مع المحول", "Two pits, three with a transformer", "sbc401");
+  add("ele_lps", "ele", "التأريض والصواعق", "نظام حماية من الصواعق للسطح", "Lightning protection", "م²", G => G.A0, "مساحة السطح", "Roof area", "sbc401");
+  add("ele_gen", "ele", "الطاقة الاحتياطية", "مولد ديزل احتياطي مع لوحة التحكم وكاتم الصوت", "Standby diesel generator", "ك.ف.أ", (G, S, O) => O.gen ? G.genKva : 0, "40% من الحمل للمدارس و60% للكليات مقربا لقدرة قياسية", "40% of load for schools, 60% for colleges", "sbc401");
+  add("ele_ats", "ele", "الطاقة الاحتياطية", "مفتاح تحويل آلي ATS", "Automatic transfer switch", "عدد", (G, S, O) => O.gen ? 1 : 0, "مع المولد", "With the generator", "sbc401");
+  add("ele_fuel", "ele", "الطاقة الاحتياطية", "خزان وقود يومي مع التمديدات لتشغيل 24 ساعة", "Fuel tank for 24 h", "لتر", (G, S, O) => O.gen ? ceil(G.genKva * 0.8 * 0.27 * 24 * 0.6 / 100) * 100 : 0, "0.27 لتر لكل ك.واط ساعة × 24 ساعة × 60% تحميل", "0.27 L per kWh × 24 h × 60% load", "sbc401");
+  add("ele_pv", "ele", "الطاقة الاحتياطية", "منظومة طاقة شمسية شاملة الألواح والعاكسات والهياكل", "Solar PV system", "ك.واط ذروة", (G, S, O) => O.solar ? R1(G.kva * 0.8 * 0.5 * 7 / (5.5 * 0.75)) : 0, "نصف الحمل لسبع ساعات دراسة ÷ (5.5 ساعات سطوع × 0.75)", "Half the load for 7 school hours ÷ (5.5 sun hours × 0.75)", "team");
+  add("ele_bess", "ele", "الطاقة الاحتياطية", "بطاريات تخزين ليثيوم", "Lithium battery storage", "ك.واط ساعة", (G, S, O) => O.solar ? R1(G.kva * 0.8 * 0.5 * 2) : 0, "ساعتان من نصف الحمل", "Two hours of half the load", "team");
+
+  // low current
+  add("lc_spk", "lc", "الجرس والنداء العام", "سماعات نداء عام وجرس آلي للحصص", "PA speakers and timed bell", "عدد", G => G.P.classes + G.F * 3 + 4, "سماعة لكل فصل وللممرات والساحة", "One per class, corridors and yard", "team");
+  add("lc_paamp", "lc", "الجرس والنداء العام", "مضخم ووحدة تحكم النداء مع مؤقت الجرس", "PA amplifier and bell controller", "طقم", G => 1, "طقم واحد", "One set", "team");
+  add("lc_facp", "lc", "إنذار الحريق", "لوحة تحكم إنذار حريق", "Fire alarm control panel", "عدد", (G, S, O) => O.fa ? 1 : 0, "لوحة واحدة (SBC 801)", "One panel (SBC 801)", "sbc801");
+  add("lc_smk", "lc", "إنذار الحريق", "كواشف دخان", "Smoke detectors", "عدد", (G, S, O) => O.fa ? ceil(G.gfa / 60) : 0, "كاشف لكل 60 م²", "One per 60 m²", "sbc801");
+  add("lc_mcp", "lc", "إنذار الحريق", "نقاط إنذار يدوية", "Manual call points", "عدد", (G, S, O) => O.fa ? G.F * 2 + G.stairs * G.F : 0, "عند المخارج والسلالم", "At exits and stairs", "sbc801");
+  add("lc_snd", "lc", "إنذار الحريق", "أجراس وفلاشات إنذار", "Sounders and beacons", "عدد", (G, S, O) => O.fa ? ceil(G.gfa / 150) : 0, "واحدة لكل 150 م²", "One per 150 m²", "sbc801");
+  add("lc_facab", "lc", "إنذار الحريق", "كابلات إنذار حريق مقاومة للحريق", "Fire-rated alarm cabling", "م.ط", (G, S, O) => O.fa ? ceil(G.gfa * 1.2) : 0, "1.2 م.ط لكل م²", "1.2 m per m²", "sbc801");
+  add("lc_dpt", "lc", "الشبكات", "نقاط بيانات Cat6 مع اللوحات", "Cat6 data points", "نقطة", (G, S, O) => O.net ? G.P.classes + (G.P.comp || 0) * 32 + ceil(G.P.byCat("a") / 10) + 6 : 0, "نقطة لكل فصل و32 لكل معمل حاسب ونقطة لكل 10 م² إدارة", "One per class, 32 per computer lab, one per 10 m² admin", "team");
+  add("lc_sw", "lc", "الشبكات", "مبدلات شبكة 48 منفذ PoE", "48-port PoE switches", "عدد", (G, S, O) => O.net ? max(1, ceil((G.P.classes + (G.P.comp || 0) * 32 + ceil(G.P.byCat("a") / 10) + 6) / 40)) : 0, "مبدل لكل 40 نقطة", "One per 40 points", "team");
+  add("lc_rack", "lc", "الشبكات", "خزائن اتصالات مع لوحات التوزيع", "Communication racks", "عدد", (G, S, O) => O.net ? G.F : 0, "خزانة لكل دور", "One per floor", "team");
+  add("lc_ap", "lc", "الشبكات", "نقاط وصول لاسلكية Wi-Fi", "Wi-Fi access points", "عدد", (G, S, O) => O.net ? ceil(G.gfa / 150) : 0, "نقطة لكل 150 م²", "One per 150 m²", "team");
+  add("lc_cam", "lc", "كاميرات المراقبة", "كاميرات مراقبة IP داخلية وخارجية", "IP CCTV cameras", "عدد", (G, S, O) => O.cctv ? G.F * 4 + ceil(G.sitePer / 40) + 2 : 0, "الممرات والمداخل ومحيط الموقع", "Corridors, entrances and perimeter", "team");
+  add("lc_nvr", "lc", "كاميرات المراقبة", "مسجل شبكي NVR مع أقراص التخزين", "Network video recorder", "عدد", (G, S, O) => O.cctv ? max(1, ceil((G.F * 4 + ceil(G.sitePer / 40) + 2) / 32)) : 0, "مسجل لكل 32 كاميرا", "One per 32 cameras", "team");
+
+  // HVAC
+  add("ed_split", "hvac", "التكييف", "وحدات تكييف منفصلة سبليت أو كاسيت شاملة التمديدات والتركيب", "Split or cassette air conditioners installed", "طن تبريد", G => R1(G.tr), "المساحة المكيفة ÷ 16 م² لكل طن", "Conditioned area ÷ 16 m² per TR", "sbc501");
+  add("hv_exf", "hvac", "التهوية", "مراوح شفط لدورات المياه والمعامل", "Exhaust fans to toilets and labs", "عدد", G => ceil(G.P.wc / 3) + G.P.labs, "مروحة لكل ثلاثة مراحيض ولكل معمل", "One per three toilets and per lab", "sbc501");
+  add("hv_cond", "hvac", "التهوية", "تمديدات صرف التكثيف", "Condensate drain piping", "م.ط", G => ceil(G.tr / 2) * 6, "6 م لكل وحدة", "6 m per unit", "sbc501");
+
+  // plumbing
+  add("pl_wc", "plb", "الأدوات الصحية", "مراحيض كاملة مع الخزان", "WCs complete", "عدد", G => G.P.wc, "مرحاض لكل 25 طالبة ولكل 50 طالبا ولكل 15 موظفا (منظمة الصحة العالمية)", "One per 25 girls, 50 boys, 15 staff (WHO)", "who");
+  add("ed_uri", "plb", "الأدوات الصحية", "مباول كاملة مع صمام الدفق", "Urinals complete", "عدد", G => G.P.uri, "مبولة لكل 50 طالبا", "One per 50 boys", "who", "pl_wb");
+  add("pl_wb", "plb", "الأدوات الصحية", "مغاسل أيدي ومشارب مياه للطلاب", "Wash basins and drinking points", "عدد", G => G.P.wb + ceil(G.S / 75), "مغاسل دورات المياه ونقطة شرب لكل 75 طالبا", "Toilet basins and one drinking point per 75 students", "who");
+  add("pl_sink", "plb", "الأدوات الصحية", "أحواض المعامل وغرف التحضير", "Laboratory and preparation sinks", "عدد", G => (G.P.sci || 0) * 6 + (G.P.kind === "college" ? G.P.labs * 4 : 0) + 2, "6 لكل معمل علوم في المدرسة و4 لكل معمل في الكلية", "6 per school science lab, 4 per college lab", "team");
+  add("pl_eye", "plb", "الأدوات الصحية", "غسالات عيون ودش طوارئ للمعامل", "Eye wash and emergency showers", "عدد", G => G.P.labs ? max(1, G.P.labs - (G.P.comp || 0)) : 0, "واحدة لكل معمل علمي", "One per science lab", "team");
+  add("pl_fd", "plb", "الأدوات الصحية", "صفايات أرضية", "Floor drains", "عدد", G => ceil(G.P.wc / 2) + G.P.labs, "صفاية لكل مرحاضين ولكل معمل", "One per two toilets and per lab", "sbc701");
+  add("pl_wsp", "plb", "التمديدات", "تمديدات تغذية مياه PPR مع العزل", "PPR water supply piping", "م.ط", G => ceil((G.P.wc + G.P.wb) * 8 + G.L * G.F), "8 م لكل جهاز صحي وخط رئيسي لكل دور", "8 m per fixture and a main per floor", "sbc701");
+  add("pl_drn", "plb", "التمديدات", "تمديدات صرف داخلية uPVC مع التهوية", "uPVC drainage piping", "م.ط", G => ceil((G.P.wc + G.P.wb + G.P.uri) * 5 + G.L * G.F * 0.5), "5 م لكل جهاز صحي", "5 m per fixture", "sbc701");
+  add("pl_rwp", "plb", "التمديدات", "مزاريب ومواسير صرف الأمطار", "Rainwater outlets and pipes", "م.ط", G => ceil(G.A0 / 100) * (G.fh * G.F + 2), "مزراب لكل 100 م² من السطح", "One per 100 m² of roof", "sbc701");
+  add("pl_mh", "plb", "التمديدات", "غرف تفتيش خرسانية مع الأغطية", "RC manholes", "عدد", G => ceil(G.Pm / 25) + 2, "غرفة كل 25 م", "One per 25 m", "sbc701");
+  add("pl_extd", "plb", "التمديدات", "مواسير صرف خارجية حتى خزان التحليل", "External drainage pipes", "م.ط", G => ceil(G.Pm * 0.6 + 20), "حول المبنى حتى الخزان", "Around the building to the tank", "sbc701");
+  add("pl_whtr", "plb", "التمديدات", "سخانات مياه كهربائية للإدارة والمقصف", "Electric water heaters", "عدد", (G, S, O) => 1 + (O.canteen ? 1 : 0) + (G.P.kind === "college" ? G.F : 0), "للإدارة والمقصف", "Admin and canteen", "team");
+  add("pl_trans", "plb", "المضخات والخزانات", "مضخات نقل من الخزان الأرضي إلى العلوي", "Transfer pumps", "طقم", G => 1, "طقم عامل واحتياطي", "Duty and standby set", "sbc701");
+  add("pl_rtank", "plb", "المضخات والخزانات", "خزانات مياه علوية", "Roof water tanks", "لتر", G => ceil(G.water * 1000 / 500) * 500, "استهلاك يوم واحد", "One day of demand", "sbc701");
+
+  // fire fighting
+  add("ff_ext", "ff", "الطفايات", "طفايات يدوية بودرة وثاني أكسيد الكربون", "Portable extinguishers", "عدد", G => ceil(G.gfa / 150) + (G.P.labs || 0) + 2, "طفاية لكل 150 م² ولكل معمل", "One per 150 m² and per lab", "sbc801");
+  add("ff_hose", "ff", "الخراطيم", "صناديق خراطيم حريق", "Fire hose reel cabinets", "عدد", G => G.lv === 2 || isC(G) ? G.F * max(2, ceil(G.L / 45)) : 0, "كل 45 م في كل دور (المستوى الأعلى والكليات)", "Every 45 m per floor (high tier and colleges)", "sbc801");
+  add("ff_pipe", "ff", "الخراطيم", "الخطوط الرئيسية والصواعد لشبكة الحريق", "Fire mains and risers", "م.ط", G => G.lv === 2 || isC(G) ? ceil(G.L * G.F + G.fh * G.F * 2 + 40) : 0, "خط لكل دور وصاعدان", "A main per floor and two risers", "sbc801");
+  add("ff_pump", "ff", "المضخات", "مجموعة مضخات حريق مع اللوحات", "Fire pump set", "طقم", G => (G.lv === 2 || isC(G)) && G.gfa > 2500 ? 1 : 0, "للمباني أكبر من 2,500 م²", "For buildings above 2,500 m²", "sbc801");
+  add("ff_fdc", "ff", "الخراطيم", "وصلة الدفاع المدني", "Fire brigade inlet", "عدد", G => G.lv === 2 || isC(G) ? 1 : 0, "مع شبكة الحريق", "With the fire main", "sbc801");
+
+  // lifts
+  add("vt_pass", "vt", "المصاعد", "مصعد ركاب 1000 كغ مناسب لذوي الإعاقة", "Passenger lift 1000 kg, accessible", "عدد", G => G.lifts, "مصعد لكل 4,000 م² للكليات وللمستوى الأعلى متعدد الأدوار", "One per 4,000 m² for colleges and the high tier", "sbc201");
+
+  // site and ancillary buildings: the guard room and canteen are priced at the main building rate per m2 (same specification)
+  add("ex_clear", "ext", "تجهيز الموقع", "تنظيف الموقع وإزالة المخلفات والتسوية", "Site clearance and grading", "م²", G => ceil(G.site), "مساحة الموقع", "Site area", "team");
+  add("ex_fence", "ext", "السور والبوابات", "سور خارجي بارتفاع 2.4 م مع الأساسات والأعمدة", "Boundary wall 2.4 m complete", "م.ط", (G, S, O) => O.wall ? ceil(G.sitePer) : 0, "محيط الموقع", "Site perimeter", "sdrpy");
+  add("ex_gate", "ext", "السور والبوابات", "بوابات حديدية للمداخل", "Steel gates", "عدد", (G, S, O) => O.wall ? (isC(G) ? 3 : 2) : 0, "مدخل الطلاب ومدخل الخدمات", "Student and service entrances", "team");
+  add("ed_guardb", "ext", "المباني الملحقة", "غرفة حارس مع دورة مياه، بنفس مواصفة المبنى", "Guard room with toilet, same specification", "م²", (G, S, O) => O.guard ? (isC(G) ? 24 : 16) : 0, "16 م² للمدارس و24 م² للكليات", "16 m² for schools, 24 m² for colleges", "sdrpy", "@bld");
+  add("ed_canb", "ext", "المباني الملحقة", "مبنى المقصف مع المخزن والمغسلة", "Canteen building with store and sink", "م²", (G, S, O) => O.canteen && !isC(G) ? ceil(30 + G.S * 0.04) : 0, "30 م² و0.04 م² لكل طالب", "30 m² plus 0.04 m² per student", "sdrpy", "@bld");
+  add("ex_canopy", "ext", "الساحات والمظلات", "مظلة حديدية لساحة الطابور", "Steel shade for the assembly yard", "م²", (G, S, O) => O.shade ? ceil(min(900, G.S * 0.3)) : 0, "0.3 م² لكل طالب وبحد أعلى 900 م²", "0.3 m² per student up to 900 m²", "sdrpy");
+  add("ex_inter", "ext", "الساحات والمظلات", "بلاط متداخل للساحات والممرات", "Interlocking pavers to yards and paths", "م²", G => ceil(G.S * (isC(G) ? 1.2 : 2)), "ساحة 2 م² لكل طالب", "Yard 2 m² per student", "inee");
+  add("ed_court", "ext", "الساحات والمظلات", "ملعب متعدد الاستخدام بأرضية خرسانية ودهان أكريليك مع المرمى والسلال", "Multi-use court, concrete with acrylic coating and posts", "م²", (G, S, O) => O.court ? (isC(G) ? 2 : (G.P.classes >= 12 ? 1 : 0)) * 420 : 0, "ملعب 28 × 15 م، وملعبان للكليات", "Court 28 × 15 m, two for colleges", "team");
+  add("ex_asph", "ext", "الطرق والمواقف", "طرق ومواقف أسفلتية", "Asphalt roads and parking", "م²", G => ceil(G.park * 28 + 150), "عدد المواقف × 28 م² ومسار الخدمات", "Parking × 28 m² plus service road", "team");
+  add("ex_kerb", "ext", "الطرق والمواقف", "بردورات خرسانية", "Precast kerbs", "م.ط", G => ceil(sqrt(G.park * 28 + 150) * 4 + G.S * 0.05), "حدود الطرق والساحات", "Road and yard edges", "team");
+  add("ex_land", "ext", "التشجير", "تشجير مع شبكة الري بالتنقيط", "Landscaping with drip irrigation", "م²", G => ceil(G.site * 0.06), "6% من الموقع", "6% of the site", "team");
+  add("ex_storm", "ext", "الشبكات الخارجية", "تصريف مياه الأمطار بالقنوات والمصافي", "Storm water channels", "م.ط", G => ceil(G.sitePer * 0.5), "نصف محيط الموقع", "Half the site perimeter", "sbc701");
+  add("ex_wnet", "ext", "الشبكات الخارجية", "شبكة مياه خارجية", "External water network", "م.ط", G => ceil(G.sitePer * 0.4), "من الخزان إلى المباني", "Tank to buildings", "sbc701");
+  add("ex_conn", "ext", "الشبكات الخارجية", "توصيل الخدمات العامة (كهرباء ومياه واتصالات)", "Utility connections", "طقم", G => isC(G) ? 3 : 2, "توصيلتان للمدرسة وثلاث للكلية", "Two for a school, three for a college", "team");
+  add("ex_sub", "ext", "المباني الملحقة", "غرفة المولد والمحول والمضخات", "Generator, transformer and pump room", "م²", (G, S, O) => O.gen || G.tx ? ceil(20 + G.kva / 25) : 0, "حسب قدرة المولد والمحول", "By generator and transformer size", "sbc401");
+  add("ex_well", "ext", "مصدر المياه", "حفر بئر ارتوازي مع التبطين والاختبار", "Borehole with casing and test", "م.ط", (G, S, O) => O.well ? 150 : 0, "عمق 150 م افتراضيا", "150 m default depth", "who");
+  add("ex_wellp", "ext", "مصدر المياه", "مضخة غاطسة مع اللوحة والخط الناقل", "Submersible pump set", "طقم", (G, S, O) => O.well ? 1 : 0, "مضخة للبئر", "One pump", "who");
+
+  // furniture and teaching equipment
+  const seats = G => isC(G) ? ceil(G.S * 0.6 / 40) * 40 : G.P.n * G.P.spc;
+  add("ed_desk", "ffe", "الأثاث التعليمي", "مقاعد الطلاب: طاولة وكرسي لكل طالب", "Student desks and chairs, per student", "مقعد", (G, S, O) => O.ffe ? seats(G) : 0, "مقعد لكل طالب في الفصول والقاعات", "One per student place", "moe");
+  add("ed_tset", "ffe", "الأثاث التعليمي", "مكتب وكرسي المعلم", "Teacher desk and chair", "طقم", (G, S, O) => O.ffe ? G.P.classes + G.P.labs + (G.P.kind === "college" ? max(1, ceil(G.S / 1000)) : 0) : 0, "لكل فصل وقاعة ومعمل", "Per class, room and lab", "moe");
+  add("ed_board", "ffe", "الأثاث التعليمي", "سبورة بيضاء مغناطيسية 122 × 242 سم", "Magnetic whiteboard 122 × 242 cm", "عدد", (G, S, O) => O.ffe ? G.P.classes + G.P.labs : 0, "لكل فصل ومعمل", "Per class and lab", "moe");
+  add("ed_ifp", "ffe", "الأثاث التعليمي", "شاشة تفاعلية 75 بوصة مع الحامل والتركيب", "75 inch interactive display installed", "عدد", (G, S, O) => O.ffe && O.smart ? G.P.classes + G.P.labs + (isC(G) ? max(1, ceil(G.S / 1000)) : 0) : 0, "لكل فصل وقاعة ومعمل", "Per class, room and lab", "team");
+  add("ed_labst", "ffe", "تجهيز المعامل", "أثاث المعامل العلمية: طاولات مقاومة للكيماويات مع المغاسل والخدمات لكل طالب", "Science lab furniture per student station", "محطة", (G, S, O) => O.ffe ? (isC(G) ? (G.P.sp.find(x => x.k === "lab") || { n: 0 }).n * 24 : (G.P.sci || 0) * 24) : 0, "24 محطة لكل معمل", "24 stations per lab", "team");
+  add("ed_pc", "ffe", "تقنية المعلومات", "أجهزة حاسب مكتبية مع الشاشة والتراخيص", "Desktop computers with licences", "جهاز", (G, S, O) => O.ffe ? (G.P.comp || 0) * (isC(G) ? 31 : 26) + ceil(G.staff / (isC(G) ? 2 : 4)) + 4 : 0, "حواسيب المعامل والإدارة والمكتبة", "Lab, admin and library computers", "team");
+  add("ed_cdesk", "ffe", "تقنية المعلومات", "طاولات وكراسي معمل الحاسب", "Computer lab desks and chairs", "مقعد", (G, S, O) => O.ffe ? (G.P.comp || 0) * (isC(G) ? 31 : 26) : 0, "مقعد لكل جهاز", "One per computer", "team");
+  add("ed_lib", "ffe", "المكتبة والإدارة", "رفوف المكتبة وطاولات الاطلاع", "Library shelving and reading furniture", "م²", (G, S, O) => O.ffe ? ceil((G.P.sp.find(x => x.k === "lib") || { area: 0 }).area) : 0, "مساحة المكتبة", "Library area", "team");
+  add("ed_admf", "ffe", "المكتبة والإدارة", "أثاث الإدارة وغرف المعلمين والمكاتب", "Administration and staff room furniture", "م²", (G, S, O) => O.ffe ? ceil(G.P.byCat("a")) : 0, "مساحة الإدارة والمكاتب", "Administration and office area", "team");
+  add("ed_seat", "ffe", "تجهيز القاعات", "كراسي مدرجات ثابتة بطاولة كتابة", "Fixed lecture theatre seats with writing tablet", "مقعد", (G, S, O) => O.ffe && isC(G) ? G.P.thSeats : 0, "مقاعد المدرجات", "Lecture theatre seats", "team");
+  add("ed_wshop", "ffe", "تجهيز المعامل", "تجهيز الورش الهندسية بالمعدات والآلات", "Engineering workshop equipment", "م²", (G, S, O) => O.ffe && isC(G) ? (G.P.wsh || 0) * 300 : 0, "مساحة الورش", "Workshop area", "team");
+  add("ed_skill", "ffe", "تجهيز المعامل", "تجهيز معمل المهارات السريرية بالأسرة والدمى التدريبية", "Clinical skills lab equipment set", "معمل", (G, S, O) => O.ffe && isC(G) ? (G.P.skl || 0) : 0, "طقم لكل معمل", "One set per lab", "team");
+
+  // preliminaries: studies by quantity, general requirements as a share of the works (same shares as the health works)
+  add("pre_geo", "pre", "الدراسات الأولية", "جسات التربة مع الاختبارات المعملية وتقرير التربة", "Geotechnical boreholes and report", "جسة", G => max(3, ceil(G.A0 / 400)), "جسة لكل 400 م² من المسقط وثلاث على الأقل (SBC 303)", "One per 400 m² of footprint, at least three", "sbc301");
+  add("pre_topo", "pre", "الدراسات الأولية", "الرفع المساحي للموقع", "Topographic survey", "م²", G => ceil(G.site), "مساحة الموقع", "Site area", "team");
+  const PCT = [["pre_site", "متطلبات عامة", "تجهيز الموقع والمكاتب المؤقتة وإزالتها", "Site establishment", [2.5, 3, 4]],
+    ["pre_ins", "متطلبات عامة", "التأمينات والضمانات البنكية", "Insurances and bonds", [1.2, 1.5, 2]],
+    ["pre_hse", "متطلبات عامة", "الصحة والسلامة المهنية والأمن بالموقع", "Health, safety and security", [0.8, 1, 1.5]],
+    ["pre_test", "متطلبات عامة", "الاختبارات والتشغيل التجريبي", "Testing and commissioning", [0.8, 1, 1.2]],
+    ["pre_doc", "متطلبات عامة", "مخططات التنفيذ وكما نفذ والأدلة", "Shop and as-built drawings, manuals", [0.6, 0.8, 1.2]]];
+
+  const ITEM = {}; IT.forEach(it => ITEM[it.id] = it);
+
+  // E: inputs; A: server data (rates); returns lines and totals
+  function build(E, A) {
+    E = E || {};
+    const lv = max(0, min(2, E.lv | 0)), O = options(E), P = programme(E, O), G = geom(E, P, O);
+    const S = window.HFCE_WORKS ? window.HFCE_WORKS.struct(G) : null;
+    const rates = (A && A.works && A.works.rates) || {};
+    const lines = [];
+    const push = (it, q0, p0, missing) => {
+      const q = E.q && E.q[it.id] != null ? Number(E.q[it.id]) : q0, pOv = E.p && E.p[it.id] != null ? Number(E.p[it.id]) : null, p = pOv != null ? pOv : p0;
+      const off = !!(Array.isArray(E.off) && E.off.includes(it.id));
+      lines.push({ id: it.id, d: it.d, s: it.s, ar: it.ar, en: it.en, u: it.u, q0, q, p0, p, amt: off ? 0 : q * p, off, edited: q !== q0 || pOv != null, basis: it.basis, ben: it.ben, ref: it.ref, missing });
+    };
+    const rnq = (u, v) => u === "طن" || u.startsWith("م") || u.startsWith("ك") || u === "لتر" ? Math.round(v * 10) / 10 : Math.round(v);
+    const later = [];
+    IT.forEach(it => {
+      if (!S && it.d === "str") return;
+      let q0 = rnq(it.u, it.q(G, S, O, P));
+      if (!(q0 > 0)) return;
+      if (it.rk === "@bld") { later.push([it, q0]); return; }
+      const r = rates[it.rk], p0 = r ? Number(r[lv]) || 0 : 0;
+      push(it, q0, p0, !r);
+    });
+    // ancillary buildings at the main building rate per m2 (structure, finishes and services, without site and preliminaries)
+    const bldAmt = lines.filter(l => ["str", "arc", "ele", "plb", "hvac", "lc"].includes(l.d)).reduce((s, l) => s + l.q * l.p, 0);
+    G.bldRate = G.gfa > 0 ? bldAmt / G.gfa : 0;
+    later.forEach(([it, q0]) => push(it, q0, Math.round(G.bldRate * 1.1), false));
+    const base = lines.filter(l => l.d !== "ffe").reduce((s, l) => s + l.amt, 0);
+    PCT.forEach(([id, s, ar, en, pc]) => {
+      const pct0 = pc[lv], pct = E.q && E.q[id] != null ? Number(E.q[id]) : pct0, off = !!(Array.isArray(E.off) && E.off.includes(id));
+      lines.push({ id, d: "pre", s, ar, en, u: "%", q0: pct0, q: pct, p0: base / 100, p: base / 100, amt: off ? 0 : pct * base / 100, off, edited: pct !== pct0,
+        basis: "نسبة من قيمة الأعمال حسب المستوى", ben: "Share of the works value by tier", ref: "team", missing: false });
+    });
+    const tot = {}; DORD.forEach(k => tot[k] = 0);
+    lines.forEach(l => { tot[l.d] += l.amt; });
+    const b = DORD.filter(k => DISC[k].grp === "b").reduce((s, k) => s + tot[k], 0), x = tot.ext, f = tot.ffe;
+    return { lines, tot, b, x, f, total: b + x + f, G, P, O, lv, S };
+  }
+
+  window.HFCE_EDU = { DISC, PAR, DORD, REFS, STAGE, GENDER, CTYPE, OPTS, IT, ITEM, options, programme, geom, build };
+})();
+
+/* ---------------- education pricer page ---------------- */
+(function () {
+  const $ = id => document.getElementById(id);
+  const KEY = "hcp-edu-v1";
+  const DEF = { kind: "school", stage: "sec", classes: 24, spc: "", gender: "boys", ctype: "sci", students: 1000, lv: 1, cls: 2, loc: 0, floors: "", year: 2026, opt: {}, q: {}, p: {}, off: [] };
+  let E = null, F = { d: "", q: "", ed: false }, last = null;
+  const H = () => window.__eduHost;
+  const EN = () => !!(window.__i18n && window.__i18n.EN);
+  const L = () => window.HFCE_EDU;
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") return Object.assign({}, DEF, s); } catch (e) {}
+    return JSON.parse(JSON.stringify(DEF));
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) {} }
+  const fmt = v => new Intl.NumberFormat("en-US").format(Math.round(Number(v) || 0));
+  const fmt1 = v => new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(Math.round((Number(v) || 0) * 10) / 10);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const pctTxt = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
+  const sgn = d => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.round(Math.abs(d) * 100) + "%";
+  const NAME = { school: "مسعّر المدارس", college: "مسعّر الكليات" };
+  const T = (ar, en) => EN() ? en : ar;
+  const nm = o => o ? (EN() ? o.en : o.ar) : "";
+  const CLSN = [null, ["مبدئي", "preliminary"], ["تفصيلي", "detailed"], ["نهائي", "final"]];
+
+  // ---------------------------------------------------------------- pricing
+  function price(E) {
+    const A = H().A(), Lb = L(), YE = A.countries.find(c => c.id === "YE") || A.countries[0], loc = YE.locations[E.loc] || YE.locations[0];
+    const W = Lb.build(E, A);
+    // preliminary: rate per m2 and furniture per student of a standard size at the same tier and options
+    const std = Object.assign({}, E, { classes: 24, students: 1000, spc: "", floors: "", q: {}, p: {}, off: [] }), W0 = Lb.build(std, A);
+    const rB = W0.G.gfa > 0 ? (W0.b + W0.x) / W0.G.gfa : 0, rF = W0.P.S > 0 ? W0.f / W0.P.S : 0;
+    const cls = [1, 2, 3].includes(+E.cls) ? +E.cls : 2;
+    const wk = (cls === 1 ? W.G.gfa * rB : W.b + W.x) * (loc.f || 1), ffe = cls === 1 ? W.P.S * rF : W.f;
+    const S = A.scope || { soft: [0.1], cont: [0.1] }, soft = wk * S.soft[0], cont = (wk + soft) * S.cont[0] + ffe * S.cont[0];
+    const IX = H().idxState(A), yr = Number(E.year) || A.baseYear;
+    const fwd = Math.pow(1 + A.esc, Math.max(0, yr - (IX.on ? Math.floor(IX.y) : A.baseYear))), k = (IX.on ? IX.cci : 1) * fwd;
+    const base = wk + ffe + soft + cont, total = base * k;
+    let all = 0, ok = 0; W.lines.forEach(l => { if (l.off || l.u === "%") return; all += l.amt; if (l.edited) ok += l.amt; });
+    const conf = all > 0 ? ok / all : 0;
+    let rg = cls === 1 ? [0.7, 1.5] : [0.85, 1.25];
+    if (cls === 3) rg = [rg[0] + (0.95 - rg[0]) * conf, rg[1] + (1.1 - rg[1]) * conf];
+    const alt = cls === 1 ? (W.b + W.x) * (loc.f || 1) + W.f : W.G.gfa * rB * (loc.f || 1) + W.P.S * rF;
+    return { W, W0, rB, rF, cls, wk, ffe, soft, cont, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe };
+  }
+
+  // ---------------------------------------------------------------- form
+  function seg(name, items, cur) {
+    return `<div class="seg" style="grid-template-columns:repeat(${items.length},minmax(0,1fr))">` + items.map(([v, lab]) =>
+      `<label class="chip"><input type="radio" name="edu-${name}" value="${esc(v)}" ${String(cur) === String(v) ? "checked" : ""}><span>${esc(lab)}</span></label>`).join("") + `</div>`;
+  }
+  function renderForm() {
+    const Lb = L(), A = H().A(), YE = A.countries.find(c => c.id === "YE") || A.countries[0], sc = E.kind === "school";
+    let h = "";
+    if (sc) {
+      h += `<label class="field"><span>المرحلة الدراسية</span><select data-k="stage">${Object.keys(Lb.STAGE).map(k => `<option value="${k}" ${E.stage === k ? "selected" : ""}>${esc(nm(Lb.STAGE[k]))}</option>`).join("")}</select></label>`;
+      h += `<div class="row2"><label class="field"><span>عدد الفصول</span><input type="number" data-k="classes" min="3" max="120" step="1" inputmode="numeric" value="${esc(E.classes)}"></label>`;
+      h += `<label class="field"><span>طلاب الفصل</span><input type="number" data-k="spc" min="15" max="60" step="1" inputmode="numeric" placeholder="${(Lb.STAGE[E.stage] || Lb.STAGE.sec).spc}" value="${esc(E.spc)}"></label></div>`;
+      h += `<fieldset class="field"><legend>نوع المدرسة</legend>${seg("gender", Object.keys(Lb.GENDER).map(k => [k, nm(Lb.GENDER[k])]), E.gender)}</fieldset>`;
+    } else {
+      h += `<label class="field"><span>نوع الكلية</span><select data-k="ctype">${Object.keys(Lb.CTYPE).map(k => `<option value="${k}" ${E.ctype === k ? "selected" : ""}>${esc(nm(Lb.CTYPE[k]))}</option>`).join("")}</select></label>`;
+      h += `<label class="field"><span>عدد الطلاب</span><input type="number" data-k="students" min="100" max="20000" step="50" inputmode="numeric" value="${esc(E.students)}"></label>`;
+    }
+    h += `<fieldset class="field"><legend>مستوى التسعير</legend>${seg("lv", (A.levels || []).map((l, i) => [i, l.name]), E.lv)}</fieldset>`;
+    h += `<fieldset class="field"><legend>مستوى التقدير</legend>${seg("cls", [[1, "مبدئي"], [2, "تفصيلي"], [3, "نهائي"]], E.cls)}</fieldset>`;
+    h += `<label class="field"><span>موقع المشروع</span><select data-k="loc">${YE.locations.map((l, i) => `<option value="${i}" ${+E.loc === i ? "selected" : ""}>${esc(l.name)} (${esc(l.ex)})</option>`).join("")}</select></label>`;
+    h += `<div class="row2"><label class="field"><span>عدد الأدوار</span><input type="number" data-k="floors" min="1" max="6" step="1" inputmode="numeric" placeholder="تلقائي" value="${esc(E.floors)}"></label>`;
+    h += `<label class="field"><span>سنة التنفيذ</span><input type="number" data-k="year" min="2026" max="2045" step="1" value="${esc(E.year)}"></label></div>`;
+    const O = Lb.options(E), set = Lb.OPTS[E.kind];
+    h += `<fieldset class="field"><legend>بنود اختيارية</legend><div class="edu-opts">` + Object.keys(set).map(k =>
+      `<label class="edu-opt"><input type="checkbox" data-opt="${k}" ${O[k] ? "checked" : ""}><span>${esc(nm(set[k]))}</span></label>`).join("") + `</div>
+      <p class="hint">الاختيار الافتراضي حسب مستوى التسعير، ويمكن تعديله لكل مشروع.</p></fieldset>`;
+    h += `<div class="edu-btns"><button type="button" class="btn ghost" data-edu-reset>إعادة المثال الافتراضي</button>${Object.keys(E.q).length + Object.keys(E.p).length + E.off.length ? `<button type="button" class="btn ghost" data-edu-clear>إلغاء تعديلات البنود</button>` : ""}</div>`;
+    $("edu-form").innerHTML = h;
+  }
+
+  // ---------------------------------------------------------------- results
+  function render() {
+    if (!E || !H()) return;
+    const Lb = L(), R = price(E), W = R.W, sc = E.kind === "school", en = EN(); last = R;
+    document.querySelectorAll("#edu-kind input").forEach(r => { r.checked = r.value === E.kind; });
+    $("edu-title").textContent = NAME[E.kind];
+    const lvN = (R.A.levels[E.lv] || {}).name || "";
+    $("edu-desc").textContent = EN()
+      ? (sc ? `${nm(Lb.STAGE[E.stage] || Lb.STAGE.sec)}, ${W.P.n} classrooms, ${fmt(W.P.S)} students, ${nm(Lb.GENDER[E.gender])}` : `${nm(Lb.CTYPE[E.ctype] || Lb.CTYPE.th)}, ${fmt(W.P.S)} students`) +
+        `, ${fmt(W.G.gfa)} m² on ${W.G.F} floor${W.G.F > 1 ? "s" : ""}, ${["low", "medium", "high"][E.lv] || ""} tier, ${CLSN[R.cls][1]} estimate, location factor ${(R.loc.f || 1).toFixed(2)}`
+      : (sc ? `${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}، ${W.P.n} فصلا، ${fmt(W.P.S)} طالبا، ${Lb.GENDER[E.gender] ? Lb.GENDER[E.gender].ar : ""}`
+      : `${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}، ${fmt(W.P.S)} طالب`) + `، ${fmt(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دوران" : "دور"}، مستوى ${lvN}، تقدير ${CLSN[R.cls][0]}، ${R.loc.name}`;
+    $("edu-total").textContent = fmt(R.total);
+    $("edu-m2").textContent = fmt(R.total / W.G.gfa);
+    $("edu-ps").textContent = fmt(R.total / W.P.S);
+    $("edu-pc-l").textContent = sc ? T("تكلفة الفصل", "Cost per classroom") : T("التكلفة بالدولار", "Cost in US dollars");
+    $("edu-pc").textContent = fmt(sc ? R.total / W.P.n : R.total / (R.A.fx || 3.75));
+    $("edu-pc-c").textContent = sc ? T("ر.س", "SAR") : "$";
+    $("edu-range").innerHTML = `${T("المدى المتوقع للتقدير", "Expected estimate range")} (${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}${R.cls === 3 ? T(`، بنود مؤكدة ${Math.round(R.conf * 100)}% من القيمة`, `, confirmed lines ${Math.round(R.conf * 100)}% of the value`) : ""}): <span class="num">${fmt(R.total * R.rg[0])}</span> ${T("إلى", "to")} <span class="num">${fmt(R.total * R.rg[1])}</span> ${T("ر.س", "SAR")}`;
+    const warn = [];
+    if (R.cls === 3 && R.conf < 0.6) warn.push(T("التقدير النهائي يحتاج تأكيد كميات وأسعار 60% من القيمة على الأقل من المخططات أو العروض، عدلها في جدول الكميات أدناه.", "A final estimate needs quantities and prices confirmed for at least 60% of the value from drawings or quotations. Edit them in the bill of quantities below."));
+    const miss = W.lines.filter(l => l.missing && !l.off).length;
+    if (miss) warn.push(T(`${miss} بنود بلا سعر في قاعدة البيانات.`, `${miss} lines have no price in the database.`));
+    $("edu-warn").hidden = !warn.length; $("edu-warn").textContent = warn.join(" ");
+    // cost build-up and discipline tiles
+    const grp = Lb.DORD.filter(d => W.tot[d] > 0 || d === "ffe");
+    const tile = (d, lab, v) => `<button type="button" class="card d-tile kt" data-edu-d="${d}" aria-pressed="${F.d === d}"><span class="lab">${esc(lab)}</span><span class="val"><span class="num">${fmt(v)}</span><small>${T("ر.س", "SAR")}</small></span></button>`;
+    const mech = ["hvac", "plb", "ff", "vt"].reduce((s, d) => s + W.tot[d], 0);
+    let th = tile("", T("جدول الكميات كاملا", "Full bill of quantities"), W.total);
+    grp.forEach(d => { if (Lb.DISC[d].par) return; th += tile(d, nm(Lb.DISC[d]), W.tot[d]); if (d === "lc") th += tile("@m", nm(Lb.PAR.mech), mech); });
+    $("edu-tiles").innerHTML = th;
+    $("edu-build").innerHTML = [[T("الأعمال والمباني بمعامل الموقع", "Works and buildings with the location factor") + " " + (R.loc.f || 1).toFixed(2), R.wk], [T("التأثيث والتجهيزات التعليمية", "Furniture and teaching equipment"), R.ffe],
+      [T("التصميم والإشراف", "Design and supervision"), R.soft], [T("الاحتياطي", "Contingency"), R.cont],
+      [T("تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", "Index update and escalation to the execution year"), R.total - R.base]].map(([a, v]) => `<tr><td data-no-tr>${esc(a)}</td><td class="n num">${fmt(v)}</td></tr>`).join("") +
+      `<tr class="total"><td data-no-tr>${T("الإجمالي التقديري", "Estimated total")}</td><td class="n num">${fmt(R.total)}</td></tr>`;
+    renderVal(R); renderProg(R); renderBoq(R);
+  }
+  function renderVal(R) {
+    const W = R.W, sc = E.kind === "school", rows = [], tag = d => d == null ? ["na", T("غير متاح", "Not available")] : Math.abs(d) <= 0.15 ? ["ok", T("متسق", "Consistent")] : Math.abs(d) <= 0.3 ? ["mid", T("يحتاج مراجعة", "Needs review")] : ["bad", T("فرق كبير", "Large gap")];
+    const d1 = R.alt > 0 ? R.mine / R.alt - 1 : null;
+    rows.push([R.cls === 1 ? T("التقدير التفصيلي بجدول الكميات", "Detailed estimate from the bill of quantities") : T("التقدير المبدئي بسعر المتر المربع لمبنى قياسي بنفس المستوى", "Preliminary estimate at the rate per m² of a standard building of the same tier"), T(`${fmt(R.alt)} ر.س قبل التصميم والاحتياطي`, `SAR ${fmt(R.alt)} before design and contingency`), d1]);
+    const pa = W.G.gfa / W.P.S, band = sc ? [2.2, 4.5] : [4.5, 12], d2 = pa < band[0] ? pa / band[0] - 1 : pa > band[1] ? pa / band[1] - 1 : 0;
+    rows.push([T("نصيب الطالب من المساحة الإجمالية", "Gross floor area per student"), T(`${fmt1(pa)} م² لكل طالب، والنطاق المرجعي ${band[0]} إلى ${band[1]} م²`, `${fmt1(pa)} m² per student, reference band ${band[0]} to ${band[1]} m²`), d2]);
+    const Ls = W.lines.filter(l => !l.off && l.u !== "%"), miss = Ls.filter(l => !(l.p > 0)).length, far = Ls.filter(l => l.p0 > 0 && l.p > 0 && (l.p / l.p0 > 1.5 || l.p / l.p0 < 0.67)).length;
+    rows.push([T("بنود بلا سعر أو بسعر معدل بعيد عن السعر القياسي", "Lines without a price or with an edited price far from the standard"), T(`${miss} بلا سعر، ${far} معدلة بأكثر من 50%`, `${miss} without a price, ${far} edited by more than 50%`), null, miss + far ? ["mid", T("راجع البنود", "Review lines")] : ["ok", T("سليم", "Sound")]]);
+    const ds = [d1, d2].filter(d => d != null), worst = ds.length ? ds.reduce((a, d) => Math.abs(d) > Math.abs(a) ? d : a, 0) : null, vt = tag(worst);
+    const v = $("edu-vchk-v"); v.className = "vchk-v " + vt[0]; v.textContent = ds.length ? `${vt[1]}${T("، أكبر فرق ", ", largest gap ")}${sgn(worst)}` : vt[1];
+    $("edu-vchk-b").innerHTML = `<table><thead><tr><th scope="col">طريقة التحقق</th><th scope="col">النتيجة</th><th scope="col" class="n">الفرق</th><th scope="col">الحكم</th></tr></thead><tbody>` +
+      rows.map(([a, b, d, tg]) => { const t = tg || tag(d); return `<tr><td data-no-tr>${esc(a)}</td><td data-no-tr>${esc(b)}</td><td class="n num">${d == null ? "" : sgn(d)}</td><td data-no-tr><span class="tag ${t[0]}">${esc(t[1])}</span></td></tr>`; }).join("") +
+      `</tbody></table><ol data-no-tr>${(EN() ? ["The price is acceptable when the independent methods agree within 15%. More than 30% points to an error in quantities, area or prices.",
+        "Review the highest-value works and furniture lines first, as they drive the total.", "At award, compare the actual price with the estimate and enter quotation prices in the lines to make the estimate final."]
+        : ["يكون السعر مقبولا عندما تتفق الطرق المستقلة في حدود 15%، وما زاد على 30% يعني خطأ في الكميات أو المساحة أو الأسعار.", "راجع أولا البنود الأعلى قيمة في الأعمال والتأثيث، فهي التي تحرك الإجمالي.",
+        "عند الترسية قارن السعر الفعلي بالتقدير، وأدخل أسعار العروض في البنود لتصبح نهائية."]).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+  }
+  function renderProg(R) {
+    const W = R.W, en = EN();
+    $("edu-prog-b").innerHTML = `<table class="bq-table"><thead><tr><th scope="col">الفراغ</th><th scope="col" class="n">العدد</th><th scope="col" class="n">مساحة الفراغ (م²)</th><th scope="col" class="n">الإجمالي (م²)</th></tr></thead><tbody>` +
+      W.P.sp.map(s => `<tr><td data-no-tr>${esc(en ? s.en : s.ar)}</td><td class="n num">${fmt(s.n)}</td><td class="n num">${fmt1(s.a)}</td><td class="n num">${fmt(s.area)}</td></tr>`).join("") +
+      `<tr class="sub"><td data-no-tr>${T("صافي المساحات", "Net area")}</td><td></td><td></td><td class="n num">${fmt(W.P.net)}</td></tr>
+       <tr class="sub"><td data-no-tr>${T("الممرات والسلالم والجدران", "Corridors, stairs and walls")} (${Math.round(W.P.circ * 100)}%)</td><td></td><td></td><td class="n num">${fmt(W.G.gfa - W.P.net)}</td></tr>
+       <tr class="total"><td data-no-tr>${T("المساحة الإجمالية للمبنى", "Gross floor area")}</td><td></td><td></td><td class="n num">${fmt(W.G.gfa)}</td></tr></tbody></table>
+       <p class="hint" data-no-tr>${T(`مراحيض ${fmt(W.P.wc)} ومباول ${fmt(W.P.uri)} حسب معايير منظمة الصحة العالمية للمدارس، وموقع تقديري ${fmt(W.G.site)} م² بمحيط ${fmt(W.G.sitePer)} م.ط، وحمل كهربائي ${fmt(W.G.kva)} ك.ف.أ.`,
+         `${fmt(W.P.wc)} WCs and ${fmt(W.P.uri)} urinals by the WHO school standards, an estimated site of ${fmt(W.G.site)} m² with a perimeter of ${fmt(W.G.sitePer)} m, and an electrical load of ${fmt(W.G.kva)} kVA.`)}</p>`;
+  }
+  function renderBoq(R) {
+    const Lb = L(), W = R.W, en = EN(), src = (H().D && H().D.edu && H().D.edu.src) || {}, ndl = F.q.trim().toLowerCase();
+    const inD = l => !F.d || (F.d === "@m" ? Lb.DISC[l.d].par === "mech" : l.d === F.d);
+    const pass = l => inD(l) && (!F.ed || l.edited || l.off) && (!ndl || (l.ar + " " + l.en).toLowerCase().includes(ndl));
+    let h = `<thead><tr><th scope="col">م</th><th scope="col">البند</th><th scope="col">الوحدة</th><th scope="col" class="n">الكمية</th><th scope="col" class="n">سعر الوحدة (ر.س)</th><th scope="col" class="n">الإجمالي (ر.س)</th><th scope="col">أساس الكمية</th><th scope="col">إجراء</th></tr></thead><tbody>`;
+    let no = 0, shown = 0;
+    Lb.DORD.forEach(d => {
+      const ls = W.lines.filter(l => l.d === d && pass(l)); if (!ls.length) return;
+      h += `<tr class="grp"><td colspan="8" data-no-tr>${esc(nm(Lb.DISC[d]))}</td></tr>`;
+      ls.forEach(l => {
+        shown++; const pc = l.u === "%", s = src[l.id];
+        h += `<tr class="${(l.off ? "off " : "") + (l.edited ? "ed" : "")}"><td class="num">${++no}</td>
+          <td data-no-tr>${esc(en ? l.en : l.ar)}${s ? ` <span class="edu-src" title="${esc(s)}">${T("مصدر السعر", "Price source")}</span>` : ""}</td><td>${esc(pc ? "%" : l.u)}</td>
+          <td class="n"><input type="number" class="edu-in" data-q="${l.id}" value="${pc ? l.q : fmt1(l.q).replace(/,/g, "")}" step="any" min="0" aria-label="الكمية" ${l.off ? "disabled" : ""}></td>
+          <td class="n">${pc ? `<span class="num">${fmt(l.p)}</span>` : `<input type="number" class="edu-in" data-p="${l.id}" value="${Math.round(l.p * 100) / 100}" step="any" min="0" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>`}</td>
+          <td class="n num">${fmt(l.amt)}</td><td class="hint" data-no-tr>${esc(en ? l.ben : l.basis)}</td>
+          <td>${l.off ? `<button type="button" class="linkbtn" data-eact="on" data-id="${l.id}">استعادة</button>` : `<button type="button" class="linkbtn danger" data-eact="off" data-id="${l.id}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-eact="undo" data-id="${l.id}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
+      });
+      const st = ls.reduce((s, l) => s + l.amt, 0);
+      h += `<tr class="sub"><td></td><td colspan="4" data-no-tr>${T("إجمالي", "Total")} ${esc(nm(Lb.DISC[d]))}</td><td class="n num">${fmt(st)}</td><td colspan="2"></td></tr>`;
+    });
+    if (!shown) h += `<tr><td colspan="8" class="hint">لا توجد بنود مطابقة للبحث أو التصفية.</td></tr>`;
+    $("edu-bq").innerHTML = h + "</tbody>";
+    $("edu-bq-n").textContent = T(`${shown} بندا بأسعار المدن الرئيسية لسنة الأساس، ويطبق معامل الموقع والمؤشر في الإجمالي.`, `${shown} lines at main-city prices of the base year. The location factor and the index apply in the total.`);
+  }
+
+  // ---------------------------------------------------------------- Excel
+  function exportXlsx() {
+    const h = H(), R = last || price(E), W = R.W, Lb = L(), sc = E.kind === "school", date = new Date().toISOString().slice(0, 10);
+    const s1 = h.sheetBuilder("الملخص", [8, 60, 22]);
+    s1.full(`${NAME[E.kind]}: القيمة التقديرية`, "title", 28);
+    s1.full($("edu-desc").textContent, "subtitle", 30);
+    s1.full(`التاريخ ${date}، المبالغ بالريال السعودي، تقدير ${["", "مبدئي (Class 5)", "تفصيلي (Class 3)", "نهائي (Class 2)"][R.cls]} بمدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`, "note", 20);
+    s1.blank();
+    s1.add([["م", "hdr"], ["البيان", "hdr"], ["القيمة (ر.س)", "hdr"]], 24);
+    let i = 0;
+    Lb.DORD.forEach(d => { if (W.tot[d] > 0) s1.add([[++i, "txt_c"], [Lb.DISC[d].ar, "lbl"], [Math.round(W.tot[d]), "num"]]); });
+    s1.add([[++i, "txt_c"], [`فرق معامل الموقع (${(R.loc.f || 1).toFixed(2)})` + (R.cls === 1 ? " وتسعير المتر المربع المبدئي" : ""), "lbl"], [Math.round(R.wk + R.ffe - W.total), "num"]]);
+    [["التصميم والإشراف", R.soft], ["الاحتياطي", R.cont], ["تحديث الأسعار بالمؤشر والتصعيد", R.total - R.base]].forEach(([a, v]) => s1.add([[++i, "txt_c"], [a, "lbl"], [Math.round(v), "num"]]));
+    s1.add([[null, "lbl_tot"], ["الإجمالي", "lbl_tot"], [Math.round(R.total), "num_tot"]], 22);
+    s1.blank();
+    s1.kv("المساحة الإجمالية", `${fmt(W.G.gfa)} م²، ${W.G.F} أدوار، سعر المتر ${fmt(R.total / W.G.gfa)} ر.س`, "lbl_b", "txt");
+    s1.kv("الطلاب", `${fmt(W.P.S)} طالب، تكلفة الطالب ${fmt(R.total / W.P.S)} ر.س` + (sc ? `، تكلفة الفصل ${fmt(R.total / W.P.n)} ر.س` : ""), "lbl_b", "txt");
+    s1.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً. الأسعار بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع.", "note", 22);
+    const s2 = h.sheetBuilder("جدول الكميات", [7, 54, 10, 12, 14, 16, 46]);
+    s2.full(`جدول الكميات، ${NAME[E.kind]}`, "title", 28);
+    s2.add([["م", "hdr"], ["البند", "hdr"], ["الوحدة", "hdr"], ["الكمية", "hdr"], ["سعر الوحدة", "hdr"], ["الإجمالي", "hdr"], ["أساس الكمية", "hdr"]], 24);
+    let n = 0;
+    Lb.DORD.forEach(d => {
+      const ls = W.lines.filter(l => l.d === d && !l.off); if (!ls.length) return;
+      s2.full(Lb.DISC[d].ar, "section", 22);
+      ls.forEach(l => s2.add([[++n, "int"], [l.ar, "lbl"], [l.u, "txt_c"], [Math.round(l.q * 10) / 10, "num"], [Math.round(l.p * 100) / 100, "num"], [Math.round(l.amt), "num"], [l.basis, "txt"]]));
+      s2.add([[null, "lbl_b"], ["إجمالي " + Lb.DISC[d].ar, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [Math.round(ls.reduce((s, l) => s + l.amt, 0)), "num_b"], [null, "lbl_b"]]);
+    });
+    s2.add([[null, "lbl_tot"], ["إجمالي جدول الكميات قبل معامل الموقع", "lbl_tot"], [null, "lbl_tot"], [null, "num_tot"], [null, "num_tot"], [Math.round(W.total), "num_tot"], [null, "lbl_tot"]], 22);
+    const s3 = h.sheetBuilder("البرنامج الوظيفي", [7, 54, 12, 16, 16]);
+    s3.full("البرنامج الوظيفي والمساحات", "title", 28);
+    s3.add([["م", "hdr"], ["الفراغ", "hdr"], ["العدد", "hdr"], ["مساحة الفراغ", "hdr"], ["الإجمالي (م²)", "hdr"]], 24);
+    W.P.sp.forEach((s, j) => s3.add([[j + 1, "int"], [s.ar, "lbl"], [s.n, "num"], [Math.round(s.a * 10) / 10, "num"], [Math.round(s.area), "num"]]));
+    s3.add([[null, "lbl_tot"], ["المساحة الإجمالية شاملة الممرات والجدران", "lbl_tot"], [null, "lbl_tot"], [null, "lbl_tot"], [W.G.gfa, "num_tot"]], 22);
+    const rep = (window.__trReport || (x => x))({ filename: `${NAME[E.kind]} - ${fmt(W.P.S)} طالب - ${date}.xlsx`, title: NAME[E.kind], sheets: [s1, s2, s3] });
+    try { h.saveBlob(h.XL.build(rep), rep.filename); $("edu-xst").textContent = "تم حفظ ملف Excel"; }
+    catch (e) { console.error("education export failed", e); $("edu-xst").textContent = "تعذّر إنشاء الملف"; }
+    setTimeout(() => { $("edu-xst").textContent = ""; }, 4000);
+  }
+
+  // ---------------------------------------------------------------- events
+  function changed(form) { save(); if (form) renderForm(); render(); }
+  function bind() {
+    const root = $("edu");
+    root.addEventListener("change", e => {
+      const t = e.target;
+      if (t.name === "edu-kind") { E.kind = t.value; E.q = {}; E.p = {}; E.off = []; E.opt = {}; F.d = ""; return changed(true); }
+      if (t.name === "edu-gender") { E.gender = t.value; return changed(); }
+      if (t.name === "edu-lv") { E.lv = +t.value; E.opt = {}; return changed(true); }
+      if (t.name === "edu-cls") { E.cls = +t.value; return changed(); }
+      if (t.dataset.opt) { E.opt[t.dataset.opt] = t.checked ? 1 : 0; return changed(); }
+      if (t.dataset.k) {
+        const k = t.dataset.k, v = t.value;
+        const lim = { classes: [3, 120], spc: [15, 60], students: [100, 20000], floors: [1, 6], year: [2026, 2045] }[k];
+        if (lim && v !== "") { const n = +v; if (!(n >= lim[0] && n <= lim[1])) { t.setCustomValidity(`القيمة المسموحة من ${lim[0]} إلى ${lim[1]}`); t.reportValidity(); return; } t.setCustomValidity(""); }
+        E[k] = ["stage", "ctype"].includes(k) ? v : (v === "" ? "" : +v);
+        if (k === "stage") { E.spc = ""; return changed(true); }
+        return changed();
+      }
+      if (t.dataset.q || t.dataset.p) {
+        const id = t.dataset.q || t.dataset.p, v = t.value === "" ? null : Math.max(0, +t.value), key = t.dataset.q ? "q" : "p";
+        const l = last && last.W.lines.find(x => x.id === id); if (!l) return;
+        const base = key === "q" ? l.q0 : l.p0;
+        if (v == null || Math.abs(v - base) < 1e-9) delete E[key][id]; else E[key][id] = v;
+        return changed();
+      }
+    });
+    root.addEventListener("input", e => { if (e.target.id === "edu-q") { F.q = e.target.value; renderBoq(last); } });
+    root.addEventListener("click", e => {
+      const b = e.target.closest("button, [data-edu-d]"); if (!b) return;
+      if (b.hasAttribute("data-edu-back")) { close(); window.__hubShow && window.__hubShow(); return; }
+      if (b.hasAttribute("data-edu-out")) { const o = $("btn-logout"); if (o) o.click(); return; }
+      if (b.hasAttribute("data-edu-reset")) { E = JSON.parse(JSON.stringify(Object.assign({}, DEF, { kind: E.kind }))); return changed(true); }
+      if (b.hasAttribute("data-edu-clear")) { E.q = {}; E.p = {}; E.off = []; return changed(true); }
+      if (b.hasAttribute("data-edu-x")) return exportXlsx();
+      if (b.hasAttribute("data-edu-ed")) { F.ed = !F.ed; b.setAttribute("aria-pressed", F.ed); return renderBoq(last); }
+      if (b.dataset.eduD != null) { F.d = F.d === b.dataset.eduD ? "" : b.dataset.eduD; render(); return; }
+      if (b.dataset.eact) {
+        const id = b.dataset.id;
+        if (b.dataset.eact === "off") { if (!E.off.includes(id)) E.off.push(id); }
+        else if (b.dataset.eact === "on") E.off = E.off.filter(x => x !== id);
+        else { delete E.q[id]; delete E.p[id]; }
+        return changed(true);
+      }
+    });
+  }
+  let bound = false;
+  function open(kind) {
+    if (!H()) return false;
+    if (!E) E = load();
+    if (kind) E.kind = kind === "colleges" || kind === "college" ? "college" : "school";
+    if (!bound) { bind(); bound = true; }
+    save(); renderForm(); render();
+    $("edu").hidden = false; document.body.classList.add("hub-open");
+    try { sessionStorage.setItem("hcp-sector", E.kind === "college" ? "colleges" : "schools"); } catch (e) {}
+    window.scrollTo(0, 0); $("edu").scrollTop = 0;
+    return true;
+  }
+  function close() { $("edu").hidden = true; document.body.classList.remove("hub-open"); try { sessionStorage.removeItem("hcp-sector"); } catch (e) {} }
+  window.__eduOpen = open;
+  window.__eduClose = close;
+  window.__eduState = () => ({ E, R: last });
+})();

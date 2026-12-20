@@ -23,7 +23,7 @@ async function start(page, { en = false, enabled = true } = {}) {
     if (fn === "list_ref_projects") return ok([]);
     if (!enabled && /my_project/.test(fn)) return fail(404, "Could not find the function", "PGRST202");
     const find = id => db.rows.find(x => x.id === id);
-    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, note: p.totals.note, created_at: p.at, updated_at: p.at })));
+    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, actual: p.totals.actual, note: p.totals.note, created_at: p.at, updated_at: p.at })));
     if (fn === "save_my_project") {
       if (!body.p_name || body.p_name.length > 120) return fail(400, "bad_name", "22023");
       if (body.p_totals && body.p_totals.note != null && (typeof body.p_totals.note !== "string" || body.p_totals.note.length > 500)) return fail(400, "bad_note", "22023");
@@ -31,6 +31,7 @@ async function start(page, { en = false, enabled = true } = {}) {
       const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002");
       Object.assign(p, { name: body.p_name, inputs: body.p_inputs, totals: body.p_totals }); return ok({ id: p.id });
     }
+    if (fn === "set_my_project_actual") { const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002"); if (body.p_actual == null) delete p.totals.actual; else p.totals.actual = body.p_actual; return ok({ id: p.id }); }
     if (fn === "get_my_project") { const p = find(body.p_id); return p ? ok({ id: p.id, name: p.name, inputs: p.inputs, totals: p.totals }) : fail(400, "not_found", "P0002"); }
     if (fn === "rename_my_project") { const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002"); p.name = body.p_name; return ok({ id: p.id }); }
     if (fn === "delete_my_project") { const i = db.rows.findIndex(x => x.id === body.p_id); if (i < 0) return fail(400, "not_found", "P0002"); db.rows.splice(i, 1); return r.fulfill({ status: 204, body: "" }); }
@@ -322,5 +323,27 @@ test("English comparison export keeps project names as typed", async ({ page }) 
   await expect.poll(() => page.evaluate(() => window.__printTxt || "")).toContain("Main inputs");
   const ptxt = await page.evaluate(() => window.__printTxt.replace(/مستشفى عام A/g, ""));
   expect(/[\u0600-\u06FF]/.test(ptxt)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("the awarded price of a saved project measures the estimate error", async ({ page }) => {
+  const { errors, db } = await start(page);
+  await page.click("#t-prj");
+  await page.fill("#prj-name", "مشروع مرسى");
+  await page.click("#prj-save");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(1);
+  const est = num(await page.locator("#prj-rows tr").first().locator("td").nth(5).textContent());
+  page.__promptValue = String(Math.round(est / 1.1));
+  await page.click('#prj-rows [data-pa="act"]');
+  await expect(page.locator("#prj-st")).toHaveText("تم حفظ السعر الفعلي.");
+  await expect(page.locator("#prj-rows tr").first().locator("td").nth(6)).toContainText("خطأ التقدير +10%");
+  await expect(page.locator("#prj-acc")).toContainText("متوسط الخطأ 10%");
+  // saving the project again keeps the awarded price
+  await page.click("#prj-upd");
+  expect(db.rows[0].totals.actual).toBe(Math.round(est / 1.1));
+  // the validation card in the calculator shows the measured accuracy
+  await page.click("#t-calc");
+  await page.locator("#vchk summary").click();
+  await expect(page.locator("#vchk")).toContainText("1 مشاريع، متوسط الخطأ 10%");
   expect(errors).toEqual([]);
 });

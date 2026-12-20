@@ -52,8 +52,10 @@ function computeProject(inp, A) {
   const IX = idxState(A), yr = Number(inp.year) || A.baseYear;
   const fwd = IX.on ? Math.pow(1 + A.esc, Math.max(0, yr - Math.floor(IX.y))) : escF, kC = IX.cci * fwd, kM = IX.med * fwd;
   const addTotal = A.addons.reduce((s, a, i) => s + (Number(inp.addons[i]) || 0) * a.price, 0);
-  const bq = boqOf(t, n, inp, A, C, lvl);          // bill of quantities, when the facility type has one
-  const wk = worksOf(t, n, area, inp, A, C);        // detailed works bill of quantities (Yemen), drives the building and site cost
+  // estimate level: 1 preliminary (rate per m2 and unit equipment cost), 2 detailed (bills of quantities), 3 final (bills with confirmed lines)
+  const cls = [1, 2, 3].includes(+inp.cls) ? +inp.cls : 2;
+  const bq = cls === 1 ? null : boqOf(t, n, inp, A, C, lvl);          // bill of quantities, when the facility type has one
+  const wk = cls === 1 ? null : worksOf(t, n, area, inp, A, C);        // detailed works bill of quantities (Yemen), drives the building and site cost
   const rh = wk ? [null, 1, 2, 3].map(k => k && window.HFCE_WORKS.rehab(wk, k, A, inp.works && inp.works.t === t.en ? inp.works : null)) : null;   // rehabilitation bills, line by line
   const oldE = eqUnits * t.eq * lvl.eq * C.eq, oldF = Bn * (t.ffe != null ? t.ffe : A.ffe);
   const ops = opsOf(inp, A, C, t, n, escF), cap = ops && ops.only ? 0 : 1, opT = ops && ops.on ? ops.cur.total : 0;   // hospital operation; "operation only" drops the capital works
@@ -71,14 +73,28 @@ function computeProject(inp, A) {
     return { b, x, e, ad, ff, s, c, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
   });
   cols.forEach(cl => { cl.ratio = cols[0].total > 0 ? cl.total / cols[0].total : 0; });
-  return { t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
+  // value share of the lines whose quantity or price was entered for this project (taken from drawings or quotations)
+  let cAll = 0, cOk = 0;
+  if (wk && pk.w) wk.lines.forEach(l => { if (l.off || l.u === "%") return; cAll += l.amt; if (l.edited) cOk += l.amt; });
+  if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { if (l.off) return; cAll += l.tot; if (l.edited || l.added) cOk += l.tot; });
+  const conf = cAll > 0 ? cOk / cAll : 0;
+  return { cls, conf, t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
 }
 
 // accuracy range: a detailed works bill of quantities narrows the estimate from AACE class 5 to class 4
+const CLS = [null, { ar: "مبدئي", en: "preliminary", aace: "Class 5" }, { ar: "تفصيلي", en: "detailed", aace: "Class 3" }, { ar: "نهائي", en: "final", aace: "Class 2" }];
+const pctTxt = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
 function rangeOf(R) {
-  if (R && R.wk) { const m = typeof refRange === "function" ? refRange() : null; return m || [0.85, 1.25, "−15% / +25%", "−15%", "+25%"]; }
-  return [0.7, 1.5, "−30% / +50%", "−30%", "+50%"];
+  let r;
+  if (R && R.wk) { const m = typeof refRange === "function" ? refRange() : null; r = m || [0.85, 1.25, "−15% / +25%", "−15%", "+25%"]; }
+  else r = [0.7, 1.5, "−30% / +50%", "−30%", "+50%"];
+  if (R && R.cls === 3) {   // final: the band narrows toward AACE class 2 (−5% / +10%) as confirmed lines cover the value
+    const s = Math.max(0, Math.min(1, R.conf || 0)), lo = r[0] + (0.95 - r[0]) * s, hi = r[1] + (1.1 - r[1]) * s;
+    r = [lo, hi, `${pctTxt(lo)} / ${pctTxt(hi)}، بنود مؤكدة ${Math.round(s * 100)}% من القيمة`, pctTxt(lo), pctTxt(hi)];
+  }
+  return r;
 }
+const clsTxt = R => { const c = CLS[R && R.cls || 2]; return `تقدير ${c.ar} (${c.aace})`; };
 // works bill of quantities: applies where the server has unit rates for the country (Yemen for now)
 function worksOn(A, C) { return !!(window.HFCE_WORKS && A.works && A.works.rates && (A.works.countries || ["YE"]).includes(C.id)); }
 // detailed works apply to hospitals and medical centres with a planning programme, from 1,500 m2;
@@ -194,7 +210,7 @@ function fixLabUnits(o) {
 }
 // display order: by category, then as defined
 const typeOrder = () => CATS.flatMap((c, ci) => A.types.map((t, i) => i).filter(i => A.types[i].cat === ci));
-const EXAMPLE = { country: 0, type: 3, units: 100, pkg: 2, scope: 0, level: 1, loc: 0, area: "", year: 2026, addons: [0, 0, 0, 0], ops: 0, opsYears: 3, opsAdj: 0, opsWhy: "", opsOnly: false };
+const EXAMPLE = { country: 0, type: 3, units: 100, pkg: 2, scope: 0, level: 1, loc: 0, area: "", year: 2026, addons: [0, 0, 0, 0], ops: 0, opsYears: 3, opsAdj: 0, opsWhy: "", opsOnly: false, cls: 2 };
 let inp = (() => {
   const s = load(KEY_I);
   if (s && Number.isInteger(s.type) && s.type < A.types.length && Array.isArray(s.addons)) {
@@ -247,6 +263,9 @@ function buildInputs() {
   chips("in-scope", "scope", A.scopes.concat(["فرش وتجهيز كامل جديد (دون بناء)"]));
   if ($("in-scope").children[4]) $("in-scope").children[4].style.gridColumn = "1 / -1";
   chips("in-level", "level", A.levels.map(l => l.name));
+  chips("in-cls", "cls", ["مبدئي", "تفصيلي", "نهائي"].map(String));
+  document.querySelectorAll("#in-cls input").forEach((r, i) => { r.value = i + 1; r.id = "cls-" + (i + 1);
+    r.addEventListener("change", e => { inp.cls = +e.target.value; changed(); if (typeof renderWorks === "function") renderWorks(); }); });
   chips("in-ops", "ops", OPS_LV);
   document.querySelectorAll("input[name=ops]").forEach(r => r.addEventListener("change", e => { inp.ops = +e.target.value; if (!inp.ops && inp.opsOnly) { inp.opsOnly = false; syncInputs(); } changed(); }));
   $("in-ops-years").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 30) { inp.opsYears = v; changed(); } });
@@ -308,6 +327,7 @@ function syncInputs() {
   $("in-area").value = inp.area === 0 ? "" : inp.area;
   $("in-year").value = inp.year;
   ["pkg", "scope", "level"].forEach(name => { const r = $(`${name}-${inp[name]}`); if (r) r.checked = true; });
+  { const r = $("cls-" + ([1, 2, 3].includes(+inp.cls) ? +inp.cls : 2)); if (r) r.checked = true; }
   A.addons.forEach((a, i) => { $("addon-" + i).value = inp.addons[i] || 0; });
   { const r = $("ops-" + (Math.min(3, Math.max(0, Number(inp.ops) || 0)))); if (r) r.checked = true; }
   if (document.activeElement !== $("in-ops-years")) $("in-ops-years").value = inp.opsYears || (opsSrc(A, curC()) || {}).years || 3;
@@ -1044,7 +1064,7 @@ function renderCalc() {
   opsUi(R);
   if (capOff) $("cmp-title").textContent = "تفصيل تكلفة التشغيل";
   $("cmp-hint").hidden = capOff;
-  $("sum-desc").textContent = (capOff ? `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}` : `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}، ${SC[k]}، ${R.pk.name}، مستوى ${R.lvl.name}، ${R.loc.name}`) +
+  $("sum-desc").textContent = (capOff ? `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}` : `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}، ${SC[k]}، ${R.pk.name}، مستوى ${R.lvl.name}، تقدير ${CLS[R.cls].ar}، ${R.loc.name}`) +
     (O ? `، ${opsName(O)} لمدة ${yrsTxt(O.years)}` : "") + (inp.year > A.baseYear ? `، تنفيذ ${inp.year}` : "");
   $("k-total-label").textContent = O ? (capOff ? "إجمالي تكلفة التشغيل" : "الإجمالي شامل التشغيل") : "الإجمالي التقديري";
   countUp($("k-total"), calcPrev.t, grand); calcPrev.t = grand;
@@ -1053,6 +1073,9 @@ function renderCalc() {
   countUp($("k-unit"), calcPrev.u, ku); calcPrev.u = ku;
   countUp($("k-usd"), calcPrev.d, grand / A.fx); calcPrev.d = grand / A.fx;
   const RG = rangeOf(R);
+  $("cls-note").textContent = R.cls === 1 ? "سعر المتر المربع وتكلفة التجهيز للوحدة، لمرحلة الاحتياج والجدوى."
+    : R.cls === 2 ? "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي."
+    : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.round(R.conf * 100)}% من القيمة، ويضيق المدى كلما زادت.`;
   $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} – ${numSpan(grand * RG[1])} ر.س`;
   { const sc = document.querySelector(".rule-scale"); if (sc) { sc.querySelector(".lo").textContent = RG[3]; sc.querySelector(".hi").textContent = RG[4]; } }
   { const sm = typeof similarRefs === "function" && !capOff ? similarRefs(R) : [], kr = $("k-ref");
@@ -1065,10 +1088,12 @@ function renderCalc() {
     .map(([l, on]) => `<span class="pill ${on ? "on" : "off"}">${on ? "يشمل" : "لا يشمل"} ${l}</span>`).join("");
   const warns = [];
   if (R.n <= 0) warns.push("أدخل عدد الوحدات لحساب التكلفة.");
+  if (R.cls === 3 && R.conf < 0.6 && !capOff) warns.push("التقدير النهائي يحتاج تأكيد كميات وأسعار 60% من القيمة على الأقل من المخططات أو العروض، عدلها في جدول الكميات والأعمال الإنشائية.");
   if (R.addTotal > 0 && !R.pk.e) warns.push("الأجهزة الكبرى الإضافية غير محتسبة لأن نطاق العمل لا يشمل التجهيز الطبي.");
   if (O && O.adj && !O.why) warns.push("اكتب سبب تعديل تكلفة التشغيل.");
   if (!R.pk.w && !R.pk.e && !R.pk.f) warns.push("نطاق العمل المختار لا يشمل أي بند. راجع إعدادات «نطاق العمل» في الافتراضات.");
   $("sum-warn").hidden = warns.length === 0;
+  renderVal(R);
   $("sum-warn").textContent = warns.join(" ");
 
   // bars
@@ -1348,6 +1373,52 @@ function refRange() {
   const lo = Math.exp(m - 1.2816 * sd), hi = Math.exp(m + 1.2816 * sd), p = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
   _rrKey = key; _rr = [lo, hi, `${p(lo)} / ${p(hi)}، مقاس على ${lr.length} مشاريع`, p(lo), p(hi)];
   return _rr;
+}
+/* price validation: the estimate is checked against independent methods and measured against awarded prices */
+let prjAskd = false;
+function prjAcc() {
+  const e = PRJ.filter(p => Number(p.actual) > 0 && Number(p.total) > 0).map(p => Number(p.total) / Number(p.actual) - 1);
+  if (!e.length) return null;
+  const n = e.length;
+  return { n, mape: e.reduce((a, x) => a + Math.abs(x), 0) / n, bias: e.reduce((a, x) => a + x, 0) / n, in15: e.filter(x => Math.abs(x) <= 0.15).length / n };
+}
+const sgnPct = d => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.round(Math.abs(d) * 100) + "%";
+const vTag = d => d == null ? ["na", "غير متاح"] : Math.abs(d) <= 0.15 ? ["ok", "متسق"] : Math.abs(d) <= 0.3 ? ["mid", "يحتاج مراجعة"] : ["bad", "فرق كبير"];
+function renderVal(R) {
+  const box = $("vchk"); if (!box || !R) return;
+  const k = inp.scope, col = R.cols[k] || R.cols[0], cap = !(R.ops && R.ops.on && R.ops.only);
+  box.hidden = !cap || !(col.total > 0); if (box.hidden) return;
+  const rows = [], ds = [];
+  const alt = computeProject(Object.assign({}, inp, { cls: R.cls === 1 ? 2 : 1 }), A), ac = alt.cols[k] || alt.cols[0];
+  const bill = x => !!(x.wk || x.bq);
+  if (bill(R) !== bill(alt) && ac.total > 0) { const d = col.total / ac.total - 1; ds.push(d);
+    rows.push([R.cls === 1 ? "التقدير التفصيلي بجداول الكميات" : "التقدير المبدئي بسعر المتر المربع وتكلفة التجهيز للوحدة", `${fmt(ac.total)} ر.س`, d]); }
+  else rows.push(["طريقة تقدير ثانية مستقلة", "لا تتوفر جداول كميات لهذا النوع أو هذه الدولة", null]);
+  const sm = typeof similarRefs === "function" ? similarRefs(R) : [];
+  if (sm.length) { ds.push(sm[0].dv); rows.push([`أقرب مشروع مرجعي: ${sm[0].name}`, `${fmt(sm[0].ref)} ر.س، ${sm[0].basis}`, sm[0].dv]); }
+  else rows.push(["أقرب مشروع مرجعي", "لا يوجد في السجل مشروع من نفس النوع بحجم قريب", null]);
+  if (R.wk && !k && R.area > 0) {
+    const g = WK.regress(refPts(), (A.works && A.works.baseYear) || A.baseYear, A.esc);
+    if (g.n >= 3) { const p = g.predict(R.area), mine = (col.b + col.x) / R.area / (R.loc.f || 1), d = mine < p.lo ? mine / p.lo - 1 : mine > p.hi ? mine / p.hi - 1 : 0; ds.push(d);
+      rows.push([`نطاق الانحدار من ${g.n} مشاريع مرجعية للأعمال لكل م²`, `${fmt(p.lo)} إلى ${fmt(p.hi)} ر.س، والتقدير ${fmt(mine)} ر.س`, d]); }
+  }
+  if (R.wk && R.pk.w) {
+    const L = (k && R.rh ? R.rh[k] : R.wk).lines.filter(l => !l.off && l.u !== "%");
+    const miss = L.filter(l => !(l.p > 0)).length, far = L.filter(l => l.p0 > 0 && l.p > 0 && (l.p / l.p0 > 1.5 || l.p / l.p0 < 0.67)).length;
+    rows.push(["بنود الأعمال بلا سعر أو بسعر معدل بعيد عن السعر القياسي", `${miss} بلا سعر، ${far} معدلة بأكثر من 50%`, null, miss + far ? ["mid", "راجع البنود"] : ["ok", "سليم"]]);
+  }
+  let acc = null, loaded = true; try { acc = prjAcc(); loaded = prjLoaded; } catch (e) {}   // the projects list is declared later in the engine
+  rows.push(["دقة التطبيق المقاسة على مشاريعك بعد الترسية", acc ? `${acc.n} مشاريع، متوسط الخطأ ${Math.round(acc.mape * 100)}%، الانحياز ${sgnPct(acc.bias)}، داخل ±15%: ${Math.round(acc.in15 * 100)}%`
+    : "سجل السعر الفعلي عند الترسية في صفحة مشاريعي ليقيس التطبيق خطأه", null, acc ? vTag(acc.mape) : ["na", "لا توجد بيانات"]]);
+  if (!acc && !prjAskd && window.__rpc && !loaded) { prjAskd = true; prjLoad().then(() => renderVal(lastR)).catch(() => {}); }
+  const worst = ds.length ? ds.reduce((a, d) => Math.abs(d) > Math.abs(a) ? d : a, 0) : null, vt = ds.length ? vTag(worst) : ["na", "لا توجد مقارنة"];
+  const v = $("vchk-v"); v.className = "vchk-v " + vt[0]; v.textContent = ds.length ? `${vt[1]}، أكبر فرق ${sgnPct(worst)}` : vt[1];
+  $("vchk-b").innerHTML = `<table><thead><tr><th scope="col">طريقة التحقق</th><th scope="col">النتيجة</th><th scope="col" class="n">الفرق</th><th scope="col">الحكم</th></tr></thead><tbody>` +
+    rows.map(([a, b, d, tg]) => { const t = tg || vTag(d); return `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td class="n num">${d == null ? "" : sgnPct(d)}</td><td><span class="tag ${t[0]}">${esc(t[1])}</span></td></tr>`; }).join("") + `</tbody></table>
+    <ol><li>يكون السعر مقبولا عندما تتفق الطرق المستقلة في حدود 15%، وما زاد على 30% يعني خطأ في الكميات أو المساحة أو الأسعار.</li>
+    <li>راجع أولا البنود الأعلى قيمة في الأعمال والتجهيز، فهي التي تحرك الإجمالي.</li>
+    <li>عند الترسية سجل السعر الفعلي في صفحة مشاريعي، فيقاس خطأ التطبيق على مشاريعك الحقيقية.</li>
+    <li>أضف المشاريع المنفذة إلى سجل المشاريع المرجعية، فتدخل في الانحدار وتضيق مدى التقدير.</li></ol>`;
 }
 function similarText(o) {
   const r = o.r;
@@ -2814,7 +2885,7 @@ function summaryText() {
     `المقارنة بنفس نطاق العمل (${R.pk.name}):`,
     ...R.cols.slice(0, scopeNames(R.pk).length).map((cl, i) => `- ${scopeNames(R.pk)[i]}: ${fmt(cl.total)} ر.س (${fmt(cl.perUnit)} ر.س لكل ${R.t.unit})`),
     "",
-    "تقدير من الفئة الخامسة (Class 5) لمرحلة الاحتياج والجدوى."
+    `${clsTxt(R)} وفق تصنيف AACE.`
   ];
   const O = R.ops && R.ops.on ? R.ops : null;
   if (O) {
@@ -3026,7 +3097,7 @@ function buildReport() {
   const s1 = sheetBuilder("التقدير", [46, 21, 21, 21, 21]);
   const C = R.C;
   s1.full("تقدير تكلفة منشأة صحية، " + C.full, "title", 28);
-  s1.full(`تاريخ التقدير: ${date}، المبالغ بالريال السعودي، أسعار سنة الأساس ${A.baseYear}، ${R.wk ? "تقدير من الفئة الرابعة (Class 4) بجدول كميات تفصيلي" : "تقدير من الفئة الخامسة (Class 5)"} بمدى ${rangeOf(R)[2]}`, "subtitle", 30);
+  s1.full(`تاريخ التقدير: ${date}، المبالغ بالريال السعودي، أسعار سنة الأساس ${A.baseYear}، ${clsTxt(R)}${R.wk ? " بجدول كميات تفصيلي" : ""} بمدى ${rangeOf(R)[2]}`, "subtitle", 30);
   s1.blank();
   s1.full("أولاً: بيانات المشروع", "section", 22);
   s1.kv("الدولة", `${C.full}، درجة ثقة التقدير: ${C.conf}`, "lbl_b", "txt");
@@ -3373,7 +3444,8 @@ function prjSnap() {
   if (O) lines.push({ k: "grand", ar: "الإجمالي شامل التشغيل (ر.س)", v: Math.round(col.grand) });
   const snap = { v: 1, type: R.t.ar, typeEn: R.t.en, unit: R.t.unit, units: Math.round(R.n * 100) / 100, area: Math.round(R.area), country: R.C.name,
     scope: (scopeNames(R.pk)[k] || ""), pkg: R.pk.name, level: R.lvl.name, loc: R.loc.name, year: Number(inp.year) || A.baseYear,
-    ops: O ? `${opsName(O)} لمدة ${yrsTxt(O.years)}` : "بدون تشغيل", total: Math.round(col.grand), lines };
+    ops: O ? `${opsName(O)} لمدة ${yrsTxt(O.years)}` : "بدون تشغيل", total: Math.round(col.grand), cls: R.cls, lines };
+  { const old = prjCur && PRJ.find(p => Number(p.id) === prjCur.id); if (old && Number(old.actual) > 0) { snap.actual = Number(old.actual); snap.actualAt = old.actualAt || null; } }
   const note = prjNote($("prj-note").value);
   if (note) snap.note = note;
   return snap;
@@ -3439,11 +3511,14 @@ function prjDraw() {
       <td class="n">${fmt(units)} <span class="hint">${esc(p.unit || "")}</span></td>
       <td class="n">${area ? fmt(area) : ""}</td>
       <td class="n">${fmt(Number(p.total) || 0)}</td>
+      <td class="n">${Number(p.actual) > 0 ? `${fmt(Number(p.actual))}<span class="pnote">${prjEN() ? "Estimate error" : "خطأ التقدير"} ${sgnPct(Number(p.total) / Number(p.actual) - 1)}</span>` : ""}</td>
       <td>${esc(prjDate(p.updated_at))}</td>
-      <td><div class="acts"><button type="button" class="btn" data-pa="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pa="dup" data-id="${id}">نسخة بديلة</button><button type="button" class="btn ghost" data-pa="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pa="del" data-id="${id}">حذف</button></div></td>
+      <td><div class="acts"><button type="button" class="btn" data-pa="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pa="dup" data-id="${id}">نسخة بديلة</button><button type="button" class="btn ghost" data-pa="act" data-id="${id}">السعر الفعلي</button><button type="button" class="btn ghost" data-pa="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pa="del" data-id="${id}">حذف</button></div></td>
     </tr>`; }).join("")
-    : `<tr><td colspan="8" class="hint">${!prjLoaded ? "" : PRJ.length ? "لا توجد مشاريع مطابقة للبحث أو التصفية." : "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى."}</td></tr>`;
+    : `<tr><td colspan="9" class="hint">${!prjLoaded ? "" : PRJ.length ? "لا توجد مشاريع مطابقة للبحث أو التصفية." : "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى."}</td></tr>`;
   const filtered = view.length !== PRJ.length;
+  { const a = prjAcc(), el = $("prj-acc"); el.hidden = !a;
+    el.textContent = a ? `دقة التقدير المقاسة على ${a.n} مشاريع بعد الترسية: متوسط الخطأ ${Math.round(a.mape * 100)}%، والانحياز ${sgnPct(a.bias)}، وداخل ±15%: ${Math.round(a.in15 * 100)}% منها.` : ""; }
   $("prj-count").textContent = !PRJ.length ? "" : filtered ? (prjEN() ? `Showing ${view.length} of ${PRJ.length}` : `المعروض ${view.length} من ${PRJ.length}`) : `عدد المشاريع: ${PRJ.length}`;
   $("prj-upd").hidden = !prjCur;
   $("prj-cur").textContent = prjCur ? "المشروع المفتوح في الحاسبة: " : "";
@@ -3484,8 +3559,21 @@ function prjInputs(s, typeEn) {
   if (o.pkg >= A.packages.length) o.pkg = EXAMPLE.pkg;
   if (o.level > 2) o.level = EXAMPLE.level;
   if (o.scope > 3) o.scope = 0;
+  if (![1, 2, 3].includes(+o.cls)) o.cls = 2;
   o.addons = A.addons.map((a, i) => Math.max(0, Number(o.addons[i]) || 0));
   return fixLabUnits(o);
+}
+// awarded price of a saved project: the app measures its own error against it
+async function prjActual(id) {
+  const p = PRJ.find(x => Number(x.id) === id); if (!p || prjBusy) return;
+  const v = prompt(prjT("السعر الفعلي عند الترسية بالريال السعودي (اتركه فارغا لحذفه):") + "\n\n" + p.name, Number(p.actual) > 0 ? String(p.actual) : "");
+  if (v == null) return;
+  const t = v.replace(/[,\s]/g, "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)), n = t === "" ? null : Number(t);
+  if (n != null && !(n > 0 && n <= 1e12)) { prjSay("أدخل مبلغا موجبا بالأرقام.", true); return; }
+  prjBusy = true; prjSay("جارٍ الحفظ…");
+  try { await prjCall("set_my_project_actual", { p_id: id, p_actual: n, p_at: null }); prjSay(n == null ? "تم حذف السعر الفعلي." : "تم حفظ السعر الفعلي."); prjBusy = false; await prjLoad(); renderVal(lastR); return; }
+  catch (e) { prjSay(/bad_value/.test(e && e.message) ? "أدخل مبلغا موجبا بالأرقام." : prjErr(e), true); }
+  prjBusy = false;
 }
 async function prjOpen(id) {
   if (prjBusy) return;
@@ -3679,11 +3767,13 @@ $("prj-rows").addEventListener("change", e => {
 $("prj-rows").addEventListener("click", e => {
   const b = e.target.closest("button[data-pa]"); if (!b) return;
   const id = +b.dataset.id, act = b.dataset.pa;
-  if (act === "open") prjOpen(id); else if (act === "dup") prjDuplicate(id); else if (act === "ren") prjRename(id); else if (act === "del") prjDelete(id);
+  if (act === "act") prjActual(id); else if (act === "open") prjOpen(id); else if (act === "dup") prjDuplicate(id); else if (act === "ren") prjRename(id); else if (act === "del") prjDelete(id);
 });
 window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
 
+// shared helpers for the education pricer page (js/hfce-edu.js)
+window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
 buildInputs(); syncInputs(); renderCalc(); renderRef(); renderBrk(); renderAssumptions();

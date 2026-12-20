@@ -1,4 +1,4 @@
-// Sector picker: the first page after sign-in lists the sectors, opens the health facilities app and shows the others as coming soon.
+// Sector picker: the first page after sign-in lists the sectors, opens health facilities, schools and colleges, and shows the others as coming soon.
 // Fake configuration only.
 const { test, expect } = require("@playwright/test");
 const { openApp, cfg } = require("./helpers");
@@ -10,11 +10,11 @@ async function openHub(page, en) {
   return errors;
 }
 
-test("six sectors, only health facilities open, the others show coming soon", async ({ page }) => {
+test("six sectors: health, schools and colleges open, the others show coming soon", async ({ page }) => {
   const errors = await openHub(page);
   const tiles = page.locator("#hub-grid .hub-t");
   await expect(tiles).toHaveCount(6);
-  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(5);
+  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(3);
   await expect(page.locator(".hub-hero h1")).toContainText("مسعّر المنشآت");
   await expect(page.locator(".hub-hero h1")).toContainText("Facility Pricer");
   // health facilities: the description, the figures, the linked indices and the standards
@@ -22,9 +22,13 @@ test("six sectors, only health facilities open, the others show coming soon", as
   await expect(d).toContainText("المؤشرات المرتبطة");
   await expect(d).toContainText("المعايير المعتمدة");
   await expect(d.locator(".hub-stats div")).toHaveCount(4);
-  // a coming-soon sector shows its planned scope and a disabled button
+  // schools: its own figures and standards and an enabled button
   await page.click('#hub-grid [data-sec="schools"]');
   await expect(page.locator('#hub-grid [data-sec="schools"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(d).toContainText("معايير وزارة التربية والتعليم اليمنية");
+  await expect(d.locator(".hub-go")).toBeEnabled();
+  // a coming-soon sector shows its planned scope and a disabled button
+  await page.click('#hub-grid [data-sec="roads"]');
   await expect(d).toContainText("النطاق المخطط");
   await expect(d.locator(".hub-go")).toBeDisabled();
   // health facilities opens the app and is remembered for the session; the header button brings the page back

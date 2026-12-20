@@ -1,0 +1,44 @@
+// Estimate levels (preliminary, detailed, final) and the price validation card. Fake configuration and invented rates only.
+const { test, expect } = require("@playwright/test");
+const { openApp } = require("./helpers");
+
+const num = async (page, sel) => page.evaluate(s => Number(document.querySelector(s).textContent.replace(/[^\d]/g, "")), sel);
+async function settled(page) {
+  let prev = -1;
+  for (let i = 0; i < 40; i++) { const v = await num(page, "#k-total"); if (v === prev && v > 0) return v; prev = v; await page.waitForTimeout(120); }
+  return prev;
+}
+
+test("three estimate levels: preliminary widens the range, final narrows it with confirmed lines", async ({ page }) => {
+  const errors = await openApp(page, { works: true });
+  await expect(page.locator("#in-cls .chip")).toHaveCount(3);
+  await expect(page.locator("#cls-2")).toBeChecked();
+  await expect(page.locator("#k-range")).toContainText("−15% / +25%");
+  await page.locator("#in-cls .chip").nth(0).click();
+  await expect(page.locator("#k-range")).toContainText("−30% / +50%");
+  await expect(page.locator("#sum-desc")).toContainText("تقدير مبدئي");
+  await page.locator("#in-cls .chip").nth(2).click();
+  await expect(page.locator("#cls-note")).toContainText("البنود المؤكدة 0%");
+  await expect(page.locator("#sum-warn")).toContainText("التقدير النهائي يحتاج");
+  expect(errors).toEqual([]);
+});
+
+test("the validation card compares the estimate with an independent method", async ({ page }) => {
+  const errors = await openApp(page, { works: true });
+  const card = page.locator("#vchk");
+  await expect(card).toBeVisible();
+  await card.locator("summary").click();
+  await expect(card.locator("tbody tr").first()).toContainText("التقدير المبدئي بسعر المتر المربع");
+  await expect(card).toContainText("دقة التطبيق المقاسة");
+  await expect(page.locator("#vchk-v")).toContainText("أكبر فرق");
+  expect(errors).toEqual([]);
+});
+
+test("the estimate levels and validation read in English", async ({ page }) => {
+  const errors = await openApp(page, { en: true, works: true });
+  await expect(page.locator("#in-cls")).toContainText("Preliminary");
+  await page.locator("#vchk summary").click();
+  const t = await page.locator("#vchk").innerText();
+  expect(/[\u0600-\u06FF]/.test(t)).toBe(false);
+  expect(errors).toEqual([]);
+});
