@@ -46,13 +46,17 @@ test("quote validity is optional and limited to 1 to 365 days", async ({ page })
 test("values outside the limits are refused with a clear message", async ({ page }) => {
   const errors = await openApp(page);
   const total = async () => page.locator("#k-total").textContent();
+  // the headline figure animates, so read it once it has settled
+  const settled = async () => { let a = await total(); for (;;) { await page.waitForTimeout(250); const b = await total(); if (a === b) return b; a = b; } };
   const units = page.locator("#in-units"), area = page.locator("#in-area"), year = page.locator("#in-year");
+  const before = await total();
   await units.fill("120");
-  const t0 = await total();
+  await expect.poll(total).not.toBe(before);
+  const t0 = await settled();
   await units.fill("6000");
   await expect(units).toHaveAttribute("aria-invalid", "true");
   expect(await units.evaluate(el => el.validationMessage)).toContain("5,000");
-  expect(await total()).toBe(t0);
+  expect(await settled()).toBe(t0);
   await units.fill("150");
   await expect(units).not.toHaveAttribute("aria-invalid", "true");
   await area.fill("600000");
