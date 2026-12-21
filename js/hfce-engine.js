@@ -4288,7 +4288,8 @@ async function prjCall(fn, args) {
 function prjSay(msg, err) { const st = $("prj-st"); st.textContent = msg ? prjT(msg) : ""; st.classList.toggle("err", !!err); }
 function prjOff(msg) { const o = $("prj-off"); o.hidden = !msg; o.textContent = msg ? prjT(msg) : ""; }
 async function prjLoad() {
-  try { const r = await prjCall("list_my_projects"); PRJ = Array.isArray(r) ? r : []; prjLoaded = true; prjOff(""); }
+  // health projects only: schools and colleges keep their own list in their sector
+  try { const r = await prjCall("list_my_projects"); PRJ = Array.isArray(r) ? r.filter(p => !p.sector || p.sector === "health") : []; prjLoaded = true; prjOff(""); }
   catch (e) { PRJ = []; prjLoaded = false; prjOff(prjErr(e)); }
   if (prjCur && !PRJ.some(p => Number(p.id) === prjCur.id) && prjLoaded) prjCur = null;
   prjPick = prjPick.filter(id => PRJ.some(p => Number(p.id) === id));
@@ -4589,7 +4590,7 @@ window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
-window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob, bkGen, CS_TXT,
+window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob, bkGen, CS_TXT, prjErr, prjNote,
   cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");

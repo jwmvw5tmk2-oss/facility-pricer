@@ -23,7 +23,7 @@ async function start(page, { en = false, enabled = true } = {}) {
     if (fn === "list_ref_projects") return ok([]);
     if (!enabled && /my_project/.test(fn)) return fail(404, "Could not find the function", "PGRST202");
     const find = id => db.rows.find(x => x.id === id);
-    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, actual: p.totals.actual, note: p.totals.note, created_at: p.at, updated_at: p.at })));
+    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, actual: p.totals.actual, note: p.totals.note, sector: p.totals.sector || "health", created_at: p.at, updated_at: p.at })));
     if (fn === "save_my_project") {
       if (!body.p_name || body.p_name.length > 120) return fail(400, "bad_name", "22023");
       if (body.p_totals && body.p_totals.note != null && (typeof body.p_totals.note !== "string" || body.p_totals.note.length > 500)) return fail(400, "bad_note", "22023");
@@ -345,5 +345,41 @@ test("the awarded price of a saved project measures the estimate error", async (
   await page.click("#t-calc");
   await page.locator("#vchk summary").click();
   await expect(page.locator("#vchk")).toContainText("1 مشاريع، متوسط الخطأ 10%");
+  expect(errors).toEqual([]);
+});
+
+test("schools keep their own saved projects, apart from health and colleges", async ({ page }) => {
+  const { errors, db } = await start(page);
+  // a health project first
+  await page.click("#t-prj");
+  await page.fill("#prj-name", "مستشفى تجريبي");
+  await page.click("#prj-form button[type=submit]");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(1);
+  // the schools sector saves its own project
+  await page.evaluate(() => window.__hubShow({}));
+  await page.click('[data-sec="schools"]'); await page.click("[data-hub-go]");
+  await expect(page.locator("#edu")).toBeVisible();
+  await page.click('[data-etab="prj"]');
+  await expect(page.locator("#edu-prj-name")).not.toHaveValue("");
+  await page.fill("#edu-prj-name", "مدرسة تجريبية");
+  await page.click("#edu-prj-new");
+  await expect(page.locator("#edu-prj-st")).toHaveText("تم حفظ المشروع.");
+  await expect(page.locator("#edu-prj-rows tr")).toHaveCount(1);
+  await expect(page.locator("#edu-prj-rows")).toContainText("مدرسة تجريبية");
+  await expect(page.locator("#edu-prj-rows")).not.toContainText("مستشفى تجريبي");
+  expect(db.rows.find(r => r.name === "مدرسة تجريبية").totals.sector).toBe("school");
+  // change the classrooms, then open the saved project: the inputs come back
+  await page.click('[data-etab="calc"]');
+  await page.fill('#edu-form [data-k="classes"]', "12"); await page.locator('#edu-form [data-k="classes"]').dispatchEvent("change");
+  await expect(page.locator("#edu-desc")).toContainText("12 فصلا");
+  await page.click('[data-etab="prj"]');
+  await page.click('#edu-prj-rows [data-pj="open"]');
+  await expect(page.locator("#edu-p-calc")).toBeVisible();
+  await expect(page.locator("#edu-desc")).toContainText("24 فصلا");
+  // colleges see none of it, and the health list stays health only
+  await page.click("[data-edu-back]");
+  await page.click('[data-sec="colleges"]'); await page.click("[data-hub-go]");
+  await page.click('[data-etab="prj"]');
+  await expect(page.locator("#edu-prj-rows")).toContainText("لا توجد مشاريع محفوظة بعد");
   expect(errors).toEqual([]);
 });

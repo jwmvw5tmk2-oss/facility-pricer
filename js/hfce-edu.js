@@ -968,6 +968,85 @@
     setTimeout(() => { $("edu-xst").textContent = ""; }, 4000);
   }
 
+  // ---------------------------------------------------------------- my projects: schools and colleges each keep their own list
+  let PJ = [], pjCur = null, pjBusy = false, pjLoaded = false;
+  const trT = x => (window.__trText || (y => y))(x);
+  const pjSay = (m, err) => { const st = $("edu-prj-st"); st.textContent = m ? trT(m) : ""; st.classList.toggle("err", !!err); };
+  const pjErr = e => (H().prjErr ? H().prjErr(e) : "تعذر تنفيذ العملية.");
+  async function pjCall(fn, args) {
+    if (!window.__rpc) { const e = new Error("no session"); e.code = "no_session"; throw e; }
+    if (navigator.onLine === false) { const e = new Error("offline"); e.code = "offline"; throw e; }
+    return window.__rpc(fn, args);
+  }
+  function pjSnap() {
+    const R = price(E), W = R.W, Lb = L(), sc = E.kind === "school";
+    const type = sc ? `مدرسة ${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}`;
+    const snap = { v: 1, sector: E.kind, type, typeEn: sc ? `${(Lb.STAGE[E.stage] || Lb.STAGE.sec).en} school` : `${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).en} college`,
+      unit: sc ? "فصل" : "طالب", units: sc ? W.P.n : W.P.S, area: Math.round(W.G.gfa), scope: scName(R), level: (R.A.levels[E.lv] || {}).name || "", cls: R.eff, total: Math.round(R.total) };
+    const note = H().prjNote ? H().prjNote($("edu-prj-note").value) : $("edu-prj-note").value.trim().slice(0, 500);
+    if (note) snap.note = note;
+    return snap;
+  }
+  const pjDefName = () => { const s = pjSnap(); return `${s.type} ${fmt(s.units)} ${s.unit}`.slice(0, 120); };
+  async function pjLoad() {
+    try { const r = await pjCall("list_my_projects"); PJ = Array.isArray(r) ? r.filter(p => p.sector === E.kind) : []; pjLoaded = true; $("edu-prj-off").hidden = true; }
+    catch (e) { PJ = []; pjLoaded = false; const o = $("edu-prj-off"); o.hidden = false; o.textContent = trT(pjErr(e)); }
+    if (pjCur && pjLoaded && !PJ.some(p => Number(p.id) === pjCur.id)) pjCur = null;
+    pjDraw();
+  }
+  function pjDraw() {
+    const df = new Intl.DateTimeFormat(EN() ? "en-GB" : "ar-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+    $("edu-prj-rows").innerHTML = PJ.length ? PJ.map(p => { const id = Number(p.id);
+      return `<tr class="${pjCur && pjCur.id === id ? "open" : ""}"><td data-no-tr>${esc(p.name || "")}${p.note ? `<span class="pnote">${esc(p.note)}</span>` : ""}</td><td>${esc(p.type || "")}</td>
+        <td class="n">${fmt(Number(p.units) || 0)} <span class="hint">${esc(p.unit || "")}</span></td><td class="n">${fmt(Number(p.area) || 0)}</td><td class="n">${fmt(Number(p.total) || 0)}</td>
+        <td>${esc((() => { try { return df.format(new Date(p.updated_at)); } catch (e) { return ""; } })())}</td>
+        <td><div class="acts"><button type="button" class="btn" data-pj="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pj="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pj="del" data-id="${id}">حذف</button></div></td></tr>`; }).join("")
+      : `<tr><td colspan="7" class="hint">${pjLoaded ? "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى." : ""}</td></tr>`;
+    $("edu-prj-upd").hidden = !pjCur;
+    $("edu-prj-cur").textContent = pjCur ? trT("المشروع المفتوح في الحاسبة: ") + pjCur.name : "";
+  }
+  async function pjSave(asNew) {
+    if (pjBusy) return;
+    const name = $("edu-prj-name").value.trim();
+    if (!name || name.length > 120) { pjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); $("edu-prj-name").focus(); return; }
+    pjBusy = true; pjSay("جارٍ الحفظ…");
+    try {
+      const r = await pjCall("save_my_project", { p_id: asNew ? null : pjCur.id, p_name: name, p_inputs: JSON.parse(JSON.stringify(E)), p_totals: pjSnap() });
+      pjCur = { id: Number(r && r.id), name }; pjSay(asNew ? "تم حفظ المشروع." : "تم حفظ التعديلات على المشروع."); pjBusy = false; await pjLoad(); return;
+    } catch (e) { pjSay(pjErr(e), true); }
+    pjBusy = false;
+  }
+  async function pjAct(act, id) {
+    const p = PJ.find(x => Number(x.id) === id); if (!p || pjBusy) return;
+    if (act === "open") {
+      if (!confirm(trT("فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟") + "\n\n" + p.name)) return;
+      pjBusy = true; pjSay("جارٍ فتح المشروع…");
+      try {
+        const r = await pjCall("get_my_project", { p_id: id }), s0 = r && r.inputs;
+        if (!s0 || typeof s0 !== "object" || (s0.kind || "school") !== E.kind) throw new Error("bad_inputs");
+        E = Object.assign(JSON.parse(JSON.stringify(DEF)), s0, { kind: E.kind });
+        pjCur = { id, name: r.name }; $("edu-prj-name").value = r.name; $("edu-prj-note").value = r.totals && typeof r.totals.note === "string" ? r.totals.note : "";
+        save(); renderForm(); pjSay(""); pjBusy = false; tab("calc"); return;
+      } catch (e) { pjSay(/bad_inputs/.test(e && e.message) ? "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار." : pjErr(e), true); }
+      pjBusy = false; return;
+    }
+    if (act === "ren") {
+      const v = prompt(trT("الاسم الجديد للمشروع:"), p.name); if (v == null) return;
+      const name = v.trim(); if (!name || name.length > 120) { pjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); return; }
+      pjBusy = true;
+      try { await pjCall("rename_my_project", { p_id: id, p_name: name }); if (pjCur && pjCur.id === id) { pjCur.name = name; $("edu-prj-name").value = name; } pjSay("تمت إعادة التسمية."); pjBusy = false; await pjLoad(); return; }
+      catch (e) { pjSay(pjErr(e), true); }
+      pjBusy = false; return;
+    }
+    if (act === "del") {
+      if (!confirm(trT("حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.") + "\n\n" + p.name)) return;
+      pjBusy = true;
+      try { await pjCall("delete_my_project", { p_id: id }); if (pjCur && pjCur.id === id) pjCur = null; pjSay("تم حذف المشروع."); pjBusy = false; await pjLoad(); return; }
+      catch (e) { pjSay(pjErr(e), true); }
+      pjBusy = false;
+    }
+  }
+
   // ---------------------------------------------------------------- events
   function changed(form) { save(); if (form) renderForm(); render(); }
   function bind() {
@@ -1030,6 +1109,9 @@
       if (b.hasAttribute("data-edu-reset")) { E = JSON.parse(JSON.stringify(Object.assign({}, DEF, { kind: E.kind }))); return changed(true); }
       if (b.hasAttribute("data-edu-clear")) { E.q = {}; E.p = {}; E.off = []; return changed(true); }
       if (b.hasAttribute("data-edu-x")) return exportXlsx();
+      if (b.id === "edu-prj-new") return pjSave(true);
+      if (b.id === "edu-prj-upd") { if (pjCur) pjSave(false); return; }
+      if (b.dataset.pj) return pjAct(b.dataset.pj, Number(b.dataset.id));
       if (b.id === "edu-cf-tq") return cfDownload("q");
       if (b.id === "edu-cf-tp") return cfDownload("p");
       if (b.dataset.cfx) { const S = cfS(), x = b.dataset.cfx;
@@ -1054,16 +1136,17 @@
   }
   let TAB = "calc";
   function tab(t) {
-    TAB = ["calc", "boq", "out"].includes(t) ? t : "calc";
+    TAB = ["calc", "boq", "out", "prj"].includes(t) ? t : "calc";
     document.querySelectorAll("#edu [data-etab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.etab === TAB)));
-    ["calc", "boq", "out"].forEach(k => { $("edu-p-" + k).hidden = k !== TAB; });
+    ["calc", "boq", "out", "prj"].forEach(k => { $("edu-p-" + k).hidden = k !== TAB; });
     render(); $("edu").scrollTop = 0;
+    if (TAB === "prj") { if (!$("edu-prj-name").value && !pjCur) $("edu-prj-name").value = pjDefName(); pjDraw(); pjLoad(); }
   }
   let bound = false;
   function open(kind) {
     if (!H()) return false;
     const k = kind === "colleges" || kind === "college" ? "college" : kind ? "school" : (E ? E.kind : "school");
-    if (!E || E.kind !== k) { E = load(k); F.d = ""; F.q = ""; TAB = "calc"; document.querySelectorAll("#edu [data-etab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.etab === "calc"))); ["calc", "boq", "out"].forEach(x => { $("edu-p-" + x).hidden = x !== "calc"; }); }
+    if (!E || E.kind !== k) { E = load(k); F.d = ""; F.q = ""; TAB = "calc"; document.querySelectorAll("#edu [data-etab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.etab === "calc"))); ["calc", "boq", "out", "prj"].forEach(x => { $("edu-p-" + x).hidden = x !== "calc"; }); PJ = []; pjCur = null; $("edu-prj-name").value = ""; $("edu-prj-note").value = ""; }
     if ($("edu-q")) $("edu-q").value = "";
     if (!bound) { bind(); bound = true; }
     save(); renderForm(); render();
