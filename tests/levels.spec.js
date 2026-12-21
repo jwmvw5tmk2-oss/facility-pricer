@@ -139,3 +139,14 @@ test("a change of capacity unit starts at the typical capacity, not at the count
   await expect(page.locator("#in-units")).toHaveValue("100");
   expect(errors).toEqual([]);
 });
+
+test("ambulances priced from their bill read as detailed, and as preliminary on the preliminary level", async ({ page }) => {
+  const { cfg } = require("./helpers");
+  const c = JSON.parse(JSON.stringify(cfg)); c.types.push({ ar: "سيارات إسعاف مجهزة", en: "Equipped Ambulances", unit: "سيارة", cat: 6, cap: "سعة تجريبية", cf: 0, gfa: 0, eq: 1000 });
+  const errors = await openApp(page, { cfg: c });
+  await page.selectOption("#in-type", { label: "سيارات إسعاف مجهزة" });
+  await expect(page.locator("#k-range")).toContainText("−15% / +25%");
+  await page.locator("#in-cls .chip").nth(0).click();
+  await expect(page.locator("#k-range")).toContainText("−30% / +50%");
+  expect(errors).toEqual([]);
+});

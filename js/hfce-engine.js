@@ -126,7 +126,11 @@ const CLS = [null, { ar: "مبدئي", en: "preliminary", aace: "Class 5" }, { a
 const pctTxt = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
 function rangeOf(R) {
   let r;
+  // detailed (class 4) when every priced part comes from a bill: the building from the works bill, or no building at all
+  // (ambulances, equipment only) with the equipment from its bill of quantities
+  const c0 = R && R.cols && R.cols[0], noBld = c0 && !(c0.b + c0.x > 0);
   if (R && R.wk) { const m = typeof refRange === "function" ? refRange() : null; r = m || [0.85, 1.25, "−15% / +25%", "−15%", "+25%"]; }
+  else if (R && R.bq && noBld && (R.eff || R.cls) !== 1) r = [0.85, 1.25, "−15% / +25%", "−15%", "+25%"];
   else r = [0.7, 1.5, "−30% / +50%", "−30%", "+50%"];
   if (R && (R.eff || R.cls) === 3) {   // final (AACE class 2): −15% / +20% at 60% confirmed, narrowing to −5% / +10% at 100%
     const c = Math.max(0, Math.min(1, R.conf || 0)), s = Math.max(0, Math.min(1, (c - CF_FIN) / (1 - CF_FIN)));
@@ -1941,7 +1945,7 @@ function boqWrite(sh, secs, K) {
 // heading rows and the frozen column header of a bill sheet
 function boqHead(sh, R, k, title, K) {
   const std = BQ.STD[R.C.id] || BQ.STD.YE, EN = bqEN();
-  sh.full(`${title}، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²`, "title", 28);
+  sh.full(isVeh(R.t) ? `${title}، ${R.t.ar}، ${vehCap(R.n)}` : `${title}، ${R.t.ar}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²`, "title", 28);
   if (bqUnpriced()) {
     sh.full(`${R.C.full}${k ? "، " + A.scopes[k] : ""}، التاريخ ${todayISO()}`, "subtitle", 22);
     sh.full("يدون المقدم سعر الوحدة بالريال السعودي شاملا التوريد والتركيب والتشغيل والاختبار وجميع الرسوم والضرائب، ويحسب الإجمالي آليا من الكمية في سعر الوحدة.", "note", 34);
@@ -1951,7 +1955,8 @@ function boqHead(sh, R, k, title, K) {
     return;
   }
   sh.full(`${R.C.full}، ${R.loc.name}، مستوى ${R.lvl.name}${k ? "، " + A.scopes[k] : ""}، التاريخ ${todayISO()}`, "subtitle", 22);
-  sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل، وقبل معامل الموقع ونسبة نطاق العمل والتصميم والإشراف والاحتياطي، وتسوية ذلك في ملخص الجدول. مرجع كميات التجهيز: ${EN ? std[2] : std[0]}.`, "note", 30);
+  if (isVeh(R.t)) sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear}، شاملة التوريد والتحويل الطبي والتركيب والتسليم، وقبل الاحتياطي وتحديث الأسعار، وتسوية ذلك في ملخص الجدول. الكميات لكل سيارة من نموذج كراسة الإسعاف في البرنامج.`, "note", 30);
+  else sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل، وقبل معامل الموقع ونسبة نطاق العمل والتصميم والإشراف والاحتياطي، وتسوية ذلك في ملخص الجدول. مرجع كميات التجهيز: ${EN ? std[2] : std[0]}.`, "note", 30);
   sh.blank();
   const H = { code: "الرمز", name: "البند", en: "Description", u: "الوحدة", q: "الكمية", p: "سعر الوحدة (ر.س)", amt: "الإجمالي (ر.س)", basis: "أساس الكمية", ref: "الفئة والمرجع" };
   sh.freeze = sh.add(K.keys.map(k2 => [H[k2], "hdr"]), 30);
@@ -1995,8 +2000,9 @@ function boqSummary(sh, R, k, secs, res, K, full) {
   if (k && (has("med") || has("ffe"))) { const E0 = R.bq ? R.bq.e : R.oldE, F0 = R.bq ? R.bq.f : R.oldF;
     adj.push([`نسبة التجهيز ضمن ${A.scopes[k]}`, (R.pk.e ? col.e - E0 : 0) + (R.pk.f ? col.ff - F0 : 0), `الأجهزة الطبية ${pct(S.eq[k])}، الأثاث وتقنية المعلومات ${pct(S.ffe[k])}`]); }
   if (col.s) adj.push([`التصميم والإشراف (${pct(S.soft[k])} من الأعمال)`, col.s, ""]);
-  if (col.c) adj.push(["الاحتياطي", col.c, `الأعمال الإنشائية ${pct(S.cont[k])}${R.dcr ? `، احتياطي التصميم ${pct(R.dcr)}` : ""}، الأجهزة والأثاث ${pct(S.cont[0])}`]);
-  if (Math.abs(col.escv) >= 1) adj.push([`تحديث الأسعار بالمؤشرات والتصعيد حتى سنة ${Number(inp.year) || A.baseYear}`, col.escv, R.IX && R.IX.on ? "الرقم القياسي لتكاليف البناء ومؤشر أسعار الأجهزة الطبية" : `${pct(A.esc)} سنويا`]);
+  if (col.c && isVeh(R.t)) adj.push(["الاحتياطي", col.c, `${pct(S.cont[0])} من قيمة التوريد`]);
+  else if (col.c) adj.push(["الاحتياطي", col.c, `الأعمال الإنشائية ${pct(S.cont[k])}${R.dcr ? `، احتياطي التصميم ${pct(R.dcr)}` : ""}، الأجهزة والأثاث ${pct(S.cont[0])}`]);
+  if (Math.abs(col.escv) >= 1) adj.push([`تحديث الأسعار بالمؤشرات والتصعيد حتى سنة ${Number(inp.year) || A.baseYear}`, col.escv, R.IX && R.IX.on ? (isVeh(R.t) || !(col.b + col.x > 0) ? "مؤشر أسعار الأجهزة الطبية" : "الرقم القياسي لتكاليف البناء ومؤشر أسعار الأجهزة الطبية") : `${pct(A.esc)} سنويا`]);
   const known = sum + adj.reduce((t, a) => t + a[1], 0), diff = col.total - known;
   if (Math.abs(diff) >= 1) adj.push(["فروق تقريب الكميات والأسعار", diff, "تقريب الكمية إلى رقم عشري واحد وسعر الوحدة إلى هللتين"]);
   const ac = adj.map((a, i) => line(String(i + 1), a[0], Math.round(a[1] * 100) / 100, a[2]));
@@ -2906,13 +2912,13 @@ function outModel() {
   }
   if (eq) {
     const se = c.e + c.ad + c.ff, ce = se * S.cont[0];
-    if (isVeh(R.t)) G.push({ id: "eqp", title: `توريد سيارات الإسعاف المجهزة (${vehCap(R.n)})`, lines: [["سيارات الإسعاف مع التحويل الطبي والتجهيزات والنقل والتسليم", c.e + c.ad + c.ff], [`الاحتياطي (${pct(S.cont[0])})`, ce]] });
+    if (isVeh(R.t)) G.push({ id: "eqp", title: `توريد سيارات الإسعاف المجهزة (${vehCap(R.n)})`, lines: [["سيارات الإسعاف مع التحويل الطبي والتجهيزات والنقل والتسليم", c.e + c.ad + c.ff], [`الاحتياطي (${pct(S.cont[0])})`, ce]].concat(c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(se + ce)]] : []) });
     else G.push({ id: "eqp", title: "تجهيز المستشفى", lines: (R.pk.e || !R.pk.f ? [["الأجهزة الطبية", c.e + c.ad]] : []).concat(R.pk.f ? [["التأثيث وتقنية المعلومات", c.ff]] : [], [[`الاحتياطي (${pct(S.cont[0])})`, ce]], c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(se + ce)]] : []) });
   }
   if (ops) G.push({ id: "ops", title: `تشغيل المستشفى (${OPS_LVN[R.ops.lv]})`, lines: [[`التشغيل لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} بتكلفة سنوية ${fmt(R.ops.cur.annual)} ر.س`, R.ops.cur.total]] });
   G.forEach(g => { g.total = g.lines.reduce((s, l) => s + l[1], 0); });
   const capex = cap && !(R.ops && R.ops.only) ? c.total : 0, opTot = ops ? R.ops.cur.total : 0;
-  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : { cls: R.cls, eff: R.eff, conf: R.conf }) };
+  return { o, d, R, k, c, works, eq, ops, G, capex, opTot, grand: capex + opTot, any: works || eq || ops, RG: rangeOf(works ? R : { cls: R.cls, eff: R.eff, conf: R.conf, bq: R.bq, cols: [{ b: 0, x: 0 }] }) };
 }
 function outRef() { const o = outSel(); return o.ref || ("HFCE-" + todayISO().replace(/-/g, "") + "-" + String(Math.round(computeProject(outInp(), A).cols[0].total) % 9973).padStart(4, "0")); }
 
