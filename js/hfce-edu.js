@@ -515,7 +515,7 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const pctTxt = v => (v >= 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
   const sgn = d => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.round(Math.abs(d) * 100) + "%";
-  const NAME = { school: "مسعّر المدارس", college: "مسعّر الكليات" };
+  const NAME = { school: "مسعر المدارس", college: "مسعر الكليات" };
   const T = (ar, en) => EN() ? en : ar;
   const nm = o => o ? (EN() ? o.en : o.ar) : "";
   const CLSN = [null, ["مبدئي", "preliminary"], ["تفصيلي", "detailed"], ["نهائي", "final"]];
@@ -814,7 +814,7 @@
   // construction booklet: the programme's template (the school model), filled from the education estimate
   async function booklet(btn) {
     const h = H(), M = outM(), o = M.o, R = M.R, W = R.W, Lb = L(), st = $("edu-out-st"), sc = E.kind === "school";
-    btn.disabled = true; st.textContent = "جارٍ إعداد الكراسة…";
+    btn.disabled = true; st.textContent = "جار إعداد الكراسة…";
     try {
       const T = await h.tbGetTpl("con"), O = W.O, F0 = W.G.F;
       const gov = (o.gov || "").replace(/^محافظة\s+/, ""), dist = o.dist || "", YE = R.A.countries.find(c => c.id === "YE") || R.A.countries[0];
@@ -947,7 +947,7 @@
     s1.blank();
     s1.kv("المساحة الإجمالية", `${fmt(W.G.gfa)} م²، ${W.G.F} أدوار، سعر المتر ${fmt(R.total / W.G.gfa)} ر.س`, "lbl_b", "txt");
     s1.kv("الطلاب", `${fmt(W.P.S)} طالب، تكلفة الطالب ${fmt(R.total / W.P.S)} ر.س` + (sc ? `، تكلفة الفصل ${fmt(R.total / W.P.n)} ر.س` : ""), "lbl_b", "txt");
-    s1.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً. الأسعار بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع.", "note", 22);
+    s1.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما. الأسعار بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع.", "note", 22);
     if (h.xlFoot) h.xlFoot(s1);
     // the bill: unit price × quantity as a formula; unpriced for contractors leaves the prices empty and keeps the formulas
     const U = E.bqp === "u";
@@ -979,7 +979,7 @@
     s3.add([[null, "lbl_tot"], ["المساحة الإجمالية شاملة الممرات والجدران", "lbl_tot"], [null, "lbl_tot"], [null, "lbl_tot"], [W.G.gfa, "num_tot"]], 22);
     const rep = (window.__trReport || (x => x))({ filename: `${U ? "جدول الكميات غير مسعر - " : ""}${NAME[E.kind]} - ${fmt(W.P.S)} طالب - ${date}.xlsx`, title: NAME[E.kind], sheets: U ? [s2, s3] : [s1, s2, s3] });
     try { h.saveBlob(h.XL.build(rep), rep.filename); $("edu-xst").textContent = "تم حفظ ملف Excel"; }
-    catch (e) { console.error("education export failed", e); $("edu-xst").textContent = "تعذّر إنشاء الملف"; }
+    catch (e) { console.error("education export failed", e); $("edu-xst").textContent = "تعذر إنشاء الملف"; }
     setTimeout(() => { $("edu-xst").textContent = ""; }, 4000);
   }
 
@@ -1024,8 +1024,8 @@
   async function pjSave(asNew) {
     if (pjBusy) return;
     const name = $("edu-prj-name").value.trim();
-    if (!name || name.length > 120) { pjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); $("edu-prj-name").focus(); return; }
-    pjBusy = true; pjSay("جارٍ الحفظ…");
+    if (!name || name.length > 120) { pjSay("اكتب اسما للمشروع لا يزيد على 120 حرفا.", true); $("edu-prj-name").focus(); return; }
+    pjBusy = true; pjSay("جار الحفظ…");
     try {
       const r = await pjCall("save_my_project", { p_id: asNew ? null : pjCur.id, p_name: name, p_inputs: JSON.parse(JSON.stringify(E)), p_totals: pjSnap(), p_changes: !asNew && pjBase && H().prjDiff ? H().prjDiff(pjBase, E) : null });
       pjCur = { id: Number(r && r.id), name }; pjBase = JSON.parse(JSON.stringify(E)); pjSay(asNew ? "تم حفظ المشروع." : "تم حفظ التعديلات على المشروع."); pjBusy = false; await pjLoad(); return;
@@ -1036,7 +1036,7 @@
     const p = PJ.find(x => Number(x.id) === id); if (!p || pjBusy) return;
     if (act === "open") {
       if (!confirm(trT("فتح المشروع يستبدل المدخلات الحالية في الحاسبة. هل تريد المتابعة؟") + "\n\n" + p.name)) return;
-      pjBusy = true; pjSay("جارٍ فتح المشروع…");
+      pjBusy = true; pjSay("جار فتح المشروع…");
       try {
         const r = await pjCall("get_my_project", { p_id: id }), s0 = r && r.inputs;
         if (!s0 || typeof s0 !== "object" || (s0.kind || "school") !== E.kind) throw new Error("bad_inputs");
@@ -1048,14 +1048,14 @@
     }
     if (act === "ren") {
       const v = prompt(trT("الاسم الجديد للمشروع:"), p.name); if (v == null) return;
-      const name = v.trim(); if (!name || name.length > 120) { pjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); return; }
+      const name = v.trim(); if (!name || name.length > 120) { pjSay("اكتب اسما للمشروع لا يزيد على 120 حرفا.", true); return; }
       pjBusy = true;
       try { await pjCall("rename_my_project", { p_id: id, p_name: name }); if (pjCur && pjCur.id === id) { pjCur.name = name; $("edu-prj-name").value = name; } pjSay("تمت إعادة التسمية."); pjBusy = false; await pjLoad(); return; }
       catch (e) { pjSay(pjErr(e), true); }
       pjBusy = false; return;
     }
     if (act === "del") {
-      if (!confirm(trT("حذف هذا المشروع نهائياً؟ لا يمكن التراجع عن الحذف.") + "\n\n" + p.name)) return;
+      if (!confirm(trT("حذف هذا المشروع نهائيا؟ لا يمكن التراجع عن الحذف.") + "\n\n" + p.name)) return;
       pjBusy = true;
       try { await pjCall("delete_my_project", { p_id: id }); if (pjCur && pjCur.id === id) pjCur = null; pjSay("تم حذف المشروع."); pjBusy = false; await pjLoad(); return; }
       catch (e) { pjSay(pjErr(e), true); }

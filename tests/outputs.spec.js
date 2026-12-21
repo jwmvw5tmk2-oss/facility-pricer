@@ -223,7 +223,7 @@ test("construction booklet reports a missing template file", async ({ page }) =>
   await expect(b).toBeEnabled();
   let downloads = 0; page.on("download", () => downloads++);
   await b.click();
-  await expect(page.locator("#out-tender-st")).toHaveText("نموذج الكراسة غير متاح حالياً.");
+  await expect(page.locator("#out-tender-st")).toHaveText("نموذج الكراسة غير متاح حاليا.");
   await expect(b).toBeEnabled();
   // a template that cannot be opened gives a message too, and no file
   await page.unroute(/\/tpl\/t-[a-z]+\.bin/);
@@ -286,7 +286,7 @@ function fakeEqdTemplate() {
   const parts = {
     "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
     "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p("لمشروع {{TITLE}}")}${p("المشروع عبارة عن {{WHAT}}")}${p("{{LOC}}")}${p("توريد {{KIND}} {{FOR}}")}${p("{{NI}} بنداً في {{ND}} قسماً")}${p("{{PLACE}}")}${p("المدة {{DUR}}")}${p("{{EQL}}")}${row}<w:sectPr/></w:body></w:document>`
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p("لمشروع {{TITLE}}")}${p("المشروع عبارة عن {{WHAT}}")}${p("{{LOC}}")}${p("توريد {{KIND}} {{FOR}}")}${p("{{NI}} بندا في {{ND}} قسما")}${p("{{PLACE}}")}${p("المدة {{DUR}}")}${p("{{EQL}}")}${row}<w:sectPr/></w:body></w:document>`
   };
   const key = crypto.randomBytes(32), iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -315,7 +315,7 @@ test("the equipping booklet follows the equipment bill of quantities", async ({ 
   expect(xml).toContain("IEC 60601-1");
   expect(xml).toContain("المعايير الفنية");
   expect((xml.match(/<w:tr>/g) || []).length).toBeGreaterThan(3);   // the specification row was repeated per group
-  expect(xml).toMatch(/: \d+ بنداً\.|: \d+ بنود\.|: بند واحد\.|: بندان\./);
+  expect(xml).toMatch(/: \d+ بندا\.|: \d+ بنود\.|: بند واحد\.|: بندان\./);
   const bad = await page.evaluate(x => !!new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"), xml);
   expect(bad).toBe(false);
   // without the equipping package the button is off

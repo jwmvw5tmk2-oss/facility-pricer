@@ -119,7 +119,7 @@
     us_gen: ["جهاز موجات صوتية عام متقدم", "General ultrasound, high-end", "me", 0],
     us_mid: ["جهاز موجات صوتية متوسط", "Ultrasound, mid-range", "me", 0],
     echo: ["جهاز إيكو القلب", "Echocardiography system", "me", 0],
-    ct: ["جهاز أشعة مقطعية 64 إلى 128 شريحة", "CT scanner, 64–128 slice", "me", 0],
+    ct: ["جهاز أشعة مقطعية 64 إلى 128 شريحة", "CT scanner, 64-128 slice", "me", 0],
     mri: ["جهاز رنين مغناطيسي 1.5 تسلا", "MRI 1.5T", "me", 0],
     mammo: ["جهاز ماموجرام رقمي مع توموسنثيسيس", "Digital mammography with tomosynthesis", "me", 0],
     fluoro: ["جهاز أشعة تلفزيونية (فلوروسكوبي)", "Fluoroscopy system", "me", 0],
@@ -212,7 +212,7 @@
     eyechart: ["وحدة فحص النظر (لوحة وكرسي)", "Refraction unit with chart and chair", "mm", 0],
     // ---- oncology and radiotherapy
     chemochair: ["كرسي علاج كيميائي كهربائي", "Electric chemotherapy chair", "mf", 0],
-    linac: ["معجّل خطي للعلاج الإشعاعي", "Linear accelerator", "me", 0],
+    linac: ["معجل خطي للعلاج الإشعاعي", "Linear accelerator", "me", 0],
     ctsim: ["جهاز محاكاة مقطعية للعلاج الإشعاعي", "CT simulator", "me", 0],
     tps: ["نظام تخطيط العلاج الإشعاعي", "Treatment planning system", "it", 0],
     brachy: ["جهاز العلاج الإشعاعي الداخلي", "HDR brachytherapy", "me", 0],
@@ -582,25 +582,25 @@
     SD: ["معايير وزارة الصحة السودانية مع قوائم منظمة الصحة العالمية للأجهزة الأساسية", 1.12, "Sudan MOH standards with WHO essential equipment lists"]
   };
   const DRV = {
-    beds: ["عدد الأسرّة", "Beds"], ward: ["أسرّة التنويم العامة", "General ward beds"], psy: ["أسرّة الطب النفسي", "Psychiatric beds"], iso: ["أسرّة العزل", "Isolation beds"],
-    tfc: ["أسرّة التغذية العلاجية", "Therapeutic feeding beds"], nu: ["وحدات التمريض", "Nursing units"], icu: ["أسرّة العناية المركزة", "ICU beds"], icuU: ["وحدات العناية المركزة", "ICU units"],
-    nicu: ["حاضنات حديثي الولادة", "NICU cots"], nur: ["مهود الحضانة", "Nursery bassinets"], or: ["غرف العمليات", "Operating theatres"], pacu: ["أسرّة الإفاقة والتحضير", "Recovery bays"],
-    ldr: ["غرف الولادة", "Delivery rooms"], cssd: ["خطوط التعقيم", "CSSD lines"], er: ["أسرّة الطوارئ", "Emergency bays"], resus: ["غرف الإنعاش", "Resuscitation bays"],
+    beds: ["عدد الأسرة", "Beds"], ward: ["أسرة التنويم العامة", "General ward beds"], psy: ["أسرة الطب النفسي", "Psychiatric beds"], iso: ["أسرة العزل", "Isolation beds"],
+    tfc: ["أسرة التغذية العلاجية", "Therapeutic feeding beds"], nu: ["وحدات التمريض", "Nursing units"], icu: ["أسرة العناية المركزة", "ICU beds"], icuU: ["وحدات العناية المركزة", "ICU units"],
+    nicu: ["حاضنات حديثي الولادة", "NICU cots"], nur: ["مهود الحضانة", "Nursery bassinets"], or: ["غرف العمليات", "Operating theatres"], pacu: ["أسرة الإفاقة والتحضير", "Recovery bays"],
+    ldr: ["غرف الولادة", "Delivery rooms"], cssd: ["خطوط التعقيم", "CSSD lines"], er: ["أسرة الطوارئ", "Emergency bays"], resus: ["غرف الإنعاش", "Resuscitation bays"],
     opd: ["العيادات", "Clinic rooms"], xray: ["غرف الأشعة السينية", "X-ray rooms"], xmob: ["أجهزة الأشعة المتنقلة", "Mobile X-ray units"], us: ["أجهزة الموجات الصوتية", "Ultrasound units"],
     ct: ["أجهزة الأشعة المقطعية", "CT scanners"], mri: ["أجهزة الرنين المغناطيسي", "MRI scanners"], mammo: ["أجهزة الماموجرام", "Mammography units"], fluoro: ["أجهزة الفلوروسكوبي", "Fluoroscopy units"],
-    dexa: ["أجهزة كثافة العظام", "DEXA units"], echo: ["أجهزة الإيكو", "Echo units"], lab: ["مستوى المختبر (1 إلى 4)", "Laboratory tier (1–4)"], labb: ["المختبرات الأساسية", "Basic laboratories"], img: ["أقسام الأشعة", "Imaging departments"], phc: ["الوحدات الصحية", "Health units"], cssds: ["غرف التعقيم", "Sterilisation rooms"], hisB: ["نظام معلومات متكامل (1 نعم، 0 لا)", "Full HIS (1 yes, 0 no)"], bb: ["مستوى بنك الدم", "Blood bank tier"],
+    dexa: ["أجهزة كثافة العظام", "DEXA units"], echo: ["أجهزة الإيكو", "Echo units"], lab: ["مستوى المختبر (1 إلى 4)", "Laboratory tier (1-4)"], labb: ["المختبرات الأساسية", "Basic laboratories"], img: ["أقسام الأشعة", "Imaging departments"], phc: ["الوحدات الصحية", "Health units"], cssds: ["غرف التعقيم", "Sterilisation rooms"], hisB: ["نظام معلومات متكامل (1 نعم، 0 لا)", "Full HIS (1 yes, 0 no)"], bb: ["مستوى بنك الدم", "Blood bank tier"],
     pharm: ["مستوى الصيدلية", "Pharmacy tier"], dial: ["كراسي الغسيل الكلوي", "Dialysis stations"], endo: ["غرف المناظير", "Endoscopy rooms"], physio: ["مواقع العلاج الطبيعي", "Physiotherapy stations"],
     dental: ["كراسي الأسنان", "Dental chairs"], card: ["عيادات تشخيص القلب", "Cardiology diagnostic suites"], cath: ["معامل القسطرة", "Cath labs"], cts: ["غرف جراحة القلب", "Cardiac surgery theatres"],
-    chemo: ["كراسي العلاج الكيميائي", "Chemotherapy chairs"], linac: ["أجهزة المعجّل الخطي", "Linear accelerators"], burn: ["أسرّة الحروق", "Burns beds"], eye: ["عيادات العيون", "Eye clinics"],
+    chemo: ["كراسي العلاج الكيميائي", "Chemotherapy chairs"], linac: ["أجهزة المعجل الخطي", "Linear accelerators"], burn: ["أسرة الحروق", "Burns beds"], eye: ["عيادات العيون", "Eye clinics"],
     eyeor: ["غرف جراحة العيون", "Eye theatres"], ivf: ["مختبرات الإخصاب", "IVF labs"], dm: ["وحدات السكري", "Diabetes units"], mort: ["سعة الثلاجات (جثة)", "Mortuary spaces"],
     amb: ["سيارات الإسعاف", "Ambulances"], veh: ["عدد سيارات الإسعاف", "Ambulances"], mobile: ["العيادات المتنقلة", "Mobile clinics"], staff: ["مكاتب الموظفين", "Staff workstations"], teach: ["مقاعد التدريب", "Training seats"],
     ictb: ["نطاق أنظمة المعلومات (سرير)", "IT scope (beds)"]
   };
   // what each driver is based on (shown beside the planning inputs)
   const NOTE = {
-    icu: "8% إلى 12% من الأسرّة حسب نوع المستشفى (MOH / FGI)", or: "غرفة لكل 20 إلى 25 سريراً في المستشفى العام", pacu: "سريرا إفاقة لكل غرفة عمليات (FGI)",
-    ldr: "غرفة لكل 25 سريراً في المستشفى العام", er: "15% من الأسرّة وبحد أدنى 8", opd: "عيادة لكل 5 أسرّة", nicu: "6% من الأسرّة مع خدمات الولادة",
-    nu: "وحدة تمريض لكل 32 سريراً", dial: "كرسي لكل 10 أسرّة في المستشفيات من 100 سرير", ct: "جهاز من 50 سريراً وجهازان من 300 سرير", mort: "جثة لكل 20 سريراً وبحد أدنى 4"
+    icu: "8% إلى 12% من الأسرة حسب نوع المستشفى (MOH / FGI)", or: "غرفة لكل 20 إلى 25 سريرا في المستشفى العام", pacu: "سريرا إفاقة لكل غرفة عمليات (FGI)",
+    ldr: "غرفة لكل 25 سريرا في المستشفى العام", er: "15% من الأسرة وبحد أدنى 8", opd: "عيادة لكل 5 أسرة", nicu: "6% من الأسرة مع خدمات الولادة",
+    nu: "وحدة تمريض لكل 32 سريرا", dial: "كرسي لكل 10 أسرة في المستشفيات من 100 سرير", ct: "جهاز من 50 سريرا وجهازان من 300 سرير", mort: "جثة لكل 20 سريرا وبحد أدنى 4"
   };
 
   function drivers(t, n) { const p = P[TYPE[t.en]]; return p ? p.d(Math.max(0, Number(n) || 0)) : null; }

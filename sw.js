@@ -1,5 +1,5 @@
 // offline cache for the app shell (pricing data is never cached here; it lives with the signed-in session)
-const CACHE = "hcp-2.55.4";
+const CACHE = "hcp-2.56.0";
 const FILES = ["./", "index.html", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "logo.svg", "brand/logo-w.png", "brand/m-oct-w.png", "brand/m-flower-w.png", "brand/m-flower-f.png", "brand/m-dflower-w.png", "brand/m-oct-t.png", "brand/m-dflower-t.png", "brand/f-arch.png", "brand/f-star.png", "brand/f-najdi.png", "brand/f-sadu.png", "brand/f-grid.png", "js/hfce-equipment.js", "js/hfce-works.js", "js/hfce-edu.js", "js/hfce-engine.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -14,7 +14,7 @@ async function openEdu(page, kind, en) {
 
 test("schools: a 24 classroom school builds a programme and a bill of quantities by discipline", async ({ page }) => {
   const errors = await openEdu(page, "schools");
-  await expect(page.locator("#edu-title")).toHaveText("مسعّر المدارس");
+  await expect(page.locator("#edu-title")).toHaveText("مسعر المدارس");
   await page.fill('[data-k="classes"]', "24"); await page.locator('[data-k="classes"]').dispatchEvent("change");
   await expect(page.locator("#edu-desc")).toContainText("24 فصلا");
   const total = Number((await page.locator("#edu-total").textContent()).replace(/[^\d]/g, ""));
@@ -43,7 +43,7 @@ test("schools: a 24 classroom school builds a programme and a bill of quantities
 
 test("colleges: the generator is included by default and the estimate levels change the range", async ({ page }) => {
   const errors = await openEdu(page, "colleges");
-  await expect(page.locator("#edu-title")).toHaveText("مسعّر الكليات");
+  await expect(page.locator("#edu-title")).toHaveText("مسعر الكليات");
   await expect(page.locator("[data-power]")).toHaveValue("gen");
   await page.selectOption('[data-k="ctype"]', "eng");
   await page.click('[data-etab="boq"]');
@@ -127,11 +127,11 @@ test("schools and colleges open separately from the sectors page, each keeping i
   await page.click("[data-edu-back]");
   await expect(page.locator("#hub")).toBeVisible();
   await page.click('[data-sec="colleges"]'); await page.click("[data-hub-go]");
-  await expect(page.locator("#edu-title")).toHaveText("مسعّر الكليات");
+  await expect(page.locator("#edu-title")).toHaveText("مسعر الكليات");
   await expect(page.locator('[data-k="classes"]')).toHaveCount(0);
   await page.click("[data-edu-back]");
   await page.click('[data-sec="schools"]'); await page.click("[data-hub-go]");
-  await expect(page.locator("#edu-title")).toHaveText("مسعّر المدارس");
+  await expect(page.locator("#edu-title")).toHaveText("مسعر المدارس");
   await expect(page.locator('[data-k="classes"]')).toHaveValue("30");
   expect(errors).toEqual([]);
 });

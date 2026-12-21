@@ -57,7 +57,7 @@ test("no long dashes in Arabic strings", () => {
 const SECRETS = [
   ["Supabase secret key", /sb_secret_[A-Za-z0-9_-]{10,}/],
   ["private key", /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/],
-  ["OpenAI or Anthropic style key", /\bsk-(?:ant-|proj-|live-)?[A-Za-z0-9_-]{20,}/],
+  ["Third-party API secret key", /\bsk-(?:ant-|proj-|live-)?[A-Za-z0-9_-]{20,}/],
   ["GitHub token", /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}/],
   ["AWS access key", /\bAKIA[0-9A-Z]{16}\b/],
   ["Google API key", /\bAIza[0-9A-Za-z_-]{35}\b/],

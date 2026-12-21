@@ -50,7 +50,7 @@
     who: ["منظمة الصحة العالمية: المعايير الأساسية للصحة البيئية في المنشآت الصحية، وأدلة WASH FIT", "WHO Essential environmental health standards in health care; WASH FIT"],
     pim: ["أدلة ما قبل التركيب لأجهزة التصوير (GE HealthCare و Siemens و Philips)", "Imaging pre-installation manuals (GE, Siemens, Philips)"],
     bcis: ["التوزيع العنصري لتكلفة المستشفيات العامة BCIS (الخدمات 49%، الهيكل 33%، التشطيبات 8%، الأساسات 6%)", "BCIS elemental split for general hospitals"],
-    team: ["تقدير تصميمي للفريق، يُعدّل من مخططات المشروع", "Team design allowance, to be replaced by project drawings"]
+    team: ["تقدير تصميمي للفريق، يعدل من مخططات المشروع", "Team design allowance, to be replaced by project drawings"]
   };
 
   // ---------------------------------------------------------------- tier presets (packages included by default)
@@ -76,10 +76,10 @@
     solarhw: { ar: "سخانات مياه شمسية مركزية", type: "bool", def: [0, 0, 0] },
     pts: { ar: "نظام النقل الهوائي للعينات", type: "bool", def: [0, 0, 1] },
     orpan: { ar: "ألواح جدران معيارية لغرف العمليات", type: "bool", def: [0, 1, 1] },
-    stp: { ar: "محطة معالجة صرف صحي بدل خزان التحليل (50 سريراً فأكثر)", type: "bool", def: [0, 1, 1] },
+    stp: { ar: "محطة معالجة صرف صحي بدل خزان التحليل (50 سريرا فأكثر)", type: "bool", def: [0, 1, 1] },
     well: { ar: "بئر مياه ارتوازي للموقع", type: "bool", def: [1, 1, 1] },
     bwro: { ar: "محطة تحلية مياه الآبار بالتناضح العكسي", type: "bool", def: [0, 1, 1] },
-    wtu: { ar: "وحدة معالجة النفايات الطبية داخل الموقع (50 سريراً فأكثر)", type: "bool", def: [0, 1, 1] },
+    wtu: { ar: "وحدة معالجة النفايات الطبية داخل الموقع (50 سريرا فأكثر)", type: "bool", def: [0, 1, 1] },
     sec: { ar: "أعمال الحماية الأمنية للموقع", type: "bool", def: [1, 1, 1] }
   };
 
@@ -276,7 +276,7 @@
   add("ele_smdb", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع فرعية رئيسية SMDB (عادية وطوارئ)", "Sub-main distribution boards", "عدد", (G) => G.F * (G.gfa < 3000 ? 1 : max(2, G.comp)) * 2, "لكل دور ومنطقة (عادية وطوارئ)", "sbc401");
   add("ele_db", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع نهائية DB", "Final distribution boards", "عدد", (G) => ceil(G.gfa / 250), "لوحة لكل 250 م²", "sbc401");
   add("ele_edb", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع للأحمال الأساسية EDB", "Essential distribution boards", "عدد", (G) => ceil(G.gfa / 250 * 0.4), "40% من اللوحات (أحمال سلامة الحياة والحرجة)", "nfpa99");
-  add("ele_ips", "ele", "التغذية والتوزيع الرئيسي", "لوحات عزل طبي IPS لغرف العمليات والعناية", "Isolated power panels (medical IT)", "عدد", (G) => G.or + ceil(G.icu / 4) + ceil(G.nicu / 6) + G.cath, "لوحة لكل غرفة عمليات ولكل 4 أسرّة عناية", "nfpa99", "ips");
+  add("ele_ips", "ele", "التغذية والتوزيع الرئيسي", "لوحات عزل طبي IPS لغرف العمليات والعناية", "Isolated power panels (medical IT)", "عدد", (G) => G.or + ceil(G.icu / 4) + ceil(G.nicu / 6) + G.cath, "لوحة لكل غرفة عمليات ولكل 4 أسرة عناية", "nfpa99", "ips");
   add("ele_pfc", "ele", "التغذية والتوزيع الرئيسي", "مكثفات تحسين معامل القدرة", "Power factor correction", "ك.ف.أ.ر", (G) => G.kva > 250 ? R1(G.kva * 0.25) : 0, "25% من الحمل", "sbc401");
   add("ele_cmv", "ele", "الكابلات", "كابلات جهد متوسط من الشبكة إلى المحولات", "MV cables", "م.ط", (G) => G.kva > 250 ? 150 : 0, "من نقطة التغذية حتى المحطة", "sbc401");
   add("ele_cmain", "ele", "الكابلات", "كابلات رئيسية نحاسية XLPE من اللوحة الرئيسية إلى اللوحات الفرعية", "Main LV feeders XLPE/Cu", "م.ط", (G) => G.F * max(2, G.comp) * 2 * (45 + G.F * G.fh) * 4, "عدد اللوحات الفرعية × المسافة × 4 موصلات", "sbc401");
@@ -413,8 +413,8 @@
   add("ff_clean", "ff", "الطفايات", "نظام إطفاء بالغاز النظيف لغرف الخوادم والكهرباء", "Clean agent system for server and electrical rooms", "م³", (G) => R1(80 + G.F * 30), "حجم غرف الخوادم والكهرباء الرئيسية", "sbc801", "clean");
 
   // ---- lifts
-  add("vt_bed", "vt", "المصاعد", "مصاعد أسرة ونقالات 1600 كغ", "Bed and stretcher lifts 1600 kg", "عدد", (G) => G.F > 1 && G.isHosp ? (G.beds < 60 ? 1 : max(2, ceil(G.beds / 100) + 1)) : 0, "مصعد أسرّة للمستشفى الصغير، ومصعدان على الأقل من 60 سريراً (FGI و HTM 08-02)", "fgi");
-  add("vt_pass", "vt", "المصاعد", "مصاعد ركاب 1000 كغ", "Passenger lifts 1000 kg", "عدد", (G) => G.F > 1 && !(G.isHosp && G.beds < 60) ? max(1, ceil(G.gfa / 6000)) : 0, "مصعد لكل 6000 م²، ومصعد الأسرّة يخدم الركاب في المستشفى الصغير", "fgi");
+  add("vt_bed", "vt", "المصاعد", "مصاعد أسرة ونقالات 1600 كغ", "Bed and stretcher lifts 1600 kg", "عدد", (G) => G.F > 1 && G.isHosp ? (G.beds < 60 ? 1 : max(2, ceil(G.beds / 100) + 1)) : 0, "مصعد أسرة للمستشفى الصغير، ومصعدان على الأقل من 60 سريرا (FGI و HTM 08-02)", "fgi");
+  add("vt_pass", "vt", "المصاعد", "مصاعد ركاب 1000 كغ", "Passenger lifts 1000 kg", "عدد", (G) => G.F > 1 && !(G.isHosp && G.beds < 60) ? max(1, ceil(G.gfa / 6000)) : 0, "مصعد لكل 6000 م²، ومصعد الأسرة يخدم الركاب في المستشفى الصغير", "fgi");
   add("vt_serv", "vt", "المصاعد", "مصعد خدمات ونقل المواد", "Service lift", "عدد", (G) => G.F > 1 && G.beds >= 100 ? 1 : 0, "فصل حركة النظيف والمتسخ", "fgi");
   add("vt_stop", "vt", "المصاعد", "توقفات إضافية فوق دورين", "Additional landings above two", "توقف", (G) => G.lifts * max(0, G.F - 2), "عدد المصاعد × الأدوار الزائدة", "fgi");
 
@@ -442,16 +442,16 @@
   add("ex_sub", "ext", "المباني الخدمية", "مبنى المحطة الكهربائية والمولدات والخزانات", "Substation, generator and tank building", "م²", (G) => ceil(60 + G.kva / 25), "حسب عدد المحولات والمولدات", "sbc401");
 
   // ---- sewage treatment, water source and medical waste (site utilities)
-  add("ex_stp", "ext", "معالجة الصرف الصحي", "محطة معالجة صرف صحي مدمجة (MBBR أو MBR) شاملة التشغيل والتحكم", "Packaged sewage treatment plant (MBBR/MBR)", "م³ يومياً", (G, S, O) => O.stp ? max(20, G.sewage) : 0, "80% من الاستهلاك اليومي للمياه، بمعالجة ثلاثية لإعادة الاستخدام في الري", "who", "stp");
+  add("ex_stp", "ext", "معالجة الصرف الصحي", "محطة معالجة صرف صحي مدمجة (MBBR أو MBR) شاملة التشغيل والتحكم", "Packaged sewage treatment plant (MBBR/MBR)", "م³ يوميا", (G, S, O) => O.stp ? max(20, G.sewage) : 0, "80% من الاستهلاك اليومي للمياه، بمعالجة ثلاثية لإعادة الاستخدام في الري", "who", "stp");
   add("ex_stpeq", "ext", "معالجة الصرف الصحي", "خزان موازنة خرساني مغطى أمام المحطة", "RC equalisation tank", "م³ سعة", (G, S, O) => O.stp ? ceil(max(20, G.sewage) * 0.5) : 0, "نصف التدفق اليومي", "sbc701", "stp");
-  add("ex_stpre", "ext", "معالجة الصرف الصحي", "خزان المياه المعالجة ومضخات الري وشبكة إعادة الاستخدام", "Treated effluent storage and irrigation reuse", "م³ يومياً", (G, S, O) => O.stp ? max(20, G.sewage) : 0, "سعة يوم واحد من المياه المعالجة", "who", "stp");
+  add("ex_stpre", "ext", "معالجة الصرف الصحي", "خزان المياه المعالجة ومضخات الري وشبكة إعادة الاستخدام", "Treated effluent storage and irrigation reuse", "م³ يوميا", (G, S, O) => O.stp ? max(20, G.sewage) : 0, "سعة يوم واحد من المياه المعالجة", "who", "stp");
   add("ex_stpsl", "ext", "معالجة الصرف الصحي", "خزان الحمأة ومظلة المحطة وغرفة التحكم", "Sludge holding tank, plant shelter and control room", "طقم", (G, S, O) => O.stp ? 1 : 0, "طقم لكل محطة", "sbc701", "stp");
-  add("ex_well", "ext", "مصدر المياه", "حفر بئر ارتوازي مع التبطين والتصفية والاختبار", "Drilled borehole with casing, screen and test pumping", "م.ط", (G, S, O) => O.well ? G.wellDepth * (G.beds >= 150 ? 2 : 1) : 0, "عمق 150 م افتراضياً، وبئران من 150 سريراً (بئر احتياطي)", "who", "well");
+  add("ex_well", "ext", "مصدر المياه", "حفر بئر ارتوازي مع التبطين والتصفية والاختبار", "Drilled borehole with casing, screen and test pumping", "م.ط", (G, S, O) => O.well ? G.wellDepth * (G.beds >= 150 ? 2 : 1) : 0, "عمق 150 م افتراضيا، وبئران من 150 سريرا (بئر احتياطي)", "who", "well");
   add("ex_wellp", "ext", "مصدر المياه", "مضخة غاطسة للبئر مع لوحة التحكم والكابلات والخط الناقل", "Submersible borehole pump set with panel and rising main", "طقم", (G, S, O) => O.well ? (G.beds >= 150 ? 2 : 1) : 0, "مضخة لكل بئر", "who", "well");
   add("ex_wellh", "ext", "مصدر المياه", "غرفة رأس البئر والسور الواقي", "Well head chamber and protective enclosure", "عدد", (G, S, O) => O.well ? (G.beds >= 150 ? 2 : 1) : 0, "منطقة حماية صحية حول البئر (منظمة الصحة العالمية)", "who", "well");
-  add("ex_bwro", "ext", "مصدر المياه", "محطة تحلية مياه الآبار بالتناضح العكسي مع المعالجة الأولية والتعقيم", "Brackish water RO plant with pre-treatment and disinfection", "م³ يومياً", (G, S, O) => O.bwro ? ceil(G.water) : 0, "سعة الاستهلاك اليومي", "who", "bwro");
-  add("ex_brine", "ext", "مصدر المياه", "التخلص من مياه الرجيع (حوض تبخير أو بئر حقن)", "Brine disposal (evaporation pond or injection)", "م³ يومياً", (G, S, O) => O.bwro ? ceil(G.water * 0.35) : 0, "35% من المياه الداخلة للمحطة", "who", "bwro");
-  add("ex_wtu", "ext", "النفايات الطبية", "وحدة معالجة نفايات معدية بالتعقيم والتقطيع (Autoclave و Shredder)", "Infectious waste autoclave and shredder unit", "كغ يومياً", (G, S, O) => O.wtu && G.beds >= 50 ? G.wasteKg : 0, "0.5 كغ نفايات معدية لكل سرير يومياً (منظمة الصحة العالمية)", "who", "wtu");
+  add("ex_bwro", "ext", "مصدر المياه", "محطة تحلية مياه الآبار بالتناضح العكسي مع المعالجة الأولية والتعقيم", "Brackish water RO plant with pre-treatment and disinfection", "م³ يوميا", (G, S, O) => O.bwro ? ceil(G.water) : 0, "سعة الاستهلاك اليومي", "who", "bwro");
+  add("ex_brine", "ext", "مصدر المياه", "التخلص من مياه الرجيع (حوض تبخير أو بئر حقن)", "Brine disposal (evaporation pond or injection)", "م³ يوميا", (G, S, O) => O.bwro ? ceil(G.water * 0.35) : 0, "35% من المياه الداخلة للمحطة", "who", "bwro");
+  add("ex_wtu", "ext", "النفايات الطبية", "وحدة معالجة نفايات معدية بالتعقيم والتقطيع (Autoclave و Shredder)", "Infectious waste autoclave and shredder unit", "كغ يوميا", (G, S, O) => O.wtu && G.beds >= 50 ? G.wasteKg : 0, "0.5 كغ نفايات معدية لكل سرير يوميا (منظمة الصحة العالمية)", "who", "wtu");
   add("ex_wtub", "ext", "النفايات الطبية", "مبنى وحدة المعالجة مع منطقة الاستقبال والغسيل والتخزين", "Waste treatment building with reception, wash-down and storage", "م²", (G, S, O) => O.wtu && G.beds >= 50 ? ceil(60 + G.wasteKg * 0.15) : 0, "حسب سعة الوحدة", "who", "wtu");
   add("ex_sharps", "ext", "النفايات الطبية", "حفرة آمنة للأدوات الحادة والمخلفات التشريحية", "Sharps and anatomical waste pit", "عدد", (G) => G.isHosp ? 1 : 0, "منظمة الصحة العالمية: الإدارة الآمنة لنفايات الرعاية الصحية", "who");
   // ---- radiotherapy (vendor pre-installation manuals, NCRP 151 / IAEA SRS 47 shielding)

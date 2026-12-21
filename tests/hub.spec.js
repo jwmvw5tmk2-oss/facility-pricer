@@ -15,7 +15,7 @@ test("six sectors: health, schools and colleges open, the others show coming soo
   const tiles = page.locator("#hub-grid .hub-t");
   await expect(tiles).toHaveCount(6);
   await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(3);
-  await expect(page.locator(".hub-hero h1")).toContainText("مسعّر المنشآت");
+  await expect(page.locator(".hub-hero h1")).toContainText("مسعر المنشآت");
   await expect(page.locator(".hub-hero h1")).toContainText("Facility Pricer");
   // health facilities: the description, the figures, the linked indices and the standards
   const d = page.locator("#hub-d");
@@ -79,7 +79,7 @@ test("every sector is named as a pricer and the sector page uses the same width 
   await openHub(page);
   const names = await page.locator("#hub-grid .hub-t b").allTextContents();
   expect(names.length).toBe(6);
-  for (const n of names) expect(n.trim().startsWith("مسعّر ")).toBe(true);
+  for (const n of names) expect(n.trim().startsWith("مسعر ")).toBe(true);
   const hubW = await page.evaluate(() => Math.round(document.querySelector(".hub-in").getBoundingClientRect().width - 36));
   await page.click("[data-hub-go]");
   const appW = await page.evaluate(() => Math.round(document.querySelector(".app .top").getBoundingClientRect().width));

@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      # the confirmation-template tests read the workbooks back with openpyxl
+      - run: python3 -m pip install --user --no-cache-dir openpyxl==3.1.5
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:

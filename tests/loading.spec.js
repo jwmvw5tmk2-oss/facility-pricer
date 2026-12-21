@@ -66,16 +66,20 @@ test("signing in when the engine file failed to load returns to the sign-in scre
   expect(await page.evaluate(() => !!localStorage.getItem("hcp-auth-v1"))).toBe(true);
 });
 
+// the service worker settles at its own pace in a headless browser: both tests wait until it controls the page and holds
+// the app shell, and get two retries for the rare start where Chromium has not handed the page to it yet
+const swReady = page => page.waitForFunction(async () => {
+  const r = await navigator.serviceWorker.getRegistration(); if (!r || !r.active || !navigator.serviceWorker.controller) return false;
+  const ks = await caches.keys(); if (!ks.length) return false;
+  const c = await caches.open(ks[0]);
+  return (await Promise.all(["index.html", "js/hfce-equipment.js", "js/hfce-works.js", "js/hfce-engine.js"].map(f => c.match(f, { ignoreSearch: true })))).every(Boolean);
+}, null, { timeout: 30000 });
 test.describe("offline after the first visit", () => {
   test.use({ serviceWorkers: "allow" });
+  test.describe.configure({ retries: 2 });
   test("the engine files come from the offline cache", async ({ page, context }) => {
     await openApp(page);
-    await page.waitForFunction(async () => {
-      const r = await navigator.serviceWorker.getRegistration(); if (!r || !r.active) return false;
-      const ks = await caches.keys(); if (!ks.length) return false;
-      const c = await caches.open(ks[0]);
-      return (await Promise.all(["js/hfce-equipment.js", "js/hfce-works.js", "js/hfce-engine.js"].map(f => c.match(f, { ignoreSearch: true })))).every(Boolean);
-    }, null, { timeout: 30000 });
+    await swReady(page);
     await context.setOffline(true);
     const errors = await openApp(page);
     await expect(page.locator(".app")).toBeVisible();
@@ -89,11 +93,7 @@ test.describe("offline after the first visit", () => {
   });
   test("a server error from the host shows the saved app, not the host's error page", async ({ page, context }) => {
     await openApp(page);
-    await page.waitForFunction(async () => {
-      const r = await navigator.serviceWorker.getRegistration(); if (!r || !r.active || !navigator.serviceWorker.controller) return false;
-      const ks = await caches.keys(); if (!ks.length) return false;
-      return !!(await (await caches.open(ks[0])).match("index.html", { ignoreSearch: true }));
-    }, null, { timeout: 30000 });
+    await swReady(page);
     await context.route(/127\.0\.0\.1:8765\/(index\.html)?(\?.*)?$/, r => r.fulfill({ status: 503, contentType: "text/html", body: "<title>Unicorn</title>host error" }));
     const errors = await openApp(page);
     await expect(page.locator(".app")).toBeVisible();

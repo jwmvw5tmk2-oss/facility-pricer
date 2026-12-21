@@ -13,17 +13,17 @@ small{display:block;margin-top:12px;color:#B7C6C3}
 <body><div class="box">
 <img src="icon.png" alt="">
 <h1 id="t">لا يوجد اتصال بالإنترنت</h1>
-<p id="d">البرنامج يحتاج اتصالاً بالإنترنت لتسجيل الدخول وتحميل بيانات التسعير. تأكد من الاتصال ثم أعد المحاولة.</p>
+<p id="d">البرنامج يحتاج اتصالا بالإنترنت لتسجيل الدخول وتحميل بيانات التسعير. تأكد من الاتصال ثم أعد المحاولة.</p>
 <button id="go">إعادة المحاولة</button>
 <small id="c"></small>
 </div>
 <script>
 const HOME = "https://jwmvw5tmk2-oss.github.io/facility-pricer/";
 if (new URLSearchParams(location.search).get("e") === "server") {
-  document.getElementById("t").textContent = "خادم الاستضافة لا يستجيب حالياً";
-  document.getElementById("d").textContent = "المشكلة من جهة الاستضافة وليست من جهازك ولا من بياناتك. يعيد البرنامج المحاولة تلقائياً كل 30 ثانية.";
+  document.getElementById("t").textContent = "خادم الاستضافة لا يستجيب حاليا";
+  document.getElementById("d").textContent = "المشكلة من جهة الاستضافة وليست من جهازك ولا من بياناتك. يعيد البرنامج المحاولة تلقائيا كل 30 ثانية.";
 }
 document.getElementById("go").addEventListener("click", () => { location.href = HOME; });
 let s = 30; const c = document.getElementById("c");
-setInterval(() => { s--; if (s <= 0) location.href = HOME; else c.textContent = "إعادة المحاولة تلقائياً بعد " + s + " ثانية"; }, 1000);
+setInterval(() => { s--; if (s <= 0) location.href = HOME; else c.textContent = "إعادة المحاولة تلقائيا بعد " + s + " ثانية"; }, 1000);
 </script></body></html>
