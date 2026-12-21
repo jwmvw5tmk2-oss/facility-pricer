@@ -255,7 +255,10 @@
   // architectural
   const partL = G => G.gfa * PD * G.fh;
   add("arc_blk20", "arc", "المباني", "مباني طابوق خرساني مصمت للجدران الخارجية سماكة 20 سم", "200 mm solid block external walls", "م²", G => G.extWall - G.win, "محيط المبنى × الارتفاع × الأدوار − النوافذ", "Perimeter × height × floors less windows", "sbc201");
-  add("arc_blk15", "arc", "المباني", "مباني طابوق للقواطع الداخلية سماكة 15 سم", "150 mm internal partitions", "م²", G => partL(G) * 0.85, "0.5 م.ط من القواطع لكل م² × ارتفاع الدور", "0.5 m of partition per m² × storey height", "team");
+  // partitions: 100 mm solid block around the toilets (1.5 m of wall per toilet, up to 40% of the partitions), 150 mm hollow block for the rest
+  const wet10 = G => min(G.P.wc * 1.5 * G.fh, partL(G) * 0.85 * 0.4);
+  add("arc_blk15", "arc", "المباني", "مباني طابوق خرساني مفرغ للقواطع الداخلية سماكة 15 سم", "150 mm hollow concrete block internal partitions", "م²", G => partL(G) * 0.85 - wet10(G), "0.5 م.ط من القواطع لكل م² × ارتفاع الدور، ناقص جدران دورات المياه", "0.5 m of partition per m² × storey height, less the toilet walls", "team");
+  add("arc_blk10", "arc", "المباني", "مباني طابوق خرساني مصمت لجدران دورات المياه سماكة 10 سم", "100 mm solid concrete block toilet walls", "م²", G => wet10(G), "1.5 م.ط لكل مرحاض × ارتفاع الدور، بحد أعلى 40% من القواطع", "1.5 m per toilet × storey height, up to 40% of the partitions", "team");
   add("arc_plint", "arc", "اللياسة", "لياسة داخلية بالإسمنت على طبقتين", "Internal cement plaster", "م²", G => partL(G) * 0.85 * 2 + (G.extWall - G.win) - G.P.wc * 8, "وجها القواطع والوجه الداخلي للخارجية ناقص التكسيات", "Both partition faces and inner face of external walls less tiling", "team");
   add("arc_plext", "arc", "اللياسة", "لياسة خارجية بالإسمنت مع شبك عند الالتقاء", "External cement render", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.35 : G.extWall - G.win, "الواجهات، والجزء غير المكسو بالحجر", "Facades, or the part not stone clad", "team");
   add("arc_pemul", "arc", "الدهانات", "دهان أكريليك للجدران الداخلية والأسقف", "Acrylic emulsion paint to walls and soffits", "م²", G => partL(G) * 0.85 * 2 + (G.extWall - G.win) - G.P.wc * 8 + G.gfa * (G.lv ? 0.3 : 0.9), "اللياسة الداخلية والأسقف غير المعلقة", "Internal plaster and exposed soffits", "team");

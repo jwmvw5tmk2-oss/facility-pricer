@@ -222,8 +222,10 @@
 
   // ---- architectural
   add("arc_blk20", "arc", "المباني", "مباني طابوق خرساني مصمت للجدران الخارجية سماكة 20 سم", "Solid concrete block external walls 200 mm", "م²", (G) => G.extWall * (1 - G.wwr), "محيط المبنى × ارتفاع الدور × الأدوار ناقص النوافذ", "sbc201");
-  add("arc_blk15", "arc", "المباني", "مباني طابوق للقواطع الداخلية سماكة 15 سم", "Block partitions 150 mm", "م²", (G) => G.gfa * PD * 0.6 * (G.fh - 0.7), "كثافة القواطع 0.55 م طولي لكل م² من المساحة × 60% بارتفاع الدور حتى أسفل الجسور", "fgi");
-  add("arc_blk10", "arc", "المباني", "مباني طابوق للقواطع الداخلية سماكة 10 سم", "Block partitions 100 mm", "م²", (G) => G.gfa * PD * 0.4 * (G.fh - 0.7), "كثافة القواطع × 40%", "fgi");
+  // partitions: 100 mm solid block around the toilets (two walls of 2.2 m each, up to 40% of the partitions), 150 mm hollow block for the rest
+  const wet10 = G => Math.min(G.toilets * 4.4 * (G.fh - 0.7), G.gfa * PD * 0.4 * (G.fh - 0.7));
+  add("arc_blk15", "arc", "المباني", "مباني طابوق خرساني مفرغ للقواطع الداخلية سماكة 15 سم", "Hollow concrete block internal partitions 150 mm", "م²", (G) => G.gfa * PD * (G.fh - 0.7) - wet10(G), "كثافة القواطع 0.55 م طولي لكل م² من المساحة بارتفاع الدور حتى أسفل الجسور، ناقص قواطع دورات المياه", "fgi");
+  add("arc_blk10", "arc", "المباني", "مباني طابوق خرساني مصمت لجدران دورات المياه سماكة 10 سم", "Solid concrete block toilet walls 100 mm", "م²", (G) => wet10(G), "جداران بطول 2.2 م لكل دورة مياه بارتفاع الدور حتى أسفل الجسور، بحد أعلى 40% من القواطع", "fgi");
   add("arc_plint", "arc", "اللياسة", "لياسة داخلية بالإسمنت على طبقتين", "Internal cement plaster", "م²", (G) => G.gfa * PD * (G.fh - 0.7) * 2 + G.extWall * (1 - G.wwr), "وجها القواطع + الوجه الداخلي للجدران الخارجية", "sbc201");
   add("arc_plext", "arc", "اللياسة", "لياسة خارجية بالإسمنت مع شبك عند الالتقاء", "External cement render", "م²", (G, S, O) => G.extWall * (1 - G.wwr) * (on(O, "stone") ? 0.4 : 1), "الواجهات ناقص النوافذ والحجر", "sbc201");
   add("arc_pemul", "arc", "الدهانات", "دهان أكريليك مطفي للجدران الداخلية للمناطق العامة والإدارية", "Acrylic emulsion paint, public and admin", "م²", (G) => G.gfa * PD * (G.fh - 0.7) * 2 * 0.55, "55% من الجدران الداخلية", "moh");
