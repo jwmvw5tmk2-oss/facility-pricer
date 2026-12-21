@@ -9,7 +9,7 @@ const num = s => Number(String(s || "").replace(/[^\d.]/g, "")) || 0;
 
 async function start(page, { en = false, enabled = true } = {}) {
   const errors = [], calls = [];
-  const db = { seq: 0, rows: [] };
+  const db = { seq: 0, rows: [], log: [], review: [] };
   page.on("pageerror", e => errors.push(e.message));
   page.on("dialog", d => d.type() === "prompt" ? d.accept(page.__promptValue || "") : d.accept());
   await page.route(url => !/^http:\/\/127\.0\.0\.1:8765\//.test(url.href) && !SB.test(url.href), r => r.abort());
@@ -23,18 +23,28 @@ async function start(page, { en = false, enabled = true } = {}) {
     if (fn === "list_ref_projects") return ok([]);
     if (!enabled && /my_project/.test(fn)) return fail(404, "Could not find the function", "PGRST202");
     const find = id => db.rows.find(x => x.id === id);
-    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, actual: p.totals.actual, note: p.totals.note, sector: p.totals.sector || "health", created_at: p.at, updated_at: p.at })));
+    if (fn === "list_my_projects") return ok(db.rows.slice().reverse().map(p => ({ id: p.id, name: p.name, type: p.totals.type, typeEn: p.totals.typeEn, unit: p.totals.unit, units: p.totals.units, area: p.totals.area, total: p.totals.total, actual: p.totals.actual, note: p.totals.note, sector: p.totals.sector || "health", status: p.status || "draft", reviewer: p.reviewer ? "مراجع تجريبي" : null, approver: p.approver ? "معتمد تجريبي" : null, version: p.version || 1, created_at: p.at, updated_at: p.at })));
     if (fn === "save_my_project") {
       if (!body.p_name || body.p_name.length > 120) return fail(400, "bad_name", "22023");
       if (body.p_totals && body.p_totals.note != null && (typeof body.p_totals.note !== "string" || body.p_totals.note.length > 500)) return fail(400, "bad_note", "22023");
       if (body.p_id == null) { const p = { id: ++db.seq, name: body.p_name, inputs: body.p_inputs, totals: body.p_totals, at: new Date().toISOString() }; db.rows.push(p); return ok({ id: p.id }); }
       const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002");
+      if ((p.status || "draft") !== "draft") return fail(400, "locked", "P0001");
+      db.log.push({ id: p.id, action: "save", changes: body.p_changes });
       Object.assign(p, { name: body.p_name, inputs: body.p_inputs, totals: body.p_totals }); return ok({ id: p.id });
     }
     if (fn === "set_my_project_actual") { const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002"); if (body.p_actual == null) delete p.totals.actual; else p.totals.actual = body.p_actual; return ok({ id: p.id }); }
     if (fn === "get_my_project") { const p = find(body.p_id); return p ? ok({ id: p.id, name: p.name, inputs: p.inputs, totals: p.totals }) : fail(400, "not_found", "P0002"); }
     if (fn === "rename_my_project") { const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002"); p.name = body.p_name; return ok({ id: p.id }); }
     if (fn === "delete_my_project") { const i = db.rows.findIndex(x => x.id === body.p_id); if (i < 0) return fail(400, "not_found", "P0002"); db.rows.splice(i, 1); return r.fulfill({ status: 204, body: "" }); }
+    if (fn === "list_app_people") return ok([{ email: "r@example.com", name: "مراجع تجريبي", admin: false }, { email: "a@example.com", name: "معتمد تجريبي", admin: true }]);
+    if (fn === "submit_my_project") { const p = find(body.p_id); if (!p) return fail(400, "not_found", "P0002"); if (body.p_reviewer === body.p_approver) return fail(400, "bad_people", "22023");
+      Object.assign(p, { status: "review", reviewer: body.p_reviewer, approver: body.p_approver }); db.log.push({ id: p.id, action: "submit" }); return ok({ id: p.id }); }
+    if (fn === "withdraw_my_project") { const p = find(body.p_id); p.status = "draft"; db.log.push({ id: p.id, action: "withdraw" }); return ok({ id: p.id }); }
+    if (fn === "list_review_projects") return ok(db.review);
+    if (fn === "get_review_project") return ok({ id: body.p_id, name: "مشروع زميل", owner: "زميل", inputs: db.rows.length ? db.rows[0].inputs : null, totals: db.rows.length ? db.rows[0].totals : {} });
+    if (fn === "decide_project") { const p = db.review.find(x => x.id === body.p_id); if (!body.p_ok && !body.p_note) return fail(400, "need_note", "22023"); p.status = body.p_ok ? (p.role === "approve" ? "approved" : "approval") : "draft"; p.role = "seen"; db.log.push({ id: p.id, action: body.p_ok ? "ok" : "back", note: body.p_note }); return ok({ id: p.id }); }
+    if (fn === "get_project_log") return ok(db.log.filter(l => l.id === body.p_id).map(l => ({ at: new Date().toISOString(), by: "مستخدم تجريبي", action: l.action, note: l.note || null, detail: l.changes ? { changes: l.changes } : {} })));
     return fail(404, "unknown", "PGRST202");
   });
   await page.addInitScript(lang => {
@@ -381,5 +391,44 @@ test("schools keep their own saved projects, apart from health and colleges", as
   await page.click('[data-sec="colleges"]'); await page.click("[data-hub-go]");
   await page.click('[data-etab="prj"]');
   await expect(page.locator("#edu-prj-rows")).toContainText("لا توجد مشاريع محفوظة بعد");
+  expect(errors).toEqual([]);
+});
+
+test("governance: send for review locks the project, withdraw unlocks it, the log lists changed lines, and a reviewer decides", async ({ page }) => {
+  const { errors, calls, db } = await start(page);
+  db.review.push({ id: 900, name: "مشروع زميل", owner: "زميل", type: "مستشفى عام", total: 1000000, status: "review", role: "review", sector: "health", version: 1 });
+  await setUnits(page, 120);
+  await page.click("#t-prj");
+  await page.fill("#prj-name", "مشروع حوكمة"); await page.click("#prj-save");
+  await expect(page.locator("#prj-rows tr")).toHaveCount(1);
+  // a change saved on the draft goes into the log with its old and new value
+  await page.click("#t-calc"); await setUnits(page, 140); await page.click("#t-prj");
+  await page.click("#prj-upd");
+  await expect(page.locator("#prj-st")).toHaveText("تم حفظ التعديلات على المشروع.");
+  expect(db.log[0].changes.some(c => c.p === "units" && c.a === 120 && c.b === 140)).toBe(true);
+  // send for review
+  await page.click('#prj-rows button[data-pa="send"]');
+  await expect(page.locator("#prj-send")).toBeVisible();
+  await page.selectOption("#prj-rv", "r@example.com"); await page.selectOption("#prj-ap", "a@example.com");
+  await page.click("#prj-send-go");
+  await expect(page.locator("#prj-rows .prj-badge")).toHaveText("عند المراجع");
+  await expect(page.locator('#prj-rows button[data-pa="del"]')).toHaveCount(0);
+  // a locked project offers no save over it
+  await expect(page.locator("#prj-upd")).toBeHidden();
+  // withdraw returns it to a draft
+  await page.click('#prj-rows button[data-pa="wd"]');
+  await expect(page.locator("#prj-rows .prj-badge")).toHaveText("مسودة");
+  // the log
+  await page.click('#prj-rows button[data-pa="log"]');
+  await expect(page.locator("#prj-log")).toBeVisible();
+  await expect(page.locator("#prj-log-rows")).toContainText("عدد الوحدات");
+  await expect(page.locator("#prj-log-rows")).toContainText("إرسال للمراجعة");
+  // the reviewer's list and decision
+  await expect(page.locator("#prj-rev")).toBeVisible();
+  await expect(page.locator("#prj-rev-rows")).toContainText("مشروع زميل");
+  await page.click('#prj-rev-rows button[data-pr="ok"]');
+  await expect(page.locator("#prj-st")).toHaveText("انتهت المراجعة وأرسل المشروع للمعتمد.");
+  expect(calls.find(c => c.fn === "decide_project").body).toEqual({ p_id: 900, p_ok: true, p_note: "" });
+  await expect(page.locator("#prj-rev-rows .prj-badge")).toHaveText("عند المعتمد");
   expect(errors).toEqual([]);
 });

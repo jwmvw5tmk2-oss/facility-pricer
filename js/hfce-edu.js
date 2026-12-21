@@ -737,8 +737,13 @@
     const row = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, money = v => `<span class="num">${fmt(v)}</span>`;
     const typ = sc ? `مدرسة ${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}، ${(Lb.GENDER[E.gender] || {}).ar || ""}` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}`;
     let h = `<article class="q-sheet" id="edu-q-sheet" dir="rtl" lang="ar">
-    <header class="q-head"><div class="q-brand"><img class="q-logo" src="brand-sdrpy.png" alt="البرنامج السعودي لتنمية وإعمار اليمن">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
-      <div class="q-title"><h1>عرض سعر استرشادي</h1><p>القيمة التقديرية للمشروع</p></div></header>
+    <header class="q-hero">
+    <img class="q-m m1" src="brand/m-oct-w.png" alt=""><img class="q-m m2" src="brand/m-flower-w.png" alt=""><img class="q-m m3" src="brand/m-dflower-w.png" alt="">
+    <div class="q-hero-top"><img class="q-logo" src="brand/logo-w.png" alt="البرنامج السعودي لتنمية وإعمار اليمن">${B.logo ? `<img class="q-logo2" src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div class="q-orgx">${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    <h1>عرض سعر استرشادي</h1>
+    <div class="q-dia" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p>القيمة التقديرية للمشروع</p>
+  </header>
     <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef(R))}</span>`)}${row("التاريخ", esc(dt))}${o.valid ? row("صلاحية التقدير", `${esc(o.valid)} يوما`) : ""}</div>
     <section class="q-sec"><h2>بيانات المشروع</h2><div class="q-grid">
       ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(typ))}${R.sk ? row("نوع المشروع", esc(scName(R))) : ""}
@@ -777,7 +782,7 @@
     basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
     h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
     <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
-    <div class="q-org"><span>البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></article>`;
+    <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org"><span>البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></footer></article>`;
     return h;
   }
   function printQuote() {
@@ -920,7 +925,7 @@
   function exportXlsx() {
     const h = H(), R = last || price(E), W = R.W, Lb = L(), sc = E.kind === "school", date = new Date().toISOString().slice(0, 10);
     const s1 = h.sheetBuilder("الملخص", [8, 60, 22]);
-    s1.full(`${NAME[E.kind]}: القيمة التقديرية`, "title", 28);
+    if (h.xlBrand) h.xlBrand(s1, `${NAME[E.kind]}: القيمة التقديرية`, $("edu-desc").textContent); else s1.full(`${NAME[E.kind]}: القيمة التقديرية`, "title", 28);
     s1.full($("edu-desc").textContent, "subtitle", 30);
     s1.full(`التاريخ ${date}، المبالغ بالريال السعودي، تقدير ${["", "مبدئي (Class 5)", "تفصيلي (Class 4)", "نهائي (Class 2)"][R.eff]}${R.pend ? `، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%` : ""} بمدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`, "note", 20);
     s1.blank();
@@ -934,6 +939,7 @@
     s1.kv("المساحة الإجمالية", `${fmt(W.G.gfa)} م²، ${W.G.F} أدوار، سعر المتر ${fmt(R.total / W.G.gfa)} ر.س`, "lbl_b", "txt");
     s1.kv("الطلاب", `${fmt(W.P.S)} طالب، تكلفة الطالب ${fmt(R.total / W.P.S)} ر.س` + (sc ? `، تكلفة الفصل ${fmt(R.total / W.P.n)} ر.س` : ""), "lbl_b", "txt");
     s1.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضاً ملزماً. الأسعار بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع.", "note", 22);
+    if (h.xlFoot) h.xlFoot(s1);
     // the bill: unit price × quantity as a formula; unpriced for contractors leaves the prices empty and keeps the formulas
     const U = E.bqp === "u";
     const s2 = h.sheetBuilder("جدول الكميات", [7, 54, 10, 12, 14, 16, 46]);
@@ -997,22 +1003,23 @@
   function pjDraw() {
     const df = new Intl.DateTimeFormat(EN() ? "en-GB" : "ar-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
     $("edu-prj-rows").innerHTML = PJ.length ? PJ.map(p => { const id = Number(p.id);
-      return `<tr class="${pjCur && pjCur.id === id ? "open" : ""}"><td data-no-tr>${esc(p.name || "")}${p.note ? `<span class="pnote">${esc(p.note)}</span>` : ""}</td><td>${esc(p.type || "")}</td>
+      return `<tr class="${pjCur && pjCur.id === id ? "open" : ""}"><td><span data-no-tr>${esc(p.name || "")}</span>${H().prjBadge ? " " + H().prjBadge(p) : ""}${p.note ? `<span class="pnote" data-no-tr>${esc(p.note)}</span>` : ""}</td><td>${esc(p.type || "")}</td>
         <td class="n">${fmt(Number(p.units) || 0)} <span class="hint">${esc(p.unit || "")}</span></td><td class="n">${fmt(Number(p.area) || 0)}</td><td class="n">${fmt(Number(p.total) || 0)}</td>
         <td>${esc((() => { try { return df.format(new Date(p.updated_at)); } catch (e) { return ""; } })())}</td>
-        <td><div class="acts"><button type="button" class="btn" data-pj="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pj="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pj="del" data-id="${id}">حذف</button></div></td></tr>`; }).join("")
+        <td><div class="acts"><button type="button" class="btn" data-pj="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pj="ren" data-id="${id}">إعادة تسمية</button>${(p.status || "draft") === "draft" ? `<button type="button" class="btn ghost" data-pj="del" data-id="${id}">حذف</button>` : ""}</div></td></tr>`; }).join("")
       : `<tr><td colspan="7" class="hint">${pjLoaded ? "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى." : ""}</td></tr>`;
     $("edu-prj-upd").hidden = !pjCur;
     $("edu-prj-cur").textContent = pjCur ? trT("المشروع المفتوح في الحاسبة: ") + pjCur.name : "";
   }
+  let pjBase = null;
   async function pjSave(asNew) {
     if (pjBusy) return;
     const name = $("edu-prj-name").value.trim();
     if (!name || name.length > 120) { pjSay("اكتب اسماً للمشروع لا يزيد على 120 حرفاً.", true); $("edu-prj-name").focus(); return; }
     pjBusy = true; pjSay("جارٍ الحفظ…");
     try {
-      const r = await pjCall("save_my_project", { p_id: asNew ? null : pjCur.id, p_name: name, p_inputs: JSON.parse(JSON.stringify(E)), p_totals: pjSnap() });
-      pjCur = { id: Number(r && r.id), name }; pjSay(asNew ? "تم حفظ المشروع." : "تم حفظ التعديلات على المشروع."); pjBusy = false; await pjLoad(); return;
+      const r = await pjCall("save_my_project", { p_id: asNew ? null : pjCur.id, p_name: name, p_inputs: JSON.parse(JSON.stringify(E)), p_totals: pjSnap(), p_changes: !asNew && pjBase && H().prjDiff ? H().prjDiff(pjBase, E) : null });
+      pjCur = { id: Number(r && r.id), name }; pjBase = JSON.parse(JSON.stringify(E)); pjSay(asNew ? "تم حفظ المشروع." : "تم حفظ التعديلات على المشروع."); pjBusy = false; await pjLoad(); return;
     } catch (e) { pjSay(pjErr(e), true); }
     pjBusy = false;
   }
@@ -1025,7 +1032,7 @@
         const r = await pjCall("get_my_project", { p_id: id }), s0 = r && r.inputs;
         if (!s0 || typeof s0 !== "object" || (s0.kind || "school") !== E.kind) throw new Error("bad_inputs");
         E = Object.assign(JSON.parse(JSON.stringify(DEF)), s0, { kind: E.kind });
-        pjCur = { id, name: r.name }; $("edu-prj-name").value = r.name; $("edu-prj-note").value = r.totals && typeof r.totals.note === "string" ? r.totals.note : "";
+        pjCur = { id, name: r.name }; pjBase = JSON.parse(JSON.stringify(E)); $("edu-prj-name").value = r.name; $("edu-prj-note").value = r.totals && typeof r.totals.note === "string" ? r.totals.note : "";
         save(); renderForm(); pjSay(""); pjBusy = false; tab("calc"); return;
       } catch (e) { pjSay(/bad_inputs/.test(e && e.message) ? "تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار." : pjErr(e), true); }
       pjBusy = false; return;
