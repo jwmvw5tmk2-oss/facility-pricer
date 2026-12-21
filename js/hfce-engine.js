@@ -2315,7 +2315,7 @@ const DX = (() => {
   const BD = c => `<w:top w:val="single" w:sz="4" w:color="${c}"/><w:left w:val="single" w:sz="4" w:color="${c}"/><w:bottom w:val="single" w:sz="4" w:color="${c}"/><w:right w:val="single" w:sz="4" w:color="${c}"/><w:insideH w:val="single" w:sz="4" w:color="${c}"/><w:insideV w:val="single" w:sz="4" w:color="${c}"/>`;
   const NB = '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>';
   const tc = (inner, w, o) => { o = o || {};
-    return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ""}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}${o.top ? `<w:tcBorders><w:top w:val="single" w:sz="18" w:color="${o.top}"/></w:tcBorders>` : ""}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`; };
+    return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ""}${o.top ? `<w:tcBorders><w:top w:val="single" w:sz="18" w:color="${o.top}"/></w:tcBorders>` : ""}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`; };
   const cell = (t, w, o) => tc(para(t, { sz: o.sz || 19, b: o.b, c: o.c, jc: o.jc || "right", after: 30, keep: o.keep, raw: o.raw }), w, o);
   const tblPr = (widths, borders, mar) => `<w:tblPr><w:bidiVisual/><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${mar}" w:type="dxa"/><w:start w:w="100" w:type="dxa"/><w:bottom w:w="${mar}" w:type="dxa"/><w:end w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>`;
   // a data table: teal header with a gold top rule, alternate rows washed, numbers centred; widths must add up to 9,638
@@ -3132,7 +3132,8 @@ function tbDocx(parts, xml) {
   const ord = Object.keys(parts).sort((a, b) => (a === "[Content_Types].xml" ? -1 : b === "[Content_Types].xml" ? 1 : 0));
   ord.forEach(n => {
     const v = n === "word/document.xml" ? xml : parts[n];
-    if (typeof v === "string" && v.startsWith("b64:")) { const s = atob(v.slice(4)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); files.push({ name: n, data: u }); }
+    if (typeof v !== "string") return;   // template data that is not a package part (e.g. the wording replacements) stays out of the file
+    if (v.startsWith("b64:")) { const s = atob(v.slice(4)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); files.push({ name: n, data: u }); }
     else files.push({ name: n, data: enc.encode(v) });
   });
   return tbZip(files, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
