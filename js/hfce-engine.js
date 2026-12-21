@@ -210,36 +210,17 @@ function validA(a) {
   } catch (e) { return false; }
 }
 // keeps the user's own edits when facility types or countries are added in a newer version
+// Saved assumptions keep only what the user changed on the assumptions page (a.ed, path to value); everything else, the
+// project types, countries, rates, templates, libraries and indices, comes from the server each time. A copy saved before
+// edits were tracked holds old server values next to any edits and cannot tell them apart, so it starts from the server.
 function migrateA(a) {
   try {
-    if (!a || !Array.isArray(a.types)) return null;
-    if (a.version === 1) {            // single-country (Yemen) assumptions saved before countries were added
-      const m = clone(DEFAULTS);
-      ["fx", "ext", "ffe", "esc", "baseYear"].forEach(k => { if (typeof a[k] === "number") m[k] = a[k]; });
-      if (a.scope && Array.isArray(a.scope.cont)) m.scope = a.scope;
-      if (Array.isArray(a.addons) && a.addons.length === 4) m.addons = a.addons;
-      if (Array.isArray(a.packages) && a.packages.length === 5) m.packages = a.packages;
-      if (Array.isArray(a.levels) && a.levels.length === 3) a.levels.forEach((l, i) => { m.levels[i].eq = Number(l.eq); m.countries[0].rates[i] = Number(l.rate); });
-      if (Array.isArray(a.locations) && a.locations.length === 3) a.locations.forEach((l, i) => { m.countries[0].locations[i].f = Number(l.f); });
-      m.types = a.types; a = m;
-    }
-    if (a.version !== 2) return null;
-    // work packages come from the server (names and new packages); the user's own include/exclude edits are kept
-    a.packages = DEFAULTS.packages.map((p, i) => { const o = Array.isArray(a.packages) ? a.packages[i] : null;
-      return o ? Object.assign(clone(p), { w: o.w ? 1 : 0, e: o.e ? 1 : 0, f: o.f ? 1 : 0 }) : clone(p); });
-    a.types = DEFAULTS.types.map(t => { const o = a.types.find(x => x && x.en === t.en);
-      return o ? Object.assign(clone(t), { gfa: Number(o.gfa), cf: Number(o.cf), eq: Number(o.eq) }) : clone(t); });
-    a.countries = DEFAULTS.countries.map(c => { const o = (a.countries || []).find(x => x && x.id === c.id);
-      if (!o) return clone(c);
-      return Object.assign(clone(c), { rates: c.rates.map((r, i) => Number(o.rates && o.rates[i] != null ? o.rates[i] : r)),
-        area: Number(o.area), eq: Number(o.eq), fx: Number(o.fx),
-        locations: c.locations.map((l, i) => Object.assign(clone(l), { f: Number(o.locations && o.locations[i] ? o.locations[i].f : l.f) })) }); });
-    if (DEFAULTS.ops) a.ops = clone(DEFAULTS.ops); else delete a.ops;   // operation rates always come from the server
-    if (DEFAULTS.opsC) a.opsC = clone(DEFAULTS.opsC); else delete a.opsC;
-    if (DEFAULTS.works) a.works = clone(DEFAULTS.works); else delete a.works;   // works unit rates always come from the server
-    if (DEFAULTS.brand) a.brand = clone(DEFAULTS.brand); else delete a.brand;
-    if (DEFAULTS.idx) a.idx = clone(DEFAULTS.idx); else delete a.idx;   // price indices always come from the server
-    return validA(a) ? a : null;
+    if (!a || !Array.isArray(a.types) || !a.ed || typeof a.ed !== "object") return null;
+    const m = clone(DEFAULTS), ed = {};
+    Object.keys(a.ed).forEach(k => { const v = a.ed[k]; if (typeof v !== "number" || !isFinite(v)) return;
+      try { const ks = k.split("."), last = ks.pop(), o = ks.reduce((x, y) => x[y], m); if (o && typeof o[last] === "number") { o[last] = v; ed[k] = v; } } catch (e) {} });
+    m.ed = ed;
+    return m;
   } catch (e) { return null; }
 }
 let A = (() => { const s = load(KEY_A); return migrateA(s) || clone(DEFAULTS); })();
@@ -4123,15 +4104,15 @@ function renderAssumptions() {
     const pctF = el.dataset.pct === "1", yr = /(^|\.)baseYear$/.test(el.dataset.path);
     if (!limCheck(el, yr ? LIM.yearLo : 0, yr ? LIM.yearHi : pctF ? LIM.pctHi : LIM.big)) return;
     const v = pctF ? +el.value / 100 : +el.value;
-    setPath(A, el.dataset.path, v); assumptionsChanged();
+    setPath(A, el.dataset.path, v); (A.ed = A.ed || {})[el.dataset.path] = v; assumptionsChanged();
   }));
   $("as-grid").querySelectorAll("input[type=checkbox]").forEach(el => el.addEventListener("change", () => {
-    A.packages[+el.dataset.pk][el.dataset.f] = el.checked ? 1 : 0; assumptionsChanged();
+    A.packages[+el.dataset.pk][el.dataset.f] = el.checked ? 1 : 0; (A.ed = A.ed || {})[`packages.${+el.dataset.pk}.${el.dataset.f}`] = el.checked ? 1 : 0; assumptionsChanged();
   }));
   updateAsState();
 }
 function updateAsState() {
-  const same = JSON.stringify(A) === JSON.stringify(DEFAULTS);
+  const same = !A.ed || !Object.keys(A.ed).length;
   $("as-state").textContent = same ? "القيم الافتراضية" : "تم تعديل القيم الافتراضية";
 }
 function assumptionsChanged() { save(KEY_A, A); fillLoc(); $("in-loc").value = inp.loc; renderCalc(); renderRef(); renderBrk(); updateAsState(); }
