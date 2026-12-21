@@ -2342,7 +2342,7 @@ const DX = (() => {
     num = num || [];
     const txt = c => (c && typeof c === "object" ? c.t : c);
     const hr = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${head.map((h, i) => cell(h, widths[i], { fill: C1, c: "FFFFFF", b: 1, jc: "center", top: GD, keep: 1, raw: i === 0 ? cellPic() : "" })).join("")}</w:tr>`;
-    const br = rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, i) => cell(txt(c), widths[i], { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill ? c.fill : ri % 2 ? WS : null, keep: ri === 0 && rows.length > 1 })).join("")}</w:tr>`).join("");
+    const br = rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, i) => cell(txt(c), widths[i], { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill ? c.fill : ri % 2 ? WS : null, keep: (ri === 0 && rows.length > 1) || (ri === rows.length - 2 && rows.length > 3) })).join("")}</w:tr>`).join("");
     return `<w:tbl>${tblPr(widths, BD(RL), 50)}${hr}${br}</w:tbl>` + para("", { after: 140, sz: 8 });
   };
   // pictures: registered per part (document, footer, header) and written to word/media at build time
@@ -2449,15 +2449,22 @@ const vehLoc = (o, R) => `${R.C.full || R.C.name}${ambGov(o) ? `، محافظة 
 // price evidence of the ambulance lines: the vehicle from a converter's published price list, the larger devices from the
 // equipment library, the rest team estimates until supplier quotations replace them
 const AMB_LIB = { amb_spl: 1, amb_bvm: 1, amb_vent: 1, amb_sucf: 1, amb_sucp: 1, amb_aed: 1, amb_mon: 1, amb_spo2: 1, amb_glu: 1 };
+// item numbers of the programme's supplier bill (AMB-V the vehicle, AMB-M01 to AMB-M31 the equipment, AMB-G05 livery, transport and delivery)
+const AMB_CODE = (() => { const o = { amb_veh: "AMB-V", amb_del: "AMB-G05" };
+  ["amb_str", "amb_scoop", "amb_spine", "amb_chair", "amb_vac", "amb_ked", "amb_coll", "amb_spl", "amb_o2f", "amb_o2p", "amb_mask", "amb_bvm", "amb_vent", "amb_airw", "amb_sucf", "amb_sucp",
+   "amb_aed", "amb_mon", "amb_bp", "amb_spo2", "amb_glu", "amb_thr", "amb_bag", "amb_burn", "amb_deliv", "amb_blk", "amb_ppe", "amb_dis", "amb_cab", "amb_seat", "amb_iv"].forEach((k, i) => { o[k] = "AMB-M" + String(i + 1).padStart(2, "0"); });
+  return o; })();
 const AMB_PS = { quote: "عرض مورد", pub: "سعر منشور", lib: "مكتبة الأسعار", team: "تقدير الفريق" };
 const AMB_PB = { quote: "عرض سعر مورد (قالب الأسعار)", pub: "سعر منشور لمصنع تحويل سيارات إسعاف، مقارن بسعر استرشادي منشور", lib: "مكتبة أسعار التجهيز في التطبيق", team: "تقدير الفريق، يستبدل بعروض أسعار الموردين" };
+// the range in words for Arabic paragraphs, where a plus or minus sign before a number moves to its other side
+const rgWords = RG => `أقل بنسبة ${Math.round((1 - RG[0]) * 100)}% وأعلى بنسبة ${Math.round((RG[1] - 1) * 100)}%`;
 function boeVehBlob(M) {
   const o = M.o, R = M.R, S = A.scope, t = R.t, n = R.n, D = DX, body = [], date = todayISO();
   const RB = R.bq ? R : computeProject(Object.assign({}, M.d, { cls: 2 }), A);
   const CF = inp.cf && inp.cf.t === t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {};
   const L = ((RB.bq && RB.bq.r.lines) || []).filter(l => !l.off && l.tot > 0).map(l => {
     const pb = live["e:" + l.key] != null && Math.abs(live["e:" + l.key] - l.up) < 0.005 ? "quote" : l.id === "amb_veh" ? "pub" : AMB_LIB[l.id] ? "lib" : "team";
-    return { ar: l.ar, q: l.q, p: l.up, v: l.tot, pb }; });
+    return { ar: l.ar, code: AMB_CODE[l.id] || "", q: l.q, p: l.up, v: l.tot, pb }; });
   const tot = L.reduce((a, l) => a + l.v, 0) || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`;
   const title = o.name || `توريد ${t.ar}، ${vehCap(n)}`, ce = tot * S.cont[0];
   body.push(D.band("أساس التقدير (Basis of Estimate)", title));
@@ -2470,7 +2477,7 @@ function boeVehBlob(M) {
     ["عدد سيارات الإسعاف", vehCap(n)],
     ["تكلفة السيارة المجهزة الواحدة قبل الاحتياطي", `${fmt(n > 0 ? tot / n : 0)} ر.س`],
     ["طريقة التقدير", "جدول كميات تفصيلي ببنود ومواصفات نموذج كراسة الإسعاف في البرنامج"],
-    ["المدى المتوقع", `من ${fmt(M.grand * M.RG[0])} إلى ${fmt(M.grand * M.RG[1])} ر.س`], ["نسبة المدى", M.RG[2]],
+    ["المدى المتوقع", `من ${fmt(M.grand * M.RG[0])} إلى ${fmt(M.grand * M.RG[1])} ر.س`], ["نسبة المدى", rgWords(M.RG)],
     ["سنة التوريد المتوقعة", String(M.d.year || A.baseYear)]]));
   body.push(D.h2("2. درجة الأدلة في التقدير"));
   body.push(D.p("أساس الكميات:", { b: 1, keep: 1, after: 40 }));
@@ -2479,7 +2486,7 @@ function boeVehBlob(M) {
   body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], Object.keys(AMB_PB).map(b => { const ls = L.filter(l => l.pb === b), v = ls.reduce((a, l) => a + l.v, 0); return ls.length ? [AMB_PB[b], fmt(ls.length), fmt(v), pc(v)] : null; }).filter(Boolean), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.note("ترتيب قوة الأدلة: عروض أسعار الموردين أقواها، ثم الأسعار المنشورة المؤرخة، ثم مكتبة أسعار التجهيز، ثم تقديرات الفريق. البند القائم على تقدير الفريق يستبدل بعرض سعر مورد عبر قالب الأسعار.", {}));
   body.push(D.h2("3. جدول كميات التوريد وأساس أسعاره"));
-  body.push(D.table(["البند", "الكمية", "سعر الوحدة (ر.س)", "القيمة (ر.س)", "أساس السعر"], L.map(l => [l.ar, fmt(l.q), fmt(l.p), fmt(l.v), AMB_PS[l.pb]]).concat([[{ t: "الإجمالي قبل الاحتياطي", b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: fmt(tot), b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }]]), [4038, 900, 1600, 1700, 1400], [1, 2, 3, 4]));
+  body.push(D.table(["البند", "رقم البند في جدول الموردين", "الكمية", "سعر الوحدة (ر.س)", "القيمة (ر.س)", "أساس السعر"], L.map(l => [l.ar, l.code, fmt(l.q), fmt(l.p), fmt(l.v), AMB_PS[l.pb]]).concat([[{ t: "الإجمالي قبل الاحتياطي", b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: fmt(tot), b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }]]), [3238, 1300, 800, 1400, 1500, 1400], [1, 2, 3, 4, 5]));
   body.push(D.note("أساس السعر في الجدول: سعر منشور لمصنع تحويل سيارات إسعاف، أو مكتبة أسعار التجهيز في التطبيق، أو تقدير الفريق، أو عرض مورد عبر قالب الأسعار.", {}));
   body.push(D.h2("4. أساس الأسعار"));
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear}، لمستوى التسعير ${R.lvl.name}، شاملة التوريد وتركيب التجهيزات داخل السيارة وتشغيلها.`));
@@ -2495,7 +2502,8 @@ function boeVehBlob(M) {
     ["مستوى التسعير", R.lvl.name, "حسب المورد وفق قرار المالك"]], [3238, 2400, 4000]));
   body.push(D.h2("6. الافتراضات والاستثناءات"));
   ["الكميات لكل سيارة من نموذج كراسة الإسعاف في البرنامج، والمواصفات في جدول الكميات والمواصفات المرفق بالكراسة.",
-   "السعر يشمل المركبة جديدة مع التحويل الطبي والتجهيزات، والنقل والتأمين والتخليص حتى التسليم في المحافظة."].forEach(s => body.push(D.li(s)));
+   "السعر يشمل المركبة جديدة مع التحويل الطبي والتجهيزات، والنقل والتأمين والتخليص حتى التسليم في المحافظة.",
+   "بنود الفحص والاختبارات والتوثيق والضمان وخدمات ما بعد البيع في جدول الموردين مقطوعية بلا كمية، وتكلفتها محملة على أسعار البنود."].forEach(s => body.push(D.li(s)));
   body.push(D.p("لا يشمل التقدير: تشغيل السيارات (السائقين والمسعفين والوقود)، والصيانة بعد فترة الضمان، والمستهلكات الدوائية.", { b: 1 }));
   body.push(D.h2("7. أكبر البنود قيمة"));
   body.push(D.p("البنود القليلة الأعلى قيمة تحمل معظم التكلفة، ومراجعتها وطلب عروض أسعارها أولى خطوات التحقق من التقدير.", { keep: 1 }));
@@ -2525,7 +2533,7 @@ function boeBlob() {
   body.push(D.facts([
     ["القيمة التقديرية الإجمالية", `${fmt(M.grand)} ر.س`],
     ["مستوى التقدير", `${clsTxt(R)} وفق تصنيف AACE 56R-08 للمباني`],
-    ["المدى المتوقع", `من ${fmt(c.total * RG[0])} إلى ${fmt(c.total * RG[1])} ر.س`], ["نسبة المدى", RG[2]],
+    ["المدى المتوقع", `من ${fmt(c.total * RG[0])} إلى ${fmt(c.total * RG[1])} ر.س`], ["نسبة المدى", rgWords(RG)],
     ["القيمة المؤكدة بمصادرها (مخططات وعروض)", `${Math.floor((RB.conf || 0) * 100 + 1e-9)}%`],
     ["سنة التنفيذ المتوقعة", String(M.d.year || A.baseYear)]]));
   // the basis of the level itself: what each level rests on (AACE 56R-08 methodology by class)
@@ -3283,7 +3291,7 @@ async function tbAmbBooklet(btn) {
   try {
     const T = await tbGetTpl("amb");
     let xml = ambText(T["word/document.xml"], n, T.rep).split("{{AMB_N}}").join(String(n)).split("{{AMB_GOV}}").join(tbX(gov || "...................."));
-    saveBlob(tbDocx(T, xml), ambName(`كراسة الشروط والمواصفات - توريد ${n} سيارة إسعاف${gov ? " - محافظة " + gov : ""}`) + ".docx");
+    saveBlob(tbDocx(T, xml), ambName(`كراسة الشروط والمواصفات لتوريد سيارات الإسعاف - ${vehCap(n)}${gov ? " - محافظة " + gov : ""}`) + ".docx");
     st.textContent = "تم تنزيل كراسة الإسعاف. أرفق معها جدول الكميات والمواصفات لسيارات الإسعاف (Excel).";
   } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج كراسة الإسعاف غير متاح حالياً." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة."; }
   finally { btn.disabled = false; }
@@ -3293,14 +3301,16 @@ async function ambBoqBook(btn) {
   btn.disabled = true; st.textContent = "جارٍ إعداد جدول الإسعاف…";
   try {
     const T = await tbGetTpl("ambx"), F = T.files, files = [], enc = new TextEncoder();
-    const forN = n === 1 ? "للسيارة" : n === 2 ? "لسيارتين" : `لعدد ${n} سيارات`;
+    const forN = n === 1 ? "للسيارة" : n === 2 ? "لسيارتين" : `لعدد ${n} ${n <= 10 ? "سيارات" : "سيارة"}`;
+    // the English half of the bilingual cells: singular for one vehicle
+    const en1 = v => n !== 1 ? v : v.split("({{N}}) Fully Equipped Ambulances").join("({{N}}) Fully Equipped Ambulance").split("{{N}} Vehicles").join("{{N}} Vehicle").split("{{N}} VEHICLES").join("{{N}} VEHICLE");
     Object.keys(F).sort((a, b) => (a === "[Content_Types].xml" ? -1 : b === "[Content_Types].xml" ? 1 : 0)).forEach(k => {
       let v = F[k];
       if (typeof v === "string" && v.startsWith("b64:")) { const s2 = atob(v.slice(4)), u = new Uint8Array(s2.length); for (let i = 0; i < s2.length; i++) u[i] = s2.charCodeAt(i); files.push({ name: k, data: u }); return; }
-      v = ambText(v, n, T.x.rep).split("{{N}}").join(String(n)).split("{{NV}}").join(String(n)).split("{{FORN}}").join(forN).split("{{GOV}}").join(tbX(gov || "..........."));
+      v = ambText(en1(v), n, T.x.rep).split("{{N}}").join(String(n)).split("{{NV}}").join(String(n)).split("{{FORN}}").join(forN).split("{{GOV}}").join(tbX(gov || "..........."));
       files.push({ name: k, data: enc.encode(v) });
     });
-    saveBlob(tbZip(files, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ambName(`جدول الكميات والمواصفات - ${n} سيارة إسعاف${gov ? " - محافظة " + gov : ""}`) + ".xlsx");
+    saveBlob(tbZip(files, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ambName(`جدول الكميات والمواصفات لسيارات الإسعاف - ${vehCap(n)}${gov ? " - محافظة " + gov : ""}`) + ".xlsx");
     st.textContent = "تم تنزيل جدول الكميات والمواصفات لسيارات الإسعاف.";
   } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج جدول الإسعاف غير متاح حالياً." : "تعذر إعداد الجدول، تحقق من الاتصال وأعد المحاولة."; }
   finally { btn.disabled = false; }
