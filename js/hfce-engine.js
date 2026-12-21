@@ -2155,7 +2155,8 @@ function cfBook(kind, lines, info) {
     li++;
     const r = row(), rn = sh.rows.length + 1;
     r[c.code] = [`${gi}.${li}`, "code"]; r[c.name] = [EN ? (l.en || l.ar) : l.ar, "lbl"]; r[c.u] = [l.u, "txt_c"]; r[c.key] = [l.key, "txt"];
-    if (Q) { r[c.q] = [null, "in_num"]; r[c.dwg] = [null, "in_txt_c"]; r[c.rev] = [null, "in_txt_c"]; r[c.note] = [null, "in_txt"]; }
+    if (Q) { const pv = info.pre && info.pre[l.key];
+      r[c.q] = [pv ? Math.round(pv.q * 100) / 100 : null, "in_num"]; r[c.dwg] = [pv ? pv.dwg || null : null, "in_txt_c"]; r[c.rev] = [pv ? pv.rev || null : null, "in_txt_c"]; r[c.note] = [pv ? pv.note || null : null, "in_txt"]; }
     else { const q = Math.round(l.q * 100) / 100; r[c.q] = [q, Number.isInteger(q) ? "num" : "qty1"]; r[c.p] = [null, "in_num"];
       r[c.amt] = [{ f: `IF(${L(c.p)}${rn}="","",${L(c.q)}${rn}*${L(c.p)}${rn})`, v: 0 }, "num"]; r[c.brand] = [null, "in_txt"]; r[c.note] = [null, "in_txt"]; }
     sh.add(r); if (!r0) r0 = rn; r1 = rn;
@@ -2791,6 +2792,7 @@ function cfRender() {
   $("cf-tq").disabled = !lines.length; $("cf-tp").disabled = !lines.length;
   const m = $("cf-meth"); if (!m.options.length) m.innerHTML = CF_METH.map(([k2, a]) => `<option value="${k2}">${esc(a)}</option>`).join(""); m.value = S.meth || "avg";
   $("cf-res").innerHTML = cfResultHtml(cfLast);
+  if (typeof dxfRender === "function" && dxfR) dxfRender();
   $("cf-st").innerHTML = (lines.length ? cfStatusHtml(S, R.conf, lines.length) : `<p class="hint">${TT("لا توجد بنود تفصيلية لهذا المشروع. القوالب متاحة عندما يكون للمشروع جدول أعمال أو جدول تجهيز تفصيلي.", "This project has no detailed lines. The templates are available when the project has a detailed works or equipment bill.")}</p>`);
 }
 (() => {
@@ -2818,6 +2820,113 @@ function cfRender() {
       Object.keys(S.qs).forEach(k => { const id = k.slice(2);
         if (k[0] === "r") { const m = (wkOv().rh || {})[kS]; if (m) delete m[id]; } else { const o = cfOvOf(k, "q"); if (o[id] === S.qs[k].v) delete o[id]; } }); S.qs = {}; }
     cfLast = null; save(KEY_I, inp); changed(); cfRender();
+  });
+})();
+
+// ---------------- reading quantities from an AutoCAD drawing (DXF) ----------------
+// The drawing is read on this device by js/hfce-dxf.js and never sent anywhere. Each group found (block, door width,
+// wall thickness, layer) is linked once to a bill item; the links are kept on this device for the next drawings of the
+// same office. The quantities fill the designer's quantities template, which then goes through the normal upload and
+// review: nothing enters the estimate straight from the drawing.
+const fmtD = (v, d) => new Intl.NumberFormat("en-US", { maximumFractionDigits: d == null ? 0 : d }).format(v);
+const KEY_DXF = "hcp-dxf-map-v1";
+var dxfR = null, dxfFile = "";   // var: cfRender may run before this line
+const dxfMap = () => { try { return JSON.parse(localStorage.getItem(KEY_DXF) || "{}") || {}; } catch (e) { return {}; } };
+const dxfMapSave = m => { try { localStorage.setItem(KEY_DXF, JSON.stringify(m)); } catch (e) { /* storage full or blocked */ } };
+// the measure an item takes from a group follows the unit of the item
+function dxfMeasure(kind, u, g, o) {
+  const m2 = /م²|m2|m²/.test(u), m3 = /م³|m3|m³/.test(u), m1 = !m2 && !m3 && /^(م|م\.ط|m|lm)$/.test(String(u).trim()), cnt = !m1 && !m2 && !m3 && !/%|طن|كجم|kg|ton/i.test(u);
+  if (kind === "b" || kind === "d") return cnt ? { q: g.n, how: TT("العدد", "count") } : null;
+  if (kind === "w") { if (m1) return { q: g.len, how: TT("الطول", "length") }; if (m2) return { q: g.len * o.h, how: TT(`الطول × ارتفاع ${fmtD(o.h, 2)} م`, `length × height ${fmtD(o.h, 2)} m`) };
+    if (m3) return { q: g.len * o.h * g.t / 100, how: TT(`الطول × الارتفاع × السماكة`, "length × height × thickness") }; return null; }
+  if (kind === "l") { if (m1) return { q: g.len, how: TT("طول الخطوط", "line length") }; if (m2) return g.area > 0 ? { q: g.area, how: TT("مساحة الأشكال المقفولة", "closed area") } : null; return null; }
+  return null;
+}
+function dxfGroups(R) {
+  const G = [];
+  R.blocks.forEach(b => G.push({ id: "b:" + b.key, kind: "b", g: b, label: b.name || TT(`بلوك ديناميكي ${b.w}×${b.h} سم`, `Dynamic block ${b.w}×${b.h} cm`), qty: `${fmt(b.n)}`, svg: b.svg }));
+  R.doors.forEach(d => G.push({ id: "d:" + d.w, kind: "d", g: d, label: TT(`باب مرسوم بدون بلوك، عرض ${fmtD(d.w, 2)} م`, `Door drawn without a block, ${fmtD(d.w, 2)} m wide`), qty: fmt(d.n) }));
+  R.walls.forEach(w => G.push({ id: "w:" + w.t, kind: "w", g: w, label: TT(`جدار سماكة ${w.t} سم`, `Wall ${w.t} cm thick`), qty: `${fmtD(w.len, 1)} م` }));
+  R.layers.forEach(l => G.push({ id: "l:" + l.name, kind: "l", g: l, label: TT(`الطبقة ${l.name}`, `Layer ${l.name}`), qty: `${fmtD(l.len, 1)} م${l.area > 0 ? `، ${fmtD(l.area, 1)} م²` : ""}` }));
+  return G;
+}
+function dxfOpts() { const h = Number(($("dxf-h") || {}).value) || 3, f = Math.max(1, Math.round(Number(($("dxf-f") || {}).value) || 1)); return { h, f }; }
+function dxfQuantities() {
+  if (!dxfR) return { pre: {}, n: 0 };
+  const lines = cfLines(detR()), by = Object.fromEntries(lines.map(l => [l.key, l])), M = dxfMap(), o = dxfOpts(), pre = {};
+  const dwg = (($("dxf-dwg") || {}).value || "").trim() || dxfFile, rev = (($("dxf-rev") || {}).value || "").trim();
+  dxfGroups(dxfR).forEach(G => { const key = M[G.id], l = key && by[key]; if (!l) return; const m = dxfMeasure(G.kind, l.u, G.g, o); if (!m) return;
+    const p = pre[key] = pre[key] || { q: 0, dwg, rev, src: [] }; p.q += m.q * o.f; p.src.push(G.label); });
+  Object.values(pre).forEach(p => { p.note = TT("من مخطط DXF: ", "From DXF drawing: ") + p.src.join("، ").slice(0, 240); });
+  return { pre, n: Object.keys(pre).length };
+}
+function dxfRender() {
+  const box = $("dxf-res"); if (!box) return;
+  const btn = $("dxf-tq");
+  if (!dxfR) { box.innerHTML = ""; if (btn) btn.disabled = true; return; }
+  const R = dxfR, lines = cfLines(detR()), M = dxfMap(), o = dxfOpts(), P = detR();
+  const grpOpts = sel => { let g = null, h = `<option value="">${TT("بدون ربط", "Not linked")}</option>`;
+    lines.forEach(l => { if (l.grp !== g) { if (g !== null) h += "</optgroup>"; g = l.grp; h += `<optgroup label="${esc(g)}">`; }
+      h += `<option value="${esc(l.key)}" ${l.key === sel ? "selected" : ""}>${esc(bqEN() ? (l.en || l.ar) : l.ar)} (${esc(l.u)})</option>`; });
+    return h + (g !== null ? "</optgroup>" : ""); };
+  const by = Object.fromEntries(lines.map(l => [l.key, l]));
+  const rowsOf = kind => dxfGroups(R).filter(G => G.kind === kind).map(G => {
+    const key = M[G.id] || "", l = by[key], m = l ? dxfMeasure(G.kind, l.u, G.g, o) : null;
+    const res = !key ? "" : !l ? TT("البند غير موجود في هذا المشروع", "Item not in this project") : m ? `${fmtD(m.q * o.f, 1)} ${esc(l.u)}<br><span class="hint">${esc(m.how)}${o.f > 1 ? ` × ${o.f}` : ""}</span>` : `<span class="dxf-bad">${TT("وحدة البند لا تناسب هذه المجموعة", "The item unit does not fit this group")}</span>`;
+    return `<tr><td class="dxf-svg">${G.svg || ""}</td><td>${esc(G.label)}</td><td class="n">${G.qty}</td><td><select data-dxf="${esc(G.id)}" aria-label="${esc(TT("ربط ", "Link ") + G.label)}">${grpOpts(key)}</select></td><td class="n">${res}</td></tr>`; }).join("");
+  const sec = (title, kind, hint) => { const rows = rowsOf(kind); if (!rows) return "";
+    return `<h3 class="dxf-h">${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}<div class="tablewrap"><table class="bq-table dxf-tb" data-no-tr><thead><tr><th></th><th>${TT("المجموعة", "Group")}</th><th class="n">${TT("المقروء", "Read")}</th><th>${TT("بند جدول الكميات", "Bill item")}</th><th class="n">${TT("الكمية", "Quantity")}</th></tr></thead><tbody>${rows}</tbody></table></div>`; };
+  const unread = Object.keys(R.unread).map(t => `${t} (${fmt(R.unread[t])})`).concat(R.xrefs.map(x => TT(`ملف مربوط غير مرسل: ${x}`, `Linked file not sent: ${x}`)));
+  const how = { header: TT("من إعدادات الملف", "from the file settings"), doors: TT("مستنتجة من مقاس الأبواب", "inferred from the door sizes"), size: TT("مستنتجة من حجم الرسمة، تأكد منها", "inferred from the drawing size, check it") }[R.units.how];
+  const gross = R.outline ? R.outline.area : 0, proj = P.area || 0, ratio = gross && proj ? gross * o.f / proj : 0;
+  const chk = !gross ? TT("لم يجد التطبيق حدا خارجيا واضحا للمبنى، فلم يقارن المساحة.", "No clear outline of the building was found, so the area was not compared.")
+    : TT(`الحد الخارجي ${fmtD(gross, 1)} م²${o.f > 1 ? ` × ${o.f} أدوار` : ""} مقابل مساحة المشروع ${fmt(proj)} م² (${Math.round(ratio * 100)}%).`, `Outline ${fmtD(gross, 1)} m²${o.f > 1 ? ` × ${o.f} floors` : ""} against the project area ${fmt(proj)} m² (${Math.round(ratio * 100)}%).`)
+      + (ratio && (ratio < 0.7 || ratio > 1.3) ? " " + TT("الفرق كبير: راجع الوحدة أو عدد الأدوار أو أن المخطط لكامل المبنى.", "The gap is large: check the unit, the number of floors, or whether the drawing covers the whole building.") : "");
+  const sp = R.spaces.filter(s => !s.isOutline).slice(0, 60).map(s => `<tr><td>${esc(s.name || TT("بدون اسم", "No name"))}</td><td>${esc(s.layer)}</td><td class="n">${fmtD(s.area, 1)}</td></tr>`).join("");
+  const Q = dxfQuantities();
+  box.innerHTML = `<div class="dxf-sum" role="status">
+      <p><b>${esc(dxfFile)}</b>: ${TT("الوحدة", "Unit")} ${esc(R.units.name)} (${how})، ${fmt(R.counts.ents)} ${TT("عنصر", "entities")}، ${fmt(R.blocks.reduce((a, b) => a + b.n, 0))} ${TT("بلوك", "blocks")}، ${fmt(R.spaces.length)} ${TT("شكل مقفول", "closed shapes")}.</p>
+      <p>${chk}</p>
+      ${unread.length ? `<p class="dxf-bad">${TT("لم يقرأ", "Not read")}: ${esc(unread.join("، "))}</p>` : ""}
+      <p class="hint">${TT(`بنود مربوطة: ${Q.n}. الربط يحفظ في هذا الجهاز ويستخدم مع مخططات نفس المكتب.`, `Linked items: ${Q.n}. Links are kept on this device for drawings of the same office.`)}</p></div>
+    ${sec(TT("العناصر المتكررة (البلوكات)", "Repeated objects (blocks)"), "b", TT("العدد يشمل البلوكات المتداخلة داخل بلوكات أخرى.", "The count includes blocks nested in other blocks."))}
+    ${sec(TT("أبواب مرسومة بدون بلوك", "Doors drawn without a block"), "d", "")}
+    ${sec(TT("الجدران", "Walls"), "w", TT("من كل خطين متوازيين على مسافة سماكة جدار. الكمية بالمتر الطولي أو بالمتر المربع بالارتفاع حسب وحدة البند، قبل خصم فتحات الأبواب والنوافذ.", "From pairs of parallel lines one wall thickness apart. Length or area by the height, by the unit of the item, before deducting door and window openings."))}
+    ${sec(TT("الطبقات", "Layers"), "l", "")}
+    ${sp ? `<details class="dxf-sp"><summary>${TT(`الفراغات المقروءة (${fmt(R.spaces.filter(s => !s.isOutline).length)})، مجموعها ${fmtD(R.spaceArea, 1)} م²`, `Spaces read (${fmt(R.spaces.filter(s => !s.isOutline).length)}), total ${fmtD(R.spaceArea, 1)} m²`)}</summary><div class="tablewrap"><table class="bq-table" data-no-tr><thead><tr><th>${TT("الاسم", "Name")}</th><th>${TT("الطبقة", "Layer")}</th><th class="n">${TT("المساحة م²", "Area m²")}</th></tr></thead><tbody>${sp}</tbody></table></div></details>` : ""}`;
+  if (btn) btn.disabled = !Q.n;
+}
+(() => {
+  const f = $("dxf-file"); if (!f) return;
+  f.addEventListener("change", async e => {
+    const file = e.target.files && e.target.files[0]; if (!file) return; e.target.value = "";
+    const st = $("dxf-st"); st.textContent = TT("جاري قراءة المخطط...", "Reading the drawing...");
+    try {
+      if (!/\.dxf$/i.test(file.name)) throw new Error("ext");
+      if (file.size > 80 * 1024 * 1024) throw new Error("size");
+      const txt = await file.text(); dxfFile = file.name.replace(/\.dxf$/i, ""); dxfR = DXF.analyze(DXF.parse(txt)); st.textContent = "";
+      if (!$("dxf-dwg").value) $("dxf-dwg").value = dxfFile;
+    } catch (err) {
+      dxfR = null;
+      st.textContent = err.message === "dwg" || err.message === "ext" ? TT("الملف ليس DXF. احفظه من AutoCAD بصيغة DXF (Save As ثم DXF) وارفعه.", "The file is not DXF. Save it from AutoCAD as DXF (Save As, DXF) and upload it.")
+        : err.message === "binary" ? TT("الملف DXF ثنائي. احفظه من AutoCAD بصيغة DXF نصية (ASCII).", "The file is a binary DXF. Save it from AutoCAD as ASCII DXF.")
+        : err.message === "size" ? TT("الملف أكبر من 80 ميجابايت.", "The file is larger than 80 MB.") : TT("تعذرت قراءة الملف.", "The file could not be read.");
+    }
+    dxfRender();
+  });
+  const h = $("dxf-h"); if (h && !h.value) { const R = detR(), G = R.wk && R.wk.G; h.value = G ? Math.round((G.fh - 0.7) * 10) / 10 : 3; }
+  ["dxf-h", "dxf-f", "dxf-dwg", "dxf-rev"].forEach(id => $(id).addEventListener("input", () => dxfRender()));
+  $("dxf-res").addEventListener("change", e => { const s = e.target.closest && e.target.closest("select[data-dxf]"); if (!s) return;
+    const M = dxfMap(); if (s.value) M[s.dataset.dxf] = s.value; else delete M[s.dataset.dxf]; dxfMapSave(M); dxfRender(); });
+  $("dxf-clear").addEventListener("click", () => { dxfMapSave({}); dxfRender(); });
+  $("dxf-tq").addEventListener("click", () => {
+    const R = detR(), lines = cfLines(R), Q = dxfQuantities(); if (!lines.length || !Q.n) return;
+    const tn = R.t.ar.replace(/[\\/:*?"<>|]+/g, " ").trim();
+    const sheets = cfBook("q", lines, { t: R.t.en, sector: "hc", k: Number(inp.scope) | 0, pre: Q.pre,
+      title: `${Number(inp.scope) ? "قالب حصر كميات التأهيل من مخططات المسح" : "قالب حصر الكميات من المخططات"}، ${R.t.ar}`,
+      sub: `${R.C.full}، ${fmt(R.n)} ${R.t.unit}، ${fmt(R.area)} م²، التاريخ ${todayISO()}، كميات مقروءة من المخطط ${dxfFile} تراجع قبل الرفع` });
+    const name = `قالب الكميات من المخطط ${tn}.xlsx`;
+    saveBlob(XL.build({ title: name, sheets }), name);
   });
 })();
 
