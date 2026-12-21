@@ -278,6 +278,53 @@ test("construction booklet downloads as a valid Word file from a template", asyn
   expect(errors).toEqual([]);
 });
 
+// an invented equipping booklet with the placeholders of the equipping template, including a repeated table row
+function fakeEqdTemplate() {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const p = t => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+  const row = `<w:tbl><w:tr><w:tc>${p("البند")}</w:tc><w:tc>${p("المواصفات")}</w:tc></w:tr><w:tr><w:tc>${p("{{GS_K}}")}</w:tc><w:tc>${p("{{GS_V}}")}</w:tc></w:tr></w:tbl>`;
+  const parts = {
+    "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p("لمشروع {{TITLE}}")}${p("المشروع عبارة عن {{WHAT}}")}${p("{{LOC}}")}${p("توريد {{KIND}} {{FOR}}")}${p("{{NI}} بنداً في {{ND}} قسماً")}${p("{{PLACE}}")}${p("المدة {{DUR}}")}${p("{{EQL}}")}${row}<w:sectPr/></w:body></w:document>`
+  };
+  const key = crypto.randomBytes(32), iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const enc = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(parts)))), c.final(), c.getAuthTag()]);
+  return { key: key.toString("base64"), bin: Buffer.concat([iv, enc]) };
+}
+
+test("the equipping booklet follows the equipment bill of quantities", async ({ page }, info) => {
+  const T = fakeEqdTemplate();
+  await routeTemplate(page, T.bin);
+  const errors = await openOut(page, Object.assign({}, cfg, { tpl: { eqd: { k: T.key, v: "test" } } }));
+  await page.fill('#p-out [data-o="name"]', "مستشفى تجريبي");
+  await page.locator('#p-out [data-o="name"]').dispatchEvent("change");
+  const b = page.locator("#out-eqd");
+  await expect(b).toBeEnabled();
+  const [dl] = await Promise.all([page.waitForEvent("download"), b.click()]);
+  expect(dl.suggestedFilename()).toBe("كراسة الشروط والمواصفات للتجهيز - مستشفى تجريبي.docx");
+  const f = info.outputPath("booklet-eqd.docx");
+  await dl.saveAs(f);
+  const xml = await (await JSZip.loadAsync(require("fs").readFileSync(f))).file("word/document.xml").async("string");
+  expect(xml).not.toMatch(/\{\{[A-Z0-9_]+\}\}/);
+  expect(xml).toContain("لمشروع توريد وتركيب الأجهزة الطبية");
+  expect(xml).toContain("لمستشفى تجريبي");
+  expect(xml).toContain("المدة ....");
+  expect(xml).toContain("أجهزة طبية رئيسية");
+  expect(xml).toContain("IEC 60601-1");
+  expect(xml).toContain("المعايير الفنية");
+  expect((xml.match(/<w:tr>/g) || []).length).toBeGreaterThan(3);   // the specification row was repeated per group
+  expect(xml).toMatch(/: \d+ بنداً\.|: \d+ بنود\.|: بند واحد\.|: بندان\./);
+  const bad = await page.evaluate(x => !!new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"), xml);
+  expect(bad).toBe(false);
+  // without the equipping package the button is off
+  await pk(page, "eqp").uncheck();
+  await expect(b).toBeDisabled();
+  await expect(b).toHaveAttribute("title", "اختر حزمة تجهيز المستشفى");
+  expect(errors).toEqual([]);
+});
+
 test("the rehabilitation booklet follows the rehabilitation estimate", async ({ page }, info) => {
   const T = fakeTemplate();
   await routeTemplate(page, T.bin);

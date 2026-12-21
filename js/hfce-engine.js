@@ -2706,6 +2706,8 @@ function renderOut() {
     b.textContent = o.reh ? "كراسة الشروط والمواصفات للتأهيل (Word)" : "كراسة الشروط والمواصفات للإنشاء (Word)";
     const okE = !!(A.tpl && A.tpl.eqp && A.tpl.eqp.k), e = $("out-eqb"), hasE = !!(o.eqp && R.bq && eqLines(M).length);
     e.disabled = !(okE && hasE); e.title = !okE ? "نموذج جدول الكميات غير متاح" : !hasE ? "اختر حزمة تجهيز المستشفى" : "";
+    const okD = !!(A.tpl && A.tpl.eqd && A.tpl.eqd.k), d = $("out-eqd");
+    d.disabled = !(okD && hasE); d.title = !okD ? "نموذج كراسة التجهيز غير متاح" : !hasE ? "اختر حزمة تجهيز المستشفى" : "";
     $("out-eqp-pr").hidden = true;
     $("out-tender-hint").textContent = "الكراسة بنموذج البرنامج: الأجزاء الثابتة كما هي، ونطاق العمل والشروط الخاصة والمواصفات الفنية تتولد من بيانات المشروع. وكراسة التأهيل تبنى على نتيجة تقييم حالة المبنى إن وجدت."; }
   $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
@@ -2835,6 +2837,7 @@ function outReport() {
   });
   $("out-tender").addEventListener("click", e => tbConBooklet(e.currentTarget));
   $("out-eqb").addEventListener("click", e => eqBook(e.currentTarget));
+  $("out-eqd").addEventListener("click", e => tbEqdBooklet(e.currentTarget));
   $("out-boq").addEventListener("click", () => { exportMaker = outReport; try { $("btn-export").click(); } finally { exportMaker = null; } });
   $("out-boe").addEventListener("click", () => { const st = $("out-tender-st");
     try { const r = boeBlob(); saveBlob(r.blob, r.name); st.textContent = "تم حفظ مستند أساس التقدير"; } catch (e) { st.textContent = "تعذر إعداد مستند أساس التقدير"; } });
@@ -2887,8 +2890,15 @@ function tbPara(xml, mark) {
   const a = Math.max(xml.lastIndexOf("<w:p ", i), xml.lastIndexOf("<w:p>", i)), b = xml.indexOf("</w:p>", i) + 6;
   return [a, b];
 }
-// fill the template: F scalar fields, L repeated rows (one paragraph per value, none when empty), C conditions, X raw paragraphs
-function tbFill(xml, F, L, C, X) {
+// fill the template: F scalar fields, L repeated rows (one paragraph per value, none when empty), C conditions, X raw paragraphs,
+// T repeated table rows (the row that carries {{K_K}} and {{K_V}} is copied once per [key, value] pair)
+function tbFill(xml, F, L, C, X, T) {
+  Object.keys(T || {}).forEach(k => {
+    const i = xml.indexOf(`{{${k}_K}}`); if (i < 0) return;
+    const a = Math.max(xml.lastIndexOf("<w:tr ", i), xml.lastIndexOf("<w:tr>", i)), b = xml.indexOf("</w:tr>", i) + 7, row = xml.slice(a, b);
+    const rows = T[k].map(([kk, v], j) => (j ? row.replace(/ w14:(paraId|textId)="[^"]*"/g, "") : row).replace(`{{${k}_K}}`, tbX(kk)).replace(`{{${k}_V}}`, tbX(v)));
+    xml = xml.slice(0, a) + rows.join("") + xml.slice(b);
+  });
   Object.keys(X || {}).forEach(k => {
     const r = tbPara(xml, `{{${k}}}`); if (!r) return;
     xml = xml.slice(0, r[0]) + (X[k] || "") + xml.slice(r[1]);
@@ -2992,6 +3002,53 @@ function tbConData(M) {
     },
     L: { EL, EL2: EL, SC, SPX: G.spx }, C: { IFEQP: eq, IFNEW: !rh }, X: { SPECX: G.spec }, name, rh
   };
+}
+// the equipping booklet (supply template of the programme) from the equipment bill of quantities
+const nItems = n => n === 1 ? "بند واحد" : n === 2 ? "بندان" : n <= 10 ? `${n} بنود` : `${n} بنداً`;
+const arJoin = a => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join("، ") + " و" + a[a.length - 1];
+const arFor = n => (/^ال/.test(n) ? "لل" + n.slice(2) : "ل" + n);
+const EQD_GS = {
+  me: "أجهزة طبية كهربائية مطابقة لمتطلبات السلامة IEC 60601-1 والتوافق الكهرومغناطيسي IEC 60601-1-2، مصنعة وفق نظام الجودة ISO 13485، وحاصلة على CE أو FDA، مع التركيب والمعايرة والتشغيل والتدريب ومتطلبات التجهيز المسبق للموقع.",
+  mm: "أجهزة طبية مطابقة لمتطلبات السلامة IEC 60601-1 حيث تنطبق، مصنعة وفق نظام الجودة ISO 13485، وحاصلة على CE أو FDA، مع الملحقات ومستلزمات التشغيل الأولي.",
+  mf: "أثاث طبي بأسطح ملساء قابلة للتنظيف والتطهير ومقاومة للمطهرات المستخدمة في المنشآت الصحية، والأسرة الكهربائية مطابقة للمواصفة IEC 60601-2-52.",
+  gf: "أثاث عام متين بأسطح قابلة للتنظيف، مطابق لمتطلبات المتانة والسلامة في المواصفات الدولية المنطبقة مثل ANSI/BIFMA للأثاث المكتبي.",
+  it: "أجهزة تقنية معلومات واتصالات مطابقة لمتطلبات السلامة IEC 62368-1، بأحدث إصدار متاح من البرمجيات مع تراخيصها، ومتوافقة مع شبكة المنشأة."
+};
+function tbEqdData(M) {
+  const o = M.o, R = M.R, t = R.t, C = R.C, lines = eqLines(M);
+  const gov = (o.gov || "").replace(/^محافظة\s+/, ""), dist = o.dist || "";
+  const name = o.name || `${t.ar}${R.n > 0 ? ` (${R.n}) ${t.unit}` : ""}`;
+  const has = c => lines.some(l => l.cat === c);
+  const kinds = [has("me") || has("mm") ? "الأجهزة الطبية" : "", has("mf") ? "الأثاث الطبي" : "", has("gf") ? "الأثاث العام" : "", has("it") ? "أجهزة تقنية المعلومات" : ""].filter(Boolean);
+  const KIND = arJoin(kinds), where = (gov ? `محافظة ${gov} - ` : "") + (C.full || C.name);
+  const deps = BQ.ord.filter(dk => lines.some(l => l.dep === dk));
+  const EQL = deps.map(dk => `${BQ.D[dk][0]}: ${nItems(lines.filter(l => l.dep === dk).length)}.`);
+  const GS = ["me", "mm", "mf", "gf", "it"].filter(has).map(c => [BQ.CATS[c].ar, EQD_GS[c]]).concat([
+    ["التركيب والتشغيل", "يشمل التوريد النقل إلى مواقع الأقسام والتركيب والتوصيل بالخدمات والمعايرة والتشغيل التجريبي والتدريب، وفق تعليمات الشركة المصنعة."],
+    ["الضمان وقطع الغيار", "ضمان مصنعي لا يقل عن سنتين من تاريخ الاستلام النهائي، مع توفر قطع الغيار والخدمة الفنية خلال مدة الضمان وبعدها."],
+    ["المعايير الفنية", "الالتزام بالمواصفات الفنية التفصيلية لكل بند في ملف جدول الكميات والمواصفات، وهي حد أدنى يجوز تجاوزه بما هو أفضل."]]);
+  const FOR = arFor(name);
+  return {
+    F: {
+      TITLE: `توريد وتركيب ${KIND} ${FOR}`, WHAT: `توريد وتركيب وتشغيل ${KIND} ${FOR} ب${where}`, FOR, KIND, PLACE: where,
+      LOC: dist || gov ? `${dist ? dist + " - " : ""}${gov ? "محافظة " + gov + " " : ""}ب${C.full || C.name}` : `يحدد موقع المشروع (المحافظة والمديرية) ب${C.full || C.name}`,
+      DUR: "....", NI: String(lines.length), ND: String(deps.length)
+    },
+    L: { EQL }, C: {}, X: {}, T: { GS }, name, n: lines.length
+  };
+}
+async function tbEqdBooklet(btn) {
+  const M = outModel(), st = $("out-tender-st");
+  if (!M.o.eqp || !M.R.bq) { st.textContent = "اختر حزمة تجهيز المستشفى أولاً."; return; }
+  btn.disabled = true; st.textContent = "جارٍ إعداد كراسة التجهيز…";
+  try {
+    const D = tbEqdData(M); if (!D.n) { st.textContent = "لا توجد بنود تجهيز في هذا التقدير."; return; }
+    const T = await tbGetTpl("eqd"), blob = tbDocx(T, tbFill(T["word/document.xml"], D.F, D.L, D.C, D.X, D.T));
+    saveBlob(blob, ("كراسة الشروط والمواصفات للتجهيز - " + D.name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx");
+    st.textContent = "تم تنزيل كراسة التجهيز. أرفق معها جدول الكميات والمواصفات للتجهيز (Excel) فهو الشق الثاني من ملحقها.";
+  } catch (e) {
+    st.textContent = String(e && e.message).includes("no_template") ? "نموذج كراسة التجهيز غير متاح حالياً." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة.";
+  } finally { btn.disabled = false; }
 }
 let TB_CACHE = {};
 // the template file is published encrypted; its key comes with the signed-in configuration only
