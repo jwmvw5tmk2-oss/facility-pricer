@@ -30,6 +30,16 @@ test("evenly repeated parallel lines are not taken as walls", () => {
   expect(DXF.analyze(M).walls).toEqual([]);
 });
 
+test("paper space (title block and frame) is left out of the plan", () => {
+  let t = "0\nSECTION\n2\nENTITIES\n";
+  for (const y of [0, 200]) t += `0\nLINE\n8\nW\n10\n0\n20\n${y}\n11\n5000\n21\n${y}\n`;
+  for (const y of [0, 200]) t += `0\nLINE\n67\n1\n8\nFRAME\n10\n0\n20\n${y + 9000}\n11\n8000\n21\n${y + 9000}\n`;
+  t += "0\nENDSEC\n0\nEOF\n";
+  const M = DXF.parse(t); M.units = 4;
+  expect(M.paper).toBe(2);
+  expect(DXF.analyze(M).walls.map(w => Math.round(w.len))).toEqual([5]);
+});
+
 test("a DWG or binary file is refused with a clear reason", () => {
   expect(() => DXF.parse("AC1032 rest")).toThrow("dwg");
   expect(() => DXF.parse("AutoCAD Binary DXF\r\n")).toThrow("binary");

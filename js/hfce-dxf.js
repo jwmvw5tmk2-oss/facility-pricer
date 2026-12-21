@@ -48,6 +48,7 @@
         case 50: e.a0 = n; break;
         case 51: e.a1 = n; break;
         case 70: e.flag = parseInt(s, 10); break;
+        case 67: e.ps = parseInt(s, 10) === 1; break;   // paper space (title block, viewports, notes): not part of the plan
         case 210: e.nx = n; break; case 220: e.ny = n; break; case 230: e.nz = n; break;
       }
     }
@@ -87,7 +88,7 @@
               if (h.flag & 4) M.xrefs.push(h.name);
             } else i++;
           }
-        } else if (sec === "ENTITIES") { const r = collect(P, i, "ENDSEC"); M.ents = r.list; i = r.next; }
+        } else if (sec === "ENTITIES") { const r = collect(P, i, "ENDSEC"); M.ents = r.list.filter(e => !e.ps); M.paper = r.list.length - M.ents.length; i = r.next; }
       } else i++;
     }
     return M;
