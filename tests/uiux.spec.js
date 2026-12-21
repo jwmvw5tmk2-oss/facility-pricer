@@ -49,7 +49,7 @@ test("green theme keeps the green header row in the white quotation", async ({ p
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.click("#t-out");
   const th = page.locator("#q-sheet .q-table thead th").first();
-  await expect(th).toHaveCSS("background-color", "rgb(46, 107, 104)");
+  await expect(th).toHaveCSS("background-color", "rgb(37, 121, 115)");
   expect(errors).toEqual([]);
 });
 

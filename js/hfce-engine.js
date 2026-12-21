@@ -30,7 +30,11 @@ function limCheck(el, lo, hi) {
   B.CAL = n ? { items: n, refs: c.refs.length } : null;
 })(DEFAULTS && DEFAULTS.eqcal);
 /* pricing data (DEFAULTS) is loaded from the server after sign-in */
-const CATS = ["المدن الطبية والمستشفيات العامة", "المستشفيات التخصصية", "المراكز التخصصية", "الطوارئ والأوبئة والإغاثة", "الرعاية الصحية الأولية والخدمات الطرفية", "الخدمات الصحية المساندة"];
+const CATS = ["المدن الطبية والمستشفيات العامة", "المستشفيات التخصصية", "المراكز التخصصية", "الطوارئ والأوبئة والإغاثة", "الرعاية الصحية الأولية والخدمات الطرفية", "الخدمات الصحية المساندة", "سيارات الإسعاف"];
+// display order of the categories: ambulances first
+const CAT_ORD = [6, 0, 1, 2, 3, 4, 5];
+// a vehicle project (equipped ambulances): no building, the bill is the vehicle with its equipment, its own booklet and supplier bill
+const isVeh = t => !!(t && t.en === "Equipped Ambulances");
 
 // Full project estimate: returns the four columns (new + 3 rehab levels) for the chosen work package.
 function idxState(A) {
@@ -246,7 +250,7 @@ function fixLabUnits(o) {
   return o;
 }
 // display order: by category, then as defined
-const typeOrder = () => CATS.flatMap((c, ci) => A.types.map((t, i) => i).filter(i => A.types[i].cat === ci));
+const typeOrder = () => CAT_ORD.filter(ci => CATS[ci]).flatMap(ci => A.types.map((t, i) => i).filter(i => A.types[i].cat === ci));
 const EXAMPLE = { country: 0, type: 3, units: 100, pkg: 2, scope: 0, level: 1, loc: 0, area: "", year: 2026, addons: [0, 0, 0, 0], ops: 0, opsYears: 3, opsAdj: 0, opsWhy: "", opsOnly: false, cls: 2 };
 let inp = (() => {
   const s = load(KEY_I);
@@ -286,7 +290,7 @@ function showTab(name) {
 /* ---------------- inputs ---------------- */
 function buildInputs() {
   const sel = $("in-type");
-  sel.innerHTML = CATS.map((c, ci) =>
+  sel.innerHTML = CAT_ORD.filter(ci => A.types.some(t => t.cat === ci)).map(ci => [CATS[ci], ci]).map(([c, ci]) =>
     `<optgroup label="${esc(c)}">` +
     A.types.map((t, i) => t.cat === ci ? `<option value="${i}">${esc(t.ar)}</option>` : "").join("") +
     `</optgroup>`).join("");
@@ -321,6 +325,11 @@ function buildInputs() {
   $("in-type").addEventListener("change", e => {
     const prev = A.types[inp.type], next = A.types[+e.target.value];
     inp.type = +e.target.value;
+    if (isVeh(next) && !isVeh(prev)) {
+      inp.units = 2; inp.area = ""; inp.scope = 0; inp.ops = 0; inp.opsOnly = false; inp.addons = inp.addons.map(() => 0);
+      if (!(A.packages[inp.pkg] || {}).e) { const pi = A.packages.findIndex(p => p.e && p.f); if (pi >= 0) inp.pkg = pi; }
+      syncInputs(); changed(); return;
+    }
     if (prev && next && prev.unit !== next.unit && (next.eqByArea || ["مركز", "مختبر", "محطة", "معهد", "مستودع", "وحدة"].includes(next.unit))) {
       inp.units = 1; inp.area = ""; $("in-units").value = 1; $("in-area").value = "";
     }
@@ -1096,7 +1105,8 @@ function renderCalc() {
   { const ch = $("in-scope").children; if (ch[4]) ch[4].style.display = R.pk.w ? "" : "none"; if (ch[3]) ch[3].style.display = R.pk.w ? "" : "none"; if (ch[2]) ch[2].style.gridColumn = R.pk.w ? "" : "1 / -1"; }
   $("cmp-title").textContent = R.pk.w ? "البناء الجديد وإعادة التأهيل بنفس نطاق العمل" : "مستويات الفرش والتجهيز بنفس نطاق العمل";
   $("unit-name").textContent = unit;
-  $("units-label").textContent = `عدد الوحدات (${unit})`;
+  $("units-label").textContent = isVeh(R.t) ? "عدد سيارات الإسعاف" : `عدد الوحدات (${unit})`;
+  document.querySelectorAll("[data-noveh]").forEach(el => { el.hidden = isVeh(R.t); });
   const O = R.ops && R.ops.on ? R.ops : null, grand = col.grand, capOff = !!(O && O.only);
   opsUi(R);
   if (capOff) $("cmp-title").textContent = "تفصيل تكلفة التشغيل";
@@ -2281,26 +2291,48 @@ const ART = (() => {
 })();
 
 const DX = (() => {
-  // programme palette, as in the indicative quotation: deep teal, teal, gold, light rule and wash
-  const C1 = "1B4644", C2 = "2E6B68", GD = "C79B57", RL = "D9E2E0", WS = "F3F7F6", MU = "5C6F6D", INK = "16302E";
+  // programme palette, the same as the banner: teal 225453, teal 257973, gold C79B57, with a light rule and wash of the same teal
+  const C1 = "225453", C2 = "257973", GD = "C79B57", RL = "CFDFDD", WS = "EEF5F4", MU = "5C6F6D", INK = "16302E";
+  const AR = /[\u0600-\u06FF]/;
   const x = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
-  const run = (t, o) => { o = o || {}; const sz = o.sz || 21;
-    return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? "<w:b/><w:bCs/>" : ""}<w:color w:val="${o.c || INK}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`; };
+  // a run: the text is split by direction the way the Arabic office check plans it (Arabic right to left; Latin words,
+  // codes, measures and number ranges left to right; spaces and punctuation with the side they sit in, or the paragraph)
+  const LAT = "A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F", isAr = c => /[\u0621-\u063A\u0641-\u064A\u0671-\u06D3\u06FA-\u06FC\uFB50-\uFDFF\uFE70-\uFEFC]/.test(c), isLat = c => new RegExp(`[${LAT}]`).test(c);
+  const TOK = new RegExp(`(?:[${LAT}0-9][${LAT}0-9_./\\\\\\-+&@#:=~]*[${LAT}0-9+#]|[${LAT}])`, "g"), NUMC = /\+?\d[\d.,]*(?:\s?[-/:×x]\s?\d[\d.,]*)+(?!\d)|\+\d[\d \-]{5,}\d/g, NEG = /(?:(?<=\s)|(?<=^)|(?<=\())[-+−]\d[\d.,]*/g;
+  function dirs(t) {
+    const n = t.length, d = Array.from(t, c => isAr(c) ? "R" : isLat(c) ? "L" : null);
+    [NUMC, NEG].forEach(rx => { rx.lastIndex = 0; let m; while ((m = rx.exec(t))) { let e = m.index + m[0].length; while (e > m.index && ".,".includes(t[e - 1])) e--; for (let k = m.index; k < e; k++) d[k] = "L"; } });
+    TOK.lastIndex = 0; { let m; while ((m = TOK.exec(t))) if (new RegExp(`[${LAT}]`).test(m[0])) for (let k = m.index; k < m.index + m[0].length; k++) d[k] = "L"; }
+    // "NFPA 13", "25 mm": a number separated from a Latin token by one space
+    { const r1 = new RegExp(`(?<=[${LAT}0-9]) (\\d[\\d.,/\\-]*\\d|\\d)`, "g"); let m; while ((m = r1.exec(t))) if (d[m.index - 1] === "L") for (let k = m.index; k < m.index + m[0].length; k++) d[k] = "L"; }
+    { const r2 = new RegExp(`(\\d[\\d.,]*) ?(?=[${LAT}])`, "g"); let m; while ((m = r2.exec(t))) { const e = m.index + m[0].length; if (e < n && d[e] === "L") for (let k = m.index; k < e; k++) d[k] = "L"; } }
+    for (let k = 0; k < n;) { if (d[k]) { k++; continue; } let e = k; while (e < n && !d[e]) e++;
+      const a = k ? d[k - 1] : "R", b = e < n ? d[e] : "R"; let f = a === b ? a : "R"; if (f === "L" && /[،؛؟\n]/.test(t.slice(k, e))) f = "R";
+      for (let q = k; q < e; q++) d[q] = f; k = e; }
+    return d;
+  }
+  const run1 = (t, o, sz, rtl) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? "<w:b/><w:bCs/>" : ""}<w:color w:val="${o.c || INK}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>${rtl ? "<w:rtl/>" : ""}<w:lang w:val="en-US" w:bidi="ar-SA"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const run = (t, o) => { o = o || {}; const sz = o.sz || 21, s0 = String(t == null ? "" : t);
+    if (!AR.test(s0)) return run1(s0, o, sz, false);          // no Arabic: one left-to-right run (numbers, codes, English)
+    const d = dirs(s0); let out = "", k = 0;
+    while (k < s0.length) { let e = k; while (e < s0.length && d[e] === d[k]) e++; out += run1(s0.slice(k, e), o, sz, d[k] === "R"); k = e; }
+    return out; };
   const para = (t, o) => { o = o || {};
     const bd = o.rule ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="4" w:color="${GD}"/></w:pBdr>` : "";
-    return `<w:p><w:pPr>${o.list ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>' : ""}${o.keep ? "<w:keepNext/>" : ""}${bd}<w:bidi/><w:spacing w:before="${o.before || 0}" w:after="${o.after != null ? o.after : 100}" w:line="300" w:lineRule="auto"/><w:jc w:val="${o.jc || "both"}"/></w:pPr>${(Array.isArray(t) ? t : [[t, {}]]).map(([s, ro]) => run(s, Object.assign({}, o, ro))).join("")}</w:p>`; };
+    const jc = o.jc || "both";
+    return `<w:p><w:pPr>${o.keep ? "<w:keepNext/>" : ""}${o.list ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>' : ""}${bd}<w:bidi/><w:spacing w:before="${o.before || 0}" w:after="${o.after != null ? o.after : 100}" w:line="300" w:lineRule="auto"/>${jc === "right" ? "" : `<w:jc w:val="${jc}"/>`}</w:pPr>${(Array.isArray(t) ? t : [[t, {}]]).map(([s, ro]) => run(s, Object.assign({}, o, ro))).join("")}</w:p>`; };
   const BD = c => `<w:top w:val="single" w:sz="4" w:color="${c}"/><w:left w:val="single" w:sz="4" w:color="${c}"/><w:bottom w:val="single" w:sz="4" w:color="${c}"/><w:right w:val="single" w:sz="4" w:color="${c}"/><w:insideH w:val="single" w:sz="4" w:color="${c}"/><w:insideV w:val="single" w:sz="4" w:color="${c}"/>`;
   const NB = '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>';
   const tc = (inner, w, o) => { o = o || {};
     return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ""}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}${o.top ? `<w:tcBorders><w:top w:val="single" w:sz="18" w:color="${o.top}"/></w:tcBorders>` : ""}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`; };
-  const cell = (t, w, o) => tc(para(t, { sz: o.sz || 19, b: o.b, c: o.c, jc: o.jc || "right", after: 30 }), w, o);
+  const cell = (t, w, o) => tc(para(t, { sz: o.sz || 19, b: o.b, c: o.c, jc: o.jc || "right", after: 30, keep: o.keep }), w, o);
   const tblPr = (widths, borders, mar) => `<w:tblPr><w:bidiVisual/><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${mar}" w:type="dxa"/><w:start w:w="100" w:type="dxa"/><w:bottom w:w="${mar}" w:type="dxa"/><w:end w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>`;
   // a data table: teal header with a gold top rule, alternate rows washed, numbers centred; widths must add up to 9,638
   const table = (head, rows, widths, num) => {
     num = num || [];
     const txt = c => (c && typeof c === "object" ? c.t : c);
-    const hr = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${head.map((h, i) => cell(h, widths[i], { fill: C1, c: "FFFFFF", b: 1, jc: "center", top: GD })).join("")}</w:tr>`;
-    const br = rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, i) => cell(txt(c), widths[i], { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill ? c.fill : ri % 2 ? WS : null })).join("")}</w:tr>`).join("");
+    const hr = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${head.map((h, i) => cell(h, widths[i], { fill: C1, c: "FFFFFF", b: 1, jc: "center", top: GD, keep: 1 })).join("")}</w:tr>`;
+    const br = rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, i) => cell(txt(c), widths[i], { jc: num.includes(i) ? "center" : "right", b: c && c.b, fill: c && c.fill ? c.fill : ri % 2 ? WS : null, keep: ri === 0 && rows.length > 1 })).join("")}</w:tr>`).join("");
     return `<w:tbl>${tblPr(widths, BD(RL), 50)}${hr}${br}</w:tbl>` + para("", { after: 140, sz: 8 });
   };
   // pictures: registered per part (document, footer, header) and written to word/media at build time
@@ -2321,7 +2353,18 @@ const DX = (() => {
   // key facts as two-column cards
   const facts = rows => `<w:tbl>${tblPr([3400, 6238], BD(RL), 70)}${rows.map(([a, b]) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(a, 3400, { fill: WS, b: 1, c: C1 })}${cell(b, 6238, {})}</w:tr>`).join("")}</w:tbl>` + para("", { after: 140, sz: 8 });
   const doc = (body, hdr) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NSD}><w:body>${body}<w:sectPr>${hdr ? '<w:headerReference w:type="default" r:id="rIdH"/>' : ""}<w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
-  const footer = (t, art) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NSD}>${art ? `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="60"/><w:jc w:val="center"/></w:pPr>${art}</w:p><w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="40"/><w:tabs><w:tab w:val="left" w:pos="9638"/></w:tabs><w:jc w:val="right"/></w:pPr>${run("البرنامج السعودي لتنمية وإعمار اليمن", { sz: 16, b: 1, c: C1 })}<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:tab/></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${MU}"/><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve">The Saudi Development and Reconstruction Program for Yemen</w:t></w:r></w:p>` : ""}<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="4" w:color="${GD}"/></w:pBdr><w:bidi/><w:tabs><w:tab w:val="left" w:pos="9638"/></w:tabs><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${MU}"/><w:sz w:val="16"/><w:szCs w:val="16"/><w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:tab/></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${C1}"/><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
+  // footer: the symbols strip, then a borderless two-column table under a gold rule, Arabic at the right (start of the
+  // right-to-left cells) and English and the page number at the left in left-to-right cells, so Word and LibreOffice agree
+  const fcell = (inner, w) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+  const fpAr = (t, o) => `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0"/></w:pPr>${run(t, Object.assign({ sz: 16 }, o))}</w:p>`;
+  const fpEn = inner => `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="left"/></w:pPr>${inner}</w:p>`;
+  const rEn = (t, c, b) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b ? "<w:b/>" : ""}<w:color w:val="${c}"/><w:sz w:val="16"/><w:szCs w:val="16"/><w:lang w:val="en-US"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const fld = (k, v) => `<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="${k}"/></w:r>` + (v || "");
+  const pageNo = fld("begin", `<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>`) + fld("separate", rEn("1", C1, 1)) + fld("end");
+  const footer = (t, art) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NSD}>${art ? `<w:p><w:pPr><w:spacing w:before="0" w:after="60"/><w:jc w:val="center"/></w:pPr>${art}</w:p>` : ""}` +
+    `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="${GD}"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:start w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:end w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="6138"/><w:gridCol w:w="3500"/></w:tblGrid>` +
+    (art ? `<w:tr>${fcell(fpAr("البرنامج السعودي لتنمية وإعمار اليمن", { b: 1, c: C1 }), 6138)}${fcell(fpEn(rEn("The Saudi Development and Reconstruction Program for Yemen", MU)), 3500)}</w:tr>` : "") +
+    `<w:tr>${fcell(fpAr(t, { c: MU }), 6138)}${fcell(fpEn(pageNo), 3500)}</w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p></w:ftr>`;
   // bullets from a real list definition (gold square), not typed characters
   const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#x25AA;"/><w:lvlJc w:val="left"/><w:pPr><w:bidi/><w:ind w:start="360" w:hanging="260"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${GD}"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
   function build(body, title, foot) {
@@ -2349,7 +2392,7 @@ const DX = (() => {
   }
   // section heading: gold number, teal title, gold rule under it
   const h2 = t => { const m = String(t).match(/^([\d.]+)\s+(.*)$/);
-    return para(m ? [[m[1].replace(/\.$/, "") + "  ", { c: GD }], [m[2], {}]] : [[t, {}]], { sz: 26, b: 1, c: C1, jc: "right", before: 240, after: 100, keep: 1, rule: 1 }); };
+    return para(m ? [[m[1].replace(/\.$/, "") + " ", { c: GD }], [m[2], {}]] : [[t, {}]], { sz: 26, b: 1, c: C1, jc: "right", before: 240, after: 100, keep: 1, rule: 1 }); };
   const h1 = t => para(t, { sz: 34, b: 1, c: C1, jc: "right", after: 60 });
   const p = (t, o) => para(t, o);
   const li = t => para(t, { list: 1, after: 60, jc: "right" });
@@ -2395,7 +2438,7 @@ function boeBlob() {
   const IX = R.IX || {}, X = (A.idx || {}), pre = R.eff === 1;
   const D = DX, body = [];
   body.push(D.band("أساس التقدير (Basis of Estimate)", title));
-  body.push(D.facts([["نوع المنشأة والسعة", `${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²`], ["الموقع", `${R.C.full || R.C.name}، ${R.loc.name}`],
+  body.push(D.facts([["نوع المشروع والسعة", `${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²`], ["الموقع", `${R.C.full || R.C.name}، ${R.loc.name}`],
     ["نوع المشروع ومستوى التسعير", `${A.scopes[k]}، مستوى ${R.lvl.name}`], ["رقم المرجع والتاريخ", `${outRef()}، ${date}`]].concat(o.by ? [["إعداد", o.by]] : [])));
   body.push(D.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير والدفاع عنه بندا بندا. القيم في الجداول بأسعار سنة الأساس للمدن الرئيسية قبل معامل الموقع والاحتياطي والتحديث بالمؤشرات، ما لم يذكر غير ذلك."));
   // 1 summary
@@ -2685,7 +2728,7 @@ function refAdminHtml() {
     </tbody></table></div>
     <div class="bq-drv" style="margin-top:10px">
       ${fld("name", "اسم المشروع", "text", e.name, 'maxlength="200"')}
-      <label class="field"><span>نوع المنشأة</span><select data-rf="type">${typeOpts}</select></label>
+      <label class="field"><span>نوع المشروع</span><select data-rf="type">${typeOpts}</select></label>
       <label class="field"><span>الموقع</span><select data-rf="loc">${YE.locations.map((l, i) => `<option value="${i}" ${i === (e.loc != null ? +e.loc : 0) ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
       <label class="field"><span>المستوى</span><select data-rf="level">${A.levels.map((l, i) => `<option value="${i}" ${i === (e.level != null ? +e.level : 1) ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
       ${fld("units", "عدد الوحدات (أسرّة أو غيرها)", "number", e.units, 'min="0"')}
@@ -2727,12 +2770,13 @@ const Q_PK = [["con", "إنشاء المستشفى", "بناء جديد بكام
 function outSel() {
   if (!inp.out || typeof inp.out !== "object") inp.out = {};
   const o = inp.out;
-  const at = inp.pkg + "|" + inp.scope;
+  const at = inp.pkg + "|" + inp.scope + "|" + (isVeh(A.types[inp.type]) ? "v" : "");
   if (o.init !== 1 || o.at !== at) {
     // the packages follow the calculator's work package and scope; a later change there selects them again
     const R0 = computeProject(inp, A);
     o.reh = inp.scope > 0 && R0.pk.w ? 1 : 0; o.con = inp.scope > 0 ? 0 : (R0.pk.w ? 1 : 0); o.rehLv = inp.scope > 0 ? inp.scope : 2;
     o.eqp = (R0.pk.e || R0.pk.f) ? 1 : 0; o.at = at;
+    if (isVeh(R0.t)) { o.con = 0; o.reh = 0; o.eqp = 1; o.ops = 0; }
     if (o.init !== 1) { o.init = 1; o.ops = R0.ops && R0.ops.on ? 1 : 0; o.name = ""; o.ref = ""; o.by = ""; o.valid = ""; o.gov = ""; o.dist = ""; o.dur = ""; }
   }
   return o;
@@ -2760,7 +2804,8 @@ function outModel() {
   }
   if (eq) {
     const se = c.e + c.ad + c.ff, ce = se * S.cont[0];
-    G.push({ id: "eqp", title: "تجهيز المستشفى", lines: (R.pk.e || !R.pk.f ? [["الأجهزة الطبية", c.e + c.ad]] : []).concat(R.pk.f ? [["التأثيث وتقنية المعلومات", c.ff]] : [], [[`الاحتياطي (${pct(S.cont[0])})`, ce]], c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(se + ce)]] : []) });
+    if (isVeh(R.t)) G.push({ id: "eqp", title: `توريد سيارات الإسعاف المجهزة (${fmt(R.n)} ${R.n === 1 ? "سيارة" : R.n === 2 ? "سيارتان" : "سيارات"})`, lines: [["سيارات الإسعاف مع التحويل الطبي والتجهيزات والنقل والتسليم", c.e + c.ad + c.ff], [`الاحتياطي (${pct(S.cont[0])})`, ce]] });
+    else G.push({ id: "eqp", title: "تجهيز المستشفى", lines: (R.pk.e || !R.pk.f ? [["الأجهزة الطبية", c.e + c.ad]] : []).concat(R.pk.f ? [["التأثيث وتقنية المعلومات", c.ff]] : [], [[`الاحتياطي (${pct(S.cont[0])})`, ce]], c.escv > 0 ? [[`التصعيد السعري حتى سنة ${d.year}`, escOf(se + ce)]] : []) });
   }
   if (ops) G.push({ id: "ops", title: `تشغيل المستشفى (${OPS_LVN[R.ops.lv]})`, lines: [[`التشغيل لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} بتكلفة سنوية ${fmt(R.ops.cur.annual)} ر.س`, R.ops.cur.total]] });
   G.forEach(g => { g.total = g.lines.reduce((s, l) => s + l[1], 0); });
@@ -2775,7 +2820,8 @@ function renderOut() {
   const act = document.activeElement, keep = act && act.dataset && act.dataset.o ? act.dataset.o : null;
   const M = outModel(), o = M.o, R = M.R, hasOps = !!(R.t.unit === "سرير" && opsSrc(A, R.C));
   const cpk = A.packages[inp.pkg] || {}, noF = !!(cpk.e && !cpk.f);   // the calculator's package has medical equipment without furnishing
-  $("out-pk").innerHTML = Q_PK.map(([k, lab, sub]) => {
+  const veh = isVeh(R.t);
+  $("out-pk").innerHTML = (veh ? [["eqp", "توريد سيارات الإسعاف", "المركبة والتجهيزات الطبية والنقل والتسليم"]] : Q_PK).map(([k, lab, sub]) => {
     const dis = k === "ops" && !hasOps; if (k === "eqp" && noF) sub = "أجهزة طبية بدون تأثيث";
     return `<label class="out-pk ${o[k] ? "on" : ""} ${dis ? "dis" : ""}"><input type="checkbox" data-o="${k}" ${o[k] ? "checked" : ""} ${dis ? "disabled" : ""}><span><b>${lab}</b><small>${dis ? "غير متاح لهذا النوع أو هذه الدولة" : sub}</small></span></label>`;
   }).join("");
@@ -2792,7 +2838,13 @@ function renderOut() {
     const okD = !!(A.tpl && A.tpl.eqd && A.tpl.eqd.k), d = $("out-eqd");
     d.disabled = !(okD && hasE); d.title = !okD ? "نموذج كراسة التجهيز غير متاح" : !hasE ? "اختر حزمة تجهيز المستشفى" : "";
     $("out-eqp-pr").hidden = true;
-    $("out-tender-hint").textContent = "الكراسة بنموذج البرنامج: الأجزاء الثابتة كما هي، ونطاق العمل والشروط الخاصة والمواصفات الفنية تتولد من بيانات المشروع. وكراسة التأهيل تبنى على نتيجة تقييم حالة المبنى إن وجدت."; }
+    d.hidden = veh; b.dataset.veh = veh ? "1" : ""; e.dataset.veh = veh ? "1" : "";
+    if (veh) {
+      const okA = !!(A.tpl && A.tpl.amb && A.tpl.amb.k), okX = !!(A.tpl && A.tpl.ambx && A.tpl.ambx.k), n = R.n > 0;
+      b.disabled = !(okA && n); b.title = !okA ? "نموذج كراسة الإسعاف غير متاح" : !n ? "اكتب عدد سيارات الإسعاف" : ""; b.textContent = "كراسة الشروط والمواصفات لتوريد سيارات الإسعاف (Word)";
+      e.disabled = !(okX && n); e.title = !okX ? "نموذج جدول الإسعاف غير متاح" : !n ? "اكتب عدد سيارات الإسعاف" : ""; e.textContent = "جدول الكميات والمواصفات لسيارات الإسعاف بنموذج البرنامج (Excel)";
+    } else e.textContent = "جدول كميات ومواصفات التجهيز بنموذج البرنامج (Excel)";
+    $("out-tender-hint").textContent = veh ? "كراسة الإسعاف وجدول كمياتها بنموذج البرنامج: يتغير فيهما عدد السيارات والمحافظة، والكمية الإجمالية لكل بند تحسب من عدد السيارات. أرفق الجدول مع الكراسة فهو ملحقها الأول." : "الكراسة بنموذج البرنامج: الأجزاء الثابتة كما هي، ونطاق العمل والشروط الخاصة والمواصفات الفنية تتولد من بيانات المشروع. وكراسة التأهيل تبنى على نتيجة تقييم حالة المبنى إن وجدت."; }
   $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
   { const B = A.brand || {}; [["out-org", B.org], ["out-unit", B.unit]].forEach(([id, v]) => { const el = $(id); if (el !== act && !el.dataset.t) { el.value = v || ""; } }); }
   cfRender();
@@ -2923,8 +2975,8 @@ function outReport() {
     const done = () => { document.body.classList.remove("print-quote"); st.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
   });
-  $("out-tender").addEventListener("click", e => tbConBooklet(e.currentTarget));
-  $("out-eqb").addEventListener("click", e => eqBook(e.currentTarget));
+  $("out-tender").addEventListener("click", e => e.currentTarget.dataset.veh ? tbAmbBooklet(e.currentTarget) : tbConBooklet(e.currentTarget));
+  $("out-eqb").addEventListener("click", e => e.currentTarget.dataset.veh ? ambBoqBook(e.currentTarget) : eqBook(e.currentTarget));
   $("out-eqd").addEventListener("click", e => tbEqdBooklet(e.currentTarget));
   $("out-boq").addEventListener("click", () => { exportMaker = outReport; try { $("btn-export").click(); } finally { exportMaker = null; } });
   $("out-boe").addEventListener("click", () => { const st = $("out-tender-st");
@@ -3137,6 +3189,39 @@ async function tbEqdBooklet(btn) {
   } catch (e) {
     st.textContent = String(e && e.message).includes("no_template") ? "نموذج كراسة التجهيز غير متاح حالياً." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة.";
   } finally { btn.disabled = false; }
+}
+// ambulance supply: the programme's ambulance booklet and its supplier bill of quantities, with the number of vehicles
+// and the governorate of the project; the model was written for two vehicles, so its dual forms follow the number
+function ambText(t, n, rep) { if (n === 2) return t; (rep || []).forEach(([two, more, one]) => { t = t.split(two).join(n === 1 ? one : more); }); return t; }
+function ambGov(o) { return (o.gov || "").replace(/^محافظة\s+/, "").trim(); }
+const ambName = s => String(s).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+async function tbAmbBooklet(btn) {
+  const M = outModel(), st = $("out-tender-st"), n = Math.max(1, Math.round(M.R.n)), gov = ambGov(M.o);
+  btn.disabled = true; st.textContent = "جارٍ إعداد كراسة الإسعاف…";
+  try {
+    const T = await tbGetTpl("amb");
+    let xml = ambText(T["word/document.xml"], n, T.rep).split("{{AMB_N}}").join(String(n)).split("{{AMB_GOV}}").join(tbX(gov || "...................."));
+    saveBlob(tbDocx(T, xml), ambName(`كراسة الشروط والمواصفات - توريد ${n} سيارة إسعاف${gov ? " - محافظة " + gov : ""}`) + ".docx");
+    st.textContent = "تم تنزيل كراسة الإسعاف. أرفق معها جدول الكميات والمواصفات لسيارات الإسعاف (Excel).";
+  } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج كراسة الإسعاف غير متاح حالياً." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة."; }
+  finally { btn.disabled = false; }
+}
+async function ambBoqBook(btn) {
+  const M = outModel(), st = $("out-tender-st"), n = Math.max(1, Math.round(M.R.n)), gov = ambGov(M.o);
+  btn.disabled = true; st.textContent = "جارٍ إعداد جدول الإسعاف…";
+  try {
+    const T = await tbGetTpl("ambx"), F = T.files, files = [], enc = new TextEncoder();
+    const forN = n === 1 ? "للسيارة" : n === 2 ? "لسيارتين" : `لعدد ${n} سيارات`;
+    Object.keys(F).sort((a, b) => (a === "[Content_Types].xml" ? -1 : b === "[Content_Types].xml" ? 1 : 0)).forEach(k => {
+      let v = F[k];
+      if (typeof v === "string" && v.startsWith("b64:")) { const s2 = atob(v.slice(4)), u = new Uint8Array(s2.length); for (let i = 0; i < s2.length; i++) u[i] = s2.charCodeAt(i); files.push({ name: k, data: u }); return; }
+      v = ambText(v, n, T.x.rep).split("{{N}}").join(String(n)).split("{{NV}}").join(String(n)).split("{{FORN}}").join(forN).split("{{GOV}}").join(tbX(gov || "..........."));
+      files.push({ name: k, data: enc.encode(v) });
+    });
+    saveBlob(tbZip(files, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ambName(`جدول الكميات والمواصفات - ${n} سيارة إسعاف${gov ? " - محافظة " + gov : ""}`) + ".xlsx");
+    st.textContent = "تم تنزيل جدول الكميات والمواصفات لسيارات الإسعاف.";
+  } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج جدول الإسعاف غير متاح حالياً." : "تعذر إعداد الجدول، تحقق من الاتصال وأعد المحاولة."; }
+  finally { btn.disabled = false; }
 }
 let TB_CACHE = {};
 // the template file is published encrypted; its key comes with the signed-in configuration only
@@ -3573,7 +3658,7 @@ function releaseHeld(card) {   // تُطلَق الأعمدة والرسوم ا�
     const c = [];
     document.querySelectorAll(".tab[data-tab]").forEach(b => c.push({ g: "انتقال", t: b.textContent.replace(/\s+/g, " ").trim(), run: () => showTab(b.dataset.tab) }));
     A.countries.forEach((x, i) => c.push({ g: "الدولة", t: x.name, cur: i === inp.country, run: () => { if (i !== inp.country) setCountry(i); } }));
-    A.types.forEach((x, i) => c.push({ g: "نوع المنشأة", t: x.ar, cur: i === inp.type, run: () => { const s = $("in-type"); s.value = String(i); s.dispatchEvent(new Event("change")); syncInputs(); } }));
+    A.types.forEach((x, i) => c.push({ g: "نوع المشروع", t: x.ar, cur: i === inp.type, run: () => { const s = $("in-type"); s.value = String(i); s.dispatchEvent(new Event("change")); syncInputs(); } }));
     A.packages.forEach((p, i) => c.push({ g: "نطاق العمل", t: p.name, cur: i === inp.pkg, run: () => { const wasBuild = A.packages[inp.pkg] && A.packages[inp.pkg].w; inp.pkg = i; if (wasBuild && !A.packages[i].w) inp.scope = 0; syncInputs(); changed(); } }));
     A.levels.forEach((l, i) => c.push({ g: "مستوى التسعير", t: l.name, cur: i === inp.level, run: () => { inp.level = i; syncInputs(); changed(); } }));
     curC().locations.forEach((l, i) => c.push({ g: "موقع المشروع", t: l.name, cur: i === inp.loc, run: () => { inp.loc = i; syncInputs(); changed(); } }));
@@ -4014,11 +4099,11 @@ function buildReport() {
   s1.blank();
   s1.full("أولاً: بيانات المشروع", "section", 22);
   s1.kv("الدولة", `${C.full}، درجة ثقة التقدير: ${C.conf}`, "lbl_b", "txt");
-  s1.kv("نوع المنشأة", `${R.t.ar}، ${R.t.en}`, "lbl_b", "txt");
+  s1.kv("نوع المشروع", `${R.t.ar}، ${R.t.en}`, "lbl_b", "txt");
   s1.kv(`عدد الوحدات (${unit})`, R.n, "lbl_b", "num");
   s1.kv("نطاق العمل", R.pk.name, "lbl_b", "txt");
   s1.kv("البنود المشمولة", `الأعمال الإنشائية: ${yes(R.pk.w)}، الأجهزة الطبية: ${yes(R.pk.e)}، التأثيث وتقنية المعلومات: ${yes(R.pk.f)}`, "lbl_b", "txt");
-  s1.kv("نوع المشروع المعتمد", scopeNames(R.pk)[k], "lbl_b", "txt");
+  s1.kv("نوع التنفيذ", scopeNames(R.pk)[k], "lbl_b", "txt");
   s1.kv("مستوى التسعير", `${R.lvl.name}، ${R.lvl.desc}`, "lbl_b", "txt", 30);
   s1.kv("موقع المشروع", `${R.loc.name} (${R.loc.ex})، معامل الموقع ${R.loc.f.toFixed(2)}`, "lbl_b", "txt");
   s1.kv(Number(inp.area) > 0 ? "المساحة الفعلية للمبنى (م²)" : "المساحة القياسية المعتمدة (م²)", R.area, "lbl_b", "num");
@@ -4164,13 +4249,13 @@ function buildReport() {
 /* ---- Excel writer (same formatting as the Windows program; no library) ---- */
 const XL = (() => {
   const font = (b, i, sz, color) => `<font>${b ? "<b/>" : ""}${i ? "<i/>" : ""}<sz val="${sz}"/>${color ? `<color rgb="${color}"/>` : ""}<name val="Arial"/><family val="2"/></font>`;
-  const fonts = [font(0, 0, 10), font(1, 0, 14, "FF1B4644"), font(0, 1, 10, "FF5C6F6D"), font(1, 0, 11, "FFFFFFFF"), font(1, 0, 10, "FFFFFFFF"),
-    font(1, 0, 10, "FF16302E"), font(1, 0, 10, "FF16302E"), font(1, 0, 10), font(1, 0, 10, "FF1B4644"), font(1, 0, 11), font(1, 0, 12, "FF1B4644"), font(0, 1, 9, "FF5C6F6D"),
-    font(1, 0, 15, "FF1B4644"), font(1, 0, 10, "FF1B4644"), font(1, 0, 18, "FFFFFFFF"), font(1, 0, 9, "FF1B4644")];
+  const fonts = [font(0, 0, 10), font(1, 0, 14, "FF225453"), font(0, 1, 10, "FF5C6F6D"), font(1, 0, 11, "FFFFFFFF"), font(1, 0, 10, "FFFFFFFF"),
+    font(1, 0, 10, "FF16302E"), font(1, 0, 10, "FF16302E"), font(1, 0, 10), font(1, 0, 10, "FF225453"), font(1, 0, 11), font(1, 0, 12, "FF225453"), font(0, 1, 9, "FF5C6F6D"),
+    font(1, 0, 15, "FF225453"), font(1, 0, 10, "FF225453"), font(1, 0, 18, "FFFFFFFF"), font(1, 0, 9, "FF225453")];
   const solid = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
   const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
-    solid("FF1B4644"), solid("FFC79B57"), solid("FFD9E2E0"), solid("FFF3F7F6"), solid("FFF6EEDF"), solid("FFE8D3AE"), solid("FFE6EFEE"),
-    solid("FF1B4644"), solid("FF2E6B68"), solid("FFC79B57"), solid("FFF6EEDF"), solid("FFE6EFEE"), solid("FFFFF6D5")];
+    solid("FF225453"), solid("FFC79B57"), solid("FFD9E2E0"), solid("FFF3F7F6"), solid("FFF6EEDF"), solid("FFE8D3AE"), solid("FFE6EFEE"),
+    solid("FF225453"), solid("FF257973"), solid("FFC79B57"), solid("FFF6EEDF"), solid("FFE6EFEE"), solid("FFFFF6D5")];
   const side = s => `<${s} style="thin"><color rgb="FFB7C6C3"/></${s}>`;
   const borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>", `<border>${side("left")}${side("right")}${side("top")}${side("bottom")}<diagonal/></border>`];
   // name: [font, fill, border, numFmt, align, wrap]
@@ -4377,7 +4462,7 @@ function prjDiff(a, b, path = "", out = []) {
   if (JSON.stringify(a) !== JSON.stringify(b)) out.push({ p: path, a: a === undefined ? null : a, b: b === undefined ? null : b });
   return out;
 }
-const PRJ_IN = { units: "عدد الوحدات", area: "المساحة", type: "نوع المنشأة", level: "مستوى التسعير", loc: "الموقع", scope: "نطاق العمل", pkg: "الحزمة", year: "سنة التنفيذ", country: "الدولة", cls: "مستوى التقدير", floors: "عدد الأدوار" };
+const PRJ_IN = { units: "عدد الوحدات", area: "المساحة", type: "نوع المشروع", level: "مستوى التسعير", loc: "الموقع", scope: "نطاق العمل", pkg: "الحزمة", year: "سنة التنفيذ", country: "الدولة", cls: "مستوى التقدير", floors: "عدد الأدوار" };
 function prjPathLabel(p) {
   const seg = String(p).split("."), id = seg[seg.length - 1], f = seg.length > 1 ? seg[seg.length - 2] : "";
   const it = (WK && WK.ITEM && WK.ITEM[id]) || (BQ && BQ.I && BQ.I[id]) || (window.HFCE_EDU && window.HFCE_EDU.ITEM && window.HFCE_EDU.ITEM[id]);
@@ -4686,7 +4771,7 @@ async function prjCompare() {
 function prjModel(a, b) {
   const ta = (a && a.totals) || {}, tb = (b && b.totals) || {};
   const txt = v => v == null || v === "" ? "" : String(v);
-  const info = [["الدولة", "country"], ["نوع المنشأة", "type"], ["عدد الوحدات", "units", 1], ["المساحة المعتمدة (م²)", "area", 1], ["نطاق العمل", "pkg"],
+  const info = [["الدولة", "country"], ["نوع المشروع", "type"], ["عدد الوحدات", "units", 1], ["المساحة المعتمدة (م²)", "area", 1], ["نطاق العمل", "pkg"],
     ["نوع العمل", "scope"], ["مستوى التسعير", "level"], ["الموقع", "loc"], ["سنة التنفيذ", "year"], ["التشغيل", "ops"]];
   const num = (lab, x, y, has, total) => {
     const d = (isFinite(x) && isFinite(y)) ? y - x : null;

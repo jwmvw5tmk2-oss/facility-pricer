@@ -374,3 +374,56 @@ test("an unpriced bill of quantities for contractors has quantities and formulas
   await expect(page.locator("#p-boq select[data-bqp]")).toHaveValue("u");
   expect(errors).toEqual([]);
 });
+
+// an invented ambulance booklet and supplier bill, written for two vehicles like the programme's model
+function fakeAmbTemplates() {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const p = t => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+  const CT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  const RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  const rep = [["السيارتين", "السيارات", "السيارة"], ["تسليمهما", "تسليمها", "تسليمها"]];
+  const doc = { "[Content_Types].xml": CT, "_rels/.rels": RELS, rep,
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p("توريد عدد ({{AMB_N}}) سيارة إسعاف بمحافظة {{AMB_GOV}}")}${p("فحص السيارتين قبل تسليمهما")}<w:sectPr/></w:body></w:document>` };
+  const xl = { files: { "[Content_Types].xml": CT, "xl/sharedStrings.xml": "<sst><si><t>عدد ({{N}}) سيارة ({{FORN}}) {{GOV}} السيارتين</t></si></sst>", "xl/worksheets/sheet2.xml": '<worksheet><c r="H4"><v>{{NV}}</v></c></worksheet>' }, x: { rep } };
+  const enc = o => { const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
+    return { key: key.toString("base64"), bin: Buffer.concat([iv, c.update(zlib.gzipSync(Buffer.from(JSON.stringify(o)))), c.final(), c.getAuthTag()]) }; };
+  return { amb: enc(doc), ambx: enc(xl) };
+}
+
+test("equipped ambulances: a project type with its bill, its booklet and its supplier bill for the number of vehicles", async ({ page }, info) => {
+  const T = fakeAmbTemplates();
+  await page.route(/\/tpl\/t-amb\.bin/, r => r.fulfill({ status: 200, contentType: "application/octet-stream", body: T.amb.bin }));
+  await page.route(/\/tpl\/t-ambx\.bin/, r => r.fulfill({ status: 200, contentType: "application/octet-stream", body: T.ambx.bin }));
+  const c = Object.assign({}, cfg, { types: cfg.types.concat([{ ar: "سيارات إسعاف مجهزة", en: "Equipped Ambulances", unit: "سيارة", cat: 6, cap: "سعة تجريبية", cf: 0, gfa: 0, eq: 1000 }]),
+    tpl: { amb: { k: T.amb.key, v: "test" }, ambx: { k: T.ambx.key, v: "test" } } });
+  const errors = await openApp(page, { cfg: c, works: true });
+  await expect(page.locator("#in-type optgroup").first()).toHaveAttribute("label", "سيارات الإسعاف");
+  await page.selectOption("#in-type", { label: "سيارات إسعاف مجهزة" });
+  await expect(page.locator("#in-units")).toHaveValue("2");
+  await expect(page.locator("#units-label")).toHaveText("عدد سيارات الإسعاف");
+  await expect(page.locator("#in-area")).toBeHidden();
+  const t2 = num(await page.locator("#k-total").textContent());
+  expect(t2).toBeGreaterThan(0);
+  await page.fill("#in-units", "3"); await page.locator("#in-units").dispatchEvent("input");
+  await expect.poll(async () => num(await page.locator("#k-total").textContent())).toBeCloseTo(t2 * 1.5, -1);
+  // the bill holds the vehicle and its equipment
+  await page.click("#t-out");
+  await expect(page.locator("#out-pk .out-pk")).toHaveCount(1);
+  await expect(page.locator("#q-sheet")).toContainText("توريد سيارات الإسعاف المجهزة (3 سيارات)");
+  await expect(page.locator("#out-eqd")).toBeHidden();
+  await page.fill('#p-out [data-o="gov"]', "محافظة تجريبية"); await page.locator('#p-out [data-o="gov"]').dispatchEvent("change");
+  const b = page.locator("#out-tender");
+  await expect(b).toHaveText("كراسة الشروط والمواصفات لتوريد سيارات الإسعاف (Word)");
+  let [dl] = await Promise.all([page.waitForEvent("download"), b.click()]);
+  let f = info.outputPath("amb.docx"); await dl.saveAs(f);
+  const xml = await (await JSZip.loadAsync(require("fs").readFileSync(f))).file("word/document.xml").async("string");
+  expect(xml).toContain("توريد عدد (3) سيارة إسعاف بمحافظة تجريبية");
+  expect(xml).toContain("فحص السيارات قبل تسليمها");
+  expect(xml).not.toMatch(/\{\{/);
+  [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-eqb")]);
+  f = info.outputPath("amb.xlsx"); await dl.saveAs(f);
+  const z = await JSZip.loadAsync(require("fs").readFileSync(f));
+  expect(await z.file("xl/sharedStrings.xml").async("string")).toContain("عدد (3) سيارة (لعدد 3 سيارات) تجريبية السيارات");
+  expect(await z.file("xl/worksheets/sheet2.xml").async("string")).toContain("<v>3</v>");
+  expect(errors).toEqual([]);
+});

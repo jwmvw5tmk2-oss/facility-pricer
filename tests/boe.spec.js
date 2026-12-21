@@ -8,7 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "boe-"));
 const text = f => execFileSync("python3", ["-c", `
 import zipfile, re, sys
 x = zipfile.ZipFile(sys.argv[1]).read("word/document.xml").decode("utf-8")
-print(" ".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", x)))`, f]).toString();
+print(" ".join("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p)) for p in re.findall(r"<w:p[ >].*?</w:p>", x)))`, f]).toString();
 
 test("the basis of estimate comes with each level and names its evidence", async ({ page }) => {
   test.setTimeout(120000);

@@ -249,6 +249,40 @@
     hk: ["عربات وأدوات النظافة", "Housekeeping carts and equipment", "mf", 0],
     amb: ["سيارة إسعاف مجهزة بالكامل", "Ambulance, fully equipped", "me", 0],
     mobveh: ["مركبة عيادة متنقلة مع التحويل", "Mobile clinic vehicle with conversion", "me", 0],
+    // ---- equipped ambulance (the programme's ambulance supply model): vehicle, patient equipment, fittings and delivery
+    amb_veh: ["سيارة إسعاف طوارئ دفع رباعي (4×4) جديدة شاملة التحويل الطبي ومقصورة المريض والتكييف والكهرباء والإنارة والاتصال والسلامة", "Four-wheel-drive emergency ambulance, new, with medical conversion, patient compartment, air conditioning, electrics, lighting, communication and safety", "me", 0],
+    amb_str: ["النقالة الرئيسية متعددة الارتفاعات مع قاعدة التثبيت", "Main multi-level ambulance stretcher with fastening system", "mf", 0],
+    amb_scoop: ["النقالة القابلة للفصل", "Scoop stretcher", "mf", 0],
+    amb_spine: ["لوح تثبيت العمود الفقري مع مثبت الرأس والأحزمة", "Spine board with head immobiliser and straps", "mf", 0],
+    amb_chair: ["كرسي نقل المرضى للسلالم", "Stair and carry chair", "mf", 0],
+    amb_vac: ["مرتبة التثبيت بالتفريغ مع المضخة", "Vacuum mattress with pump", "mm", 0],
+    amb_ked: ["جهاز إخراج المصابين (صدرية تثبيت)", "Extrication immobilisation vest", "mm", 0],
+    amb_coll: ["طقم أطواق الرقبة (بالغين وأطفال)", "Cervical collar set (adult and paediatric)", "mm", 0],
+    amb_spl: ["طقم الجبائر مع جبيرة الشد", "Splint set with traction splint", "mm", 0],
+    amb_o2f: ["نظام الأكسجين الثابت (أسطوانتان مع المنظمات والمخارج)", "Fixed oxygen system (two cylinders with regulators and outlets)", "mm", 0],
+    amb_o2p: ["أسطوانة الأكسجين المحمولة مع المنظم والحقيبة", "Portable oxygen cylinder with regulator and bag", "mm", 0],
+    amb_mask: ["أقنعة الأكسجين وأنابيب الأنف", "Oxygen masks and nasal cannulas", "mm", 0],
+    amb_bvm: ["جهاز التنفس اليدوي (بالغين وأطفال ورضع)", "Bag-valve-mask resuscitator set (adult, child, infant)", "mm", 0],
+    amb_vent: ["جهاز التنفس الاصطناعي المحمول للنقل", "Transport ventilator", "me", 0],
+    amb_airw: ["طقم أدوات فتح مجرى الهواء", "Airway adjunct set", "mm", 0],
+    amb_sucf: ["جهاز الشفط الثابت", "Fixed suction unit", "mm", 0],
+    amb_sucp: ["جهاز الشفط المحمول مع شفاط يدوي احتياطي", "Portable suction unit with manual backup", "mm", 0],
+    amb_aed: ["جهاز إزالة الرجفان الخارجي الآلي (AED)", "Automated external defibrillator (AED)", "mm", 0],
+    amb_mon: ["جهاز مراقبة العلامات الحيوية المحمول", "Portable vital signs monitor", "mm", 0],
+    amb_bp: ["جهاز ضغط يدوي وسماعة طبية", "Manual sphygmomanometer and stethoscope", "mm", 0],
+    amb_spo2: ["جهاز قياس الأكسجين", "Fingertip pulse oximeter", "mm", 0],
+    amb_glu: ["جهاز قياس السكر", "Blood glucose meter", "mm", 0],
+    amb_thr: ["ميزان حرارة رقمي بالأشعة تحت الحمراء", "Infrared thermometer", "mm", 0],
+    amb_bag: ["الحقيبة الإسعافية الرئيسية", "Main trauma and first-response bag", "mm", 0],
+    amb_burn: ["مستلزمات علاج الحروق", "Burn care kit", "mm", 0],
+    amb_deliv: ["حقيبة الولادة الطارئة", "Emergency delivery kit", "mm", 0],
+    amb_blk: ["البطانيات والأغطية", "Blankets and patient covers", "mm", 0],
+    amb_ppe: ["طقم الوقاية الشخصية للمسعفين", "Personal protective equipment set", "mm", 0],
+    amb_dis: ["طقم التعقيم والنفايات", "Disinfection and waste management set", "mm", 0],
+    amb_cab: ["الخزائن الطبية", "Medical cabinets and storage", "mf", 0],
+    amb_seat: ["مقاعد المسعفين", "Attendant seats", "mf", 0],
+    amb_iv: ["حامل المحاليل وحوامل تثبيت الأجهزة", "IV holder and equipment mounts", "mf", 0],
+    amb_del: ["النقل والتأمين والتخليص والتسليم في المحافظة وتركيب الهوية", "Transport, insurance, clearance, delivery in the governorate and livery", "mm", 0],
     vacfr: ["ثلاجة لقاحات معتمدة من منظمة الصحة العالمية مع صناديق تبريد", "WHO-PQS vaccine refrigerator with cold boxes", "mm", 0],
     delbed_m: ["سرير ولادة يدوي", "Manual delivery bed", "mf", 0],
     ambu: ["طقم إنعاش يدوي (كبار وأطفال وحديثي ولادة)", "Manual resuscitator set (adult, paediatric, neonatal)", "mm", 0],
@@ -422,6 +456,9 @@
     cssds: ["التعقيم", "Sterilisation room", "cssds", [
       ["ster_s", 2], ["usc", 1], ["seal", 1], ["dryc", 1], ["cssdrack", 0.5, 0, 1]
     ]],
+    ambv: ["سيارة الإسعاف المجهزة", "Equipped ambulance", "veh", [
+      ["amb_veh", 1], ["amb_str", 1], ["amb_scoop", 1], ["amb_spine", 1], ["amb_chair", 1], ["amb_vac", 1], ["amb_ked", 1], ["amb_coll", 2], ["amb_spl", 1], ["amb_o2f", 1], ["amb_o2p", 1], ["amb_mask", 1], ["amb_bvm", 1], ["amb_vent", 1], ["amb_airw", 1], ["amb_sucf", 1], ["amb_sucp", 1], ["amb_aed", 1], ["amb_mon", 1], ["amb_bp", 1], ["amb_spo2", 1], ["amb_glu", 1], ["amb_thr", 1], ["amb_bag", 1], ["amb_burn", 1], ["amb_deliv", 2], ["amb_blk", 4], ["amb_ppe", 1], ["amb_dis", 1], ["amb_cab", 1], ["amb_seat", 1], ["amb_iv", 1], ["amb_del", 1]
+    ]],
     mobile: ["العيادة المتنقلة", "Mobile clinic", "mobile", [
       ["mobveh", 1], ["couch", 1], ["couch_gyn", 1], ["us_mid", 0.5], ["diag", 1], ["bpm", 1], ["scale", 1], ["scale_inf", 1], ["medfr", 1], ["aed", 1], ["gluco", 1], ["neb", 1], ["lapt", 1], ["dopp", 1]
     ]],
@@ -440,7 +477,7 @@
     ]]
   };
   const ord = ["er", "opd", "ward", "psy", "iso", "tfc", "icu", "nicu", "nur", "or", "pacu", "ldr", "cts", "cath", "card", "endo", "eyeor", "eye", "dial", "onc", "rt", "burn",
-    "img", "lab", "labb", "bb", "pharm", "cssd", "cssds", "phc", "physio", "dental", "ivf", "dm", "mort", "amb", "mobile", "supp", "adm", "ict"];
+    "img", "lab", "labb", "bb", "pharm", "cssd", "cssds", "phc", "physio", "dental", "ivf", "dm", "mort", "amb", "ambv", "mobile", "supp", "adm", "ict"];
 
   const R = Math.round, C = Math.ceil, mx = Math.max;
   // planning drivers for a hospital of N beds (ratios after Saudi MOH design guidelines, FGI and iHFG)
@@ -517,7 +554,8 @@
     poly: { std: 1, d: N => ({ opd: N, img: 1, xray: 1, us: mx(1, R(N / 15)), labb: 1, pharm: 1, dental: mx(1, R(N / 15)), staff: R(N * 0.6) + 8, ictb: R(N / 2) }) },
     haem: { std: 1, d: N => ({ chemo: N, labb: 1, bb: 1, pharm: 1, opd: mx(2, R(N / 6)), staff: R(N * 0.4) + 6, ictb: R(N / 2) }) },
     ambs: { std: 1, d: N => ({ amb: 2 * N, staff: 3 * N }) },
-    mobc: { std: 1, d: N => ({ mobile: N }) }
+    mobc: { std: 1, d: N => ({ mobile: N }) },
+    ambv: { std: 1, d: N => ({ veh: N }) }
   };
   const TYPE = {
     "Medical City": "city", "University / Teaching Hospital": "teaching", "Referral General Hospital": "referral", "General Hospital": "general",
@@ -529,7 +567,7 @@
     "Therapeutic Feeding Centre": "tfcc", "MCH Center / EmONC": "emonc", "Field / Prefabricated Hospital": "field",
     "Hemodialysis Center": "dialc", "Health Unit (PHC)": "phcu", "Comprehensive Health Center (PHC)": "phcc", "Day Surgery Centre": "dsc",
     "Specialised Dental Centre": "dentc", "Diagnostic Imaging Centre": "imgc", "Diabetes & Endocrine Centre": "dmc", "IVF & Fertility Centre": "ivfc",
-    "Specialty Polyclinic": "poly", "Haematology & Thalassaemia Day Centre": "haem", "Ambulance Station": "ambs", "Mobile Clinic": "mobc"
+    "Specialty Polyclinic": "poly", "Haematology & Thalassaemia Day Centre": "haem", "Ambulance Station": "ambs", "Mobile Clinic": "mobc", "Equipped Ambulances": "ambv"
   };
   // where equipment quantities follow each country's own practice; price factor = delivered and installed price relative to the base
   const STD = {
@@ -555,7 +593,7 @@
     dental: ["كراسي الأسنان", "Dental chairs"], card: ["عيادات تشخيص القلب", "Cardiology diagnostic suites"], cath: ["معامل القسطرة", "Cath labs"], cts: ["غرف جراحة القلب", "Cardiac surgery theatres"],
     chemo: ["كراسي العلاج الكيميائي", "Chemotherapy chairs"], linac: ["أجهزة المعجّل الخطي", "Linear accelerators"], burn: ["أسرّة الحروق", "Burns beds"], eye: ["عيادات العيون", "Eye clinics"],
     eyeor: ["غرف جراحة العيون", "Eye theatres"], ivf: ["مختبرات الإخصاب", "IVF labs"], dm: ["وحدات السكري", "Diabetes units"], mort: ["سعة الثلاجات (جثة)", "Mortuary spaces"],
-    amb: ["سيارات الإسعاف", "Ambulances"], mobile: ["العيادات المتنقلة", "Mobile clinics"], staff: ["مكاتب الموظفين", "Staff workstations"], teach: ["مقاعد التدريب", "Training seats"],
+    amb: ["سيارات الإسعاف", "Ambulances"], veh: ["عدد سيارات الإسعاف", "Ambulances"], mobile: ["العيادات المتنقلة", "Mobile clinics"], staff: ["مكاتب الموظفين", "Staff workstations"], teach: ["مقاعد التدريب", "Training seats"],
     ictb: ["نطاق أنظمة المعلومات (سرير)", "IT scope (beds)"]
   };
   // what each driver is based on (shown beside the planning inputs)

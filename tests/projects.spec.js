@@ -280,7 +280,7 @@ test("comparison exports to Excel and to a print page from the browser only", as
   expect(raw.slice(0, 2).toString()).toBe("PK");
   const xml = raw.toString("utf8");   // the workbook is stored without compression
   expect(xml).toContain('rightToLeft="1"');
-  for (const c of ["FF1B4644", "FF2E6B68", "FFC79B57"]) expect(xml).toContain(c);
+  for (const c of ["FF225453", "FF257973", "FFC79B57"]) expect(xml).toContain(c);
   for (const t of ["مقارنة مشروعين", "خيار أول", "خيار ثان", "ملاحظة الخيار الأول", "المدخلات الرئيسية", "بنود التكلفة (ر.س)", "نسبة الفرق", "مطابق"]) expect(xml).toContain(t);
   // units 180 (newest, first column) against 120: difference -60 and -33.3%
   const sheet = xml.slice(xml.indexOf("<worksheet"), xml.indexOf("</worksheet>"));
