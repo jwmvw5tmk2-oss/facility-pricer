@@ -2473,16 +2473,17 @@ const AMB_CODE = (() => { const o = { amb_veh: "AMB-V", amb_del: "AMB-G05" };
   ["amb_str", "amb_scoop", "amb_spine", "amb_chair", "amb_vac", "amb_ked", "amb_coll", "amb_spl", "amb_o2f", "amb_o2p", "amb_mask", "amb_bvm", "amb_vent", "amb_airw", "amb_sucf", "amb_sucp",
    "amb_aed", "amb_mon", "amb_bp", "amb_spo2", "amb_glu", "amb_thr", "amb_bag", "amb_burn", "amb_deliv", "amb_blk", "amb_ppe", "amb_dis", "amb_cab", "amb_seat", "amb_iv"].forEach((k, i) => { o[k] = "AMB-M" + String(i + 1).padStart(2, "0"); });
   return o; })();
-const AMB_PS = { quote: "عرض مورد", pub: "سعر منشور", lib: "مكتبة الأسعار", team: "تقدير الفريق" };
-const AMB_PB = { quote: "عرض سعر مورد (قالب الأسعار)", pub: "سعر منشور لمصنع تحويل سيارات إسعاف، مقارن بسعر استرشادي منشور", lib: "مكتبة أسعار التجهيز في التطبيق", team: "تقدير الفريق، يستبدل بعروض أسعار الموردين" };
+const AMB_INC = { amb_o2f: 1, amb_cab: 1, amb_seat: 1, amb_iv: 1 };   // inside the vehicle conversion price (supplier offers), required but not priced twice
+const AMB_PS = { quote: "عرض مورد", pub: "سعر منشور", lib: "مكتبة الأسعار", team: "تقدير الفريق", inc: "مشمول في سعر السيارة" };
+const AMB_PB = { quote: "عرض سعر مورد (قالب الأسعار)", pub: "سعر منشور لمصنع تحويل سيارات إسعاف، مقارن بسعر استرشادي منشور", lib: "مكتبة أسعار التجهيز في التطبيق", team: "تقدير الفريق، يستبدل بعروض أسعار الموردين", inc: "مشمول في سعر تحويل السيارة حسب عروض الموردين، مطلوب في المواصفات ولا يسعر مرتين" };
 // the range in words for Arabic paragraphs, where a plus or minus sign before a number moves to its other side
 const rgWords = RG => `أقل بنسبة ${Math.round((1 - RG[0]) * 100)}% وأعلى بنسبة ${Math.round((RG[1] - 1) * 100)}%`;
 function boeVehBlob(M) {
   const o = M.o, R = M.R, S = A.scope, t = R.t, n = R.n, D = DX, body = [], date = todayISO();
   const RB = R.bq ? R : computeProject(Object.assign({}, M.d, { cls: 2 }), A);
   const CF = inp.cf && inp.cf.t === t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {};
-  const L = ((RB.bq && RB.bq.r.lines) || []).filter(l => !l.off && l.tot > 0).map(l => {
-    const pb = live["e:" + l.key] != null && Math.abs(live["e:" + l.key] - l.up) < 0.005 ? "quote" : l.id === "amb_veh" ? "pub" : AMB_LIB[l.id] ? "lib" : "team";
+  const L = ((RB.bq && RB.bq.r.lines) || []).filter(l => !l.off && (l.tot > 0 || AMB_INC[l.id])).map(l => {
+    const pb = live["e:" + l.key] != null && Math.abs(live["e:" + l.key] - l.up) < 0.005 ? "quote" : l.id === "amb_veh" ? "pub" : AMB_INC[l.id] && !(l.up > 0) ? "inc" : AMB_LIB[l.id] ? "lib" : "team";
     return { ar: l.ar, code: AMB_CODE[l.id] || "", q: l.q, p: l.up, v: l.tot, pb }; });
   const tot = L.reduce((a, l) => a + l.v, 0) || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`;
   const title = o.name || `توريد ${t.ar}، ${vehCap(n)}`, ce = tot * S.cont[0];
@@ -3318,6 +3319,43 @@ async function tbAmbBooklet(btn) {
   } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج كراسة الإسعاف غير متاح حاليا." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة."; }
   finally { btn.disabled = false; }
 }
+// items deleted from the ambulance bill leave the supplier bill: their item sheets are hidden, their rows in the annex and
+// in the BOQ sheet are hidden with a zero quantity, and the item numbers of the remaining rows follow on without gaps.
+// The programme's form stays as it is. The vehicle (AMB-V) always stays.
+function ambOffCodes(M) {
+  const RB = M.R.bq ? M.R : computeProject(Object.assign({}, M.d, { cls: 2 }), A);
+  return ((RB.bq && RB.bq.r.lines) || []).filter(l => l.off && AMB_CODE[l.id] && l.id !== "amb_veh").map(l => AMB_CODE[l.id]);
+}
+function ambDropItems(files, codes, enc) {
+  if (!codes.length) return;
+  const dec = new TextDecoder(), get = n => { const f = files.find(x => x.name === n); return f ? dec.decode(f.data) : null; },
+    put = (n, v) => { const f = files.find(x => x.name === n); if (f) f.data = enc.encode(v); };
+  let wb = get("xl/workbook.xml"); const rels = get("xl/_rels/workbook.xml.rels"); if (!wb || !rels) return;
+  const fileOf = name => { const m = wb.match(new RegExp(`<sheet name="${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*r:id="(rId\\d+)"`)); if (!m) return null;
+    const t = rels.match(new RegExp(`<Relationship[^>]*Id="${m[1]}"[^>]*Target="([^"]+)"|<Relationship[^>]*Target="([^"]+)"[^>]*Id="${m[1]}"`)); if (!t) return null;
+    const tg = t[1] || t[2]; return tg.startsWith("/") ? tg.slice(1) : "xl/" + tg; };
+  const anF = fileOf("الملحق 1-كميات ومواصفات تفصيلية"), bqF = fileOf("BOQ SHEET"); let an = anF && get(anF), bq = bqF && get(bqF);
+  if (!an || !bq) return;
+  const hideRow = (x, r) => x.replace(new RegExp(`<row r="${r}"(?![^>]*hidden=)`), `<row r="${r}" hidden="1"`);
+  codes.forEach(code => {
+    const sf = fileOf(code), sx = sf && get(sf); if (!sx) return;
+    wb = wb.replace(new RegExp(`<sheet name="${code}"(?![^>]*state=)`), `<sheet name="${code}" state="hidden"`);
+    const m = sx.match(/<c r="A5"[^>]*><f>[^<]*!\$?E\$?(\d+)<\/f>/); if (m) { const r = +m[1];
+      an = hideRow(hideRow(an, r), r + 1).replace(new RegExp(`(<c r="E${r}"[^>]*>)<v>[^<]*<\/v>`), "$1<v>0</v>"); }
+    const b = bq.match(new RegExp(`<row r="(\\d+)"[^>]*>(?:(?!<\/row>).)*<f>'${code}'!B3<\/f>`)); if (b) bq = hideRow(bq, b[1]);
+  });
+  // item numbers of the visible rows run on without gaps; a section heading whose items are all hidden is hidden too
+  const renum = (x, from, to) => { let n = 0;
+    return x.replace(/<row r="(\d+)"([^>]*)>((?:(?!<\/row>).)*)<\/row>/g, (all, r, at, body) => { r = +r; if (r < from || r > to) return all;
+      const hid = /hidden="1"/.test(at);
+      return all.replace(new RegExp(`(<c r="A${r}"(?![^>]*t=)[^>]*>)<v>\\d+<\/v>`), (m0, c) => hid ? m0 : `${c}<v>${++n}</v>`); }); };
+  const rowsOf = x => [...x.matchAll(/<row r="(\d+)"([^>]*)>((?:(?!<\/row>).)*)<\/row>/g)].map(m => ({ r: +m[1], hid: /hidden="1"/.test(m[2]), num: new RegExp(`<c r="A${m[1]}"(?![^>]*t=)[^>]*><v>\\d+<\/v>`).test(m[3]), head: new RegExp(`<c r="A${m[1]}"[^>]*t="s"`).test(m[3]) && !new RegExp(`<c r="B${m[1]}"[^>]*t="s"`).test(m[3]) }));
+  const R = rowsOf(an), first = (R.find(o => o.num) || {}).r || 0, last = [...R].reverse().find(o => o.num);
+  R.forEach((o, i) => { if (!o.head || o.r <= first) return; const items = []; for (let j = i + 1; j < R.length && !R[j].head; j++) if (R[j].num) items.push(R[j]); if (items.length && items.every(z => z.hid)) an = hideRow(an, o.r); });
+  an = renum(an, first, last ? last.r : 0);
+  const RQ = rowsOf(bq).filter(o => o.num); bq = renum(bq, RQ.length ? RQ[0].r : 0, RQ.length ? RQ[RQ.length - 1].r : 0);
+  put("xl/workbook.xml", wb); put(anF, an); put(bqF, bq);
+}
 async function ambBoqBook(btn) {
   const M = outModel(), st = $("out-tender-st"), n = Math.max(1, Math.round(M.R.n)), gov = ambGov(M.o);
   btn.disabled = true; st.textContent = "جار إعداد جدول الإسعاف…";
@@ -3332,6 +3370,7 @@ async function ambBoqBook(btn) {
       v = ambText(en1(v), n, T.x.rep).split("{{N}}").join(String(n)).split("{{NV}}").join(String(n)).split("{{FORN}}").join(forN).split("{{GOV}}").join(tbX(gov || "..........."));
       files.push({ name: k, data: enc.encode(v) });
     });
+    ambDropItems(files, ambOffCodes(M), enc);
     saveBlob(tbZip(files, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ambName(`جدول الكميات والمواصفات لسيارات الإسعاف - ${vehCap(n)}${gov ? " - محافظة " + gov : ""}`) + ".xlsx");
     st.textContent = "تم تنزيل جدول الكميات والمواصفات لسيارات الإسعاف.";
   } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج جدول الإسعاف غير متاح حاليا." : "تعذر إعداد الجدول، تحقق من الاتصال وأعد المحاولة."; }

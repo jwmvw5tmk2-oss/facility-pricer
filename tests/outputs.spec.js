@@ -433,3 +433,37 @@ test("equipped ambulances: a project type with its bill, its booklet and its sup
   expect(bx).not.toContain("م²"); expect(bx).not.toContain("بناء جديد"); expect(bx).not.toContain("السعة");
   expect(errors).toEqual([]);
 });
+
+// an item deleted from the ambulance bill leaves the supplier bill: its sheet and rows are hidden and the numbers run on
+test("a deleted ambulance item is hidden in the supplier bill and the item numbers follow on", async ({ page }, info) => {
+  const base = fakeAmbTemplates(), xl = { files: {
+    "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>',
+    "xl/workbook.xml": '<workbook><sheets><sheet name="الملحق 1-كميات ومواصفات تفصيلية" sheetId="2" r:id="rId2"/><sheet name="BOQ SHEET" sheetId="3" r:id="rId3"/><sheet name="AMB-M12" sheetId="4" r:id="rId4"/><sheet name="AMB-M13" sheetId="5" r:id="rId5"/><sheet name="AMB-M14" sheetId="6" r:id="rId6"/></sheets></workbook>',
+    "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId2" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Target="worksheets/sheet4.xml"/><Relationship Id="rId5" Target="worksheets/sheet5.xml"/><Relationship Id="rId6" Target="worksheets/sheet6.xml"/></Relationships>',
+    "xl/worksheets/sheet2.xml": '<worksheet><sheetData><row r="8"><c r="A8" t="s"><v>0</v></c></row><row r="9"><c r="A9"><v>30</v></c><c r="B9" t="s"><v>1</v></c><c r="E9"><v>1</v></c></row><row r="10"><c r="B10" t="s"><v>1</v></c></row><row r="11"><c r="A11"><v>31</v></c><c r="B11" t="s"><v>1</v></c><c r="E11"><v>1</v></c></row><row r="12"><c r="B12" t="s"><v>1</v></c></row><row r="13"><c r="A13"><v>32</v></c><c r="B13" t="s"><v>1</v></c><c r="E13"><v>1</v></c></row><row r="14"><c r="B14" t="s"><v>1</v></c></row></sheetData></worksheet>',
+    "xl/worksheets/sheet3.xml": '<worksheet><sheetData><row r="6"><c r="A6"><v>13</v></c><c r="D6" t="str"><f>\'AMB-M12\'!B3</f></c></row><row r="7"><c r="A7"><v>14</v></c><c r="D7" t="str"><f>\'AMB-M13\'!B3</f></c></row><row r="8"><c r="A8"><v>15</v></c><c r="D8" t="str"><f>\'AMB-M14\'!B3</f></c></row></sheetData></worksheet>',
+    "xl/worksheets/sheet4.xml": '<worksheet><sheetData><row r="5"><c r="A5"><f>\'الملحق 1-كميات ومواصفات تفصيلية\'!E9</f></c></row></sheetData></worksheet>',
+    "xl/worksheets/sheet5.xml": '<worksheet><sheetData><row r="5"><c r="A5"><f>\'الملحق 1-كميات ومواصفات تفصيلية\'!E11</f></c></row></sheetData></worksheet>',
+    "xl/worksheets/sheet6.xml": '<worksheet><sheetData><row r="5"><c r="A5"><f>\'الملحق 1-كميات ومواصفات تفصيلية\'!E13</f></c></row></sheetData></worksheet>' }, x: { rep: [] } };
+  const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const T = { amb: base.amb, ambx: { key: key.toString("base64"), bin: Buffer.concat([iv, c.update(zlib.gzipSync(Buffer.from(JSON.stringify(xl)))), c.final(), c.getAuthTag()]) } };
+  await page.route(/\/tpl\/t-amb\.bin/, r => r.fulfill({ status: 200, contentType: "application/octet-stream", body: T.amb.bin }));
+  await page.route(/\/tpl\/t-ambx\.bin/, r => r.fulfill({ status: 200, contentType: "application/octet-stream", body: T.ambx.bin }));
+  const cf = Object.assign({}, cfg, { types: cfg.types.concat([{ ar: "سيارات إسعاف مجهزة", en: "Equipped Ambulances", unit: "سيارة", cat: 6, cap: "سعة تجريبية", cf: 0, gfa: 0, eq: 1000 }]),
+    tpl: { amb: { k: T.amb.key, v: "test" }, ambx: { k: T.ambx.key, v: "test" } } });
+  const errors = await openApp(page, { cfg: cf, works: true });
+  await page.selectOption("#in-type", { label: "سيارات إسعاف مجهزة" });
+  await page.click("#t-boq");
+  await page.locator('#p-boq button[data-act="off"][data-key$="amb_vent"]').first().click();
+  await page.click("#t-out");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-eqb")]);
+  const f = info.outputPath("amb-drop.xlsx"); await dl.saveAs(f);
+  const z = await JSZip.loadAsync(require("fs").readFileSync(f)), rd = n => z.file(n).async("string");
+  expect(await rd("xl/workbook.xml")).toContain('<sheet name="AMB-M13" state="hidden"');
+  expect(await rd("xl/workbook.xml")).not.toContain('<sheet name="AMB-M12" state="hidden"');
+  const an = await rd("xl/worksheets/sheet2.xml"), bq = await rd("xl/worksheets/sheet3.xml");
+  expect(an).toContain('<row r="11" hidden="1"'); expect(an).toContain('<row r="12" hidden="1"');
+  expect(an).toContain('<c r="E11"><v>0</v>'); expect(an).toContain('<c r="A13"><v>2</v>');
+  expect(bq).toContain('<row r="7" hidden="1"'); expect(bq).toContain('<c r="A8"><v>2</v>');
+  expect(errors).toEqual([]);
+});
