@@ -87,4 +87,18 @@ test.describe("offline after the first visit", () => {
     expect(errors).toEqual([]);
     await context.setOffline(false);
   });
+  test("a server error from the host shows the saved app, not the host's error page", async ({ page, context }) => {
+    await openApp(page);
+    await page.waitForFunction(async () => {
+      const r = await navigator.serviceWorker.getRegistration(); if (!r || !r.active || !navigator.serviceWorker.controller) return false;
+      const ks = await caches.keys(); if (!ks.length) return false;
+      return !!(await (await caches.open(ks[0])).match("index.html", { ignoreSearch: true }));
+    }, null, { timeout: 30000 });
+    await context.route(/127\.0\.0\.1:8765\/(index\.html)?(\?.*)?$/, r => r.fulfill({ status: 503, contentType: "text/html", body: "<title>Unicorn</title>host error" }));
+    const errors = await openApp(page);
+    await expect(page.locator(".app")).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("host error");
+    expect(errors).toEqual([]);
+    await context.unroute(/127\.0\.0\.1:8765\/(index\.html)?(\?.*)?$/);
+  });
 });
