@@ -4060,14 +4060,14 @@ function buildReport() {
 /* ---- Excel writer (same formatting as the Windows program; no library) ---- */
 const XL = (() => {
   const font = (b, i, sz, color) => `<font>${b ? "<b/>" : ""}${i ? "<i/>" : ""}<sz val="${sz}"/>${color ? `<color rgb="${color}"/>` : ""}<name val="Arial"/><family val="2"/></font>`;
-  const fonts = [font(0, 0, 10), font(1, 0, 14, "FF0E4A36"), font(0, 1, 10, "FF595959"), font(1, 0, 11, "FFFFFFFF"), font(1, 0, 10, "FFFFFFFF"),
-    font(1, 0, 10, "FF2E2406"), font(1, 0, 10, "FF10251C"), font(1, 0, 10), font(1, 0, 10, "FF0E4A36"), font(1, 0, 11), font(1, 0, 12, "FF0E4A36"), font(0, 1, 9, "FF595959"),
+  const fonts = [font(0, 0, 10), font(1, 0, 14, "FF1B4644"), font(0, 1, 10, "FF5C6F6D"), font(1, 0, 11, "FFFFFFFF"), font(1, 0, 10, "FFFFFFFF"),
+    font(1, 0, 10, "FF16302E"), font(1, 0, 10, "FF16302E"), font(1, 0, 10), font(1, 0, 10, "FF1B4644"), font(1, 0, 11), font(1, 0, 12, "FF1B4644"), font(0, 1, 9, "FF5C6F6D"),
     font(1, 0, 15, "FF1B4644"), font(1, 0, 10, "FF1B4644")];
   const solid = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
   const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
-    solid("FF0E4A36"), solid("FFC9A227"), solid("FFE1EDE6"), solid("FFF2F2F2"), solid("FFF8EFD2"), solid("FFEBD48A"), solid("FFE8F0EB"),
+    solid("FF1B4644"), solid("FFC79B57"), solid("FFD9E2E0"), solid("FFF3F7F6"), solid("FFF6EEDF"), solid("FFE8D3AE"), solid("FFE6EFEE"),
     solid("FF1B4644"), solid("FF2E6B68"), solid("FFC79B57"), solid("FFF6EEDF"), solid("FFE6EFEE"), solid("FFFFF6D5")];
-  const side = s => `<${s} style="thin"><color rgb="FFA6A6A6"/></${s}>`;
+  const side = s => `<${s} style="thin"><color rgb="FFB7C6C3"/></${s}>`;
   const borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>", `<border>${side("left")}${side("right")}${side("top")}${side("bottom")}<diagonal/></border>`];
   // name: [font, fill, border, numFmt, align, wrap]
   const defs = {

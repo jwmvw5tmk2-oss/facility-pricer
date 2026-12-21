@@ -780,6 +780,26 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   :root[data-theme="neon"] h1,:root[data-theme="neon"] .card>h2,:root[data-theme="neon"] .page-head h2,:root[data-theme="neon"] .kpi.main .value,:root[data-theme="neon"] .d-tile.hero .val .num,:root[data-theme="neon"] .d-m2-head .num{
     background:none!important;-webkit-text-fill-color:currentColor!important;color:#111!important;filter:none!important}
 }
+/* printed tables and pages carry the programme identity in every theme: white paper, programme teal and gold, no glass or glow */
+@media print{
+  :root:has(body.print-boq),:root:has(body.print-equote){
+    --paper:#FFFFFF;--panel:#FFFFFF;--panel-solid:#FFFFFF;--panel-2:#F3F7F6;--panel-edge:#D9E2E0;--field:#FFFFFF;--field-line:#D9E2E0;
+    --line:#D9E2E0;--line-2:#C4D2CF;--ink:#16302E;--muted:#5C6F6D;--faint:#7A8B89;
+    --pine:#1B4644;--pine-2:#2E6B68;--on-pine:#FFFFFF;--pine-soft:#E6EFEE;--brass:#C79B57;--brass-2:#C79B57;--brass-ink:#16302E;--brass-soft:#F6EEDF;--brass-line:rgba(199,155,87,.55);
+    --thead:#1B4644;--thead-ink:#FFFFFF;--shadow:none;--shadow-sm:none;--blur:none;color-scheme:light}
+  html:has(body.print-boq),body.print-boq{background:#FFFFFF!important;background-image:none!important}
+  body.print-boq .top,body.print-boq .orb,body.print-boq .cursor-glow,body.print-boq .upd-bar,body.print-boq .cls-bar{display:none!important}
+  body.print-boq .card,body.print-boq .kpi,body.print-boq .d-tile,body.print-boq .bq-tile{background:#FFFFFF!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid #D9E2E0!important;color:#16302E!important}
+  body.print-boq .card::before,body.print-boq .card::after,body.print-boq .kpi::before,body.print-boq .kpi::after{display:none!important}
+  body.print-boq h1,body.print-boq h2,body.print-boq h3,body.print-boq .page-head h2,body.print-boq .card>h2{color:#1B4644!important;-webkit-text-fill-color:#1B4644!important;background:none!important;text-shadow:none!important;filter:none!important}
+  body.print-boq .value,body.print-boq .num,body.print-boq b,body.print-boq strong{text-shadow:none!important;filter:none!important;-webkit-text-fill-color:currentColor!important}
+  body.print-boq table th,body.print-boq table thead th{background:#1B4644!important;color:#FFFFFF!important;border-color:#1B4644!important}
+  body.print-boq table td{background:#FFFFFF;color:#16302E;border-color:#D9E2E0!important}
+  body.print-boq table tfoot td{background:#E6EFEE!important;color:#1B4644!important;font-weight:700}
+  body.print-boq .page-head{border-bottom:2px solid #C79B57;padding-bottom:4px}
+  body.print-boq *{animation:none!important;transition:none!important}
+  body.print-boq main *{box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
 /* ============ المستوى الثاني من التفاعل: لمس وتمرير وعمق وربط بين الرسوم ============ */
 .kpi,.d-tile{position:relative}
 .d-line svg{touch-action:pan-y}
@@ -2574,7 +2594,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.50.1";
+  const APP_VER = "2.51.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3150,9 +3170,9 @@ boot();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.50.1"></script>
-<script defer src="js/hfce-works.js?v=2.50.1"></script>
-<script defer src="js/hfce-edu.js?v=2.50.1"></script>
-<script defer src="js/hfce-engine.js?v=2.50.1"></script>
+<script defer src="js/hfce-equipment.js?v=2.51.0"></script>
+<script defer src="js/hfce-works.js?v=2.51.0"></script>
+<script defer src="js/hfce-edu.js?v=2.51.0"></script>
+<script defer src="js/hfce-engine.js?v=2.51.0"></script>
 </body>
 </html>
