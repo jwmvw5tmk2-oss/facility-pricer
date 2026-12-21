@@ -51,17 +51,22 @@ function create() {
   win.webContents.on("did-fail-load", (e, code, desc, url, isMain) => {
     if (isMain && code !== -3) win.loadFile(path.join(__dirname, "offline.html"));
   });
+  // the host answers with a server error (5xx, such as a GitHub outage page): the app's saved copy opens if there is one,
+  // otherwise the waiting page retries by itself instead of showing the host's error page
+  win.webContents.on("did-navigate", (e, url, code) => {
+    if (code >= 500 && inApp(url)) win.loadFile(path.join(__dirname, "offline.html"), { query: { e: "server" } });
+  });
   win.webContents.on("will-attach-webview", e => e.preventDefault());
   win.loadURL(HOME);
 }
 
-// each launch drops the cached copy of the site (not the saved data or the sign-in), so the newest version always opens
+// each launch drops the browser's HTTP cache (not the saved data, the sign-in or the app's saved copy), so the newest
+// version always opens; the site's own offline copy is network-first, so it is used only when the host cannot answer
 async function start() {
   // the app needs no camera, microphone, location, notifications or device access: refuse every permission request
   const allow = new Set(["clipboard-sanitized-write", "fullscreen"]);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(allow.has(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => allow.has(perm));
-  try { await session.defaultSession.clearStorageData({ origin: "https://jwmvw5tmk2-oss.github.io", storages: ["serviceworkers", "cachestorage"] }); } catch (e) {}
   try { await session.defaultSession.clearCache(); } catch (e) {}
   create();
 }

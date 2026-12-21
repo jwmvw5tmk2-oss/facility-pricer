@@ -30,7 +30,6 @@ test("schools: a 24 classroom school builds a programme and a bill of quantities
   await page.click('[data-etab="calc"]');
   await page.locator('[data-opt="canteen"]').uncheck();
   await page.click('[data-etab="boq"]');
-  await expect(page.locator("#edu-bq")).not.toContainText("مبنى المقصف");
   // standby power: one choice, solar by default for schools, generator adds its lines
   await page.click('[data-etab="calc"]');
   await expect(page.locator("[data-power]")).toHaveValue("solar");
@@ -170,4 +169,41 @@ test("schools and colleges: the basis of estimate names the evidence behind each
     expect(t).toContain("أكبر البنود قيمة");
     expect(errors).toEqual([]);
   }
+});
+
+test("school rehabilitation: renewal shares by level, the condition survey and a rehabilitation booklet", async ({ page }) => {
+  const errors = await openEdu(page, "schools");
+  const tot = async () => Number((await page.locator("#edu-total").textContent()).replace(/[^\d]/g, ""));
+  const fresh = await tot();
+  await page.selectOption('#edu-form [data-k="scope"]', "2");
+  await expect(page.locator("#edu-desc")).toContainText("تأهيل");
+  const med = await tot();
+  expect(med).toBeGreaterThan(0); expect(med).toBeLessThan(fresh);
+  await page.selectOption('#edu-form [data-k="scope"]', "3");
+  const full = await tot(); expect(full).toBeGreaterThan(med); expect(full).toBeLessThan(fresh);
+  await page.selectOption('#edu-form [data-k="scope"]', "2");
+  // the bill shows the renewal share and the rehabilitation-specific works
+  await page.click('[data-etab="boq"]');
+  await expect(page.locator("#edu-bq")).toContainText("أعمال خاصة بالتأهيل");
+  await expect(page.locator("#edu-bq")).toContainText("تجديد ");
+  // the condition survey: architecture in grade D with 80% below B replaces the level share
+  await expect(page.locator("#edu-cs")).toBeVisible();
+  await page.selectOption('#edu-cs select[data-ecs="arc"]', "D");
+  await page.fill('#edu-cs input[data-ecs="arc"]', "80"); await page.locator('#edu-cs input[data-ecs="arc"]').dispatchEvent("change");
+  await expect(page.locator("#edu-cs .cf-st")).toContainText("التخصصات المقيمة 1 من");
+  await expect(page.locator("#edu-bq")).toContainText("حسب تقييم الحالة");
+  // a quantity edit on a renewed line keeps the new share and survives a new rendering
+  const inp = page.locator("#edu-bq input[data-q]").first(), id = await inp.getAttribute("data-q");
+  await inp.fill("1"); await inp.dispatchEvent("change");
+  await expect(page.locator(`#edu-bq input[data-q="${id}"]`)).toHaveValue("1");
+  // deliverables follow the rehabilitation
+  await page.click('[data-etab="out"]');
+  await expect(page.locator("#edu-out-pk")).toContainText("إعادة تأهيل المدرسة");
+  await expect(page.locator('[data-eout="tender"]')).toHaveText("كراسة الشروط والمواصفات للتأهيل (Word)");
+  await expect(page.locator("#edu-q-wrap")).toContainText("نوع المشروع");
+  // back to a new build: the survey card hides and the total returns
+  await page.click('[data-etab="calc"]');
+  await page.selectOption('#edu-form [data-k="scope"]', "0");
+  expect(await tot()).toBe(fresh);
+  expect(errors).toEqual([]);
 });

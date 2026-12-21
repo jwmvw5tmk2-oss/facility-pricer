@@ -2724,7 +2724,7 @@ function quoteHtml(M) {
   const money = v => `<span class="num">${fmt(v)}</span>`;
   let h = `<article class="q-sheet" id="q-sheet" dir="${bqEN() ? "ltr" : "rtl"}" lang="${bqEN() ? "en" : "ar"}">
   <header class="q-head">
-    <div class="q-brand">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org && !B.logo ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    <div class="q-brand"><img class="q-logo" src="brand-sdrpy.png" alt="البرنامج السعودي لتنمية وإعمار اليمن">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
     <div class="q-title"><h1>عرض سعر استرشادي</h1><p>القيمة التقديرية للمشروع</p></div>
   </header>
   <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef())}</span>`)}${row("التاريخ", esc(dt))}${o.valid ? row("صلاحية التقدير", `${esc(o.valid)} يوماً`) : ""}</div>
@@ -2789,6 +2789,7 @@ function quoteHtml(M) {
   basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
   h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
   <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
+  <div class="q-org">${bqEN() ? "" : `<span data-no-tr>البرنامج السعودي لتنمية وإعمار اليمن</span>`}<span lang="en" dir="ltr" data-no-tr>The Saudi Development and Reconstruction Program for Yemen</span></div>
   </article>`;
   return h;
 }
@@ -3974,7 +3975,7 @@ function buildReport() {
     ["قيمة الأجهزة الكبرى الإضافية (ر.س)", R.addTotal, "num"]
   ].forEach(([l, v, st]) => s1.kv(l, v, "lbl", st));
   s1.blank();
-  s1.full("أُعدّ هذا التقدير ببرنامج Facility Pricer. الأسعار استرشادية لمرحلة دراسة الاحتياج والجدوى، ولا تشمل قيمة الأرض وتكاليف التشغيل، ولا تغني عن التقدير التفصيلي بجداول الكميات بعد اكتمال التصميم.", "note", 34);
+  s1.full("أُعدّ هذا التقدير ببرنامج Medical Facility Pricer. الأسعار استرشادية لمرحلة دراسة الاحتياج والجدوى، ولا تشمل قيمة الأرض وتكاليف التشغيل، ولا تغني عن التقدير التفصيلي بجداول الكميات بعد اكتمال التصميم.", "note", 34);
 
   // ---- sheet 2: reference table with the current assumptions
   const s2 = sheetBuilder("جدول سعر السرير", [5, 40, 11, 24, 11, 14, 15, 14, 13, 13, 13]);
@@ -4505,7 +4506,7 @@ function prjCmpDraw(a, b) {
   $("prj-cmp").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 const PRJ_FOOT = "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.";
-const prjSub = () => prjEN() ? `Facility Pricer, issued ${todayISO()}, amounts in Saudi riyals` : `Facility Pricer، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
+const prjSub = () => prjEN() ? `Medical Facility Pricer, issued ${todayISO()}, amounts in Saudi riyals` : `Medical Facility Pricer، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
 const prjFile = (M, ext) => ((prjEN() ? `Comparison ${M.a.name} vs ${M.b.name} ` : `مقارنة ${M.a.name} مع ${M.b.name} `) + todayISO())
   .replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 140) + ext;
 // Excel: built in the browser from the two saved records only
@@ -4588,7 +4589,7 @@ window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
-window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob, bkGen,
+window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob, bkGen, CS_TXT,
   cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");

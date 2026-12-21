@@ -18,10 +18,11 @@
     vt: { par: "mech", ar: "المصاعد", en: "Lifts", grp: "b" },
     ext: { ar: "أعمال الموقع العام والمباني الملحقة", en: "Site works and ancillary buildings", grp: "x" },
     ffe: { ar: "التأثيث والتجهيزات التعليمية", en: "Furniture and teaching equipment", grp: "f" },
+    rh: { ar: "أعمال خاصة بالتأهيل", en: "Rehabilitation-specific works", grp: "b" },
     pre: { ar: "الأعمال التمهيدية والعامة", en: "Preliminaries and general requirements", grp: "b" }
   };
   const PAR = { mech: { ar: "الأعمال الميكانيكية", en: "Mechanical works" } };
-  const DORD = ["str", "arc", "ele", "lc", "hvac", "plb", "ff", "vt", "ext", "ffe", "pre"];
+  const DORD = ["str", "arc", "ele", "lc", "hvac", "plb", "ff", "vt", "ext", "ffe", "rh", "pre"];
 
   const REFS = {
     moe: ["معايير وزارة التربية والتعليم اليمنية للمباني المدرسية: سعة الفصل ونصيب الطالب من المساحة", "Yemen Ministry of Education school building standards"],
@@ -433,14 +434,62 @@
     return { lines, tot, b, x, f, total: b + x + f, G, P, O, lv, S };
   }
 
-  window.HFCE_EDU = { DISC, PAR, DORD, REFS, STAGE, GENDER, CTYPE, OPTS, IT, ITEM, options, programme, geom, build };
+  // ---------------------------------------------------------------- rehabilitation of an existing school or college
+  // Same method as the health facilities: each line of the new-build bill is renewed at a share set by the level (light,
+  // medium, comprehensive) or by the condition survey of its discipline (NHS Estatecode grades, FCA renewal cost), at the
+  // same unit rate. Shares come from the health table where the section is the same; the sections that differ map to the
+  // nearest one, and block walls (not in the health table) are a team assumption. Furniture stays a separate package.
+  const RHA = { "arc|المباني": [0, 0.05, 0.15], "arc|النوافذ": "arc|النوافذ والواجهات", "arc|التجهيزات": "arc|التجهيزات الثابتة",
+    "ele|التغذية والتوزيع": "ele|التغذية والتوزيع الرئيسي", "hvac|التكييف": "hvac|معدات التكييف" };
+  const RHX_EDU = { rh_icra: { ar: "الحماية المؤقتة وفصل مناطق العمل عن الطلاب والعاملين والتنفيذ على مراحل خارج أوقات الدراسة حيث أمكن",
+    en: "Temporary protection, separation of the works from students and staff, and phasing outside school hours where possible", basis: "نسبة من قيمة أعمال التأهيل", ref: "team" } };
+  const CS_G = ["A", "B", "C", "D"];
+  function rhShare(l, k, srv) {
+    let key = l.d + "|" + l.s; const a = RHA[key], t = srv || (window.HFCE_WORKS && window.HFCE_WORKS.RH) || {};
+    if (Array.isArray(a) && !t[key]) return a[k - 1];
+    if (typeof a === "string") key = a;
+    const v = t[key] || t[l.d]; return v ? Number(v[k - 1]) || 0 : 0;
+  }
+  // W: result of build(); k: 1 light, 2 medium, 3 comprehensive; E: the project ({ rh: { k: { id: share } }, cs: { d: { g, p }, x }, off })
+  function rehab(W, k, A, E) {
+    k = max(1, min(3, k | 0));
+    const srv = A && A.works && A.works.rehab, ed = (E && E.rh && E.rh[k]) || {}, cs = E && E.cs && typeof E.cs === "object" ? E.cs : null, lines = [];
+    const csOn = d => !!(cs && cs[d] && CS_G.includes(cs[d].g)), csSh = d => /[CD]/.test(cs[d].g) ? max(0, min(100, Number(cs[d].p) || 0)) / 100 : 0;
+    const rq = (u, v) => u === "طن" || u.startsWith("م") || u.startsWith("ك") || u === "لتر" ? R1(v) : Math.round(v * 10) / 10;
+    W.lines.filter(l => l.u !== "%" && l.d !== "ffe").forEach(l => {
+      const byCs = csOn(l.d), sh0 = byCs ? csSh(l.d) : rhShare(l, k, srv), sh = ed[l.id] != null ? max(0, min(3, Number(ed[l.id]) || 0)) : sh0;
+      if (!(sh0 > 0) && ed[l.id] == null) return;
+      lines.push(Object.assign({}, l, { qn: l.q, sh, sh0, q: rq(l.u, l.q * sh), amt: l.off ? 0 : l.q * sh * l.p, edited: l.edited || sh !== sh0, cs: byCs }));
+    });
+    const sum = f => lines.filter(f).reduce((a, l) => a + l.amt, 0), base = sum(() => true);
+    const renew = sum(l => l.d !== "str" && l.d !== "ext"), strNew = W.tot.str || 0, xp = (srv && srv.extras) || {};
+    ((window.HFCE_WORKS && window.HFCE_WORKS.RHX) || []).forEach(x0 => {
+      const x = Object.assign({}, x0, RHX_EDU[x0.id] || {});
+      if (x.id === "rh_struct" && csOn("str") && ed[x.id] == null) return;
+      const pc0 = Number((xp[x.id] || x.pct)[k - 1]) || 0, pc = ed[x.id] != null ? Number(ed[x.id]) || 0 : pc0;
+      if (!(pc0 > 0) && ed[x.id] == null) return;
+      const on = x.on === "renew" ? renew : x.on === "str" ? strNew : base, off = !!(E && Array.isArray(E.off) && E.off.includes(x.id));
+      lines.push({ id: x.id, d: "rh", s: x.s, ar: x.ar, en: x.en, u: "%", q0: pc0, q: pc, qn: null, sh: null, sh0: null, p0: on / 100, p: on / 100, amt: off ? 0 : pc * on / 100,
+        off, edited: pc !== pc0, basis: x.basis, ben: x.en, ref: x.ref, rhx: 1, missing: false });
+    });
+    const base2 = lines.reduce((a, l) => a + l.amt, 0);
+    W.lines.filter(l => l.u === "%").forEach(l => lines.push(Object.assign({}, l, { p0: base2 / 100, p: base2 / 100, amt: l.off ? 0 : l.q * base2 / 100 })));
+    W.lines.filter(l => l.d === "ffe").forEach(l => lines.push(l));
+    const tot = {}; DORD.forEach(d => tot[d] = 0); lines.forEach(l => { tot[l.d] += l.amt; });
+    const b = DORD.filter(d => DISC[d].grp === "b").reduce((a, d) => a + tot[d], 0), x = tot.ext, f = tot.ffe;
+    const all = DORD.filter(d => !["rh", "pre", "ffe"].includes(d) && W.tot[d] > 0);
+    return { lines, tot, b, x, f, total: b + x + f, G: W.G, P: W.P, O: W.O, lv: W.lv, S: W.S, k, rehab: true, N: W,
+      cs: { all, done: all.filter(csOn), x: !!(cs && cs.x) }, fci: (W.b + W.x) > 0 ? (b + x) / (W.b + W.x) : 0 };
+  }
+
+  window.HFCE_EDU = { DISC, PAR, DORD, REFS, STAGE, GENDER, CTYPE, OPTS, IT, ITEM, CS_G, options, programme, geom, build, rehab, rhShare };
 })();
 
 /* ---------------- education pricer page ---------------- */
 (function () {
   const $ = id => document.getElementById(id);
   const KEY = "hcp-edu-v1";
-  const DEF = { kind: "school", stage: "sec", classes: 24, spc: "", gender: "boys", ctype: "sci", students: 1000, lv: 1, cls: 2, loc: 0, floors: "", year: 2026, opt: {}, q: {}, p: {}, off: [] };
+  const DEF = { kind: "school", stage: "sec", classes: 24, spc: "", gender: "boys", ctype: "sci", students: 1000, lv: 1, cls: 2, loc: 0, floors: "", year: 2026, opt: {}, q: {}, p: {}, off: [], scope: 0, cs: {}, rh: {} };
   let E = null, F = { d: "", q: "", ed: false }, last = null;
   const H = () => window.__eduHost;
   const EN = () => !!(window.__i18n && window.__i18n.EN);
@@ -462,14 +511,16 @@
   const T = (ar, en) => EN() ? en : ar;
   const nm = o => o ? (EN() ? o.en : o.ar) : "";
   const CLSN = [null, ["مبدئي", "preliminary"], ["تفصيلي", "detailed"], ["نهائي", "final"]];
+  const scName = R => ((R.A && R.A.scopes) || ["بناء جديد", "إعادة تأهيل خفيف", "إعادة تأهيل متوسط", "إعادة تأهيل شامل"])[R.sk || 0];
 
   // ---------------------------------------------------------------- pricing
   function price(E, pk) {
     pk = pk || { w: 1, f: 1 };
     const A = H().A(), Lb = L(), YE = A.countries.find(c => c.id === "YE") || A.countries[0], loc = YE.locations[E.loc] || YE.locations[0];
-    const W = Lb.build(E, A);
+    // rehabilitation of an existing building: the new-build bill renewed at the level or condition-survey shares
+    const sk = [1, 2, 3].includes(+E.scope) ? +E.scope : 0, WN = Lb.build(E, A), W = sk ? Lb.rehab(WN, sk, A, E) : WN;
     // preliminary: rate per m2 and furniture per student of a standard size at the same tier and options
-    const std = Object.assign({}, E, { classes: 24, students: 1000, spc: "", floors: "", q: {}, p: {}, off: [] }), W0 = Lb.build(std, A);
+    const std = Object.assign({}, E, { classes: 24, students: 1000, spc: "", floors: "", q: {}, p: {}, off: [], cs: {}, rh: {} }), W00 = Lb.build(std, A), W0 = sk ? Lb.rehab(W00, sk, A, std) : W00;
     const rB = W0.G.gfa > 0 ? (W0.b + W0.x) / W0.G.gfa : 0, rF = W0.P.S > 0 ? W0.f / W0.P.S : 0;
     const cls = [1, 2, 3].includes(+E.cls) ? +E.cls : 2;
     const wk = (cls === 1 ? W.G.gfa * rB : W.b + W.x) * (loc.f || 1) * (pk.w ? 1 : 0), ffe = (cls === 1 ? W.P.S * rF : W.f) * (pk.f ? 1 : 0);
@@ -489,7 +540,7 @@
     let rg = cls === 1 ? [0.7, 1.5] : [0.85, 1.25];
     if (eff === 3) { const sf = Math.max(0, Math.min(1, (conf - FIN) / (1 - FIN))); rg = [0.85 + 0.1 * sf, 1.2 - 0.1 * sf]; }
     const alt = cls === 1 ? (W.b + W.x) * (loc.f || 1) + W.f : W.G.gfa * rB * (loc.f || 1) + W.P.S * rF;
-    return { W, W0, rB, rF, cls, eff, pend, wk, ffe, soft, cont, dc, dcr, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe, pk, yr };
+    return { W, WN, sk, W0, rB, rF, cls, eff, pend, wk, ffe, soft, cont, dc, dcr, k, base, total, conf, rg, loc, A, alt, IX, mine: wk + ffe, pk, yr };
   }
 
   // ---------------------------------------------------------------- form
@@ -511,6 +562,9 @@
     }
     h += `<fieldset class="field"><legend>مستوى التسعير</legend>${seg("lv", (A.levels || []).map((l, i) => [i, l.name]), E.lv)}</fieldset>`;
     h += `<fieldset class="field"><legend>مستوى التقدير</legend>${seg("cls", [[1, "مبدئي"], [2, "تفصيلي"], [3, "نهائي"]], E.cls)}</fieldset>`;
+    const SCN = A.scopes || ["بناء جديد", "إعادة تأهيل خفيف", "إعادة تأهيل متوسط", "إعادة تأهيل شامل"];
+    h += `<label class="field"><span>نوع المشروع</span><select data-k="scope">${[0, 1, 2, 3].map(i => `<option value="${i}" ${(+E.scope || 0) === i ? "selected" : ""}>${esc(SCN[i])}</option>`).join("")}</select></label>`;
+    if (+E.scope) h += `<p class="hint">التأهيل يجدد نسبة من كل بند حسب المستوى، أو حسب تقييم حالة المبنى في صفحة جدول الكميات إن وجد.</p>`;
     h += `<label class="field"><span>موقع المشروع</span><select data-k="loc">${YE.locations.map((l, i) => `<option value="${i}" ${+E.loc === i ? "selected" : ""}>${esc(l.name)} (${esc(l.ex)})</option>`).join("")}</select></label>`;
     h += `<div class="row2"><label class="field"><span>عدد الأدوار</span><input type="number" data-k="floors" min="1" max="6" step="1" inputmode="numeric" placeholder="تلقائي" value="${esc(E.floors)}"></label>`;
     h += `<label class="field"><span>سنة التنفيذ</span><input type="number" data-k="year" min="2026" max="2045" step="1" value="${esc(E.year)}"></label></div>`;
@@ -539,9 +593,9 @@
     const lvN = (R.A.levels[E.lv] || {}).name || "";
     $("edu-desc").textContent = EN()
       ? (sc ? `${nm(Lb.STAGE[E.stage] || Lb.STAGE.sec)}, ${W.P.n} classrooms, ${fmt(W.P.S)} students, ${nm(Lb.GENDER[E.gender])}` : `${nm(Lb.CTYPE[E.ctype] || Lb.CTYPE.th)}, ${fmt(W.P.S)} students`) +
-        `, ${fmt(W.G.gfa)} m² on ${W.G.F} floor${W.G.F > 1 ? "s" : ""}, ${["low", "medium", "high"][E.lv] || ""} tier, ${CLSN[R.eff][1]} estimate${R.pend ? " on its way to final" : ""}, location factor ${(R.loc.f || 1).toFixed(2)}`
+        `, ${fmt(W.G.gfa)} m² on ${W.G.F} floor${W.G.F > 1 ? "s" : ""}, ${["low", "medium", "high"][E.lv] || ""} tier, ${CLSN[R.eff][1]} estimate${R.pend ? " on its way to final" : ""}, location factor ${(R.loc.f || 1).toFixed(2)}${R.sk ? ", " + ["", "light", "medium", "comprehensive"][R.sk] + " rehabilitation" : ""}`
       : (sc ? `${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}، ${W.P.n} فصلا، ${fmt(W.P.S)} طالبا، ${Lb.GENDER[E.gender] ? Lb.GENDER[E.gender].ar : ""}`
-      : `${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}، ${fmt(W.P.S)} طالب`) + `، ${fmt(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دوران" : "دور"}، مستوى ${lvN}، تقدير ${CLSN[R.eff][0]}${R.pend ? " في طريقه للنهائي" : ""}، ${R.loc.name}`;
+      : `${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}، ${fmt(W.P.S)} طالب`) + `، ${fmt(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دوران" : "دور"}، مستوى ${lvN}، تقدير ${CLSN[R.eff][0]}${R.pend ? " في طريقه للنهائي" : ""}، ${R.loc.name}${R.sk ? "، " + scName(R) : ""}`;
     $("edu-total").textContent = fmt(R.total);
     $("edu-m2").textContent = fmt(R.total / W.G.gfa);
     $("edu-ps").textContent = fmt(R.total / W.P.S);
@@ -561,11 +615,11 @@
     let th = tile("", T("جدول الكميات كاملا", "Full bill of quantities"), W.total);
     grp.forEach(d => { if (Lb.DISC[d].par) return; th += tile(d, nm(Lb.DISC[d]), W.tot[d]); if (d === "lc") th += tile("@m", nm(Lb.PAR.mech), mech); });
     $("edu-tiles").innerHTML = th;
-    $("edu-build").innerHTML = [[T("الأعمال والمباني بمعامل الموقع", "Works and buildings with the location factor") + " " + (R.loc.f || 1).toFixed(2), R.wk], [T("التأثيث والتجهيزات التعليمية", "Furniture and teaching equipment"), R.ffe],
+    $("edu-build").innerHTML = [[(R.sk ? T("أعمال التأهيل بمعامل الموقع", "Rehabilitation works with the location factor") : T("الأعمال والمباني بمعامل الموقع", "Works and buildings with the location factor")) + " " + (R.loc.f || 1).toFixed(2), R.wk], [T("التأثيث والتجهيزات التعليمية", "Furniture and teaching equipment"), R.ffe],
       [T("التصميم والإشراف", "Design and supervision"), R.soft], [T("الاحتياطي", "Contingency"), R.cont],
       [T("تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", "Index update and escalation to the execution year"), R.total - R.base]].map(([a, v]) => `<tr><td data-no-tr>${esc(a)}</td><td class="n num">${fmt(v)}</td></tr>`).join("") +
       `<tr class="total"><td data-no-tr>${T("الإجمالي التقديري", "Estimated total")}</td><td class="n num">${fmt(R.total)}</td></tr>`;
-    renderVal(R); renderProg(R); renderBoq(R); eclsBars(R); renderOut();
+    renderVal(R); renderProg(R); renderBoq(R); renderCs(R); eclsBars(R); renderOut();
     document.querySelectorAll("#edu select[data-ebqp]").forEach(x => {
       if (!x.options.length) x.innerHTML = [["p", T("مسعر (نسخة داخلية)", "Priced (internal copy)")], ["u", T("غير مسعر (للمقاولين)", "Unpriced (for contractors)")]].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
       x.value = E.bqp === "u" ? "u" : "p"; });
@@ -595,7 +649,7 @@
   function outM() {
     const o = outO(), R = price(E, { w: o.w, f: o.f }), G = [], S = R.A.scope || { cont: [0.1], soft: [0.1] }, ix = R.k - 1;
     if (o.w) { const c = (R.wk + R.soft) * S.cont[0] + (R.dc || 0), sub = R.wk + R.soft + c;
-      G.push({ title: `إنشاء ${kindAr()}`, lines: [["أعمال المبنى بكامل أنظمته", R.cls === 1 ? R.wk * (R.W.b / Math.max(1, R.W.b + R.W.x)) : R.W.b * (R.loc.f || 1)], ["أعمال الموقع العام والمباني الملحقة", R.cls === 1 ? R.wk * (R.W.x / Math.max(1, R.W.b + R.W.x)) : R.W.x * (R.loc.f || 1)],
+      G.push({ title: `${R.sk ? "إعادة تأهيل" : "إنشاء"} ${kindAr()}`, lines: [[R.sk ? "أعمال تأهيل المبنى وأنظمته" : "أعمال المبنى بكامل أنظمته", R.cls === 1 ? R.wk * (R.W.b / Math.max(1, R.W.b + R.W.x)) : R.W.b * (R.loc.f || 1)], [R.sk ? "أعمال تأهيل الموقع العام والمباني الملحقة" : "أعمال الموقع العام والمباني الملحقة", R.cls === 1 ? R.wk * (R.W.x / Math.max(1, R.W.b + R.W.x)) : R.W.x * (R.loc.f || 1)],
         ["التصميم والإشراف", R.soft], ["الاحتياطي", c]].concat(ix ? [["تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", sub * ix]] : []) }); }
     if (o.f) { const c = R.ffe * S.cont[0], sub = R.ffe + c;
       G.push({ title: `تأثيث وتجهيز ${kindAr()}`, lines: [["التأثيث والتجهيزات التعليمية وتقنية المعلومات", R.ffe], ["الاحتياطي", c]].concat(ix ? [["تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", sub * ix]] : []) }); }
@@ -663,7 +717,7 @@
   function renderOut() {
     const po = $("edu-p-out"); if (!po || po.hidden) return;
     const M = outM(), o = M.o, act = document.activeElement;
-    $("edu-out-pk").innerHTML = [["w", `إنشاء ${kindAr()}`, "بناء جديد بكامل أعماله وأعمال الموقع"], ["f", `تأثيث وتجهيز ${kindAr()}`, "الأثاث التعليمي والمعامل وتقنية المعلومات"]].map(([k, lab, sub]) =>
+    $("edu-out-pk").innerHTML = [["w", M.R.sk ? `إعادة تأهيل ${kindAr()}` : `إنشاء ${kindAr()}`, M.R.sk ? `${scName(M.R)} للمبنى القائم وأعمال الموقع` : "بناء جديد بكامل أعماله وأعمال الموقع"], ["f", `تأثيث وتجهيز ${kindAr()}`, "الأثاث التعليمي والمعامل وتقنية المعلومات"]].map(([k, lab, sub]) =>
       `<label class="out-pk ${o[k] ? "on" : ""}"><input type="checkbox" data-eo="${k}" ${o[k] ? "checked" : ""}><span><b>${esc(lab)}</b><small>${esc(sub)}</small></span></label>`).join("");
     if (!$("edu-out-f").children.length) $("edu-out-f").innerHTML = OF.map(([k, lab, ty, mx, ph]) =>
       `<label class="field"><span>${esc(lab)}</span><input type="${ty}" data-eo="${k}" ${ty === "number" ? `min="1" max="${mx}" step="1"` : `maxlength="${mx}" autocomplete="off"`} ${ph ? `placeholder="${esc(ph)}"` : ""}></label>`).join("");
@@ -672,7 +726,9 @@
     const tpl = !!(M.R.A.tpl && M.R.A.tpl.con && M.R.A.tpl.con.k);
     po.querySelectorAll("[data-eout]").forEach(b => { b.disabled = !M.any || (b.dataset.eout === "tender" && !(tpl && o.w)); });
     cfRender();
-    $("edu-out-hint").textContent = !tpl ? "نموذج كراسة الإنشاء غير متاح حاليا." : !o.w ? "كراسة الإنشاء تحتاج اختيار الإنشاء." : `كراسة الإنشاء بنموذج البرنامج، تعبأ من بيانات ${kindAr()} وعناصرها المختارة.`;
+    const tb = po.querySelector('[data-eout="tender"]'); if (tb) tb.textContent = M.R.sk ? "كراسة الشروط والمواصفات للتأهيل (Word)" : "كراسة الشروط والمواصفات للإنشاء (Word)";
+    $("edu-out-hint").textContent = !tpl ? "نموذج كراسة الإنشاء غير متاح حاليا." : !o.w ? (M.R.sk ? "كراسة التأهيل تحتاج اختيار التأهيل." : "كراسة الإنشاء تحتاج اختيار الإنشاء.")
+      : M.R.sk ? `كراسة التأهيل بنموذج البرنامج، تعبأ من تقدير التأهيل وتقييم حالة ${kindAr() === "الكلية" ? "مبنى الكلية" : "مبنى المدرسة"} إن وجد.` : `كراسة الإنشاء بنموذج البرنامج، تعبأ من بيانات ${kindAr()} وعناصرها المختارة.`;
     $("edu-q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2></div>`;
   }
   function quoteHtml(M) {
@@ -681,11 +737,11 @@
     const row = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, money = v => `<span class="num">${fmt(v)}</span>`;
     const typ = sc ? `مدرسة ${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}، ${(Lb.GENDER[E.gender] || {}).ar || ""}` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}`;
     let h = `<article class="q-sheet" id="edu-q-sheet" dir="rtl" lang="ar">
-    <header class="q-head"><div class="q-brand">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org && !B.logo ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    <header class="q-head"><div class="q-brand"><img class="q-logo" src="brand-sdrpy.png" alt="البرنامج السعودي لتنمية وإعمار اليمن">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div>${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
       <div class="q-title"><h1>عرض سعر استرشادي</h1><p>القيمة التقديرية للمشروع</p></div></header>
     <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef(R))}</span>`)}${row("التاريخ", esc(dt))}${o.valid ? row("صلاحية التقدير", `${esc(o.valid)} يوما`) : ""}</div>
     <section class="q-sec"><h2>بيانات المشروع</h2><div class="q-grid">
-      ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(typ))}
+      ${row("اسم المشروع", o.name ? esc(o.name) : `<i>يكتب اسم المشروع</i>`)}${row("نوع المنشأة", esc(typ))}${R.sk ? row("نوع المشروع", esc(scName(R))) : ""}
       ${row("السعة", sc ? `${money(W.P.n)} فصلا، ${money(W.P.S)} طالبا` : `${money(W.P.S)} طالب`)}${row("المساحة الإجمالية للبناء", `${money(W.G.gfa)} م² على ${W.G.F} ${W.G.F > 2 ? "أدوار" : W.G.F === 2 ? "دورين" : "دور"}`)}
       ${row("الموقع", `${esc([o.dist, o.gov ? "محافظة " + o.gov.replace(/^محافظة\s+/, "") : ""].filter(Boolean).join("، ") || "اليمن")}، ${esc(R.loc.name)}`)}${row("مستوى التسعير", esc((R.A.levels[E.lv] || {}).name || ""))}
       ${row("مستوى التقدير", `تقدير ${CLSN[R.eff][0]} (${["", "Class 5", "Class 4", "Class 2"][R.eff]})${R.pend ? `، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%` : ""}، المدى ${pctTxt(R.rg[0])} / ${pctTxt(R.rg[1])}`)}${row("نطاق العرض", esc(G.map(g => g.title).join("، ")))}
@@ -720,7 +776,8 @@
     if (inc.length) basis.push(`يشمل العرض: ${inc.join("، ")}.`);
     basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
     h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
-    <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer></article>`;
+    <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
+    <div class="q-org"><span>البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></article>`;
     return h;
   }
   function printQuote() {
@@ -750,28 +807,39 @@
       const gov = (o.gov || "").replace(/^محافظة\s+/, ""), dist = o.dist || "", YE = R.A.countries.find(c => c.id === "YE") || R.A.countries[0];
       const base = sc ? `مدرسة ${E.stage === "basic" ? "أساسية" : E.stage === "all" ? "مجمع تعليمي" : "ثانوية"} (${W.P.n}) فصل` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar.replace(/\s*\(.*\)$/, "")} (${fmt(W.P.S)}) طالب`;
       const name = o.name || base, full = [name, h.tbFloors(F0), dist].filter(Boolean).join(" - ");
-      const verb = o.f ? "إنشاء وتجهيز وتأثيث" : "إنشاء", where = (gov ? `محافظة ${gov} - ` : "") + (YE.full || YE.name);
+      const rh = !!R.sk, verb = (rh ? "إعادة تأهيل" : "إنشاء") + (o.f ? " وتجهيز وتأثيث" : ""), where = (gov ? `محافظة ${gov} - ` : "") + (YE.full || YE.name);
       const on = id => W.lines.some(l => l.id === id && !l.off && l.amt > 0);
-      const EL = [`مبنى ${sc ? "المدرسة" : "الكلية"} الرئيسي (${h.tbFloors(F0)} بمساحة إجمالية ${fmt(W.G.gfa)} م²).`];
-      if (on("ex_fence")) EL.push("أعمال الموقع العام والسور والبوابات."); else EL.push("أعمال الموقع العام.");
-      const anc = [on("ed_guardb") ? "غرفة حارس" : "", on("ed_canb") ? "مقصف" : ""].filter(Boolean);
+      const EL = [rh ? `مبنى ${sc ? "المدرسة" : "الكلية"} القائم (${h.tbFloors(F0)} بمساحة إجمالية ${fmt(W.G.gfa)} م²)، بمستوى ${scName(R)}.` : `مبنى ${sc ? "المدرسة" : "الكلية"} الرئيسي (${h.tbFloors(F0)} بمساحة إجمالية ${fmt(W.G.gfa)} م²).`];
+      if (rh) { if (W.lines.some(l => l.d === "ext" && !l.off && l.amt > 0)) EL.push("إعادة تأهيل أعمال الموقع العام والشبكات الخارجية."); }
+      else if (on("ex_fence")) EL.push("أعمال الموقع العام والسور والبوابات."); else EL.push("أعمال الموقع العام.");
+      const anc = rh ? [] : [on("ed_guardb") ? "غرفة حارس" : "", on("ed_canb") ? "مقصف" : ""].filter(Boolean);
       if (anc.length) EL.push(anc.join(" و") + ".");
-      if (on("ex_canopy")) EL.push("مظلة ساحة الطابور.");
+      if (!rh) { if (on("ex_canopy")) EL.push("مظلة ساحة الطابور.");
       if (on("ed_court")) EL.push("الملاعب الرياضية.");
       if (on("ex_sub")) EL.push("غرفة المولد والمحول والمضخات.");
-      if (on("ex_well")) EL.push("البئر الارتوازي.");
-      const SC = []; let n = 4;
-      ["plb", "hvac", "ff", "ele", "lc", "vt"].forEach(k => {
+      if (on("ex_well")) EL.push("البئر الارتوازي."); }
+      const SC = [], CSL = [], cs = E.cs && typeof E.cs === "object" ? E.cs : {}, TX = h.CS_TXT || {}; let n = rh ? 1 : 4;
+      if (!rh) ["plb", "hvac", "ff", "ele", "lc", "vt"].forEach(k => {
         const secs = [...new Set(W.lines.filter(l => l.d === k && !l.off && l.amt > 0).map(l => l.s))];
         if (secs.length) SC.push(`2-${n++} ${Lb.DISC[k].ar}: وتشمل ${secs.join("، ")}، وفق المخططات وجداول الكميات والمواصفات.`);
       });
+      else {   // rehabilitation: every discipline with its renewal share from the condition survey or the level
+        ["str", "arc", "plb", "hvac", "ff", "ele", "lc", "vt", "ext"].forEach(k => {
+          const ls = W.lines.filter(l => l.d === k && !l.off && l.amt > 0); if (!ls.length) return;
+          const secs = [...new Set(ls.map(l => l.s))], shr = R.WN.tot[k] > 0 ? W.tot[k] / R.WN.tot[k] : 0, g = cs[k] && Lb.CS_G.includes(cs[k].g) ? cs[k] : null;
+          SC.push(`2-${n++} ${Lb.DISC[k].ar}: ${g && TX[g.g] ? `حالته في التقييم ${TX[g.g].slice(3)}، ` : ""}ويشمل التأهيل تجديد نحو ${Math.round(shr * 100)}% من أعمال التخصص في ${secs.join("، ")}، وفق تقييم الحالة والمخططات وجداول الكميات والمواصفات.`);
+          if (g && TX[g.g]) CSL.push([Lb.DISC[k].ar, `${TX[g.g]}، ونسبة الجزء المطلوب تأهيله ${/[CD]/.test(g.g) ? Math.round(Number(g.p) || 0) : 0}%.`]);
+        });
+        const xs = W.lines.filter(l => l.d === "rh" && !l.off && l.amt > 0).map(l => l.ar);
+        if (xs.length) SC.push(`2-${n++} أعمال التأهيل الخاصة: وتشمل ${xs.join("، ")}.`);
+      }
       const F = { TITLE: `مشروع ${verb} ${full}`, PLACE: where, WHAT: `${verb} ${full} ب${where}`,
         LOC: dist || gov ? `${dist ? dist + " - " : ""}${gov ? "محافظة " + gov + " " : ""}ب${YE.full || YE.name}` : `يحدد موقع المشروع (المحافظة والمديرية) ب${YE.full || YE.name}`,
-        OBJ: `يهدف المشروع إلى توفير ${sc ? "بيئة تعليمية آمنة وملائمة للطلاب" : "مبنى أكاديمي حديث بقاعاته ومعامله"} تستوعب ${fmt(W.P.S)} ${sc ? "طالبا" : "طالب"}، وتحسين جودة التعليم، وتطوير البنية الأساسية لقطاع ${sc ? "التعليم العام" : "التعليم العالي"}${dist ? " في " + dist : ""}${gov ? " بمحافظة " + gov : ""}.`,
-        DUR: o.dur ? String(o.dur) : "....", EXP: "إنشاء المباني التعليمية" };
+        OBJ: `يهدف المشروع إلى ${rh ? "إعادة تأهيل المبنى القائم ليوفر" : "توفير"} ${sc ? "بيئة تعليمية آمنة وملائمة للطلاب" : "مبنى أكاديمي حديث بقاعاته ومعامله"} تستوعب ${fmt(W.P.S)} ${sc ? "طالبا" : "طالب"}، وتحسين جودة التعليم، وتطوير البنية الأساسية لقطاع ${sc ? "التعليم العام" : "التعليم العالي"}${dist ? " في " + dist : ""}${gov ? " بمحافظة " + gov : ""}.`,
+        DUR: o.dur ? String(o.dur) : "....", EXP: rh ? "إعادة تأهيل المباني التعليمية" : "إنشاء المباني التعليمية" };
       const ids = new Set(W.lines.filter(l => !l.off && l.amt > 0 && (l.d !== "ffe" || o.f)).map(l => (Lb.ITEM[l.id] || {}).rk || l.id));
-      const G = h.bkGen({ ids, fac: "e", rh: false });
-      const blob = h.tbDocx(T, h.tbFill(T["word/document.xml"], F, { EL, EL2: EL, SC, SPX: G.spx }, { IFEQP: !!o.f, IFNEW: true }, { SPECX: G.spec }));
+      const G = h.bkGen({ ids, fac: "e", rh, cs: CSL });
+      const blob = h.tbDocx(T, h.tbFill(T["word/document.xml"], F, { EL, EL2: EL, SC, SPX: G.spx }, { IFEQP: !!o.f, IFNEW: !rh }, { SPECX: G.spec }));
       h.saveBlob(blob, ("كراسة الشروط والمواصفات - " + name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx");
       st.textContent = "تم تنزيل الكراسة.";
     } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج الكراسة غير متاح حاليا." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة."; }
@@ -793,6 +861,24 @@
         "Review the highest-value works and furniture lines first, as they drive the total.", "At award, compare the actual price with the estimate and enter quotation prices in the lines to make the estimate final."]
         : ["يكون السعر مقبولا عندما تتفق الطرق المستقلة في حدود 15%، وما زاد على 30% يعني خطأ في الكميات أو المساحة أو الأسعار.", "راجع أولا البنود الأعلى قيمة في الأعمال والتأثيث، فهي التي تحرك الإجمالي.",
         "عند الترسية قارن السعر الفعلي بالتقدير، وأدخل أسعار العروض في البنود لتصبح نهائية."]).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+  }
+  // condition survey of the existing building (rehabilitation only), as on the health works page
+  function renderCs(R) {
+    const box = $("edu-cs"); if (!box) return;
+    box.hidden = !R.sk; if (!R.sk) return;
+    const h = H(), Lb = L(), W = R.W, cs = E.cs && typeof E.cs === "object" ? E.cs : {}, lf = R.loc.f || 1, TX = h.CS_TXT || {};
+    const miss = W.cs.done.filter(d => /[CD]/.test(cs[d].g) && !(Number(cs[d].p) > 0));
+    box.innerHTML = `<h2>${T("تقييم حالة المبنى القائم", "Condition survey of the existing building")}</h2>
+      <p class="hint">يزور المهندس المبنى ويقيم كل تخصص بدرجة من A إلى D ونسبة الجزء الذي حالته أقل من B، وفق منهجية NHS Estatecode لتقييم الحالة المادية، وتحسب تكلفة رفعه إلى B بتكلفة تجديده في جدول البناء الجديد كما في تقييم حالة المنشأة (FCA). التخصص غير المقيم يبقى بنسب التجديد الافتراضية لمستوى التأهيل.</p>
+      <div class="wk-cs-l" data-no-tr>${W.cs.all.map(d => { const c = cs[d] || {}, g = Lb.CS_G.includes(c.g) ? c.g : "", cd = /[CD]/.test(g);
+        return `<div class="wk-cs-r"><b>${esc(nm(Lb.DISC[d]))}</b>
+          <select data-ecs="${d}" data-f="g" aria-label="${esc(T("درجة الحالة", "Condition grade"))}"><option value="">${T("لم يقيم، نسبة افتراضية", "Not surveyed, default share")}</option>${Lb.CS_G.map(x => `<option value="${x}" ${x === g ? "selected" : ""}>${esc(EN() ? x : (TX[x] || x))}</option>`).join("")}</select>
+          <label class="wk-cs-p"><span>${T("الجزء الأقل من B", "Share below B")}</span><input type="number" min="0" max="100" step="1" data-ecs="${d}" data-f="p" value="${cd && c.p !== "" && c.p != null ? esc(c.p) : ""}" ${cd ? "" : "disabled"}> %</label>
+          <span class="wk-cs-c">${T("تكلفة التأهيل", "Rehabilitation cost")} <span class="num">${fmt((W.tot[d] || 0) * lf)}</span></span></div>`; }).join("")}</div>
+      <label class="bq-chk"><input type="checkbox" data-ecs="x" ${cs.x ? "checked" : ""}> ${T("المبنى لا يصلح إلا بإعادة البناء أو النقل (X)", "Only a rebuild or relocation will do (X)")}</label>
+      <p class="cf-st" data-no-tr>${T(`التخصصات المقيمة ${W.cs.done.length} من ${W.cs.all.length}. مؤشر حالة المنشأة (FCI)، أي تكلفة التأهيل إلى قيمة الاستبدال: <b>${Math.round(W.fci * 100)}%</b>.`, `Surveyed disciplines ${W.cs.done.length} of ${W.cs.all.length}. Facility condition index (FCI), the rehabilitation cost over the replacement value: <b>${Math.round(W.fci * 100)}%</b>.`)}</p>
+      ${miss.length ? `<p class="cf-exp" data-no-tr>${T("اكتب نسبة الجزء الأقل من B للتخصصات بدرجة C أو D: ", "Enter the share below B for the C or D disciplines: ")}${esc(miss.map(d => nm(Lb.DISC[d])).join("، "))}</p>` : ""}
+      ${cs.x ? `<p class="cf-exp" data-no-tr>${T("قرر المقيم أن المبنى لا يصلح إلا بإعادة البناء أو النقل. قارن بتكلفة البناء الجديد قبل اعتماد التأهيل.", "The surveyor found that only a rebuild or relocation will do. Compare with the new-build cost before approving the rehabilitation.")}</p>` : ""}`;
   }
   function renderProg(R) {
     const W = R.W, en = EN();
@@ -819,7 +905,7 @@
           <td data-no-tr>${esc(en ? l.en : l.ar)}${s ? ` <span class="edu-src" title="${esc(s)}">${T("مصدر السعر", "Price source")}</span>` : ""}</td><td>${esc(pc ? "%" : l.u)}</td>
           <td class="n"><input type="number" class="edu-in" data-q="${l.id}" value="${pc ? l.q : fmt1(l.q).replace(/,/g, "")}" step="any" min="0" aria-label="الكمية" ${l.off ? "disabled" : ""}></td>
           <td class="n">${pc ? `<span class="num">${fmt(l.p)}</span>` : `<input type="number" class="edu-in" data-p="${l.id}" value="${Math.round(l.p * 100) / 100}" step="any" min="0" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>`}</td>
-          <td class="n num">${fmt(l.amt)}</td><td class="hint" data-no-tr>${esc(en ? l.ben : l.basis)}</td>
+          <td class="n num">${fmt(l.amt)}</td><td class="hint" data-no-tr>${l.qn != null && l.sh != null ? esc(T(`تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}${l.cs ? " حسب تقييم الحالة" : ""}. `, `Renewal of ${Math.round(l.sh * 100)}% of ${fmt1(l.qn)}${l.cs ? " by the condition survey" : ""}. `)) : ""}${esc(en ? l.ben : l.basis)}</td>
           <td>${l.off ? `<button type="button" class="linkbtn" data-eact="on" data-id="${l.id}">استعادة</button>` : `<button type="button" class="linkbtn danger" data-eact="off" data-id="${l.id}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-eact="undo" data-id="${l.id}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
       });
       const st = ls.reduce((s, l) => s + l.amt, 0);
@@ -897,6 +983,15 @@
       if (t.hasAttribute("data-ebqp")) { E.bqp = t.value === "u" ? "u" : "p"; save(); document.querySelectorAll("#edu select[data-ebqp]").forEach(x => { x.value = E.bqp; }); return; }
       if (t.dataset.eo && t.type === "checkbox") { outO()[t.dataset.eo] = t.checked ? 1 : 0; save(); return renderOut(); }
       if (t.dataset.opt) { E.opt[t.dataset.opt] = t.checked ? 1 : 0; return changed(); }
+      if (t.dataset.ecs) {
+        if (!E.cs || typeof E.cs !== "object") E.cs = {};
+        const d = t.dataset.ecs;
+        if (d === "x") { if (t.checked) E.cs.x = 1; else delete E.cs.x; return changed(); }
+        const c = E.cs[d] = E.cs[d] || {};
+        if (t.dataset.f === "g") { if (L().CS_G.includes(t.value)) { c.g = t.value; if (!/[CD]/.test(c.g)) delete c.p; } else delete E.cs[d]; }
+        else { const v = t.value === "" ? "" : Math.max(0, Math.min(100, Math.round(+t.value) || 0)); c.p = v; }
+        return changed();
+      }
       if (t.hasAttribute("data-power")) { E.opt.gen = /gen|both/.test(t.value) ? 1 : 0; E.opt.solar = /solar|both/.test(t.value) ? 1 : 0; return changed(); }
       if (t.dataset.k) {
         const k = t.dataset.k, v = t.value;
@@ -904,11 +999,19 @@
         if (lim && v !== "") { const n = +v; if (!(n >= lim[0] && n <= lim[1])) { t.setCustomValidity(`القيمة المسموحة من ${lim[0]} إلى ${lim[1]}`); t.reportValidity(); return; } t.setCustomValidity(""); }
         E[k] = ["stage", "ctype"].includes(k) ? v : (v === "" ? "" : +v);
         if (k === "stage") { E.spc = ""; return changed(true); }
+        if (k === "scope") return changed(true);
         return changed();
       }
       if (t.dataset.q || t.dataset.p) {
         const id = t.dataset.q || t.dataset.p, v = t.value === "" ? null : Math.max(0, +t.value), key = t.dataset.q ? "q" : "p";
         const l = last && last.W.lines.find(x => x.id === id); if (!l) return;
+        // rehabilitation: a quantity edit is the renewal share of the line (or the percentage of a rehabilitation item)
+        if (key === "q" && last.sk && (l.qn != null || l.rhx)) {
+          if (!E.rh || typeof E.rh !== "object") E.rh = {}; const m = E.rh[last.sk] = E.rh[last.sk] || {};
+          const sh = l.rhx ? v : (l.qn > 0 && v != null ? v / l.qn : null), sh0 = l.rhx ? l.q0 : l.sh0;
+          if (sh == null || Math.abs(sh - sh0) < 1e-9) delete m[id]; else m[id] = sh;
+          return changed();
+        }
         const base = key === "q" ? l.q0 : l.p0;
         if (v == null || Math.abs(v - base) < 1e-9) delete E[key][id]; else E[key][id] = v;
         return changed();
@@ -944,7 +1047,7 @@
         const id = b.dataset.id;
         if (b.dataset.eact === "off") { if (!E.off.includes(id)) E.off.push(id); }
         else if (b.dataset.eact === "on") E.off = E.off.filter(x => x !== id);
-        else { delete E.q[id]; delete E.p[id]; }
+        else { delete E.q[id]; delete E.p[id]; if (E.rh && last && last.sk && E.rh[last.sk]) delete E.rh[last.sk][id]; }
         return changed(true);
       }
     });
