@@ -990,6 +990,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .out-pk input{margin-top:4px;accent-color:var(--pine)}
 .out-pk b{display:block}
 .out-pk small{color:var(--muted);font-size:.74rem}
+.edu-sp th.c,.edu-sp td.c{width:64px;text-align:center}.edu-sp input[type=checkbox]{width:18px;height:18px;accent-color:var(--pine);cursor:pointer}.edu-sp input:disabled{cursor:not-allowed;opacity:.6}.edu-sp tr.off td:not(.c){opacity:.45;text-decoration:line-through;text-decoration-thickness:1px}
 .edu-prj-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.edu-prj-f .out-docs{grid-column:1/-1}@media (max-width:640px){.edu-prj-f{grid-template-columns:minmax(0,1fr)}}
 .out-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
 #out-eqp-pr,#out-tender-st{grid-column:1/-1}
@@ -2685,7 +2686,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.54.1";
+  const APP_VER = "2.54.2";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3312,9 +3313,9 @@ boot();
   }).catch(() => {});
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.54.1"></script>
-<script defer src="js/hfce-works.js?v=2.54.1"></script>
-<script defer src="js/hfce-edu.js?v=2.54.1"></script>
-<script defer src="js/hfce-engine.js?v=2.54.1"></script>
+<script defer src="js/hfce-equipment.js?v=2.54.2"></script>
+<script defer src="js/hfce-works.js?v=2.54.2"></script>
+<script defer src="js/hfce-edu.js?v=2.54.2"></script>
+<script defer src="js/hfce-engine.js?v=2.54.2"></script>
 </body>
 </html>

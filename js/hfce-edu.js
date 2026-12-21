@@ -101,8 +101,11 @@
 
   // ---------------------------------------------------------------- space programme
   // each space: [key, Arabic, English, count, net area per space, kind] kind: t teaching, l lab, a admin, w wet, s service
+  const SP_FIX = ["cls", "lec"];
   function programme(E, O) {
-    const sp = [], add = (k, ar, en, n, a, cat) => { if (n > 0 && a > 0) sp.push({ k, ar, en, n, a, cat, area: n * a }); };
+    // every space but the classrooms can be left out of the project (E.sx): it stays listed, with no area and no cost
+    const sx = Array.isArray(E.sx) ? E.sx : [], on = k => SP_FIX.includes(k) || !sx.includes(k);
+    const sp = [], add = (k, ar, en, n, a, cat) => { if (n > 0 && a > 0) sp.push({ k, ar, en, n, a, cat, area: on(k) ? n * a : 0, off: !on(k) }); };
     const P = { kind: E.kind };
     if (E.kind === "college") {
       const S = max(100, rnd(Number(E.students) || 0)), ty = CTYPE[E.ctype] ? E.ctype : "th";
@@ -127,7 +130,8 @@
       add("clin", "عيادة وإسعافات أولية", "Clinic and first aid", 1, 30, "a");
       add("store", "مخازن عامة وغرف خدمات", "General stores and service rooms", 1, max(40, S * 0.03), "s");
       P.staff = P.fac + ceil(S / 60);
-      P.classes = rooms; P.labs = lab[0] + comp; P.comp = comp; P.thSeats = th * thSeats; P.wsh = ty === "eng" ? lab[1] : 0; P.skl = ty === "hlt" ? lab[1] : 0;
+      const l0 = on("lab") ? lab[0] : 0, cp = on("cmp") ? comp : 0;
+      P.classes = rooms; P.labs = l0 + cp; P.comp = cp; P.thSeats = on("thr") ? th * thSeats : 0; P.wsh = ty === "eng" && on("wsh") ? lab[1] : 0; P.skl = ty === "hlt" && on("skl") ? lab[1] : 0;
     } else {
       const st = STAGE[E.stage] || STAGE.sec, n = max(3, rnd(Number(E.classes) || 0)), spc = Number(E.spc) > 0 ? Number(E.spc) : st.spc;
       const S = n * spc, ca = max(42, rnd(spc * st.m2));                 // classroom net area (JICA grid 7 x 7 = 49 m2)
@@ -145,7 +149,7 @@
       add("cns", "المرشد الطلابي والعيادة الصحية", "Student counsellor and health room", 1, 30, "a");
       add("mos", "مصلى", "Prayer room", n >= 12 ? 1 : 0, max(40, S * 0.08), "s");
       add("store", "مخازن الكتب والأدوات", "Book and equipment stores", 1, 20 + n * 0.8, "s");
-      P.classes = n; P.labs = sci + comp; P.sci = sci; P.comp = comp;
+      P.classes = n; P.sci = on("sci") ? sci : 0; P.comp = on("cmp") ? comp : 0; P.labs = P.sci + P.comp;
     }
     // toilets: WHO 2009, one toilet per 25 girls and one toilet with one urinal per 50 boys; staff one per 15
     const g = E.kind === "college" ? "mixed" : (GENDER[E.gender] ? E.gender : "mixed");
@@ -154,6 +158,7 @@
     P.uri = ceil(boys / 50);
     P.wb = ceil(P.wc * 0.8) + P.uri;
     add("wc", "دورات المياه للطلاب والمعلمين", "Toilets for students and staff", 1, P.wc * 3.0 + P.uri * 1.2 + P.wb * 0.8, "w");
+    if (!on("wc")) { P.wc = 0; P.uri = 0; P.wb = 0; }
     P.sp = sp;
     P.net = sp.reduce((s, x) => s + x.area, 0);
     P.circ = E.kind === "college" ? 0.40 : 0.32;                         // corridors, stairs, walls and shafts
@@ -181,7 +186,7 @@
     G.rock = E.rock != null && E.rock !== "" ? Number(E.rock) / 100 : 0.15;
     G.soilrep = 0; G.impfill = 0;
     G.stairs = max(G.F > 1 ? 2 : 0, ceil(G.Pm / 90));
-    G.rooms = P.sp.reduce((s, x) => s + (x.cat === "w" ? 0 : x.n), 0) + ceil(P.wc / 4);
+    G.rooms = P.sp.reduce((s, x) => s + (x.cat === "w" || x.off ? 0 : x.n), 0) + ceil(P.wc / 4);
     G.doors = G.rooms + ceil(P.wc * 0.6) + G.stairs * G.F;
     G.S = P.S; G.staff = P.staff;
     // water (WHO schools: 5 L drinking and handwashing, 10 to 20 L with flush toilets) and sewage
@@ -379,10 +384,10 @@
   add("ed_tset", "ffe", "الأثاث التعليمي", "مكتب وكرسي المعلم", "Teacher desk and chair", "طقم", (G, S, O) => O.ffe ? G.P.classes + G.P.labs + (G.P.kind === "college" ? max(1, ceil(G.S / 1000)) : 0) : 0, "لكل فصل وقاعة ومعمل", "Per class, room and lab", "moe");
   add("ed_board", "ffe", "الأثاث التعليمي", "سبورة بيضاء مغناطيسية 122 × 242 سم", "Magnetic whiteboard 122 × 242 cm", "عدد", (G, S, O) => O.ffe ? G.P.classes + G.P.labs : 0, "لكل فصل ومعمل", "Per class and lab", "moe");
   add("ed_ifp", "ffe", "الأثاث التعليمي", "شاشة تفاعلية 75 بوصة مع الحامل والتركيب", "75 inch interactive display installed", "عدد", (G, S, O) => O.ffe && O.smart ? G.P.classes + G.P.labs + (isC(G) ? max(1, ceil(G.S / 1000)) : 0) : 0, "لكل فصل وقاعة ومعمل", "Per class, room and lab", "team");
-  add("ed_labst", "ffe", "تجهيز المعامل", "أثاث المعامل العلمية: طاولات مقاومة للكيماويات مع المغاسل والخدمات لكل طالب", "Science lab furniture per student station", "محطة", (G, S, O) => O.ffe ? (isC(G) ? (G.P.sp.find(x => x.k === "lab") || { n: 0 }).n * 24 : (G.P.sci || 0) * 24) : 0, "24 محطة لكل معمل", "24 stations per lab", "team");
+  add("ed_labst", "ffe", "تجهيز المعامل", "أثاث المعامل العلمية: طاولات مقاومة للكيماويات مع المغاسل والخدمات لكل طالب", "Science lab furniture per student station", "محطة", (G, S, O) => O.ffe ? (isC(G) ? (G.P.sp.find(x => x.k === "lab" && !x.off) || { n: 0 }).n * 24 : (G.P.sci || 0) * 24) : 0, "24 محطة لكل معمل", "24 stations per lab", "team");
   add("ed_pc", "ffe", "تقنية المعلومات", "أجهزة حاسب مكتبية مع الشاشة والتراخيص", "Desktop computers with licences", "جهاز", (G, S, O) => O.ffe ? (G.P.comp || 0) * (isC(G) ? 31 : 26) + ceil(G.staff / (isC(G) ? 2 : 4)) + 4 : 0, "حواسيب المعامل والإدارة والمكتبة", "Lab, admin and library computers", "team");
   add("ed_cdesk", "ffe", "تقنية المعلومات", "طاولات وكراسي معمل الحاسب", "Computer lab desks and chairs", "مقعد", (G, S, O) => O.ffe ? (G.P.comp || 0) * (isC(G) ? 31 : 26) : 0, "مقعد لكل جهاز", "One per computer", "team");
-  add("ed_lib", "ffe", "المكتبة والإدارة", "رفوف المكتبة وطاولات الاطلاع", "Library shelving and reading furniture", "م²", (G, S, O) => O.ffe ? ceil((G.P.sp.find(x => x.k === "lib") || { area: 0 }).area) : 0, "مساحة المكتبة", "Library area", "team");
+  add("ed_lib", "ffe", "المكتبة والإدارة", "رفوف المكتبة وطاولات الاطلاع", "Library shelving and reading furniture", "م²", (G, S, O) => O.ffe ? ceil((G.P.sp.find(x => x.k === "lib" && !x.off) || { area: 0 }).area) : 0, "مساحة المكتبة", "Library area", "team");
   add("ed_admf", "ffe", "المكتبة والإدارة", "أثاث الإدارة وغرف المعلمين والمكاتب", "Administration and staff room furniture", "م²", (G, S, O) => O.ffe ? ceil(G.P.byCat("a")) : 0, "مساحة الإدارة والمكاتب", "Administration and office area", "team");
   add("ed_seat", "ffe", "تجهيز القاعات", "كراسي مدرجات ثابتة بطاولة كتابة", "Fixed lecture theatre seats with writing tablet", "مقعد", (G, S, O) => O.ffe && isC(G) ? G.P.thSeats : 0, "مقاعد المدرجات", "Lecture theatre seats", "team");
   add("ed_wshop", "ffe", "تجهيز المعامل", "تجهيز الورش الهندسية بالمعدات والآلات", "Engineering workshop equipment", "م²", (G, S, O) => O.ffe && isC(G) ? (G.P.wsh || 0) * 300 : 0, "مساحة الورش", "Workshop area", "team");
@@ -492,7 +497,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const KEY = "hcp-edu-v1";
-  const DEF = { kind: "school", stage: "sec", classes: 24, spc: "", gender: "boys", ctype: "sci", students: 1000, lv: 1, cls: 2, loc: 0, floors: "", year: 2026, opt: {}, q: {}, p: {}, off: [], scope: 0, cs: {}, rh: {} };
+  const DEF = { kind: "school", stage: "sec", classes: 24, spc: "", gender: "boys", ctype: "sci", students: 1000, lv: 1, cls: 2, loc: 0, floors: "", year: 2026, opt: {}, q: {}, p: {}, off: [], sx: [], scope: 0, cs: {}, rh: {} };
   let E = null, F = { d: "", q: "", ed: false }, last = null;
   const H = () => window.__eduHost;
   const EN = () => !!(window.__i18n && window.__i18n.EN);
@@ -890,11 +895,12 @@
   }
   function renderProg(R) {
     const W = R.W, en = EN();
-    $("edu-prog-b").innerHTML = `<table class="bq-table"><thead><tr><th scope="col">الفراغ</th><th scope="col" class="n">العدد</th><th scope="col" class="n">مساحة الفراغ (م²)</th><th scope="col" class="n">الإجمالي (م²)</th></tr></thead><tbody>` +
-      W.P.sp.map(s => `<tr><td data-no-tr>${esc(en ? s.en : s.ar)}</td><td class="n num">${fmt(s.n)}</td><td class="n num">${fmt1(s.a)}</td><td class="n num">${fmt(s.area)}</td></tr>`).join("") +
-      `<tr class="sub"><td data-no-tr>${T("صافي المساحات", "Net area")}</td><td></td><td></td><td class="n num">${fmt(W.P.net)}</td></tr>
-       <tr class="sub"><td data-no-tr>${T("الممرات والسلالم والجدران", "Corridors, stairs and walls")} (${Math.round(W.P.circ * 100)}%)</td><td></td><td></td><td class="n num">${fmt(W.G.gfa - W.P.net)}</td></tr>
-       <tr class="total"><td data-no-tr>${T("المساحة الإجمالية للمبنى", "Gross floor area")}</td><td></td><td></td><td class="n num">${fmt(W.G.gfa)}</td></tr></tbody></table>
+    const fix = s => s.k === "cls" || s.k === "lec";
+    $("edu-prog-b").innerHTML = `<p class="hint">${T("ألغ اختيار أي فراغ لا يحتاجه المشروع، فتسقط مساحته وما يتبعها من الأعمال والتجهيز من التكلفة. الفصول أساس التقدير فتبقى دائما.", "Untick any space the project does not need; its area and the works and equipment that follow it drop out of the cost. Classrooms are the basis of the estimate and always stay.")}</p><table class="bq-table edu-sp"><thead><tr><th scope="col" class="c">${T("مشمول", "Included")}</th><th scope="col">الفراغ</th><th scope="col" class="n">العدد</th><th scope="col" class="n">مساحة الفراغ (م²)</th><th scope="col" class="n">الإجمالي (م²)</th></tr></thead><tbody>` +
+      W.P.sp.map(s => `<tr${s.off ? ' class="off"' : ""}><td class="c"><input type="checkbox" data-esx="${esc(s.k)}" ${s.off ? "" : "checked"} ${fix(s) ? "disabled" : ""} aria-label="${esc(en ? s.en : s.ar)}"></td><td data-no-tr>${esc(en ? s.en : s.ar)}</td><td class="n num">${fmt(s.n)}</td><td class="n num">${fmt1(s.a)}</td><td class="n num">${fmt(s.area)}</td></tr>`).join("") +
+      `<tr class="sub"><td></td><td data-no-tr>${T("صافي المساحات", "Net area")}</td><td></td><td></td><td class="n num">${fmt(W.P.net)}</td></tr>
+       <tr class="sub"><td></td><td data-no-tr>${T("الممرات والسلالم والجدران", "Corridors, stairs and walls")} (${Math.round(W.P.circ * 100)}%)</td><td></td><td></td><td class="n num">${fmt(W.G.gfa - W.P.net)}</td></tr>
+       <tr class="total"><td></td><td data-no-tr>${T("المساحة الإجمالية للمبنى", "Gross floor area")}</td><td></td><td></td><td class="n num">${fmt(W.G.gfa)}</td></tr></tbody></table>
        <p class="hint" data-no-tr>${T(`مراحيض ${fmt(W.P.wc)} ومباول ${fmt(W.P.uri)} حسب معايير منظمة الصحة العالمية للمدارس، وموقع تقديري ${fmt(W.G.site)} م² بمحيط ${fmt(W.G.sitePer)} م.ط، وحمل كهربائي ${fmt(W.G.kva)} ك.ف.أ.`,
          `${fmt(W.P.wc)} WCs and ${fmt(W.P.uri)} urinals by the WHO school standards, an estimated site of ${fmt(W.G.site)} m² with a perimeter of ${fmt(W.G.sitePer)} m, and an electrical load of ${fmt(W.G.kva)} kVA.`)}</p>`;
   }
@@ -969,7 +975,7 @@
     const s3 = h.sheetBuilder("البرنامج الوظيفي", [7, 54, 12, 16, 16]);
     s3.full("البرنامج الوظيفي والمساحات", "title", 28);
     s3.add([["م", "hdr"], ["الفراغ", "hdr"], ["العدد", "hdr"], ["مساحة الفراغ", "hdr"], ["الإجمالي (م²)", "hdr"]], 24);
-    W.P.sp.forEach((s, j) => s3.add([[j + 1, "int"], [s.ar, "lbl"], [s.n, "num"], [Math.round(s.a * 10) / 10, "num"], [Math.round(s.area), "num"]]));
+    W.P.sp.filter(s => !s.off).forEach((s, j) => s3.add([[j + 1, "int"], [s.ar, "lbl"], [s.n, "num"], [Math.round(s.a * 10) / 10, "num"], [Math.round(s.area), "num"]]));
     s3.add([[null, "lbl_tot"], ["المساحة الإجمالية شاملة الممرات والجدران", "lbl_tot"], [null, "lbl_tot"], [null, "lbl_tot"], [W.G.gfa, "num_tot"]], 22);
     const rep = (window.__trReport || (x => x))({ filename: `${U ? "جدول الكميات غير مسعر - " : ""}${NAME[E.kind]} - ${fmt(W.P.S)} طالب - ${date}.xlsx`, title: NAME[E.kind], sheets: U ? [s2, s3] : [s1, s2, s3] });
     try { h.saveBlob(h.XL.build(rep), rep.filename); $("edu-xst").textContent = "تم حفظ ملف Excel"; }
@@ -1072,6 +1078,7 @@
       if (t.hasAttribute("data-ebqp")) { E.bqp = t.value === "u" ? "u" : "p"; save(); document.querySelectorAll("#edu select[data-ebqp]").forEach(x => { x.value = E.bqp; }); return; }
       if (t.dataset.eo && t.type === "checkbox") { outO()[t.dataset.eo] = t.checked ? 1 : 0; save(); return renderOut(); }
       if (t.dataset.opt) { E.opt[t.dataset.opt] = t.checked ? 1 : 0; return changed(); }
+      if (t.dataset.esx) { const k = t.dataset.esx, a = Array.isArray(E.sx) ? E.sx.filter(x => x !== k) : []; if (!t.checked) a.push(k); E.sx = a; return changed(); }
       if (t.dataset.ecs) {
         if (!E.cs || typeof E.cs !== "object") E.cs = {};
         const d = t.dataset.ecs;

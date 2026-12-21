@@ -207,3 +207,25 @@ test("school rehabilitation: renewal shares by level, the condition survey and a
   expect(await tot()).toBe(fresh);
   expect(errors).toEqual([]);
 });
+
+test("schools: spaces left out of the programme drop their area and cost, and classrooms always stay", async ({ page }) => {
+  const errors = await openEdu(page, "schools");
+  await page.fill('[data-k="classes"]', "24"); await page.locator('[data-k="classes"]').dispatchEvent("change");
+  const tot = async () => Number((await page.locator("#edu-total").textContent()).replace(/[^\d]/g, ""));
+  const t0 = await tot();
+  await page.click("#edu-prog summary");
+  await expect(page.locator('#edu-prog input[data-esx="cls"]')).toBeDisabled();
+  const gfa = async () => Number((await page.locator("#edu-prog tr.total td").last().textContent()).replace(/[^\d]/g, ""));
+  const g0 = await gfa();
+  await page.locator('#edu-prog input[data-esx="lib"]').uncheck();
+  await page.locator('#edu-prog input[data-esx="sci"]').uncheck();
+  await expect(page.locator('#edu-prog tr.off')).toHaveCount(2);
+  expect(await gfa()).toBeLessThan(g0);
+  expect(await tot()).toBeLessThan(t0);
+  // the science lab sinks and furniture follow the lab
+  await page.locator('#edu-prog input[data-esx="lib"]').check();
+  await page.locator('#edu-prog input[data-esx="sci"]').check();
+  await expect(page.locator('#edu-prog tr.off')).toHaveCount(0);
+  expect(await tot()).toBe(t0);
+  expect(errors).toEqual([]);
+});
