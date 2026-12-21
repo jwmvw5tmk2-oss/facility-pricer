@@ -425,5 +425,11 @@ test("equipped ambulances: a project type with its bill, its booklet and its sup
   const z = await JSZip.loadAsync(require("fs").readFileSync(f));
   expect(await z.file("xl/sharedStrings.xml").async("string")).toContain("عدد (3) سيارة (لعدد 3 سيارات) تجريبية السيارات");
   expect(await z.file("xl/worksheets/sheet2.xml").async("string")).toContain("<v>3</v>");
+  // the basis of estimate is a supply document: no building area, capacity or construction wording
+  [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-boe")]);
+  f = info.outputPath("amb-boe.docx"); await dl.saveAs(f);
+  const bx = (await (await JSZip.loadAsync(require("fs").readFileSync(f))).file("word/document.xml").async("string")).replace(/<[^>]+>/g, "");
+  expect(bx).toContain("نوع التنفيذ ومستوى التسعير"); expect(bx).toContain("توريد، مستوى"); expect(bx).toContain("عدد 3 سيارات");
+  expect(bx).not.toContain("م²"); expect(bx).not.toContain("بناء جديد"); expect(bx).not.toContain("السعة");
   expect(errors).toEqual([]);
 });
