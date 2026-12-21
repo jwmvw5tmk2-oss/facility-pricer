@@ -2246,6 +2246,82 @@ function cfResultHtml(res) {
   return `<div class="cf-res ok" role="status" data-no-tr><b>${esc(res.msg)}</b>${res.warn && res.warn.length ? `<p>${TT("كميات تختلف كثيرا عن تقدير البرنامج الوظيفي (أقل من النصف أو أكثر من الضعف)، راجعها مع المصمم:", "Quantities far from the programme estimate (under half or over double), review them with the designer:")}</p><ul>${res.warn.slice(0, 15).map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}${res.skip ? `<p>${TT(`بنود لم تعد في المشروع وتم تجاهلها: ${res.skip}.`, `Items no longer in the project, ignored: ${res.skip}.`)}</p>` : ""}</div>`;
 }
 
+// ---------------- for the reviewer: drawing revisions and the items that carry the value ----------------
+// unit price of each template key in the current bills (works at the price of the bill, equipment at its unit price)
+function rvPrices(R) {
+  const P = {}, k = Number(inp.scope) | 0, W = R.wk ? (k && R.rh ? R.rh[k] : R.wk) : null, pre = k ? "r:" : "w:";
+  if (W) W.lines.forEach(l => { P[pre + l.id] = { p: l.p, ar: l.ar, en: l.en, u: l.u, g: WK.DISC[l.d] ? (bqEN() ? WK.DISC[l.d].en : WK.DISC[l.d].ar) : "" }; });
+  if (R.bq) R.bq.r.lines.forEach(l => { P["e:" + l.key] = { p: l.up, ar: l.ar, en: l.en || l.ar, u: bqEN() ? "No." : "عدد", g: BQ.D[l.dep] ? BQ.D[l.dep][bqEN() ? 1 : 0] : "" }; });
+  return P;
+}
+// the last quantities upload against the quantities confirmed before it: changed, new and absent items, with the value
+// of each change at the unit price of the bill
+function rvRevision(S, R) {
+  const up = (S.qh || [])[S.qh.length - 1]; if (!up) return null;
+  const P = rvPrices(R), rows = [];
+  Object.keys(up.rows).forEach(k => { const x = up.rows[k], pr = P[k] || {}, dq = x.ov == null ? x.v : x.v - x.ov;
+    rows.push({ k, ar: pr.ar || k, en: pr.en, u: pr.u || "", g: pr.g || "", d: x.d, from: x.ov == null ? "" : x.or, to: x.r, ov: x.ov, nv: x.v, dq, dv: dq * (pr.p || 0),
+      st: x.ov == null ? "new" : Math.abs(dq) < 1e-9 ? "same" : dq > 0 ? "up" : "down" }); });
+  Object.keys(up.gone || {}).forEach(k => { const x = up.gone[k], pr = P[k] || {};
+    rows.push({ k, ar: pr.ar || k, en: pr.en, u: pr.u || "", g: pr.g || "", d: x.od, from: x.or, to: "", ov: x.ov, nv: null, dq: -x.ov, dv: -x.ov * (pr.p || 0), st: "gone" }); });
+  rows.sort((a, b) => (b.st === "gone") - (a.st === "gone") || Math.abs(b.dv) - Math.abs(a.dv) || a.ar.localeCompare(b.ar));   // missing items first
+  const cnt = st => rows.filter(r => r.st === st).length, prev = S.qh.length > 1 ? S.qh[S.qh.length - 2] : null;
+  return { up, prev, rows, n: { up: cnt("up"), down: cnt("down"), nw: cnt("new"), gone: cnt("gone"), same: cnt("same") }, dv: rows.filter(r => r.st !== "gone").reduce((a, r) => a + r.dv, 0) };
+}
+const RV_ST = { up: ["زادت", "Up"], down: ["نقصت", "Down"], new: ["أول رفع", "First upload"], gone: ["لم ترد في النسخة الجديدة", "Missing from the new revision"], same: ["بدون تغيير", "No change"] };
+const fmtS = v => (v > 0 ? "+" : v < 0 ? "-" : "") + fmt(Math.abs(v));
+const fmtQ = v => v == null ? "" : new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(v);
+function rvRevisionHtml(S, R) {
+  const C = rvRevision(S, R); if (!C) return `<p class="hint">${TT("تظهر المقارنة بعد رفع قالب كميات. عند رفع قالب من نسخة جديدة للمخطط تقارن كمياته بالكميات المؤكدة قبله.", "The comparison shows after a quantities template is uploaded. A template from a new drawing revision is compared with the quantities confirmed before it.")}</p>`;
+  const EN = bqEN(), ch = C.rows.filter(r => r.st !== "same"), n = C.n;
+  const head = TT(`آخر رفع: ${esc(C.up.by)} بتاريخ ${esc(C.up.at)}${C.prev ? `، مقارنة بالكميات المؤكدة قبله (آخرها رفع ${esc(C.prev.by)} بتاريخ ${esc(C.prev.at)})` : "، وهو أول رفع لهذا المشروع"}.`,
+    `Last upload: ${esc(C.up.by)} on ${esc(C.up.at)}${C.prev ? `, against the quantities confirmed before it (last upload ${esc(C.prev.by)} on ${esc(C.prev.at)})` : ", the first upload of this project"}.`);
+  const sum = TT(`زادت ${fmt(n.up)}، نقصت ${fmt(n.down)}، أول رفع ${fmt(n.nw)}، لم ترد في النسخة الجديدة ${fmt(n.gone)}، بدون تغيير ${fmt(n.same)}. أثر التغيير على قيمة الجدول ${fmtS(C.dv)} ر.س.`,
+    `Up ${fmt(n.up)}, down ${fmt(n.down)}, first upload ${fmt(n.nw)}, missing from the new revision ${fmt(n.gone)}, no change ${fmt(n.same)}. Effect on the bill value ${fmtS(C.dv)} SAR.`);
+  if (!ch.length) return `<p class="cf-st" data-no-tr>${head} ${sum}</p>`;
+  const rows = ch.slice(0, 80).map(r => `<tr class="rv-${r.st}"><td>${esc(EN ? r.en || r.ar : r.ar)}<div class="hint">${esc(r.g)}</div></td><td class="ltr">${esc(r.d || "")}</td><td class="ltr">${esc(r.from || "")}${r.from || r.to ? " &rarr; " : ""}${esc(r.to || "")}</td>
+    <td class="n">${fmtQ(r.ov)}</td><td class="n">${fmtQ(r.nv)}</td><td class="n">${esc(r.u)}</td><td class="n">${r.st === "new" ? "" : fmtS(r.dv)}</td><td>${TT(RV_ST[r.st][0], RV_ST[r.st][1])}</td></tr>`).join("");
+  return `<p class="cf-st" data-no-tr>${head} ${sum}</p><div class="tablewrap"><table class="bq-table rv-tb" data-no-tr><thead><tr><th>${TT("البند", "Item")}</th><th>${TT("المخطط", "Drawing")}</th><th>${TT("النسخة", "Revision")}</th><th class="n">${TT("السابقة", "Before")}</th><th class="n">${TT("الجديدة", "New")}</th><th class="n">${TT("الوحدة", "Unit")}</th><th class="n">${TT("أثر القيمة (ر.س)", "Value effect (SAR)")}</th><th>${TT("الحالة", "Status")}</th></tr></thead><tbody>${rows}</tbody></table></div>${ch.length > 80 ? `<p class="hint">${TT(`يظهر أكبر 80 تغييرا من ${fmt(ch.length)}، والكل في ملف Excel.`, `The 80 largest of ${fmt(ch.length)} changes are shown; all are in the Excel file.`)}</p>` : ""}`;
+}
+// Pareto: the few items that carry most of the value, with the evidence behind their quantity and price
+const RV_Q = { drw: ["من المخطط", "Drawing"], std: ["معيار منشور", "Published standard"], team: ["تقدير الفريق", "Team estimate"] };
+const RV_P = { quote: ["عرض سعر", "Quotation"], guide: ["دليل منشور", "Published guide"], sys: ["تكلفة نظام في دليل", "System cost in a guide"], teamg: ["تقدير معاير على الأدلة", "Team, calibrated on guides"],
+  team: ["تقدير الفريق", "Team estimate"], lib: ["مكتبة الأسعار", "Price library"], libc: ["مكتبة معايرة", "Calibrated library"], pct: ["نسبة", "Percentage"] };
+function rvPareto(R) {
+  const L = boeLines(R, Number(inp.scope) | 0).slice().sort((a, b) => b.v - a.v), tot = L.reduce((a, l) => a + l.v, 0);
+  let cum = 0; const top = [];
+  for (const l of L) { if (top.length >= 60 || (cum >= 0.8 * tot && top.length >= 10)) break; cum += l.v; top.push(Object.assign({}, l, { sh: tot ? l.v / tot : 0, cum: tot ? cum / tot : 0 })); }
+  const qd = top.filter(l => l.qb === "drw").length, pq = top.filter(l => l.pb === "quote").length;
+  return { top, tot, n: L.length, cum: tot ? cum / tot : 0, qd, pq };
+}
+function rvParetoHtml(R) {
+  const X = rvPareto(R); if (!X.top.length) return `<p class="hint">${TT("لا توجد بنود تفصيلية لهذا المشروع.", "This project has no detailed items.")}</p>`;
+  const EN = bqEN(), p1 = v => (v * 100).toFixed(1) + "%";
+  const rows = X.top.map((l, i) => `<tr${l.qb === "drw" && l.pb === "quote" ? ' class="rv-ok"' : ""}><td class="n">${i + 1}</td><td>${esc(l.ar)}<div class="hint">${esc(l.d)}</div></td><td class="n">${fmtQ(l.q)} ${esc(l.u)}</td><td class="n">${fmt(l.p)}</td><td class="n">${fmt(l.v)}</td><td class="n">${p1(l.sh)}</td><td class="n">${p1(l.cum)}</td><td>${TT(RV_Q[l.qb][0], RV_Q[l.qb][1])}</td><td>${TT((RV_P[l.pb] || RV_P.team)[0], (RV_P[l.pb] || RV_P.team)[1])}</td></tr>`).join("");
+  return `<p class="cf-st" data-no-tr>${TT(`${fmt(X.top.length)} بندا من أصل ${fmt(X.n)} تحمل ${p1(X.cum)} من قيمة الجدول. منها ${fmt(X.qd)} مؤكدة الكمية من المخططات و${fmt(X.pq)} مؤكدة السعر بعروض أسعار. تبدأ المراجعة بها، وطلب عروض أسعارها أولى خطوات التحقق.`,
+    `${fmt(X.top.length)} of ${fmt(X.n)} items carry ${p1(X.cum)} of the bill value; ${fmt(X.qd)} have quantities confirmed from drawings and ${fmt(X.pq)} prices confirmed by quotations. Review starts with them, and quotations for them are the first check of the estimate.`)}</p>
+    <div class="tablewrap"><table class="bq-table rv-tb" data-no-tr><thead><tr><th class="n">#</th><th>${TT("البند", "Item")}</th><th class="n">${TT("الكمية", "Quantity")}</th><th class="n">${TT("سعر الوحدة", "Unit price")}</th><th class="n">${TT("القيمة (ر.س)", "Value (SAR)")}</th><th class="n">${TT("النسبة", "Share")}</th><th class="n">${TT("التراكمي", "Cumulative")}</th><th>${TT("مصدر الكمية", "Quantity source")}</th><th>${TT("مصدر السعر", "Price source")}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+// both lists in one workbook for the reviewer
+function rvBook(R) {
+  const S = cfState(), C = rvRevision(S, R), X = rvPareto(R), date = todayISO(), sheets = [];
+  const s1 = sheetBuilder("أكبر البنود", [6, 46, 14, 9, 14, 16, 10, 10, 16, 22]);
+  xlBrand(s1, "قائمة أكبر البنود للمراجع", `${R.t.ar}، ${R.C.full}، ${date}`);
+  s1.full(`${X.top.length} بندا من أصل ${X.n} تحمل ${(X.cum * 100).toFixed(1)}% من قيمة الجدول (${fmt(X.tot)} ر.س قبل معامل الموقع والاحتياطي). منها ${X.qd} مؤكدة الكمية من المخططات و${X.pq} مؤكدة السعر بعروض أسعار.`, "note", 34);
+  s1.add(["#", "البند", "التخصص أو القسم", "الوحدة", "الكمية", "سعر الوحدة", "النسبة", "التراكمي", "مصدر الكمية", "مصدر السعر"].map(h => [h, "hdr"]), 30);
+  X.top.forEach((l, i) => s1.add([[i + 1, "int"], [l.ar, "lbl"], [l.d, "txt"], [l.u, "txt_c"], [Math.round(l.q * 100) / 100, "qty1"], [Math.round(l.p), "num"], [l.sh, "pct1"], [l.cum, "pct1"], [RV_Q[l.qb][0], "txt_c"], [(RV_P[l.pb] || RV_P.team)[0], "txt_c"]]));
+  xlFoot(s1); sheets.push(s1);
+  if (C) {
+    const s2 = sheetBuilder("مقارنة نسخ المخططات", [46, 18, 14, 12, 12, 9, 16, 24]);
+    xlBrand(s2, "مقارنة كميات نسخ المخططات", `${R.t.ar}، آخر رفع ${C.up.by} بتاريخ ${C.up.at}`);
+    s2.full(`زادت ${C.n.up}، نقصت ${C.n.down}، أول رفع ${C.n.nw}، لم ترد في النسخة الجديدة ${C.n.gone}، بدون تغيير ${C.n.same}. أثر التغيير على قيمة الجدول ${fmtS(C.dv)} ر.س بأسعار الوحدات في الجدول.`, "note", 30);
+    s2.add(["البند", "المخطط", "النسخة", "الكمية السابقة", "الكمية الجديدة", "الوحدة", "أثر القيمة (ر.س)", "الحالة"].map(h => [h, "hdr"]), 30);
+    C.rows.forEach(r => s2.add([[r.ar, "lbl"], [r.d || "", "txt_c"], [`${r.from || ""}${r.from || r.to ? " إلى " : ""}${r.to || ""}`, "txt_c"], [r.ov == null ? "" : r.ov, "qty1"], [r.nv == null ? "" : r.nv, "qty1"], [r.u, "txt_c"], [r.st === "new" ? "" : Math.round(r.dv), "c_dif"], [RV_ST[r.st][0], "txt_c"]]));
+    xlFoot(s2); sheets.push(s2);
+  }
+  return sheets;
+}
+
 /* ---------------- basis of estimate (AACE 34R-05) as a Word document ----------------
    Documents where every quantity and every price of the estimate comes from and how much of the value rests on each kind
    of evidence, so the estimate can be defended line by line: published standards and official indices first, then
@@ -2734,6 +2810,7 @@ function cfState() {
   if (!inp.cf || inp.cf.t !== t.en) inp.cf = { t: t.en, qs: {}, offers: [], meth: "avg", applied: {} };
   ["qs", "applied"].forEach(k => { if (!inp.cf[k] || typeof inp.cf[k] !== "object") inp.cf[k] = {}; });
   if (!Array.isArray(inp.cf.offers)) inp.cf.offers = [];
+  if (!Array.isArray(inp.cf.qh)) inp.cf.qh = [];   // quantity uploads, newest last, for the comparison of drawing revisions
   return inp.cf;
 }
 // the template lines: new-building works by discipline (not in a rehabilitation estimate) and equipment by department
@@ -2764,6 +2841,7 @@ async function cfUpload(file) {
   if ((res.k || 0) !== kS && res.rows.some(r => r.key[0] === "w" || r.key[0] === "r"))
     return { err: [TT(`القالب منزل لنوع مشروع آخر (${A.scopes[res.k || 0]}) والمشروع الآن ${A.scopes[kS]}. نزل قالبا جديدا.`, `The template was made for another project type (${A.scopes[res.k || 0]}) and the project is now ${A.scopes[kS]}. Download a new template.`)] };
   if (res.kind === "q") {
+    const was = JSON.parse(JSON.stringify(S.qs)), up = { id: Date.now(), at: todayISO(), by: res.head.by, rows: {}, gone: {} };
     res.rows.forEach(r => {
       const l = map[r.key]; if (!l) { skip++; return; }
       let v = r.key[0] === "e" ? Math.round(r.q) : Math.round(r.q * 1000) / 1000;
@@ -2771,8 +2849,13 @@ async function cfUpload(file) {
       else cfOvOf(r.key, "q")[r.key.slice(2)] = v;
       n++;
       S.qs[r.key] = { v, d: r.dwg, r: r.rev, by: res.head.by, eng: res.head.eng, at: todayISO() };
+      const o = was[r.key]; up.rows[r.key] = { v, d: r.dwg || "", r: r.rev || "", ov: o ? o.v : null, od: o ? o.d || "" : "", or: o ? o.r || "" : "" };
       if (l.q0 > 0 && (v > l.q0 * 2 || v < l.q0 / 2)) warn.push(TT(`${r.code} ${r.name}: ${fmt1(v)} مقابل ${fmt1(l.q0)}`, `${r.code} ${r.name}: ${fmt1(v)} against ${fmt1(l.q0)}`));
     });
+    // items confirmed before from a drawing that the new upload covers, but absent from it
+    const dw = new Set(Object.values(up.rows).map(x => x.d).filter(Boolean));
+    Object.keys(was).forEach(k => { if (!up.rows[k] && was[k].d && dw.has(was[k].d)) up.gone[k] = { ov: was[k].v, od: was[k].d, or: was[k].r || "" }; });
+    S.qh.push(up); if (S.qh.length > 12) S.qh.splice(0, S.qh.length - 12);
     res.msg = TT(`رفعت كميات ${fmt(n)} بند من حصر ${res.head.by}.`, `Quantities of ${fmt(n)} items uploaded from the take-off by ${res.head.by}.`);
   } else {
     const p = {}, b = {};
@@ -2793,6 +2876,7 @@ function cfRender() {
   const m = $("cf-meth"); if (!m.options.length) m.innerHTML = CF_METH.map(([k2, a]) => `<option value="${k2}">${esc(a)}</option>`).join(""); m.value = S.meth || "avg";
   $("cf-res").innerHTML = cfResultHtml(cfLast);
   if (typeof dxfRender === "function" && dxfR) dxfRender();
+  const rv = $("rv-card"); if (rv) { $("rv-rev").innerHTML = lines.length ? rvRevisionHtml(S, R) : ""; $("rv-top").innerHTML = rvParetoHtml(R); $("rv-xl").disabled = !lines.length; }
   $("cf-st").innerHTML = (lines.length ? cfStatusHtml(S, R.conf, lines.length) : `<p class="hint">${TT("لا توجد بنود تفصيلية لهذا المشروع. القوالب متاحة عندما يكون للمشروع جدول أعمال أو جدول تجهيز تفصيلي.", "This project has no detailed lines. The templates are available when the project has a detailed works or equipment bill.")}</p>`);
 }
 (() => {
@@ -2807,6 +2891,7 @@ function cfRender() {
     saveBlob(XL.build({ title: name, sheets }), name);
   };
   $("cf-tq").addEventListener("click", () => dl("q"));
+  if ($("rv-xl")) $("rv-xl").addEventListener("click", () => { const R = detR(), name = `مراجعة التقدير ${R.t.ar.replace(/[\\/:*?"<>|]+/g, " ").trim()}.xlsx`; saveBlob(XL.build({ title: name, sheets: rvBook(R) }), name); });
   $("cf-tp").addEventListener("click", () => dl("p"));
   $("cf-file").addEventListener("change", async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = "";
@@ -2818,7 +2903,7 @@ function cfRender() {
     if (a.startsWith("del:")) { S.offers = S.offers.filter(o => String(o.id) !== a.slice(4)); cfApplyPrices(); }
     else if (a === "clearq") { const kS = Number(inp.scope) | 0;
       Object.keys(S.qs).forEach(k => { const id = k.slice(2);
-        if (k[0] === "r") { const m = (wkOv().rh || {})[kS]; if (m) delete m[id]; } else { const o = cfOvOf(k, "q"); if (o[id] === S.qs[k].v) delete o[id]; } }); S.qs = {}; }
+        if (k[0] === "r") { const m = (wkOv().rh || {})[kS]; if (m) delete m[id]; } else { const o = cfOvOf(k, "q"); if (o[id] === S.qs[k].v) delete o[id]; } }); S.qs = {}; S.qh = []; }
     cfLast = null; save(KEY_I, inp); changed(); cfRender();
   });
 })();

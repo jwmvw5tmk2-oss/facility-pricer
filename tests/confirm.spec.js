@@ -148,3 +148,30 @@ test("rehabilitation: a condition survey sets each discipline's renewal share, a
   await expect(page.locator("#cf-card .cf-res.bad")).toContainText("لنوع مشروع آخر");
   expect(errors).toEqual([]);
 });
+
+// a new drawing revision is compared with the quantities confirmed before it; the reviewer sees the largest items
+test("a new drawing revision shows what changed, and the largest items list carries the evidence", async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await openApp(page, { works: true });
+  await page.locator("#in-cls .chip").nth(2).click();
+  await page.click("#t-out");
+  const rv = page.locator("#rv-card");
+  await expect(rv.locator("#rv-rev")).toContainText("تظهر المقارنة بعد رفع قالب كميات");
+  await expect(rv.locator("#rv-top")).toContainText("تحمل");
+  const q = await grab(page, "#cf-tq", "rq.xlsx");
+  await page.setInputFiles("#cf-file", fill(q, "q"));
+  await expect(rv.locator("#rv-rev")).toContainText("أول رفع لهذا المشروع");
+  await page.setInputFiles("#cf-file", fill(q, "q2"));
+  await expect(page.locator("#cf-card .cf-res.ok")).toContainText("رفعت كميات");
+  const rev = rv.locator("#rv-rev");
+  await expect(rev).toContainText("زادت");
+  await expect(rev.locator("tbody tr.rv-gone")).toHaveCount(1);
+  await expect(rev.locator("tbody tr").first()).toContainText("R1");
+  await expect(rev).toContainText("R2");
+  // the confirmed items now read as drawing quantities in the largest items list
+  await expect(rv.locator("#rv-top")).toContainText("من المخطط");
+  const f = await grab(page, "#rv-xl", "rv.xlsx");
+  const out = execFileSync("python3", ["-c", "import openpyxl,sys;wb=openpyxl.load_workbook(sys.argv[1]);print('|'.join(wb.sheetnames))", f]).toString();
+  expect(out).toContain("أكبر البنود"); expect(out).toContain("مقارنة نسخ المخططات");
+  expect(errors).toEqual([]);
+});

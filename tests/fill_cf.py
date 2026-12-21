@@ -2,6 +2,7 @@
 # with shared strings and deflate, like Excel does). Usage: fill_cf.py in.xlsx out.xlsx mode
 #   q        every quantity filled with its drawing number
 #   q-nodwg  one quantity left without a drawing number
+#   q2       a new drawing revision R2: the first item left out, every third item doubled, the rest unchanged
 #   p        every price filled, with the quotation details
 #   p2       a second quotation at double the price
 import json, sys
@@ -18,6 +19,14 @@ for r in range(M["r0"], M["r1"] + 1):
     if not ws[f'{C["key"]}{r}'].value:
         continue
     n += 1
+    if mode == "q2":
+        if n == 1:
+            continue
+        base = 12.5 if n % 2 else 3
+        ws[f'{C["q"]}{r}'] = base * 2 if n % 3 == 0 else base
+        ws[f'{C["dwg"]}{r}'] = "A-101" if n == 2 else f"A-{100 + n}"   # covers drawing A-101 again, without item 1
+        ws[f'{C["rev"]}{r}'] = "R2"
+        continue
     if mode.startswith("q"):
         ws[f'{C["q"]}{r}'] = 12.5 if n % 2 else 3
         ws[f'{C["dwg"]}{r}'] = None if (mode == "q-nodwg" and n == 2) else f"A-{100 + n}"
