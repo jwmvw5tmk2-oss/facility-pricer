@@ -61,7 +61,13 @@ function computeProject(inp, A) {
   const bq = cls === 1 ? null : boqOf(t, n, inp, A, C, lvl);          // bill of quantities, when the facility type has one
   const wk = cls === 1 ? null : worksOf(t, n, area, inp, A, C);        // detailed works bill of quantities (Yemen), drives the building and site cost
   const rh = wk ? [null, 1, 2, 3].map(k => k && window.HFCE_WORKS.rehab(wk, k, A, inp.works && inp.works.t === t.en ? inp.works : null)) : null;   // rehabilitation bills, line by line
-  const oldE = eqUnits * t.eq * lvl.eq * C.eq, oldF = Bn * (t.ffe != null ? t.ffe : A.ffe);
+  // preliminary unit costs (AACE 56R-08 class 5): the reference unit price of the type (the reference table, priced from the
+  // detailed bills at the typical capacity) times the quantity, adjusted for size. Building per m2: RSMeans Square Foot
+  // Project Size Modifier; equipment and furniture: capacity factor 0.6 (AACE 59R-10). The detailed level prices the bills.
+  const SM = sizeMod(t, n, area, gfaC), CFE = capF(t, eqUnits), lv = Number(inp.level) | 0;
+  const rbq = /سرير|كرسي|عيادة|غرفة/.test(t.unit) && !t.eqByArea && !capU(t) ? null : refBoq(t, C, lv, A), rwk = cls === 1 && gfaC > 0 && worksOn(A, C) && worksFits(t, area) ? (refWorks(t, C, lv, A) || refWorks(t, C, lv, A, Math.ceil(1500 / gfaC))) : null;
+  const oldE = (rbq ? rbq.e : t.eq * lvl.eq * C.eq) * eqUnits * CFE, oldF = rbq ? rbq.f * eqUnits * CFE : Bn * SM * (t.ffe != null ? t.ffe : A.ffe);
+  const pB = k => (rwk ? rwk.rb[k] / gfaC * area : Bn * S.bld[k]) * SM, pX = k => (rwk ? rwk.rx[k] / gfaC * area : Bn * A.ext * S.ext[k]) * SM;
   const ops = opsOf(inp, A, C, t, n, escF), cap = ops && ops.only ? 0 : 1, opT = ops && ops.on ? ops.cur.total : 0;   // hospital operation; "operation only" drops the capital works
   // value share of the lines whose quantity or price was entered for this project (taken from drawings or quotations)
   let cAll = 0, cOk = 0;
@@ -72,7 +78,7 @@ function computeProject(inp, A) {
   if (bq && (pk.e || pk.f)) bq.r.lines.forEach(l => { const g = window.HFCE_BOQ.CATS[l.cat].grp; if (l.off || !((pk.e && g === "e") || (pk.f && g === "f"))) return;
     cAll += l.tot; cOk += l.tot * cfShare(CF, live, "e:" + l.key, l.q, l.up); });
   // without a works bill the building is priced by the rate per m2: its value counts as unconfirmed
-  if (!wk && pk.w && cap) cAll += Bn * (S.bld[0] + A.ext * S.ext[0]);
+  if (!wk && pk.w && cap) cAll += pB(0) + pX(0);
   const conf = cAll > 0 ? cOk / cAll : 0;
   // design contingency on the building and site works by estimate level (GSA P120 table 2): programme and planning 10%,
   // concept design 7% to 10%, design development 5% to 7.5%, construction documents 2% to 5% and 0% when final.
@@ -82,8 +88,8 @@ function computeProject(inp, A) {
   const pend = cls === 3 && conf < CF_FIN, eff = pend ? 2 : cls;
   const DC = Array.isArray(S.dcont) ? S.dcont : DCONT, dcr = eff === 3 ? (DC[3] || 0) * Math.max(0, Math.min(1, (1 - conf) / (1 - CF_FIN))) : (DC[eff] || 0);
   const cols = [0, 1, 2, 3].map(k => {
-    const b = (wk ? (k ? rh[k].b : wk.b) : Bn * S.bld[k]) * loc.f * pk.w * cap;
-    const x = (wk ? (k ? rh[k].x : wk.x) : Bn * A.ext * S.ext[k]) * loc.f * pk.w * cap;
+    const b = (wk ? (k ? rh[k].b : wk.b) : pB(k)) * loc.f * pk.w * cap;
+    const x = (wk ? (k ? rh[k].x : wk.x) : pX(k)) * loc.f * pk.w * cap;
     const e = (bq ? bq.e : oldE) * S.eq[k] * pk.e * cap;
     const ad = addTotal * pk.e * cap;
     const ff = (bq ? bq.f : oldF) * S.ffe[k] * pk.f * cap;
@@ -95,9 +101,25 @@ function computeProject(inp, A) {
     return { b, x, e, ad, ff, s, c, dc, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
   });
   cols.forEach(cl => { cl.ratio = cols[0].total > 0 ? cl.total / cols[0].total : 0; });
-  return { cls, eff, pend, conf, dcr, t, lvl, loc, pk, n, area, Bn, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
+  return { cls, eff, pend, conf, dcr, t, lvl, loc, pk, n, area, Bn, SM, CFE, rbq: !!rbq, rwk: !!rwk, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
 }
 
+// building size adjustment for the rate per m2, RSMeans Square Foot Project Size Modifier (2024): the cost multiplier is 1.10
+// below half the typical size, 0.94 at twice and 0.90 above 3.5 times; between the published points it is interpolated on
+// the logarithm of the size factor. The typical size is the reference capacity of the type.
+const SZ = [[0.5, 1.1], [1, 1], [2, 0.94], [3.5, 0.9]];
+const capU = t => /سرير|كرسي|عيادة|غرفة/.test(t.unit) && !t.eqByArea && /\d/.test(String(t.cap || ""));   // a capacity unit with a typical capacity range
+function sizeMod(t, n, area, gfaC) {
+  const typ = gfaC * (capU(t) ? refUnits(t) : 1), one = capU(t) || t.eqByArea ? area : area / Math.max(1, n);
+  if (!(typ > 0) || !(one > 0)) return 1;
+  const r = one / typ; if (r <= SZ[0][0]) return SZ[0][1]; if (r >= SZ[3][0]) return SZ[3][1];
+  for (let i = 1; i < SZ.length; i++) if (r <= SZ[i][0]) { const [a, fa] = SZ[i - 1], [b, fb] = SZ[i], w = Math.log(r / a) / Math.log(b / a); return fa + (fb - fa) * w; }
+  return 1;
+}
+// equipment capacity factor (AACE 59R-10, exponent 0.6) on the capacity of beds, chairs, clinics and rooms; separate
+// centres, laboratories and stations are priced each at the full unit cost.
+const CAPX = 0.6;
+function capF(t, q) { if (!capU(t) || !(q > 0)) return 1; const r = Math.max(0.01, Math.min(100, q / refUnits(t))); return Math.pow(r, CAPX - 1); }
 // accuracy range: a detailed works bill of quantities narrows the estimate from AACE class 5 to class 4
 const DCONT = [0, 0.1, 0.07, 0.05], CF_FIN = 0.6;
 const CLS = [null, { ar: "مبدئي", en: "preliminary", aace: "Class 5" }, { ar: "تفصيلي", en: "detailed", aace: "Class 4" }, { ar: "نهائي", en: "final", aace: "Class 2" }];
@@ -148,10 +170,11 @@ function worksOf(t, n, area, inp, A, C, lv) {
   return window.HFCE_WORKS.build(t, n, area, lv != null ? lv : inp.level, A, ov);
 }
 const _refWorks = new Map();
-function refWorks(t, C, j, A) {
-  if (!worksOn(A, C) || !worksFits(t, refUnits(t) * t.gfa * C.area)) return null;
-  const key = t.en + "|" + C.id + "|" + j + "|" + t.gfa + "|" + C.area;
-  if (!_refWorks.has(key)) { const n = refUnits(t), area = n * t.gfa * C.area, w = window.HFCE_WORKS.build(t, n, area, j, A, null), r = [1, 2, 3].map(k => window.HFCE_WORKS.rehab(w, k, A, null));
+function refWorks(t, C, j, A, nAt) {
+  const n0 = nAt || refUnits(t);
+  if (!worksOn(A, C) || !worksFits(t, n0 * t.gfa * C.area)) return null;
+  const key = t.en + "|" + C.id + "|" + j + "|" + t.gfa + "|" + C.area + "|" + n0;
+  if (!_refWorks.has(key)) { const n = n0, area = n * t.gfa * C.area, w = window.HFCE_WORKS.build(t, n, area, j, A, null), r = [1, 2, 3].map(k => window.HFCE_WORKS.rehab(w, k, A, null));
     _refWorks.set(key, { b: w.b / n, x: w.x / n, rb: [w.b / n].concat(r.map(z => z.b / n)), rx: [w.x / n].concat(r.map(z => z.x / n)) }); }
   return _refWorks.get(key);
 }
@@ -307,12 +330,21 @@ function buildInputs() {
     const prev = A.types[inp.type], next = A.types[+e.target.value];
     inp.type = +e.target.value;
     if (isVeh(next) && !isVeh(prev)) {
+      inp.preVeh = { unit: prev ? prev.unit : "", units: inp.units, area: inp.area, scope: inp.scope, ops: inp.ops, opsOnly: inp.opsOnly, pkg: inp.pkg };
       inp.units = 2; inp.area = ""; inp.scope = 0; inp.ops = 0; inp.opsOnly = false; inp.addons = inp.addons.map(() => 0);
       if (!(A.packages[inp.pkg] || {}).e) { const pi = A.packages.findIndex(p => p.e && p.f); if (pi >= 0) inp.pkg = pi; }
       syncInputs(); changed(); return;
     }
-    if (prev && next && prev.unit !== next.unit && (next.eqByArea || ["مركز", "مختبر", "محطة", "معهد", "مستودع", "وحدة"].includes(next.unit))) {
-      inp.units = 1; inp.area = ""; $("in-units").value = 1; $("in-area").value = "";
+    // leaving the ambulances: the facility inputs come back as they were; a new unit of capacity starts at the typical
+    // capacity of the type (beds, chairs, clinics) or at one facility, never at the count of another unit
+    if (isVeh(prev) && !isVeh(next)) {
+      const m = inp.preVeh || {}; delete inp.preVeh;
+      ["scope", "ops", "opsOnly", "pkg"].forEach(f => { if (m[f] != null) inp[f] = m[f]; });
+      inp.area = ""; inp.units = m.unit === next.unit && +m.units > 0 ? m.units : (capU(next) ? refUnits(next) : 1);
+      syncInputs(); changed(); return;
+    }
+    if (prev && next && prev.unit !== next.unit) {
+      inp.units = capU(next) ? refUnits(next) : 1; inp.area = ""; $("in-units").value = inp.units; $("in-area").value = "";
     }
     changed();
   });
@@ -2521,13 +2553,15 @@ function boeBlob() {
   body.push(D.h2("1.1 أساس المستوى المختار"));
   if (pre) {
     const gfa = R.n > 0 ? R.area / R.n : 0;
-    body.push(D.p("التقدير المبدئي (Class 5) بطريقة المساحة الوظيفية وسعر المتر المربع، وهي الطريقة التي يحددها تصنيف AACE 56R-08 لهذه الفئة. أساس كل عنصر فيه:"));
+    body.push(D.p("التقدير المبدئي (Class 5) بطريقة المساحة الوظيفية وسعر الوحدة المرجعي مع تعديل الحجم، وهي طريقة هذه الفئة في تصنيف AACE 56R-08. أساس كل عنصر فيه:"));
+    const ru = refUnits(t), szT = `${(R.SM || 1).toFixed(2)}`, cfT = `${(R.CFE || 1).toFixed(2)}`;
     body.push(D.table(["العنصر", "القيمة", "الأساس"], [
       ["المساحة الإجمالية", `${fmt(R.area)} م²`, R.n > 0 ? `${fmt(R.n)} ${t.unit} × ${fmt(gfa)} م² للوحدة، مساحة قياسية لنوع المنشأة من أدلة التصميم (FGI ووزارة الصحة السعودية)` : "مدخلة من المستخدم"],
-      ["سعر المتر المربع للبناء", `${fmt(R.rate * t.cf)} ر.س`, `سعر المتر للمستوى ${R.lvl.name} في ${R.C.name} (${fmt(R.rate)} ر.س) × معامل نوع المنشأة ${t.cf}، والسعر يقابل جدول الكميات التفصيلي (البند 9)`],
-      ["أعمال الموقع", pct(A.ext), "نسبة من تكلفة المبنى"],
-      ["الأجهزة الطبية", `${fmt(R.oldE)} ر.س`, `${fmt(t.eq)} ر.س لكل ${t.unit} × معامل المستوى والدولة، ويقابل جدول التجهيز التفصيلي`],
-      ["الأثاث وتقنية المعلومات", `${fmt(R.oldF)} ر.س`, `${pct(t.ffe != null ? t.ffe : A.ffe)} من تكلفة المبنى المرجعية`]], [2438, 1900, 5300], [1]));
+      ["سعر المتر المربع للبناء", R.rwk ? "من جدول الأعمال المرجعي" : `${fmt(R.rate * t.cf)} ر.س`, R.rwk ? `تكلفة المتر المربع في جدول كميات الأعمال لنوع المنشأة عند السعة النموذجية، بالمستوى ${R.lvl.name} في ${R.C.name}` : `سعر المتر للمستوى ${R.lvl.name} في ${R.C.name} (${fmt(R.rate)} ر.س) × معامل نوع المنشأة ${t.cf}`],
+      ["معامل حجم المبنى", szT, "RSMeans Square Foot Project Size Modifier 2024: 1.10 تحت نصف الحجم النموذجي، 0.94 عند ضعفه، 0.90 فوق 3.5 أضعافه"],
+      ["أعمال الموقع", R.rwk ? "من جدول الأعمال المرجعي" : pct(A.ext), R.rwk ? "تكلفة أعمال الموقع للمتر المربع في الجدول المرجعي" : "نسبة من تكلفة المبنى"],
+      ["الأجهزة الطبية", `${fmt(R.oldE)} ر.س`, R.rbq ? `تكلفة الوحدة في جدول التجهيز عند السعة النموذجية (${fmt(ru)} ${t.unit}) × ${fmt(R.n)}${capU(t) ? ` × معامل السعة ${cfT}، محسوب بأس 0.6 وفق AACE 59R-10` : ""}` : `${fmt(t.eq)} ر.س لكل ${t.unit} × معامل المستوى والدولة${capU(t) ? ` × معامل السعة ${cfT}` : ""}`],
+      ["الأثاث وتقنية المعلومات", `${fmt(R.oldF)} ر.س`, R.rbq ? "تكلفة الوحدة في جدول التجهيز عند السعة النموذجية بنفس معامل السعة" : `${pct(t.ffe != null ? t.ffe : A.ffe)} من تكلفة المبنى`]], [2438, 1900, 5300], [1]));
     body.push(D.note("الجداول التالية تفصل جدول الكميات التفصيلي للمشروع نفسه، وهو ما يقاس عليه التقدير المبدئي، ويبين أساس كل كمية وكل سعر فيه.", {}));
   } else if (R.eff === 2) {
     body.push(D.p(R.pend ? `التقدير محسوب بالمستوى التفصيلي (Class 4) في طريقه للنهائي، لأن القيمة المؤكدة بمصادرها ${Math.floor(R.conf * 100 + 1e-9)}% وأقل من 60%. يتحول للنهائي تلقائيا عند تأكيد 60% من القيمة بكميات المخططات وعروض الأسعار.`
