@@ -20,13 +20,18 @@ function fakeTemplate() {
   const parts = {
     "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
     "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p("نموذج تجريبي {{TITLE}}")}${p("{{PLACE}}")}${p("{{OBJ}}")}${p("{{EL}}")}${p("{{SC}}")}${p("{{IFEQP}}بند التجهيز")}${p("المدة {{DUR}}")}<w:sectPr/></w:body></w:document>`
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p("نموذج تجريبي {{TITLE}}")}${p("{{PLACE}}")}${p("{{OBJ}}")}${p("{{EL}}")}${p("{{IFNEW}}بند الحفر للبناء الجديد")}${p("{{SC}}")}${p("{{IFEQP}}بند التجهيز")}${p("المدة {{DUR}}")}${p("{{SPX}}")}${p("{{SPECX}}")}<w:sectPr/></w:body></w:document>`
   };
   const key = crypto.randomBytes(32), iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv("aes-256-gcm", key, iv);
   const enc = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(parts)))), c.final(), c.getAuthTag()]);
   return { key: key.toString("base64"), bin: Buffer.concat([iv, enc]) };
 }
+
+// an invented specification library: one section on the concrete items and two conditions
+const BLIB = { v: 1, disc: { str: "الأعمال الإنشائية", arc: "الأعمال المعمارية" },
+  spec: [{ d: "str", t: "مواصفة تجريبية للخرسانة", ids: ["str_slab", "str_col", "str_ftg"], std: "مرجع تجريبي", m: "مواد تجريبية", x: "تنفيذ تجريبي", q: "اختبار تجريبي" }],
+  spx: [{ k: "hosp", fac: "h", t: "شرط خاص تجريبي للمستشفيات" }, { k: "rh1", rh: 1, t: "شرط تأهيل تجريبي" }, { k: "edu", fac: "e", t: "شرط تجريبي للمدارس" }] };
 
 // serve tpl/t-con.bin from the test (fake bytes, or a 404), never the file in the repository
 async function routeTemplate(page, body) {
@@ -228,7 +233,7 @@ test("construction booklet reports a missing template file", async ({ page }) =>
   // without the construction package the button explains what to choose
   await pk(page, "con").uncheck();
   await expect(b).toBeDisabled();
-  await expect(b).toHaveAttribute("title", "اختر حزمة إنشاء المستشفى");
+  await expect(b).toHaveAttribute("title", "اختر حزمة إنشاء المستشفى أو تأهيله");
   expect(downloads).toBe(0);
   expect(errors).toEqual([]);
 });
@@ -236,7 +241,7 @@ test("construction booklet reports a missing template file", async ({ page }) =>
 test("construction booklet downloads as a valid Word file from a template", async ({ page }, info) => {
   const T = fakeTemplate();
   await routeTemplate(page, T.bin);
-  const errors = await openOut(page, Object.assign({}, cfg, { tpl: { con: { k: T.key, v: "test" } } }));
+  const errors = await openOut(page, Object.assign({}, cfg, { tpl: { con: { k: T.key, v: "test" } }, blib: BLIB }));
   for (const [k, v] of [["name", "مستشفى تجريبي"], ["gov", "محافظة تجريبية"], ["dist", "مديرية تجريبية"], ["dur", "18"]]) {
     await page.fill(`#p-out [data-o="${k}"]`, v);
     await page.locator(`#p-out [data-o="${k}"]`).dispatchEvent("change");
@@ -254,6 +259,11 @@ test("construction booklet downloads as a valid Word file from a template", asyn
   expect(xml).toContain("محافظة تجريبية");
   expect(xml).toContain("المدة 18");
   expect(xml).toContain("بند التجهيز");
+  expect(xml).toContain("بند الحفر للبناء الجديد");
+  expect(xml).toContain("مواصفة تجريبية للخرسانة");
+  expect(xml).toContain("المراجع: ");
+  expect(xml).toContain("شرط خاص تجريبي للمستشفيات");
+  expect(xml).not.toContain("شرط تأهيل تجريبي");
   // well-formed XML: the browser's parser opens it without an error
   const bad = await page.evaluate(x => !!new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"), xml);
   expect(bad).toBe(false);
@@ -265,6 +275,31 @@ test("construction booklet downloads as a valid Word file from a template", asyn
   const x2 = await (await JSZip.loadAsync(require("fs").readFileSync(f2))).file("word/document.xml").async("string");
   expect(x2).not.toContain("بند التجهيز");
   expect(x2).toContain("مشروع إنشاء مستشفى تجريبي");
+  expect(errors).toEqual([]);
+});
+
+test("the rehabilitation booklet follows the rehabilitation estimate", async ({ page }, info) => {
+  const T = fakeTemplate();
+  await routeTemplate(page, T.bin);
+  const errors = await openOut(page, Object.assign({}, cfg, { tpl: { con: { k: T.key, v: "test" } }, blib: BLIB }));
+  await page.fill('#p-out [data-o="name"]', "مستشفى قائم تجريبي");
+  await page.locator('#p-out [data-o="name"]').dispatchEvent("change");
+  await pk(page, "reh").check();
+  await expect(page.locator("#out-tender")).toHaveText("كراسة الشروط والمواصفات للتأهيل (Word)");
+  await expect(page.locator("#out-tender")).toBeEnabled();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-tender")]);
+  const f = info.outputPath("booklet-reh.docx");
+  await dl.saveAs(f);
+  const xml = await (await JSZip.loadAsync(require("fs").readFileSync(f))).file("word/document.xml").async("string");
+  expect(xml).not.toMatch(/\{\{[A-Z0-9]+\}\}/);
+  expect(xml).toContain("مشروع إعادة تأهيل");
+  expect(xml).not.toContain("بند الحفر للبناء الجديد");
+  expect(xml).toContain("2-1 ");
+  expect(xml).toContain("ويشمل التأهيل تجديد نحو");
+  expect(xml).toContain("شرط تأهيل تجريبي");
+  expect(xml).not.toContain("شرط تجريبي للمدارس");
+  const bad = await page.evaluate(x => !!new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"), xml);
+  expect(bad).toBe(false);
   expect(errors).toEqual([]);
 });
 

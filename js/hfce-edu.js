@@ -769,7 +769,9 @@
         LOC: dist || gov ? `${dist ? dist + " - " : ""}${gov ? "محافظة " + gov + " " : ""}ب${YE.full || YE.name}` : `يحدد موقع المشروع (المحافظة والمديرية) ب${YE.full || YE.name}`,
         OBJ: `يهدف المشروع إلى توفير ${sc ? "بيئة تعليمية آمنة وملائمة للطلاب" : "مبنى أكاديمي حديث بقاعاته ومعامله"} تستوعب ${fmt(W.P.S)} ${sc ? "طالبا" : "طالب"}، وتحسين جودة التعليم، وتطوير البنية الأساسية لقطاع ${sc ? "التعليم العام" : "التعليم العالي"}${dist ? " في " + dist : ""}${gov ? " بمحافظة " + gov : ""}.`,
         DUR: o.dur ? String(o.dur) : "....", EXP: "إنشاء المباني التعليمية" };
-      const blob = h.tbDocx(T, h.tbFill(T["word/document.xml"], F, { EL, EL2: EL, SC }, { IFEQP: !!o.f }));
+      const ids = new Set(W.lines.filter(l => !l.off && l.amt > 0 && (l.d !== "ffe" || o.f)).map(l => (Lb.ITEM[l.id] || {}).rk || l.id));
+      const G = h.bkGen({ ids, fac: "e", rh: false });
+      const blob = h.tbDocx(T, h.tbFill(T["word/document.xml"], F, { EL, EL2: EL, SC, SPX: G.spx }, { IFEQP: !!o.f, IFNEW: true }, { SPECX: G.spec }));
       h.saveBlob(blob, ("كراسة الشروط والمواصفات - " + name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx");
       st.textContent = "تم تنزيل الكراسة.";
     } catch (e) { st.textContent = String(e && e.message).includes("no_template") ? "نموذج الكراسة غير متاح حاليا." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة."; }

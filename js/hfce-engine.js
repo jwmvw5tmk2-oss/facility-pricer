@@ -2702,12 +2702,12 @@ function renderOut() {
   po.querySelector('[data-o="ref"]').placeholder = outRef();
   ["out-quote", "out-boq", "out-boe"].forEach(id => { $(id).disabled = !M.any; });
   { const ok = !!(A.tpl && A.tpl.con && A.tpl.con.k), b = $("out-tender");
-    b.disabled = !(ok && o.con); b.title = !ok ? "نموذج الكراسة غير متاح" : !o.con ? "اختر حزمة إنشاء المستشفى" : "";
+    b.disabled = !(ok && (o.con || o.reh)); b.title = !ok ? "نموذج الكراسة غير متاح" : !(o.con || o.reh) ? "اختر حزمة إنشاء المستشفى أو تأهيله" : "";
+    b.textContent = o.reh ? "كراسة الشروط والمواصفات للتأهيل (Word)" : "كراسة الشروط والمواصفات للإنشاء (Word)";
     const okE = !!(A.tpl && A.tpl.eqp && A.tpl.eqp.k), e = $("out-eqb"), hasE = !!(o.eqp && R.bq && eqLines(M).length);
     e.disabled = !(okE && hasE); e.title = !okE ? "نموذج جدول الكميات غير متاح" : !hasE ? "اختر حزمة تجهيز المستشفى" : "";
     $("out-eqp-pr").hidden = true;
-    $("out-tender-hint").textContent = o.reh ? "كراسة التأهيل تضاف بعد وصول نموذجها من البرنامج، والمتاح حالياً كراسة الإنشاء."
-      : "كراسة الإنشاء وجدول كميات التجهيز ومواصفاته بنماذج البرنامج، تعبأ من بيانات المشروع. كراسات التأهيل والتجهيز والتشغيل تضاف بعد وصول نماذجها."; }
+    $("out-tender-hint").textContent = "الكراسة بنموذج البرنامج: الأجزاء الثابتة كما هي، ونطاق العمل والشروط الخاصة والمواصفات الفنية تتولد من بيانات المشروع. وكراسة التأهيل تبنى على نتيجة تقييم حالة المبنى إن وجدت."; }
   $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
   { const B = A.brand || {}; [["out-org", B.org], ["out-unit", B.unit]].forEach(([id, v]) => { const el = $(id); if (el !== act && !el.dataset.t) { el.value = v || ""; } }); }
   cfRender();
@@ -2887,17 +2887,21 @@ function tbPara(xml, mark) {
   const a = Math.max(xml.lastIndexOf("<w:p ", i), xml.lastIndexOf("<w:p>", i)), b = xml.indexOf("</w:p>", i) + 6;
   return [a, b];
 }
-// fill the template: F scalar fields, L repeated rows (one paragraph per value), C conditions
-function tbFill(xml, F, L, C) {
+// fill the template: F scalar fields, L repeated rows (one paragraph per value, none when empty), C conditions, X raw paragraphs
+function tbFill(xml, F, L, C, X) {
+  Object.keys(X || {}).forEach(k => {
+    const r = tbPara(xml, `{{${k}}}`); if (!r) return;
+    xml = xml.slice(0, r[0]) + (X[k] || "") + xml.slice(r[1]);
+  });
   Object.keys(L).forEach(k => {
     const r = tbPara(xml, `{{${k}}}`); if (!r) return;
     const p = xml.slice(r[0], r[1]);
-    const rows = (L[k].length ? L[k] : [""]).map((v, i) => (i ? p.replace(/ w14:(paraId|textId)="[^"]*"/g, "") : p).replace(`{{${k}}}`, tbX(v)));
+    const rows = L[k].map((v, i) => (i ? p.replace(/ w14:(paraId|textId)="[^"]*"/g, "") : p).replace(`{{${k}}}`, tbX(v)));
     xml = xml.slice(0, r[0]) + rows.join("") + xml.slice(r[1]);
   });
-  Object.keys(C).forEach(k => {
-    const r = tbPara(xml, `{{${k}}}`); if (!r) return;
-    xml = C[k] ? xml.replace(`{{${k}}}`, "") : xml.slice(0, r[0]) + xml.slice(r[1]);
+  Object.keys(C).forEach(k => {      // every paragraph that carries the condition
+    for (let r = tbPara(xml, `{{${k}}}`), g = 0; r && g < 50; r = tbPara(xml, `{{${k}}}`), g++)
+      xml = C[k] ? xml.replace(`{{${k}}}`, "") : xml.slice(0, r[0]) + xml.slice(r[1]);
   });
   Object.keys(F).forEach(k => { xml = xml.split(`{{${k}}}`).join(tbX(F[k])); });
   return xml.replace(/<w:highlight w:val="yellow"\/>/g, "");
@@ -2913,35 +2917,80 @@ function tbDocx(parts, xml) {
   return tbZip(files, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 }
 const tbFloors = f => f === 1 ? "دور واحد" : f === 2 ? "دورين" : f <= 10 ? `${f} أدوار` : `${f} دوراً`;
+// generated parts of a booklet from the project's active items: the project-specific special conditions (SPX) and the
+// technical specifications annex (SPECX), from the specification library kept in the database (A.blib)
+const BK_RUN = '<w:rPr><w:rFonts w:ascii="Sakkal Majalla" w:hAnsi="Sakkal Majalla" w:cs="Sakkal Majalla"/>';
+function bkP(t, o = {}) {
+  const sz = o.sz || 28, r = (x, bold) => `<w:r>${BK_RUN}${bold ? "<w:b/><w:bCs/>" : ""}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${tbX(x)}</w:t></w:r>`;
+  return `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:ind w:left="${o.ind || 0}"/><w:jc w:val="both"/>${o.keep ? "<w:keepNext/>" : ""}<w:spacing w:before="${o.bf || 0}" w:after="60"/></w:pPr>` +
+    (o.lab ? r(o.lab, 1) + r(t, 0) : r(t, !!o.b)) + "</w:p>";
+}
+// ctx: { ids: Set of active item ids, fac: "h" health | "e" education, rh: rehabilitation, cs: [[discipline, grade text]] }
+function bkGen(ctx) {
+  const B = A.blib; if (!B || !B.spec) return { spx: [], spec: "" };
+  const has = it => (it.ids || []).some(i => ctx.ids.has(i));
+  const spx = (B.spx || []).filter(c => (!c.fac || c.fac === ctx.fac) && (!c.rh || ctx.rh) && (!c.ids || has(c))).map(c => c.t);
+  const secs = B.spec.filter(has), ord = Object.keys(B.disc), out = [];
+  out.push(bkP("تبين هذه المواصفات الحد الأدنى من متطلبات المواد والتنفيذ والاختبار لبنود المشروع، وتقرأ مع المخططات وجداول الكميات. وعند التعارض تقدم الأشد منها، وفي كل الأحوال تطبق المواصفات والأكواد المعتمدة في المملكة العربية السعودية."));
+  if (ctx.rh && ctx.cs && ctx.cs.length) {
+    out.push(bkP("نطاق التأهيل حسب تقييم حالة المبنى القائم", { b: 1, sz: 30, bf: 200, keep: 1 }));
+    ctx.cs.forEach(([d, t]) => out.push(bkP(t, { lab: d + ": ", ind: 360 })));
+  }
+  let n = 0;
+  ord.forEach(d => {
+    const ds = secs.filter(s => s.d === d); if (!ds.length) return; n++;
+    out.push(bkP(`${n}. ${B.disc[d]}`, { b: 1, sz: 30, bf: 240, keep: 1 }));
+    ds.forEach((s, i) => {
+      out.push(bkP(`${n}.${i + 1} ${s.t}`, { b: 1, bf: 120, keep: 1 }));
+      [["المراجع: ", s.std], ["المواد: ", s.m], ["التنفيذ: ", s.x], ["الاختبار والاستلام: ", s.q]].forEach(([l, t]) => t && out.push(bkP(t, { lab: l, ind: 360 })));
+    });
+  });
+  return { spx, spec: out.join("") };
+}
 // the construction booklet fields from the estimate
 function tbConData(M) {
-  const o = M.o, R = M.R, t = R.t, W = R.wk, C = R.C, eq = !!o.eqp;
+  const o = M.o, R = M.R, t = R.t, C = R.C, eq = !!o.eqp, rh = !!(o.reh && M.k > 0 && R.rh && R.rh[M.k]);
+  const WN = R.wk, W = rh ? R.rh[M.k] : WN;
   const gov = (o.gov || "").replace(/^محافظة\s+/, ""), dist = o.dist || "", F0 = W ? W.G.F : 0;
   const name = o.name || `${t.ar}${R.n > 0 ? ` (${R.n}) ${t.unit}` : ""}`;
   const full = [name, F0 ? tbFloors(F0) : "", dist].filter(Boolean).join(" - ");
-  const verb = eq ? "إنشاء وتجهيز وتأثيث" : "إنشاء", where = (gov ? `محافظة ${gov} - ` : "") + (C.full || C.name);
-  const on = id => !!(W && W.lines.some(l => l.id === id && !l.off && l.amt > 0));
-  const EL = [`المبنى الرئيسي (${t.ar}${F0 ? ` من ${tbFloors(F0)}` : ""} بمساحة إجمالية ${fmt(R.area)} م²).`, "أعمال الموقع العام والسور والبوابات وغرف الحراسة والطرق والمواقف."];
-  if (on("ex_sub") || on("ex_waste")) EL.push("المباني الخدمية (مبنى المحطة الكهربائية والمولدات، وغرفة تخزين النفايات الطبية).");
-  if (on("ex_stp")) EL.push("محطة معالجة الصرف الصحي.");
-  if (on("ex_well")) EL.push(on("ex_bwro") ? "البئر الارتوازي ومحطة تحلية المياه." : "البئر الارتوازي.");
-  if (on("ex_wtu")) EL.push("وحدة معالجة النفايات الطبية.");
-  if (on("img_linac")) EL.push("مخابئ العلاج الإشعاعي.");
-  if (W && W.lines.some(l => l.s === "الحماية الأمنية" && !l.off && l.amt > 0)) EL.push("أعمال الحماية الأمنية.");
-  // the systems after the earthworks, structure and architecture (items 2-1 to 2-3 stay as in the programme's text)
-  const SC = []; let n = 4;
-  if (W) ["plb", "hvac", "ff", "mgs", "ele", "lc", "vt", "img"].forEach(k => {
-    const secs = [...new Set(W.lines.filter(l => l.d === k && !l.off && l.amt > 0).map(l => l.s))];
-    if (secs.length) SC.push(`2-${n++} ${WK.DISC[k].ar}: وتشمل ${secs.join("، ")}، وفق المخططات وجداول الكميات والمواصفات.`);
-  });
+  const verb = (rh ? "إعادة تأهيل" : "إنشاء") + (eq ? " وتجهيز وتأثيث" : ""), where = (gov ? `محافظة ${gov} - ` : "") + (C.full || C.name);
+  const live = l => !l.off && l.amt > 0, on = id => !!(W && W.lines.some(l => l.id === id && live(l)));
+  const EL = [rh ? `المبنى القائم (${t.ar}${F0 ? ` من ${tbFloors(F0)}` : ""} بمساحة إجمالية ${fmt(R.area)} م²)، بمستوى ${A.scopes[M.k]}.` : `المبنى الرئيسي (${t.ar}${F0 ? ` من ${tbFloors(F0)}` : ""} بمساحة إجمالية ${fmt(R.area)} م²).`];
+  if (!rh || W.lines.some(l => l.d === "ext" && live(l))) EL.push(rh ? "إعادة تأهيل أعمال الموقع العام والشبكات الخارجية." : "أعمال الموقع العام والسور والبوابات وغرف الحراسة والطرق والمواقف.");
+  if (!rh) {
+    if (on("ex_sub") || on("ex_waste")) EL.push("المباني الخدمية (مبنى المحطة الكهربائية والمولدات، وغرفة تخزين النفايات الطبية).");
+    if (on("ex_stp")) EL.push("محطة معالجة الصرف الصحي.");
+    if (on("ex_well")) EL.push(on("ex_bwro") ? "البئر الارتوازي ومحطة تحلية المياه." : "البئر الارتوازي.");
+    if (on("ex_wtu")) EL.push("وحدة معالجة النفايات الطبية.");
+    if (on("img_linac")) EL.push("مخابئ العلاج الإشعاعي.");
+    if (W && W.lines.some(l => l.s === "الحماية الأمنية" && live(l))) EL.push("أعمال الحماية الأمنية.");
+  }
+  const SC = [], cs = (M.d.works && M.d.works.cs) || {}, CSL = [];
+  if (W && !rh) { let n = 4;   // new build: the systems after the earthworks, structure and architecture (items 2-1 to 2-3 stay as in the programme's text)
+    ["plb", "hvac", "ff", "mgs", "ele", "lc", "vt", "img"].forEach(k => {
+      const secs = [...new Set(W.lines.filter(l => l.d === k && live(l)).map(l => l.s))];
+      if (secs.length) SC.push(`2-${n++} ${WK.DISC[k].ar}: وتشمل ${secs.join("، ")}، وفق المخططات وجداول الكميات والمواصفات.`);
+    }); }
+  if (W && rh) { let n = 1;    // rehabilitation: every discipline with its renewal share from the condition survey or the level
+    ["str", "arc", "plb", "hvac", "ff", "mgs", "ele", "lc", "vt", "img", "ext"].forEach(k => {
+      const ls = W.lines.filter(l => l.d === k && live(l)); if (!ls.length) return;
+      const secs = [...new Set(ls.map(l => l.s))], sh = WN.tot[k] > 0 ? W.tot[k] / WN.tot[k] : 0, g = cs[k] && WK.CS_G.includes(cs[k].g) ? cs[k] : null;
+      SC.push(`2-${n++} ${WK.DISC[k].ar}: ${g ? `حالته في التقييم ${CS_TXT[g.g].slice(3)}، ` : ""}ويشمل التأهيل تجديد نحو ${Math.round(sh * 100)}% من أعمال التخصص في ${secs.join("، ")}، وفق تقييم الحالة والمخططات وجداول الكميات والمواصفات.`);
+      if (g) CSL.push([WK.DISC[k].ar, `${CS_TXT[g.g]}، ونسبة الجزء المطلوب تأهيله ${g.g === "C" || g.g === "D" ? Math.round(Number(g.p) || 0) : 0}%.`]);
+    });
+    const xs = W.lines.filter(l => l.d === "rh" && live(l)).map(l => l.ar);
+    if (xs.length) SC.push(`2-${n++} أعمال التأهيل الخاصة: وتشمل ${xs.join("، ")}.`);
+  }
+  const ids = new Set((W ? W.lines : []).filter(live).map(l => l.id)), G = bkGen({ ids, fac: "h", rh, cs: CSL });
   return {
     F: {
       TITLE: `مشروع ${verb} ${full}`, PLACE: where, WHAT: `${verb} ${full} ب${where}`,
       LOC: dist || gov ? `${dist ? dist + " - " : ""}${gov ? "محافظة " + gov + " " : ""}ب${C.full || C.name}` : `يحدد موقع المشروع (المحافظة والمديرية) ب${C.full || C.name}`,
-      OBJ: `يهدف المشروع إلى توفير منشأة صحية حديثة تلبي احتياجات السكان من الخدمات الصحية، وتحسين جودة الرعاية الصحية، وتطوير البنية الأساسية للقطاع الصحي${dist ? " في " + dist : ""}${gov ? " بمحافظة " + gov : ""} ب${C.full || C.name}.`,
-      DUR: o.dur ? String(o.dur) : "....", EXP: "إنشاء المباني والمنشآت الصحية"
+      OBJ: `يهدف المشروع إلى ${rh ? "إعادة تأهيل منشأة صحية قائمة لتعمل بكامل طاقتها وفق المعايير، وتلبية" : "توفير منشأة صحية حديثة تلبي"} احتياجات السكان من الخدمات الصحية، وتحسين جودة الرعاية الصحية، وتطوير البنية الأساسية للقطاع الصحي${dist ? " في " + dist : ""}${gov ? " بمحافظة " + gov : ""}.`,
+      DUR: o.dur ? String(o.dur) : "....", EXP: rh ? "إعادة تأهيل المباني والمنشآت الصحية" : "إنشاء المباني والمنشآت الصحية"
     },
-    L: { EL, EL2: EL, SC }, C: { IFEQP: eq }, name
+    L: { EL, EL2: EL, SC, SPX: G.spx }, C: { IFEQP: eq, IFNEW: !rh }, X: { SPECX: G.spec }, name, rh
   };
 }
 let TB_CACHE = {};
@@ -2959,11 +3008,11 @@ async function tbGetTpl(key) {
 }
 async function tbConBooklet(btn) {
   const M = outModel(), st = $("out-tender-st");
-  if (!M.o.con) { st.textContent = "اختر حزمة إنشاء المستشفى أولاً."; return; }
+  if (!M.o.con && !M.o.reh) { st.textContent = "اختر حزمة إنشاء المستشفى أو تأهيله أولاً."; return; }
   btn.disabled = true; st.textContent = "جارٍ إعداد الكراسة…";
   try {
     const T = await tbGetTpl("con"), D = tbConData(M.R.cls === 1 ? Object.assign({}, M, { R: computeProject(Object.assign({}, M.d, { cls: 2 }), A) }) : M);
-    const blob = tbDocx(T, tbFill(T["word/document.xml"], D.F, D.L, D.C));
+    const blob = tbDocx(T, tbFill(T["word/document.xml"], D.F, D.L, D.C, D.X));
     const fn = ("كراسة الشروط والمواصفات - " + D.name).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".docx";
     saveBlob(blob, fn);
     st.textContent = "تم تنزيل الكراسة.";
@@ -4482,7 +4531,7 @@ window.addEventListener("online", () => { if (!$("p-prj").hidden) prjLoad(); });
 window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr({ code: "offline" })); });
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
-window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob,
+window.__eduHost = { A: () => A, D: DEFAULTS, idxState, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob, bkGen,
   cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
