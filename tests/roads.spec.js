@@ -1,5 +1,5 @@
 // Roads section: quantities from the cross-section and the pavement chart, rates with their evidence, gaps that never count
-// as zero, the separate lines of the Engineer's Estimate form, the 4-week update alert, and the export in the programme form.
+// as zero, the separate lines, and the export as a priced bill.
 // The reference data here is invented (fake-config roads), not the protected data.roads.
 const { test, expect } = require("@playwright/test");
 const JSZip = require("jszip");
@@ -12,6 +12,8 @@ async function openRoads(page, opts) {
   await page.click('#hub [data-sec="roads"]');
   await page.click("#hub [data-hub-go]");
   await expect(page.locator("#roads")).toBeVisible();
+  // the optional groups stay open once opened, so the tests can reach every cell
+  await page.evaluate(() => document.querySelectorAll("#rd-form details").forEach(d => { d.open = true; }));
   return errors;
 }
 const st = page => page.evaluate(() => { const s = window.__roadsState(); return { total: s.X.total, gap: s.X.gap, sub: s.X.sub, lines: Object.fromEntries(s.X.B.lines.map(l => [l.id, { q: Math.round(l.q * 100) / 100, p: l.p, ar: l.ar, sp: l.sp }])) }; });
@@ -28,7 +30,7 @@ test("the pavement quantities follow the chart cell and the cross-section, and a
   expect(s.gap).toBe(Object.keys(s.lines).length);
   expect(s.total).toBe(0);
   await expect(page.locator("#rd-gap")).toContainText("بدون سعر");
-  await page.click('#roads [data-rtab="boq"]');
+  await page.click('#roads [data-rtab="boq"]'); if (await page.locator("#rd-bq input").count() === 0) await page.click("#rd-edit");
   const p = page.locator('#rd-bq input[data-rp="pv_ACHRA_40"]'); await p.fill("10"); await p.dispatchEvent("change");
   s = await st(page);
   // 700,000 of priced works and the middle of the stage contingency range (20 to 30%)
@@ -66,9 +68,9 @@ test("more lanes on the same length change only the items that follow the width"
 
 test("rehabilitation: a milled surface takes the milled tack coat rate, and the other scenario is priced alongside", async ({ page }) => {
   const errors = await openRoads(page);
-  await page.click('#rd-form [name="rd-kind"][value="rehab"]', { force: true });
+  await page.click('#rd-form [name="rd-work"][value="sur"]', { force: true });
   for (const [k, v] of [["rpot", 5], ["rdeep", 10], ["rovf", 40]]) await setK(page, k, v);
-  await page.click('#rd-form [name="rd-scn"][value="str"]', { force: true });
+  await page.click('#rd-form [name="rd-work"][value="str"]', { force: true });
   for (const [k, v] of [["rmill", 50], ["rovs", 50]]) await setK(page, k, v);
   let s = await st(page);
   expect(s.lines.r_tack.sp).toBe("tack_mill");
@@ -76,7 +78,7 @@ test("rehabilitation: a milled surface takes the milled tack coat rate, and the 
   const ov = s.lines.r_ov.q, deep = s.lines.r_deep.q;
   // the potholes are patched only outside the deep repair, so the same area is not counted twice
   expect(s.lines.r_pot.q).toBe(Math.round((70000 - deep) * 0.05 * 100) / 100);
-  await page.click('#roads [data-rtab="boq"]');
+  await page.click('#roads [data-rtab="boq"]'); if (await page.locator("#rd-bq input").count() === 0) await page.click("#rd-edit");
   await page.click('#rd-bq [data-ran="r_tack"]');
   await expect(page.locator(".rd-anb tr[data-ai]").nth(0).locator('[data-af="q"]')).toHaveValue("0.5");
   await page.click('#roads [data-rtab="calc"]');
@@ -85,41 +87,28 @@ test("rehabilitation: a milled surface takes the milled tack coat rate, and the 
   expect(s.lines.r_tack.sp).toBe("tack_old");
   expect(s.lines.r_ov.q).toBe(ov);
   expect(s.lines.r_mill).toBeUndefined();
-  await expect(page.locator("#rd-build")).toContainText("السيناريو السطحي للمقارنة");
+  await expect(page.locator("#rd-build")).toContainText("تأهيل سطحي");
   expect(errors).toEqual([]);
 });
 
-test("an estimate not tendered within 4 weeks of the PS&E submission asks for an update", async ({ page }) => {
+test("the export is a priced bill of quantities that marks unpriced items and excludes taxes", async ({ page }) => {
   const errors = await openRoads(page);
-  await page.click('#roads [data-rtab="out"]');
-  const d = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
-  const pse = page.locator('#rd-of [data-rk="pse"]'); await pse.fill(d); await pse.dispatchEvent("change");
-  await page.click('#roads [data-rtab="calc"]');
-  await expect(page.locator("#rd-warn")).toContainText("PS&E");
-  await page.click('#roads [data-rtab="out"]');
-  const td = page.locator('#rd-of [data-rk="tdate"]'); await td.fill(new Date().toISOString().slice(0, 10)); await td.dispatchEvent("change");
-  await page.click('#roads [data-rtab="calc"]');
-  await expect(page.locator("#rd-warn")).toBeHidden();
-  expect(errors).toEqual([]);
-});
-
-test("the Engineer's Estimate export follows the programme form, marks unpriced items and excludes taxes", async ({ page }) => {
-  const errors = await openRoads(page);
-  await page.click('#roads [data-rtab="boq"]');
+  await page.click('#roads [data-rtab="boq"]'); if (await page.locator("#rd-bq input").count() === 0) await page.click("#rd-edit");
   const p = page.locator('#rd-bq input[data-rp="pv_ACHRA_40"]'); await p.fill("10"); await p.dispatchEvent("change");
   const dl = page.waitForEvent("download");
-  await page.locator('#rd-p-boq [data-rd-x]').click();
+  await page.locator('#roads .edu-bar [data-rd-x]').click();
   const f = await (await dl).path();
   const z = await JSZip.loadAsync(fs.readFileSync(f)), ss = await z.file("xl/worksheets/sheet1.xml").async("string");
-  for (const t of ["Estimate for Proposed Construction", "Item No.", "Unit of Measurement", "Estimated Quantity", "Total SR", "Utility relocation", "Contingencies", "excluding taxes", "(not priced)"])
+  for (const t of ["تقدير تكلفة الطريق", "البند", "الكمية", "سعر الوحدة (ر.س)", "الإشراف الهندسي", "ترحيل المرافق", "الاحتياطي", "بدون ضرائب", "(بدون سعر)"])
     expect(ss).toContain(t);
+  expect(ss).not.toContain("Engineer");
   expect(errors).toEqual([]);
 });
 
 test("the roads page reads in English", async ({ page }) => {
   const errors = await openRoads(page, { en: true });
   await expect(page.locator("#roads h1")).toHaveText("Roads Pricer");
-  await expect(page.locator('#roads [data-rtab="boq"]')).toHaveText("Items and rates");
+  await expect(page.locator('#roads [data-rtab="boq"]')).toHaveText("Bill of quantities");
   await expect(page.locator("#rd-form")).toContainText("Lane width (m)");
   await expect(page.locator("#rd-build")).toContainText("Total, excluding taxes");
   const ar = await page.locator("#roads").evaluate(el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = []; let n; while ((n = w.nextNode())) if (/[\u0600-\u06FF]/.test(n.nodeValue) && n.parentElement.offsetParent) out.push(n.nodeValue.trim()); return out; });

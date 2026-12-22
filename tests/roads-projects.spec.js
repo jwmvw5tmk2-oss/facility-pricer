@@ -19,7 +19,7 @@ async function start(page, opts) {
   });
   return errors;
 }
-const tab = (page, t) => page.click(`#roads [data-rtab="${t}"]`);
+const tab = async (page, t) => { await page.click(`#roads [data-rtab="${t}"]`); if (t === "boq" && await page.locator("#rd-bq input").count() === 0) await page.click("#rd-edit"); };
 
 test("a road estimate is saved with its rates and sources, reopened, updated, renamed and deleted", async ({ page }) => {
   const errors = await start(page);
