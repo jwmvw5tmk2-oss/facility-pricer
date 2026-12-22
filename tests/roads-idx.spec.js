@@ -4,8 +4,8 @@
 const { test, expect } = require("@playwright/test");
 const { priced, openRoads, st, setK } = require("./roads-fake");
 const o = (b, n, m) => ({ ar: "مؤشر تجريبي", en: "Test index", by: ["جهة تجريبية", "Test body"], src: "https://example.test/i", base: { m: "2026-01", v: b }, now: { m: m || "2026-10", v: n }, st: "same" });
-const IDX = { asOf: "2026-10", checked: "2026-12-20", fetchedAt: "2026-12-20 09:00", cci: o(100, 102), med: o(100, 101),
-  rd: { asOf: "2026-10", fetchedAt: "2026-12-20 09:00", fix: 0.1, w: { die: 0.2 }, s: { die: o(1, 2), asu: o(100, 100), asf: o(100, 120), ear: o(100, 110), civ: o(100, 150), nhc: o(1, 3, "2026-03") },
+const IDX = { asOf: "2026-10", checked: "2026-12-20", fetchedAt: "2026-12-20 09:00", cci: o(90, 102), med: o(100, 101),
+  rd: { asOf: "2026-10", fetchedAt: "2026-12-20 09:00", fix: 0.1, cb: { m: "2026-08", v: 100 }, w: { die: 0.2 }, s: { die: o(1, 2), asu: o(100, 100), asf: o(100, 120), ear: o(100, 110), civ: o(100, 150), nhc: o(1, 3, "2026-03") },
     h: { civ: { 2010: 100, 2020: 120 }, nhc: { 2009: 1.5, 2020: 2 } } } };
 const withIdx = () => Object.assign(priced(), { idx: JSON.parse(JSON.stringify(IDX)) });
 const EW = 0.1 + 0.9 * (0.2 * 2 + 0.8 * 1.02), CN = 0.1 + 0.9 * 1.02, AS = [1, 0.1 + 0.9 * 1.1, 0.1 + 0.9 * 1.2];
@@ -35,16 +35,22 @@ test("the yearly escalation covers only the years after the latest release, and 
   expect(q).toBeCloseTo(20 * EW * 1.04, 2);
 });
 
-test("the card shows the indices with their release and their effect, and the refresh button reprices", async ({ page }) => {
+test("the indices page shows each index with its publisher, release and official source, and the refresh button reprices", async ({ page }) => {
   const errors = await openRoads(page, { cfg: withIdx() });
-  const c = page.locator("#rd-ix");
-  await expect(c).toBeVisible(); await expect(c.locator("summary")).toContainText("أكتوبر 2026");
-  await c.locator("summary").click();
-  await expect(c.locator(".ix-i")).toHaveCount(6);
+  const ln = page.locator("#rd-ixl"), c = page.locator("#rd-ix");
+  await expect(ln).toContainText("أكتوبر 2026"); await expect(ln).toContainText("+");
   const t0 = (await st(page)).total;
   // the effect shown is the difference from the same estimate without the indices
   const eff = await page.evaluate(() => { const S = window.__roadsState(), h = window.__eduHost, L = window.HFCE_ROADS, A = h.A(); const z = L.price(S.E, h.D.roads, null, { esc: A.esc, locs: A.countries[0].locations }); return [S.X.sub - z.sub, S.X.upd]; });
   expect(Math.abs(eff[0] - eff[1])).toBeLessThan(Math.abs(eff[0]) * 0.01);
+  await ln.locator('[data-rtab="idx"]').click();
+  await expect(c.locator(".ix-i")).toHaveCount(7);
+  for (const k of ["die", "asu", "asf", "ear", "civ", "nhc"]) {
+    await expect(c.locator(`[data-ix="${k}"] .ix-by`)).toHaveText("جهة تجريبية");
+    await expect(c.locator(`[data-ix="${k}"] a.ix-src`)).toHaveAttribute("href", "https://example.test/i");
+  }
+  await expect(c.locator('[data-ix="cci"]')).toContainText("الهيئة العامة للإحصاء"); await expect(c.locator('[data-ix="cci"]')).toContainText("أغسطس 2026"); await expect(c.locator('[data-ix="cci"]')).toContainText("+2.00%");
+  await expect(c.locator('[data-ix="die"]')).toContainText("المعامل 2.0000");
   await page.evaluate(x => { const n = JSON.parse(JSON.stringify(x)); n.rd.s.die.now = { m: "2026-11", v: 3 }; n.rd.s.die.st = "updated"; n.rd.asOf = "2026-11"; n.rd.fetchedAt = "2026-12-21 09:00";
     window.__rpc = async f => { if (f !== "idx_refresh") throw new Error("unexpected " + f); return { idx: n, changed: true, med: "same" }; }; }, IDX);
   await page.click("#rd-ix-go");
@@ -59,6 +65,36 @@ test("the card shows the indices with their release and their effect, and the re
   expect(errors).toEqual([]);
 });
 
+test("a saved project keeps its price when a new release comes out, until the user updates it", async ({ page }) => {
+  const errors = await openRoads(page, { cfg: withIdx() });
+  await page.evaluate(() => { const db = window.__db = { rows: [], saves: [] };
+    window.__rpc = async (f, a) => { if (f === "list_my_projects") return db.rows.map(r => ({ id: r.id, name: r.name, sector: "roads", type: "طريق", total: r.totals.total, status: "draft" }));
+      if (f === "save_my_project") { db.saves.push(JSON.parse(JSON.stringify(a))); const id = a.p_id || 1; db.rows = [{ id, name: a.p_name, inputs: a.p_inputs, totals: a.p_totals }]; return { id }; }
+      if (f === "get_my_project") return JSON.parse(JSON.stringify(db.rows[0])); throw new Error(f); }; });
+  const t0 = (await st(page)).total;
+  await page.click('#roads [data-rtab="prj"]'); await page.fill("#rd-prj-name", "طريق محفوظ"); await page.click("#rd-prj-new");
+  await expect(page.locator("#rd-prj-st")).toHaveText("تم حفظ المشروع.");
+  expect(await page.evaluate(() => window.__db.saves[0].p_inputs.px.d)).toBe("2026-10");
+  // a new release: the saved project does not move, and the difference is shown
+  await page.evaluate(() => { const A = window.__eduHost.A(); A.idx = JSON.parse(JSON.stringify(A.idx)); A.idx.rd.s.die.now = { m: "2026-11", v: 4 }; A.idx.rd.asOf = "2026-11"; });
+  await page.click('#roads [data-rtab="prj"]'); await page.click('#rd-prj-rows [data-rpj="open"]');
+  const ln = page.locator("#rd-ixl");
+  await expect(ln).toContainText("مثبتة على مؤشرات أكتوبر 2026");
+  expect((await st(page)).total).toBeCloseTo(t0, 4);
+  await expect(page.locator("#rd-unsaved")).toContainText("محفوظ"); await expect(page.locator("#rd-unsaved")).not.toContainText("إجماليه عند الحفظ");
+  // a new estimate is priced at the new release, and the update button brings the project to it
+  await page.click("#rd-ix-un");
+  const t1 = (await st(page)).total; expect(t1).toBeGreaterThan(t0);
+  await expect(ln).toContainText("نوفمبر 2026"); await expect(page.locator("#rd-unsaved")).toContainText("تعديلات غير محفوظة");
+  await page.click('#roads [data-rtab="prj"]'); await page.click("#rd-prj-upd"); await expect(page.locator("#rd-prj-st")).toHaveText("تم حفظ التعديلات على المشروع.");
+  expect(await page.evaluate(() => window.__db.saves[1].p_changes)).toEqual([{ p: "px", a: "2026-10", b: "2026-11" }]);
+  // a revision of the reference rates themselves is said, not silent
+  await page.evaluate(() => { window.__eduHost.D.roads.rate.it.cut = [100, 200, 300, "ref"]; });
+  await page.click('#rd-prj-rows [data-rpj="open"]');
+  await expect(page.locator("#rd-unsaved")).toContainText("إجماليه عند الحفظ");
+  expect(errors).toEqual([]);
+});
+
 test("old published values move by the mean of two published indices, with their range", async ({ page }) => {
   await openRoads(page);
   const f = await page.evaluate(x => { const u = window.HFCE_ROADS.updF; return [u(x, 2009, 2026, 0.04), u(x, 2020, 2026, 0.04), u(x, 2026, 2026, 0.04), u(x, 2012, 2026, 0.04), u(null, 2024, 2026, 0.04)]; }, IDX);
@@ -69,13 +105,14 @@ test("old published values move by the mean of two published indices, with their
 
 test("without the indices the prices stay on the yearly escalation, and the card is hidden", async ({ page }) => {
   await openRoads(page);
-  await expect(page.locator("#rd-ix")).toBeHidden();
+  await expect(page.locator("#rd-ixl")).toBeHidden(); await expect(page.locator('#roads .edu-tabs [data-rtab="idx"]')).toBeHidden();
   expect((await st(page)).l.cut.p).toBe(20);
 });
 
 test("English: the page reads left to right and the indices card has no Arabic", async ({ page }) => {
   await openRoads(page, { cfg: withIdx(), en: true });
   await expect(page.locator("#roads")).toHaveAttribute("dir", "ltr");
-  await page.locator("#rd-ix summary").click();
+  expect(await page.locator("#rd-ixl").innerText()).not.toMatch(/[\u0600-\u06FF]/);
+  await page.click('#roads .edu-tabs [data-rtab="idx"]'); await expect(page.locator("#rd-ix .ix-i")).toHaveCount(7);
   expect(await page.locator("#rd-ix").innerText()).not.toMatch(/[\u0600-\u06FF]/);
 });

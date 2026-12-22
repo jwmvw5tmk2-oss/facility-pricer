@@ -286,10 +286,15 @@
   const IXG = { as: ["ac", "dbst", "prime", "tack", "patch", "crk", "urb", "mnt"], ew: ["cut", "rock", "fill", "clear", "subg", "base", "sub", "g15", "mill", "shl", "gabion"] };
   const ixR = o => o && o.base && o.now && o.base.v > 0 && o.now.v > 0 ? o.now.v / o.base.v : 0;
   function ixState(X) {
-    const d = X && X.rd, S = (d && d.s) || {}, c = ixR(X && X.cci), a = [ixR(S.asu), ixR(S.asf)].filter(v => v > 0), g = ixR(S.die);
+    const d = X && X.rd, S = (d && d.s) || {}, c = ixR(X && X.cci && { base: (d && d.cb) || X.cci.base, now: X.cci.now }), a = [ixR(S.asu), ixR(S.asf)].filter(v => v > 0), g = ixR(S.die);
     if (!d || !(c > 0) || !a.length || !(g > 0) || !/^\d{4}-\d{2}/.test(d.asOf || "")) return { on: false };
     const fx = num(d.fix), wd = num((d.w || {}).die), k = v => fx + (1 - fx) * v, lo = Math.min(...a), hi = Math.max(...a);
     return { on: true, y: +d.asOf.slice(0, 4), as: [lo, (lo + hi) / 2, hi].map(k), ew: k(wd * g + (1 - wd) * c), cn: k(c) };
+  }
+  // the indices held by a saved project (E.px), so its price does not move by itself when a new release comes out
+  function ixPin(E) {
+    const p = E && E.px, ok = v => typeof v === "number" && v > 0.2 && v < 5;
+    return p && typeof p === "object" && +p.y > 2000 && ok(p.ew) && ok(p.cn) && Array.isArray(p.as) && p.as.length === 3 && p.as.every(ok) ? { on: true, pin: 1, y: +p.y, as: p.as, ew: p.ew, cn: p.cn } : null;
   }
   const ixGrp = k => IXG.as.includes(k) ? "as" : IXG.ew.includes(k) ? "ew" : "cn";
   const ixF = (I, k, lv) => { const v = I[ixGrp(k)]; return Array.isArray(v) ? v[lv] : v; };
@@ -312,7 +317,7 @@
       : ({ r_pot: ["patch", 1], r_deep: ["patch", 1], r_crk: ["crk", 1], r_mill: ["mill", mm / 1000], r_ov: ["ac", mm / 1000], r_tack: ["tack", 1], r_seal: ["dbst", 1], r_shl: ["shl", 1], r_mnt: ["mnt", 1], r_urb: ["urb", 1] }[l.id] || [l.id, 1]);
     const it = r.it[k]; if (!it || !(f > 0)) return null;
     const lv = [0, 1, 2].includes(+E.lv) ? +E.lv : 1, loc = x && x.locs && x.locs[+E.loc || 0], lf = loc && r.loc > 0 ? (loc.f || 1) / r.loc : 1;
-    const I = ixState(x && x.ix), ef = (I.on ? ixF(I, k, lv) : 1) * Math.pow(1 + ((x && x.esc) || 0), Math.max(0, (num(E.year) || r.base) - (I.on ? Math.max(I.y, r.base) : r.base)));
+    const I = ixPin(E) || ixState(x && x.ix), ef = (I.on ? ixF(I, k, lv) : 1) * Math.pow(1 + ((x && x.esc) || 0), Math.max(0, (num(E.year) || r.base) - (I.on ? Math.max(I.y, r.base) : r.base)));
     return { p: Math.round(it[lv] * f * lf * ef * 100) / 100, b: it[lv] * f * lf, k: it[3], ref: 1, src: ((r.kind || {})[it[3]] || [""])[0] + (r.at ? `، معايرة ${r.at}` : ""), d: "" };
   }
   function rateOf(E, l, D, x) {
@@ -381,7 +386,7 @@
     return { B, sub, upd, gap, n, by, scen, supa, sup, util, cp, cont, total, ac, fh, warn, perKm: num(E.len) > 0 ? total / num(E.len) : 0 };
   }
 
-  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, icRamp, refRate, ixState, ixGrp, updF, rhv, overlay, design, widths, build, spray, rateOf, anDefault, price };
+  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, icRamp, refRate, ixState, ixPin, ixGrp, updF, rhv, overlay, design, widths, build, spray, rateOf, anDefault, price };
 })();
 
 /* ---------------------------------------------------------------- the roads page */
@@ -406,7 +411,7 @@
   // the group of published projects that share the specification of the estimate
   const refT = e => e.kind === "new" ? (e.surf === "stone" ? "stone" : +e.plat > 0 ? "dual" : e.surf === "paved" && e.ter === "mount" ? "mount" : "") : e.ter === "esc" ? "esc" : e.scn === "mnt" ? "mnt" : e.env === "urban" ? "urb" : "";
   let E = null, last = null, TAB = "calc", bound = false, OPEN = null, EDIT = false;
-  let PJ = [], pjCur = null, pjBusy = false, pjLoaded = false;   // saved projects of the account; pjCur: { id, name, s } with the inputs as last saved
+  let PJ = [], pjCur = null, pjBusy = false, pjLoaded = false, pjTot = 0;   // saved projects of the account; pjCur: { id, name, s } with the inputs as last saved
   const $ = id => document.getElementById(id), L = () => window.HFCE_ROADS, H = () => window.__eduHost;
   const D = () => { const h = H(); return h && h.D && h.D.roads ? h.D.roads : null; };
   const EN = () => !!(window.__i18n && window.__i18n.EN), T = (ar, en) => EN() ? en : ar, P = a => a ? (EN() ? a[1] : a[0]) : "";
@@ -530,25 +535,43 @@
   const MN = [["يناير", "January"], ["فبراير", "February"], ["مارس", "March"], ["أبريل", "April"], ["مايو", "May"], ["يونيو", "June"], ["يوليو", "July"], ["أغسطس", "August"], ["سبتمبر", "September"], ["أكتوبر", "October"], ["نوفمبر", "November"], ["ديسمبر", "December"]];
   const mon = (m, ar) => { const p = String(m || "").split("-"), n = MN[+p[1] - 1]; return n ? `${ar ? n[0] : P(n)} ${p[0]}` : String(m || ""); };
   let ixMsg = "", ixBusy = false;
-  const IXU = { die: ["الأعمال الترابية والطبقات الحبيبية", "Earthworks and granular layers"], cci: ["الخرسانة والتصريف والجسور والعمالة والمعدات", "Concrete, drainage, bridges, labour and equipment"], asu: ["الأسفلت، المؤشر الأول", "Asphalt, first index"], asf: ["الأسفلت، المؤشر الثاني", "Asphalt, second index"], civ: ["تحديث المشاريع المنشورة القديمة", "Updating the older published projects"], nhc: ["تحديث المشاريع المنشورة القديمة", "Updating the older published projects"] };
+  // each index with its publisher, its latest release, its official source and what it moves
+  const IXU = { die: ["اليمن، الأعمال الترابية", "Yemen, earthworks", "يطبق على الأعمال الترابية والطبقات الحبيبية مع مؤشر تكاليف البناء", "Applies to earthworks and granular layers with the construction cost index"],
+    cci: ["السعودية، الأعمال الإنشائية", "Saudi Arabia, structures", "يطبق على الخرسانة والتصريف والجسور وجزء العمالة والمعدات", "Applies to concrete, drainage, bridges and the labour and equipment share"],
+    asu: ["عالمي، الأسفلت", "International, asphalt", "يطبق على أعمال الأسفلت مع مؤشر TP09", "Applies to asphalt works with the TP09 index"], asf: ["عالمي، الأسفلت", "International, asphalt", "يطبق على أعمال الأسفلت مع مؤشر WPU1394", "Applies to asphalt works with the WPU1394 index"],
+    ear: ["عالمي، للمراجعة", "International, for review", "لمراجعة حركة الأعمال الترابية فقط، ولا يدخل في السعر", "For reviewing the earthworks movement only, outside the price"],
+    civ: ["عالمي، المشاريع القديمة", "International, older projects", "يستخدم مع NHCCI لتحديث قيم المشاريع المنشورة القديمة", "Used with NHCCI to update the values of older published projects"], nhc: ["عالمي، المشاريع القديمة", "International, older projects", "يستخدم مع TP02 لتحديث قيم المشاريع المنشورة القديمة", "Used with TP02 to update the values of older published projects"] };
+  const IXK = ["die", "cci", "asu", "asf", "ear", "civ", "nhc"];
   const pct = v => `<span class="num" dir="ltr">${v >= 0 ? "+" : ""}${v.toFixed(1)}%</span>`;
+  // the series as shown: the construction index is shared with the health pricer, with the base month of the roads rates
+  const ixSer = A => { const d = A.rd, c = A.cci; return Object.assign({ cci: { ar: "الرقم القياسي لتكاليف البناء", en: "Construction Cost Index", by: ["الهيئة العامة للإحصاء، أساس 2023 = 100", "GASTAT, 2023 = 100"], src: c.src, base: d.cb || c.base, now: c.now } }, d.s); };
+  const ixTx = (o, l) => `${l ? o.ar : T(o.ar, o.en)}، ${l ? o.by[0] : P(o.by)}`;
   function renderIx(X) {
-    const el = $("rd-ix"); if (!el) return; const A = PX().ix, I = L().ixState(A); el.hidden = !I.on; if (!I.on) return;
-    const d = A.rd, was = el.open, b0 = X.sub - X.upd, S = Object.assign({ cci: A.cci }, d.s), nf = v => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
-    const card = k => { const o = S[k]; if (!o || !o.now) return ""; const f = o.base && o.base.v > 0 ? (o.now.v / o.base.v - 1) * 100 : null;
-      return `<div class="ix-i"><div class="ix-top"><span class="ix-tag">${esc(P(IXU[k]))}</span><a class="ix-src" href="${esc(o.src || "#")}" target="_blank" rel="noopener">${T("المصدر الرسمي", "Official source")}</a></div>
-        <div class="ix-nm">${esc(T(o.ar, o.en))}</div>${o.by ? `<div class="ix-by">${esc(P(o.by))}</div>` : ""}
+    const el = $("rd-ix"), ln = $("rd-ixl"); if (!el) return; const A = PX().ix, I = L().ixState(A), pin = L().ixPin(E);
+    document.querySelector('#roads [data-rtab="idx"]').hidden = !I.on; el.hidden = !I.on; ln.hidden = !I.on && !pin;
+    // one line under the total: the release behind the price, and for a saved project its held release with the way to update it
+    if (!ln.hidden) { const b0 = X.sub - X.upd, ef = b0 > 0 && Math.abs(X.upd / b0) >= 0.0005 ? `${T("، وأثرها على الأعمال", ", effect on the works")} ${pct(X.upd / b0 * 100)}` : "", live = pin && I.on ? PR(Object.assign({}, E, { px: undefined }), D()) : null, df = live && X.total > 0 ? (live.total / X.total - 1) * 100 : 0;
+      ln.innerHTML = `<span>${pin ? T("أسعار هذا المشروع مثبتة على مؤشرات", "This project is held on the indices of") : T("الأسعار محدثة بمؤشرات رسمية حتى", "Prices updated by official indices to")} ${esc(mon(pin ? E.px.d : A.rd.asOf))}${ef}</span>` + (Math.abs(df) >= 0.05 ? ` <button type="button" class="btn ghost" id="rd-ix-un">${T("تحديث السعر إلى آخر نشرة", "Update the price to the latest release")} ${pct(df)}</button>` : "") + (I.on ? ` <button type="button" class="btn ghost" data-rtab="idx">${T("المؤشرات ومصادرها", "Indices and sources")}</button>` : ""); }
+    if (!I.on || TAB !== "idx") return;
+    const d = A.rd, S = ixSer(A), nf = v => Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 });
+    const card = k => { const o = S[k]; if (!o || !o.now) return ""; const f = o.base && o.base.v > 0 ? o.now.v / o.base.v : 0, ch = (f - 1) * 100;
+      return `<div class="ix-i" data-ix="${k}"><div class="ix-top"><span class="ix-tag">${esc(T(IXU[k][0], IXU[k][1]))}</span><a class="ix-src" href="${esc(o.src || "#")}" target="_blank" rel="noopener">${T("المصدر الرسمي", "Official source")}</a></div>
+        <div class="ix-nm">${esc(T(o.ar, o.en))}</div><div class="ix-by">${esc(P(o.by))}</div>
         <div class="ix-v"><span class="num">${nf(o.now.v)}</span><small>${T("آخر نشرة", "latest release")} ${esc(mon(o.now.m))}</small></div>
-        ${f == null ? "" : `<div class="ix-row"><span>${T("الأساس", "Base")} ${esc(mon(o.base.m))}: <b class="num">${nf(o.base.v)}</b></span><span class="ix-ch ${f > 0 ? "up" : f < 0 ? "dn" : ""}">${T("التغير منذ الأساس", "Change since the base")} <b>${pct(f)}</b></span></div>`}
-        ${k === "die" && S.ear && S.ear.base && S.ear.now ? `<div class="ix-ap">${T("معامل الأعمال الترابية", "Earthworks factor")} <b class="num">${I.ew.toFixed(3)}</b>${T("، وللمراجعة مؤشر TP03a", ", and for review the TP03a index")} <b class="num">${(S.ear.now.v / S.ear.base.v).toFixed(3)}</b></div>` : ""}
+        ${f ? `<div class="ix-row"><span>${T("الأساس", "Base")} ${esc(mon(o.base.m))}: <b class="num">${nf(o.base.v)}</b></span><span class="ix-ch ${ch > 0 ? "up" : ch < 0 ? "dn" : ""}">${T("التغير منذ الأساس", "Change since the base")} <b class="num" dir="ltr">${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%</b></span></div>` : ""}
+        <div class="ix-ap">${esc(T(IXU[k][2], IXU[k][3]))}${f && k !== "ear" ? `${T("، المعامل", ", factor")} <b class="num">${f.toFixed(4)}</b>` : ""}</div>
         ${o.st === "unreachable" ? `<div class="ix-ap">${T("تعذر الوصول إلى المصدر، والمعروض آخر قيمة معتمدة", "The source could not be reached; the last accepted value is shown")}</div>` : o.st === "rejected" ? `<div class="ix-ap">${T("نشرة جديدة بفرق كبير لم تعتمد آليا حتى تراجع", "A new release with a large change is held for review")}</div>` : ""}</div>`; };
-    el.innerHTML = `<summary>${T("مؤشرات الأسعار", "Price indices")} <span class="rd-chip">${T("محدثة حتى", "updated to")} ${esc(mon(d.asOf))}${b0 > 0 && Math.abs(X.upd) >= 1 ? `${T("، ", ", ")}${T("أثر التحديث على الأعمال", "effect on the works")} ${pct(X.upd / b0 * 100)}` : ""}</span></summary>
-      <p class="hint">${T("كل بند يتحرك بمؤشر أعماله من سنة الأساس حتى آخر نشرة، ويتم التحقق من المصادر يوميا.", "Each item moves with the index of its work from the base year to the latest release, and the sources are checked daily.")}</p>
-      <div class="ix-g">${["die", "cci", "asu", "asf", "civ", "nhc"].map(card).join("")}</div>
+    el.innerHTML = `<div class="ix-h"><h2 id="rd-ix-h">${T("مؤشرات الأسعار المرتبطة", "Linked price indices")}</h2>
+      <p class="hint">${T("كل بند يتحرك بمؤشر أعماله من تاريخ معايرة الأسعار حتى آخر نشرة، ويتم التحقق من المؤشرات يوميا من مصادرها الرسمية.", "Each item moves with the index of its work from the calibration date of the rates to the latest release, and the indices are checked daily at their official sources.")}</p></div>
+      <div class="ix-g">${IXK.map(card).join("")}</div>
       <div class="ix-f"><span class="ix-chk">${T("آخر تحقق من المصادر", "Last check of the sources")} <b class="num" dir="ltr">${esc(d.fetchedAt || "")}</b></span>
         <button type="button" class="btn" id="rd-ix-go" ${ixBusy ? "disabled" : ""}>${ixBusy ? T("جاري التحقق من المصادر", "Checking the sources") : T("تحديث المؤشرات", "Refresh the indices")}</button>
         <span class="ix-msg" id="rd-ix-msg" role="status" aria-live="polite">${esc(ixMsg)}</span></div>`;
-    el.open = was;
+  }
+  // the indices of the moment, held with the estimate when it is saved
+  function ixHold() {
+    if (L().ixPin(E)) return; const A = PX().ix, I = L().ixState(A); if (!I.on) { delete E.px; return; }
+    const S = ixSer(A); E.px = { d: A.rd.asOf, y: I.y, as: I.as, ew: I.ew, cn: I.cn, n: Object.fromEntries(["die", "cci", "asu", "asf"].filter(k => S[k]).map(k => [k, [S[k].now.m, S[k].now.v]])) };
   }
   async function ixGo() {
     if (ixBusy) return; const key = () => { const q = (PX().ix || {}); return JSON.stringify([q.cci && q.cci.now].concat(Object.values((q.rd || {}).s || {}).map(o => o.now))); }, b = key();
@@ -598,7 +621,9 @@
       el.textContent = el.hidden ? "" : T(`التأهيل الإنشائي أعلى من الجديد هنا لأن تغطيته الإسفلتية ${ov} مم، وأسفلت الطريق الجديد ${mm} مم لفئة الحركة المختارة. عدل السماكة من التفاصيل الاختيارية.`, `Structural rehabilitation is above the new road here because its asphalt overlay is ${ov} mm, while the new road has ${mm} mm of asphalt for the chosen traffic class. Change the thickness in the optional details.`); }
     { const d = dirty(), u = $("rd-unsaved"); u.hidden = !d && !pjCur;
       u.textContent = d ? (pjCur ? T("تعديلات غير محفوظة على المشروع المفتوح: ", "Unsaved changes to the open project: ") + pjCur.name : T("هذا التقدير غير محفوظ في حسابك. احفظه من صفحة مشاريعي.", "This estimate is not saved to your account. Save it from the My projects page."))
-        : T("المشروع المفتوح محفوظ: ", "The open project is saved: ") + (pjCur ? pjCur.name : ""); u.classList.toggle("err", d); }
+        : T("المشروع المفتوح محفوظ: ", "The open project is saved: ") + (pjCur ? pjCur.name : ""); u.classList.toggle("err", d);
+      // the reference rates themselves may have been revised since the project was saved: say so instead of a silent change
+      if (!d && pjCur && pjTot > 0 && Math.abs(X.total - pjTot) > 1) u.textContent += T(`. إجماليه عند الحفظ ${fmt(pjTot)} ر.س، وتغير لأن الأسعار المرجعية روجعت بعد حفظه.`, `. Its total when saved was ${fmt(pjTot)} SAR; it changed because the reference rates were revised after that.`); }
     if (TAB === "boq") renderBoq(X);
     if (TAB === "out") renderOut(X);
     if (TAB === "doc") renderDoc(X);
@@ -649,8 +674,8 @@
   const METH = [["السعر المرجعي لكل بند محسوب بطريقة الأسعار التاريخية للبنود في دليل FHWA لإعداد التقديرات، بعد توحيد العملة والوحدة ونطاق السعر.","The reference rate of each item is calculated by the historical item-price approach of the FHWA estimating guidelines, after bringing currency, unit and price scope to one basis."],
     ["السعر المتوسط هو وسيط المصادر المستقلة، ولكل مصدر صوت واحد. الأدنى والأعلى أقل وأعلى سعر بينها. البند ذو المصدر الواحد موسوم، ومداه من التشتت المعتاد في بقية البنود. المدى يعرض الأسعار المشاهدة ولا يضمن عدم تجاوزها.","The medium rate is the median of the independent sources, one vote each. The low and high rates are the lowest and highest among them. A single-source item is marked, and its range follows the typical spread of the other items. The range shows the observed rates and does not guarantee they will not be exceeded."],
     ["البند الذي لا سعر مباشر له يشتق من أسعار مكوناته أو بند مشابه في اليمن. السعر الأجنبي المنشور يستخدم فقط عند غياب ذلك، وتظهر نسبته من قيمة الأعمال. سعر الرصف الحجري من تقديرات منشورة لمشاريع شوارع في اليمن، وليس من أسعار عقود.","An item with no direct rate is derived from the Yemen rates of its components or of a similar item. A published foreign rate is used only when neither exists, and its share of the works is shown. The stone paving rate comes from published estimates of street projects in Yemen, not from contract prices."],
-    ["الأسعار شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، وبدون ضرائب. تعدل بمعامل الموقع داخل اليمن، ثم بمؤشرات الأسعار حتى آخر نشرة، ثم بالتصعيد السنوي حتى سنة التنفيذ.","The rates include mobilisation, indirect costs and profit, and exclude taxes. They are adjusted by the location factor within Yemen, then by the price indices to the latest release, then by the yearly escalation to the execution year."],
-    ["كل بند يتحرك بمؤشر أعماله: الأعمال الترابية والطبقات الحبيبية بسعر الديزل في اليمن محولا للريال السعودي ومؤشر تكاليف البناء السعودي بأوزان مؤشر الأعمال الترابية الفرنسي TP03a، والأسفلت بمؤشرين منشورين، والبقية بمؤشر تكاليف البناء. ونسبة 10% من كل سعر ثابتة حسب معادلة تعديل الأسعار في وثائق البنك الدولي. السعر الذي يدخله المستخدم لا يتحرك.","Each item moves with the index of its work: earthworks and granular layers with the diesel price in Yemen in SAR and the Saudi construction cost index, by the weights of the French earthworks index TP03a, asphalt with two published indices, and the rest with the construction cost index. 10% of every rate is fixed, following the price adjustment formula of the World Bank documents. A rate entered by the user does not move."],
+    ["الأسعار شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، وبدون ضرائب. تعدل بمعامل الموقع داخل اليمن، ثم بمؤشرات الأسعار من تاريخ معايرتها حتى آخر نشرة، ثم بالتصعيد السنوي حتى سنة التنفيذ.","The rates include mobilisation, indirect costs and profit, and exclude taxes. They are adjusted by the location factor within Yemen, then by the price indices from their calibration date to the latest release, then by the yearly escalation to the execution year."],
+    ["كل بند يتحرك بمؤشر أعماله: الأعمال الترابية والطبقات الحبيبية بسعر الديزل في اليمن محولا للريال السعودي ومؤشر تكاليف البناء السعودي بأوزان مؤشر الأعمال الترابية الفرنسي TP03a، والأسفلت بمؤشرين منشورين، والبقية بمؤشر تكاليف البناء. ونسبة 10% من كل سعر ثابتة حسب معادلة تعديل الأسعار في وثائق البنك الدولي. السعر الذي يدخله المستخدم لا يتحرك، والمشروع المحفوظ يبقى على مؤشراته حتى يحدثها المستخدم.","Each item moves with the index of its work: earthworks and granular layers with the diesel price in Yemen in SAR and the Saudi construction cost index, by the weights of the French earthworks index TP03a, asphalt with two published indices, and the rest with the construction cost index. 10% of every rate is fixed, following the price adjustment formula of the World Bank documents. A rate entered by the user does not move, and a saved project keeps its indices until the user updates them."],
     ["كميات الرصف من المقطع العرضي وتصميم TRL Road Note 31. الكميات غير المدخلة من سيناريو مرجعي مسمى، وتستبدل بكميات المخططات قبل الاعتماد.","Pavement quantities come from the cross-section and the TRL Road Note 31 design. Quantities not entered come from a named reference scenario and are replaced by the drawing quantities before approval."],
     ["فئة التقدير ومداه حسب AACE 98R-18، والاحتياطي حسب مرحلة التصميم في دليل FHWA. نسبة الإشراف المبدئية افتراض يستبدل بأشهر الإشراف وتكلفتها.","The estimate class and range follow AACE 98R-18, and the contingency follows the design stage in the FHWA guidelines. The initial supervision share is an assumption, replaced by the supervision months and cost."],
     ["اختبرت الأسعار بطريقة الاستبعاد المتتالي: يستبعد كل مصدر مرة، ويقارن الإجمالي المحسوب من بقية المصادر. ويقارن إجمالي الكيلومتر بقيم مشاريع الطرق المنشورة للبرنامج، وبعض البنود معاير عليها: حماية العقبة الجبلية، وسعر المتر الإجمالي للصيانة الجزئية وتأهيل شوارع المدن، وردم الطريق المزدوج. وتعرض أسعار البنود بجانب قائمة تقديرية منشورة لصندوق صيانة الطرق في اليمن وعقد مرسى منشور.","The rates were tested by leave-one-out validation: each source is left out once and the total calculated from the others is compared. The total per km is also compared with the published road projects of the programme, on which some items are calibrated: the escarpment protection, the overall value per m2 of partial maintenance and of city street rehabilitation, and the fill of the dual carriageway. The item rates are also shown beside a published estimate list of the Road Maintenance Fund in Yemen and a published contract award."]];
@@ -803,7 +828,7 @@
       groups(X).map((g, i) => `<tr><td class="c">${i + 1}</td><td>${esc(nm(lb.GRP[g.g]))}</td><td class="n">${g.n}</td><td class="n">${fmt(g.v)}</td><td class="n">${(X.sub > 0 ? g.v / X.sub * 100 : 0).toFixed(1)}%</td></tr>`).join("") + `</tbody><tfoot><tr><td></td><td>${T("إجمالي أعمال الطريق", "Road works total")}</td><td class="n">${X.n}</td><td class="n">${fmt(X.sub)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
     const basis = [T("هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما ولا يغني عن التسعير التفصيلي عند الطرح.", "This is an indicative estimate for planning and budget approval; it is not a binding offer and does not replace detailed pricing at tender."),
       T(`الأسعار بالريال السعودي بدون ضرائب، شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، ومحدثة إلى سنة ${yr} ومعدلة بمعامل الموقع.`, `Prices are in SAR excluding taxes, include mobilisation, indirect costs and profit, and are updated to ${yr} and adjusted by the location factor.`)]
-      .concat((I => I.on ? [T(`بنود الأسعار المرجعية محدثة بمؤشرات أسعار رسمية منشورة حتى ${mon(PX().ix.rd.asOf)}.`, `The reference rates are updated by published official price indices to ${mon(PX().ix.rd.asOf)}.`)] : [])(lb.ixState(PX().ix)))
+      .concat(ixDate() ? [T(`الأسعار المرجعية محدثة بمؤشرات أسعار رسمية منشورة حتى ${mon(ixDate())}.`, `The reference rates are updated by published official price indices to ${mon(ixDate())}.`)] : [])
       .concat(X.B.dsn.basis.slice(0, 1).map(b => T(`تصميم الرصف: ${b[0]}.`, `Pavement design: ${b[1]}.`)))
       .concat(X.scen ? [T(`${X.scen} من بنود الجدول بكميات مرجعية من نوع الطريق وطبيعة الأرض، وتستبدل بكميات المخططات عند توفرها.`, `${X.scen} items of the bill use reference quantities from the road type and terrain, to be replaced by drawing quantities when available.`)] : [])
       .concat(X.warn.concat(X.B.gaps).map(w => P(w).replace(/\.$/, "") + "."))
@@ -820,8 +845,11 @@
     window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
   }
   // basis of estimate (Word, AACE 34R-05): the evidence of each quantity and rate, in Arabic as in the health and education pricers
-  const ixBoe = px => { const I = L().ixState(px.ix); if (!I.on) return []; const S = px.ix.rd.s, C = px.ix.cci, f = v => v.toFixed(3), r = o => `${o.ar}، ${o.base ? `${mon(o.base.m, 1)} = ${o.base.v}، ` : ""}${mon(o.now.m, 1)} = ${o.now.v}`;
-    return [["معامل الأعمال الترابية والطبقات الحبيبية", f(I.ew), `${r(S.die)}. ${r(C)}`], ["معامل الأسفلت", f(I.as[[0, 1, 2].includes(+E.lv) ? +E.lv : 1]), [S.asu, S.asf].filter(o => o && o.now).map(r).join(". ")], ["معامل الخرسانة والتصريف وبقية البنود", f(I.cn), r(C)]]; };
+  const ixDate = () => L().ixPin(E) ? E.px.d : L().ixState(PX().ix).on ? PX().ix.rd.asOf : "";
+  const ixBoe = px => { const I = L().ixPin(E) || L().ixState(px.ix); if (!I.on || !px.ix || !px.ix.rd) return []; const S = ixSer(px.ix), h = I.pin ? E.px.n || {} : {}, f = v => v.toFixed(4);
+    const r = k => { const o = S[k], n = h[k] || [o.now.m, o.now.v]; return `${o.ar}، ${o.by[0]}: ${o.base ? `${mon(o.base.m, 1)} = ${o.base.v}، ` : ""}${mon(n[0], 1)} = ${n[1]}`; };
+    return [["معامل الأعمال الترابية والطبقات الحبيبية", f(I.ew), `${r("die")}. ${r("cci")}`], ["معامل الأسفلت", f(I.as[[0, 1, 2].includes(+E.lv) ? +E.lv : 1]), ["asu", "asf"].filter(k => S[k] && S[k].now).map(r).join(". ")], ["معامل الخرسانة والتصريف وبقية البنود", f(I.cn), r("cci")]]; };
+  const ixRef = () => ixDate() && PX().ix && PX().ix.rd ? Object.entries(ixSer(PX().ix)).filter(([k]) => ["die", "cci", "asu", "asf"].includes(k)).map(([, o]) => `${o.ar}، ${o.by[0]}: ${o.src}`) : [];
   function boeDoc(btn) {
     btn.disabled = true;
     try {
@@ -847,7 +875,7 @@
       METH.slice(0, 5).forEach(m => b.push(d.li(m[0])));
       b.push(d.table(["البند", "سعر الوحدة (ر.س)", "الدليل"], X.B.lines.map(l => [l.ar, l.p != null ? fmt2(l.p) : "بدون سعر", l.p != null ? [KN(l), l.r.ref ? "" : l.r.src, l.r.d].filter(Boolean).join("، ") : "خارج القيمة"]), [4438, 1800, 3400], [1]));
       b.push(d.h2("5. الموقع وسنة التنفيذ"));
-      b.push(d.table(["البند", "القيمة", "الأساس"], [["معامل الموقع", (loc.f || 1).toFixed(2), loc.name || "اليمن"]].concat(ixBoe(px)).concat([["التصعيد السنوي", `${fmt2((px.esc || 0) * 100)}%`, `${L().ixState(px.ix).on ? "بعد آخر نشرة للمؤشرات" : `من سنة الأساس ${(R.rate || {}).base || px.base}`} حتى سنة التنفيذ ${yr}`]]), [2838, 1400, 5400], [1]));
+      b.push(d.table(["البند", "القيمة", "الأساس"], [["معامل الموقع", (loc.f || 1).toFixed(2), loc.name || "اليمن"]].concat(ixBoe(px)).concat([["التصعيد السنوي", `${fmt2((px.esc || 0) * 100)}%`, `${ixDate() ? "بعد آخر نشرة للمؤشرات" : `من سنة الأساس ${(R.rate || {}).base || px.base}`} حتى سنة التنفيذ ${yr}`]]), [2838, 1400, 5400], [1]));
       b.push(d.h2("6. الإشراف والاحتياطي"));
       b.push(d.table(["البند", "القيمة", "الأساس"], [["الإشراف الهندسي", X.supa ? `${X.supa}%` : fmt(X.sup), X.supa ? "نسبة مبدئية من قيمة الأعمال، تستبدل بأشهر الإشراف وتكلفتها" : "أشهر الإشراف في التكلفة الشهرية"], ["الاحتياطي", `${fmt2(X.cp)}%`, E.cpct === "" || E.cpct == null ? `دليل FHWA لإعداد التقديرات، مرحلة ${X.fh ? X.fh[1] : ""}` : "نسبة مدخلة للمشروع"]], [2838, 1400, 5400], [1]));
       b.push(d.h2("7. الافتراضات والاستثناءات"));
@@ -857,7 +885,7 @@
       b.push(d.h2("8. أكبر البنود قيمة"));
       b.push(d.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], Ls.slice().sort((x, y) => y.amt - x.amt).slice(0, 10).map(l => [l.ar, fmt(l.amt), pc(l.amt), QN(l), KN(l)]), [3038, 1500, 900, 2100, 2100], [1, 2]));
       b.push(d.h2("9. المراجع"));
-      ["AACE International 34R-05 أساس التقدير، و98R-18 تصنيف تقديرات مشاريع الطرق", "TRL Road Note 31 الطبعة الخامسة لتصميم الرصف", "دليل FHWA لإعداد التقديرات للاحتياطي وطريقة الأسعار التاريخية"].concat(X.B.lines.some(l => l.id === "icr" && l.scen) ? ["SDDOT Road Design Manual الفصل 13 لأبعاد منحدرات تقاطع diamond"] : []).concat(X.B.lines.some(l => l.oc) ? ["Asphalt Institute IS-139 لسماكة التغطية الإنشائية بالسماكة الفعالة"] : []).concat(E.surf === "gravel" && E.kind === "new" ? ["دليل ERA للطرق منخفضة الحركة"] : []).forEach(x => b.push(d.li(x)));
+      ["AACE International 34R-05 أساس التقدير، و98R-18 تصنيف تقديرات مشاريع الطرق", "TRL Road Note 31 الطبعة الخامسة لتصميم الرصف", "دليل FHWA لإعداد التقديرات للاحتياطي وطريقة الأسعار التاريخية"].concat(ixRef()).concat(X.B.lines.some(l => l.id === "icr" && l.scen) ? ["SDDOT Road Design Manual الفصل 13 لأبعاد منحدرات تقاطع diamond"] : []).concat(X.B.lines.some(l => l.oc) ? ["Asphalt Institute IS-139 لسماكة التغطية الإنشائية بالسماكة الفعالة"] : []).concat(E.surf === "gravel" && E.kind === "new" ? ["دليل ERA للطرق منخفضة الحركة"] : []).forEach(x => b.push(d.li(x)));
       H().saveBlob(d.build(b.join(""), "أساس التقدير", `أساس التقدير، ${title}، ${docRef(X)}`), `أساس التقدير ${fileName(title)}.docx`);
       say(T("تم حفظ مستند أساس التقدير", "Basis of estimate saved"), 5000);
     } catch (e) { console.error("roads basis of estimate failed", e); say(T("تعذر إعداد مستند أساس التقدير", "Could not prepare the basis of estimate"), 5000); }
@@ -898,14 +926,17 @@
     $("rd-prj-upd").hidden = !pjCur;
     $("rd-prj-cur").textContent = pjCur ? T("المشروع المفتوح: ", "Open project: ") + pjCur.name : "";
   }
+  // the log shows a change of the held indices as one line, by its release
+  const ixChg = (c, b) => { const r = c.filter(x => !/^px(\.|$)/.test(x.p)); return r.length < c.length ? r.concat({ p: "px", a: (b.px || {}).d || null, b: (E.px || {}).d || null }) : r; };
   async function pjSave(asNew) {
     if (pjBusy || (!asNew && !pjCur)) return;
     const name = $("rd-prj-name").value.trim();
     if (!name || name.length > 120) { pjSay(T("اكتب اسما للمشروع لا يزيد على 120 حرفا.", "Enter a project name of up to 120 characters."), true); $("rd-prj-name").focus(); return; }
     pjBusy = true; pjSay(T("جار الحفظ…", "Saving…"));
     try {
-      const at = JSON.stringify(E), base = !asNew && pjCur ? JSON.parse(pjCur.s) : null;
-      const r = await pjCall("save_my_project", { p_id: asNew ? null : pjCur.id, p_name: name, p_inputs: JSON.parse(at), p_totals: pjSnap(), p_changes: base && H().prjDiff ? H().prjDiff(base, E) : null });
+      ixHold(); const at = JSON.stringify(E), base = !asNew && pjCur ? JSON.parse(pjCur.s) : null;
+      const r = await pjCall("save_my_project", { p_id: asNew ? null : pjCur.id, p_name: name, p_inputs: JSON.parse(at), p_totals: pjSnap(), p_changes: base && H().prjDiff ? ixChg(H().prjDiff(base, E), base) : null });
+      pjTot = Math.round(last ? last.total : 0);
       pjCur = { id: Number(r && r.id), name, s: at }; save(); render();
       pjSay(asNew ? T("تم حفظ المشروع.", "Project saved.") : T("تم حفظ التعديلات على المشروع.", "Changes saved to the project.")); pjBusy = false; await pjLoad(); return;
     } catch (e) { pjSay(pjErr(e), true); }
@@ -919,7 +950,7 @@
       try {
         const r = await pjCall("get_my_project", { p_id: id }), s0 = r && r.inputs;
         if (!s0 || typeof s0 !== "object" || !["new", "rehab"].includes(s0.kind)) throw new Error("bad_inputs");
-        E = clean(Object.assign(fresh(), "ter" in s0 ? {} : { ter: "none" }, s0)); OPEN = null; pjCur = { id, name: r.name, s: JSON.stringify(E) };
+        E = clean(Object.assign(fresh(), "ter" in s0 ? {} : { ter: "none" }, s0)); OPEN = null; pjCur = { id, name: r.name, s: JSON.stringify(E) }; pjTot = r.totals && Number(r.totals.total) > 0 ? Math.round(Number(r.totals.total)) : 0;
         $("rd-prj-name").value = r.name; $("rd-prj-note").value = r.totals && typeof r.totals.note === "string" ? r.totals.note : "";
         save(); renderForm(); pjSay(""); pjBusy = false; tab("calc"); return;
       } catch (e) { pjSay(/bad_inputs/.test(e && e.message) ? T("تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار.", "The project could not be opened because its data does not match this version.") : pjErr(e), true); }
@@ -999,6 +1030,7 @@
       if (b.dataset.rout) return b.dataset.rout === "quote" ? printQuote() : b.dataset.rout === "boe" ? boeDoc(b) : exportXlsx();
       if (b.id === "rd-edit") { EDIT = !EDIT; OPEN = null; return render(); }
       if (b.id === "rd-ix-go") { ixGo(); return; }
+      if (b.id === "rd-ix-un") { delete E.px; return changed(); }
       if (b.hasAttribute("data-rd-reset")) { if (!confirm(T("إعادة المثال الافتراضي؟ تمسح المدخلات والأسعار المدخلة لهذا المشروع.", "Reset to the default example? This clears the inputs and rates entered for this project."))) return; E = fresh(); OPEN = null; pjCur = null; $("rd-prj-name").value = ""; $("rd-prj-note").value = ""; return changed(true); }
       if (b.id === "rd-prj-new") return pjSave(true);
       if (b.id === "rd-prj-upd") return pjSave(false);
@@ -1014,9 +1046,9 @@
     });
   }
   function tab(t) {
-    TAB = ["calc", "boq", "doc", "out", "prj"].includes(t) ? t : "calc";
+    TAB = ["calc", "boq", "doc", "out", "idx", "prj"].includes(t) ? t : "calc";
     document.querySelectorAll("#roads [data-rtab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.rtab === TAB)));
-    ["calc", "boq", "doc", "out", "prj"].forEach(k => { $("rd-p-" + k).hidden = k !== TAB; });
+    ["calc", "boq", "doc", "out", "idx", "prj"].forEach(k => { $("rd-p-" + k).hidden = k !== TAB; });
     render(); $("roads").scrollTop = 0;
     if (TAB === "prj") { if (!$("rd-prj-name").value) $("rd-prj-name").value = pjCur ? pjCur.name : pjDefName(); pjDraw(); pjLoad(); }
   }
