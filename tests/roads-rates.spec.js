@@ -3,17 +3,17 @@
 const { test, expect } = require("@playwright/test");
 const { openApp, cfg } = require("./helpers");
 
-const ITEMS = ["cut", "rock", "fill", "base", "sub", "prime", "tack", "ac", "clear", "subg", "patch", "crk", "mark", "sign", "guard", "kerb", "walk", "pipe", "mas", "shl", "mill", "wall", "box", "ditch", "bridge", "light", "g15", "cb1", "gabion", "hill", "stone", "urh"];
+const ITEMS = ["cut", "rock", "fill", "base", "sub", "prime", "tack", "ac", "clear", "subg", "patch", "crk", "mark", "sign", "guard", "kerb", "walk", "pipe", "mas", "shl", "mill", "wall", "box", "ditch", "bridge", "light", "g15", "cb1", "gabion", "hill", "stone", "mnt", "urb"];
 const rate = { at: "2026-01", base: 2026, loc: 1, sup: 5, it: Object.fromEntries(ITEMS.map(k => [k, [10, 20, 30, "ref"]])),
   kind: { ref: ["مرجع تجريبي", "Test reference"], for: ["أجنبي تجريبي", "Test foreign"] },
   ter: [{ k: "flat", ar: "أرض تجريبية", en: "Test flat", w: 9, q: { cut: 100, fill: 200, pipe: 10 } }, { k: "mount", ar: "جبل تجريبي", en: "Test mountain", w: 9, q: { cut: 500, rock: 700 } }, { k: "esc", ar: "عقبة تجريبية", en: "Test escarpment", w: 9, q: { cut: 500, rock: 700, hill: 1 } }],
-  urb: { kerb: 2000, light: 10 }, sgn: 2, rh: { mpot: 12, rpot: 5, rcrk: 100, rovf: 30, rdeep: 10, rmill: 50, rovs: 50 }, rhq: { pipe: 1 } };
+  urb: { kerb: 2000, light: 10 }, sgn: 2, hw: { l: [["AC/HRA", 50], ["DBM", 50], ["GB1", 200], ["GS2", 200]], fill: 1000 }, rh: { rpot: 5, rcrk: 100, rovf: 30, rdeep: 10, rmill: 50, rovs: 50 }, rhq: { pipe: 1 } };
 rate.it.dbst = [10, 20, 30, "for"];
 const priced = () => { const c = JSON.parse(JSON.stringify(cfg)); c.roads.rate = rate; c.roads.cmp.prog = [{ ar: "طريق تجريبي منشور", en: "Test published road", v: 1000000, y: 2026, km: [[10, ["طول تجريبي", "Test length"]]], src: ["مصدر تجريبي", "Test source"] }];
   c.roads.cmp.award = [{ ar: "عقد تجريبي منشور", en: "Test published award", v: 500000, y: 2026, km: [[2, ["طول العقد", "Contract length"]]], src: ["جهة تجريبية", "Test body"] }];
   c.roads.cmp.list = { t: ["قائمة أسعار تجريبية", "Test rate list"], y: 2024, fx: 0.5, n: ["ملاحظة تجريبية", "Test note"], it: [["cut", 40], ["gabion", 60, 80]] };
-  c.roads.cmp.ref = [{ t: "stone", ar: "شارع حجري منشور", en: "Published stone street", v: 1100000, y: 2026, a: 50000, len: 50 / 7, s: ["رصف حجري تجريبي", "Test stone paving"], src: ["وثيقة تجريبية", "Test document"], e: { kind: "new", surf: "stone", len: 50 / 7, lanes: 2, lw: 3.5, psh: 0, gsh: 0, env: "rural", ter: "none", loc: 0 } },
-    { t: "urb", ar: "تأهيل شارع منشور", en: "Published street rehabilitation", v: 2000000, y: 2026, a: 40000, len: 4, s: ["تغطية تجريبية", "Test overlay"], src: ["وثيقة تجريبية", "Test document"], e: { kind: "rehab", scn: "sur", len: 4, lanes: 2, lw: 5, psh: 0, gsh: 0, env: "urban", ter: "flat", loc: 0 } }]; return c; };
+  c.roads.cmp.ref = [{ t: "stone", c: "est", ar: "شارع حجري منشور", en: "Published stone street", v: 1100000, y: 2026, a: 50000, len: 50 / 7, s: ["رصف حجري تجريبي", "Test stone paving"], src: ["وثيقة تجريبية", "Test document"], e: { kind: "new", surf: "stone", len: 50 / 7, lanes: 2, lw: 3.5, psh: 0, gsh: 0, env: "rural", ter: "none", loc: 0 } },
+    { t: "urb", c: "award", ar: "تأهيل شارع منشور", en: "Published street rehabilitation", v: 2000000, y: 2026, a: 40000, len: 4, s: ["تغطية تجريبية", "Test overlay"], src: ["وثيقة تجريبية", "Test document"], e: { kind: "rehab", scn: "sur", len: 4, lanes: 2, lw: 5, psh: 0, gsh: 0, env: "urban", ter: "flat", loc: 0 } }]; return c; };
 
 async function openRoads(page, o = {}) {
   const errors = await openApp(page, { cfg: priced(), ...o });
@@ -165,10 +165,12 @@ test("the road type fills the section, the surface and the traffic class, and th
   const main = await st(page);
   await setK(page, "rc", "dual");
   let e = await page.evaluate(() => window.__roadsState().E), s = await st(page);
-  expect(e).toMatchObject({ lanes: 4, lw: 3.6, psh: 3.6, gsh: 0, surf: "paved" });
-  expect(s.l.pv_ACHRA_40 ? s.l.pv_ACHRA_40.q : 216000).toBe(216000);   // 14.4 m lanes and 7.2 m paved shoulders, 10 km
+  expect(e).toMatchObject({ lanes: 4, lw: 3.65, psh: 2.4, plat: 36.7, chart: "HW", surf: "paved" });
+  expect(s.l.pv_ACHRA_50.q).toBe(194000); expect(s.l.pv_DBM_50.q).toBe(194000);   // 14.6 m of lanes and 4.8 m of paved shoulders, 10 km
+  expect(s.l.clear.q).toBe(367000); expect(s.l.fill.q).toBe(10000); expect(s.l.cut).toBeUndefined();   // earthworks on the whole platform
   expect(s.total).toBeGreaterThan(main.total); expect(s.gap).toBe(0);
-  await expect(page.locator("#rd-warn")).toContainText("الجزيرة الوسطية");
+  await expect(page.locator("#rd-warn")).toContainText("التقاطعات بمستويين");
+  await setK(page, "inq.ic", 2); s = await st(page); expect(s.gap).toBe(1); await setK(page, "inq.ic", "");
   await setK(page, "rc", "stone"); s = await st(page);
   expect(s.l.stone.q).toBe(70000); expect(s.l.kerb.q).toBe(20000);
   await expect(page.locator("#rd-build thead th")).toHaveCount(2);     // no asphalt rehabilitation of a stone street
@@ -202,17 +204,20 @@ test("the inputs and the result fit one desktop screen, and nothing asks for an 
   expect(errors).toEqual([]);
 });
 
-test("partial maintenance patches the damaged share with no overlay, and a city street carries its drainage, kerbs and sidewalks", async ({ page }) => {
+test("maintenance and city street rehabilitation take one published value per m2, and entered details turn them into items", async ({ page }) => {
   const errors = await openRoads(page);
   await page.click('#rd-form [name="rd-work"][value="mnt"]', { force: true });
   let s = await st(page);
-  expect(s.l.r_pot.q).toBe(8400); expect(s.l.r_ov).toBeUndefined(); expect(s.l.r_tack).toBeUndefined(); expect(s.l.urh).toBeUndefined();   // 12% of 70,000 m2
-  await setK(page, "rc", "street");
-  expect((await st(page)).l.urh).toBeUndefined();                      // the published maintenance values already hold everything
+  expect(s.l).toEqual({ r_mnt: { q: 70000, p: 20, k: "ref", ref: 1 } });
+  await setK(page, "rpot", 10); s = await st(page);
+  expect(s.l.r_mnt).toBeUndefined(); expect(s.l.r_pot.q).toBe(7000); expect(s.l.r_ov).toBeUndefined();
+  await setK(page, "rpot", ""); await setK(page, "rc", "street");
   await page.click('#rd-form [name="rd-work"][value="sur"]', { force: true });
-  s = await st(page); expect(s.l.urh).toMatchObject({ q: 70000, p: 20, ref: 1 }); expect(s.l.r_pot.q).toBe(3500);
-  await setK(page, "inq.kerb", 100); expect((await st(page)).l.urh).toBeUndefined();   // entered quantities replace the allowance
-  await setK(page, "inq.kerb", ""); await setK(page, "rc", "main"); expect((await st(page)).l.urh).toBeUndefined();
+  s = await st(page); expect(s.l).toEqual({ r_urb: { q: 70000, p: 20, k: "ref", ref: 1 } });
+  await setK(page, "rovf", 50); s = await st(page); expect(s.l.r_urb).toBeUndefined(); expect(s.l.r_ov.q).toBe(70000);
+  await expect(page.locator("#rd-warn")).toContainText("التصريف والبردورات والأرصفة");
+  await setK(page, "rovf", ""); await setK(page, "inq.kerb", 100); s = await st(page); expect(s.l.r_urb).toBeUndefined(); expect(s.l.kerb.q).toBe(100);
+  await setK(page, "inq.kerb", ""); await setK(page, "rc", "main"); expect((await st(page)).l.r_ov.q).toBe(70000);   // a road outside the city stays itemised
   expect(errors).toEqual([]);
 });
 
@@ -222,10 +227,21 @@ test("the price is checked against published projects of the same specification"
   await setK(page, "rc", "stone");
   const box = page.locator("#rd-chk");
   await expect(box).toContainText("شارع حجري منشور"); await expect(box).not.toContainText("تأهيل شارع منشور");
-  await expect(box.locator("summary")).toContainText("-9%");           // 1,000,000 by the app for the 1,100,000 published
+  await expect(box.locator("summary")).toContainText("المنشور 22"); await expect(box.locator("summary")).toContainText("التطبيق 20"); await expect(box).not.toContainText("%"); await expect(box).toContainText("تكلفة تقديرية");
   await page.click('#rd-form [name="rd-work"][value="sur"]', { force: true });
   await expect(box).toContainText("تأهيل شارع منشور");
   await page.click('#roads [data-rtab="out"]');
   await expect(page.locator("#rd-cmp tr[data-ref]")).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test("the paved shoulder and the traffic level are main inputs, and the traffic level sets the pavement", async ({ page }) => {
+  const errors = await openRoads(page);
+  await page.evaluate(() => document.querySelectorAll("#rd-form details").forEach(d => { d.open = false; }));
+  await expect(page.locator('#rd-form [data-rk="psh"]')).toBeVisible(); await expect(page.locator('#rd-form [data-rk="tl"]')).toHaveValue("T3");
+  await setK(page, "tl", "T5"); expect(await page.evaluate(() => window.__roadsState().E.tc)).toBe("T5");
+  await setK(page, "tl", "T3"); await setK(page, "psh", 1.5); expect((await st(page)).l.pv_ACHRA_40.q).toBe(100000);
+  await page.click('#rd-form [name="rd-work"][value="sur"]', { force: true });
+  await expect(page.locator('#rd-form [data-rk="tl"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
