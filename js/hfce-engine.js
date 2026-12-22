@@ -247,7 +247,7 @@ function validA(a) {
 // edits were tracked holds old server values next to any edits and cannot tell them apart, so it starts from the server.
 function migrateA(a) {
   try {
-    if (!a || !Array.isArray(a.types) || !a.ed || typeof a.ed !== "object") return null;
+    if (!a || !a.ed || typeof a.ed !== "object") return null;
     const m = clone(DEFAULTS), ed = {};
     Object.keys(a.ed).forEach(k => { const v = a.ed[k]; if (typeof v !== "number" || !isFinite(v)) return;
       try { const ks = k.split("."), last = ks.pop(), o = ks.reduce((x, y) => x[y], m); if (o && typeof o[last] === "number") { o[last] = v; ed[k] = v; } } catch (e) {} });
@@ -256,6 +256,9 @@ function migrateA(a) {
   } catch (e) { return null; }
 }
 let A = (() => { const s = load(KEY_A); return migrateA(s) || clone(DEFAULTS); })();
+// only the edits (path to value) are written to the device, never the protected prices; a fuller copy left by an older version is replaced
+const saveA = () => save(KEY_A, { ed: A.ed || {} });
+if (load(KEY_A)) saveA();
 // labs were briefly priced per m²: a saved lab "count" in the hundreds is really its area
 function fixLabUnits(o) {
   const t = A.types[o.type];
@@ -2010,7 +2013,7 @@ function boqSummary(sh, R, k, secs, res, K, full) {
   else if (col.c) adj.push(["الاحتياطي", col.c, `الأعمال الإنشائية ${pct(S.cont[k])}${R.dcr ? `، احتياطي التصميم ${pct(R.dcr)}` : ""}، الأجهزة والأثاث ${pct(S.cont[0])}`]);
   if (Math.abs(col.escv) >= 1) adj.push([`تحديث الأسعار بالمؤشرات والتصعيد حتى سنة ${Number(inp.year) || A.baseYear}`, col.escv, R.IX && R.IX.on ? (isVeh(R.t) || !(col.b + col.x > 0) ? "مؤشر أسعار الأجهزة الطبية" : "الرقم القياسي لتكاليف البناء ومؤشر أسعار الأجهزة الطبية") : `${pct(A.esc)} سنويا`]);
   const known = sum + adj.reduce((t, a) => t + a[1], 0), diff = col.total - known;
-  if (Math.abs(diff) >= 1) adj.push(["فروق تقريب الكميات والأسعار", diff, "تقريب الكمية إلى رقم عشري واحد وسعر الوحدة إلى هللتين"]);
+  if (Math.abs(diff) >= 1) adj.push(["فروق تقريب الكميات والأسعار", diff, "بيان داخلي للمطابقة وليس بندا ماليا: تقريب الكمية إلى رقم عشري واحد وسعر الوحدة إلى هللتين"]);
   const ac = adj.map((a, i) => line(String(i + 1), a[0], Math.round(a[1] * 100) / 100, a[2]));
   line("", "الإجمالي التقديري للمشروع", { f: `SUM(${[tb].concat(ac).join(",")})`, v: Math.round(col.total * 100) / 100 }, "يطابق الإجمالي في الحاسبة وعرض السعر", "tot");
 }
@@ -3782,7 +3785,7 @@ async function idxRefresh() {
     const r = await window.__rpc("idx_refresh"), X = r && r.idx;
     if (X && X.med && X.cci) {
       const before = JSON.stringify([A.idx && A.idx.med && A.idx.med.now, A.idx && A.idx.cci && A.idx.cci.now]);
-      A.idx = clone(X); if (typeof DEFAULTS === "object" && DEFAULTS) DEFAULTS.idx = clone(X); save(KEY_A, A);
+      A.idx = clone(X); if (typeof DEFAULTS === "object" && DEFAULTS) DEFAULTS.idx = clone(X); saveA();
       const moved = before !== JSON.stringify([X.med.now, X.cci.now]);
       const last = `آخر نشرة ${monTxt(X.med.now.m)}: ${X.med.now.v}`;
       idxMsg = r.med === "unreachable" ? "تعذر الوصول إلى مصدر المؤشر العالمي الآن، والأسعار على آخر قيمة معتمدة."
@@ -4395,11 +4398,11 @@ function updateAsState() {
   const same = !A.ed || !Object.keys(A.ed).length;
   $("as-state").textContent = same ? "القيم الافتراضية" : "تم تعديل القيم الافتراضية";
 }
-function assumptionsChanged() { save(KEY_A, A); fillLoc(); $("in-loc").value = inp.loc; renderCalc(); renderRef(); renderBrk(); updateAsState(); }
+function assumptionsChanged() { saveA(); fillLoc(); $("in-loc").value = inp.loc; renderCalc(); renderRef(); renderBrk(); updateAsState(); }
 $("btn-reset-as").addEventListener("click", () => { $("reset-confirm").hidden = false; $("btn-reset-as").hidden = true; });
 $("btn-reset-no").addEventListener("click", () => { $("reset-confirm").hidden = true; $("btn-reset-as").hidden = false; });
 $("btn-reset-yes").addEventListener("click", () => {
-  A = clone(DEFAULTS); save(KEY_A, A); fillLoc(); $("in-loc").value = inp.loc;
+  A = clone(DEFAULTS); saveA(); fillLoc(); $("in-loc").value = inp.loc;
   $("reset-confirm").hidden = true; $("btn-reset-as").hidden = false;
   renderAssumptions(); renderCalc(); renderRef(); renderBrk();
 });

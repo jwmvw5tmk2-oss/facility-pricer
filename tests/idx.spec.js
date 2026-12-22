@@ -48,8 +48,9 @@ test("refresh: a new release updates the prices, the same release only confirms"
   await expect(page.locator("#d-idx")).toContainText("نوفمبر 2026");
   await expect(page.locator("#d-idx")).toContainText("2026-12-20 12:00");
   expect(await total(page)).toBeGreaterThan(t0);
-  // the new value is kept after reload of the stored assumptions
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hcp-yemen-assumptions-v1")).idx.med.now.v)).toBe(104);
+  // the new value drives the session; the device keeps only the user's edits, never the server data
+  expect(await page.evaluate(() => window.__eduHost.A().idx.med.now.v)).toBe(104);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("hcp-yemen-assumptions-v1"))))).toEqual(["ed"]);
   // the same release again: only a confirmation, the price does not move
   const t1 = await total(page);
   await page.evaluate(() => { const old = window.__rpc; window.__rpc = async fn => { const r = await old(fn); return Object.assign({}, r, { changed: false, med: "same" }); }; });

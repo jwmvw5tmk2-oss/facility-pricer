@@ -68,7 +68,7 @@
       solar: { ar: "منظومة طاقة شمسية", en: "Solar PV system", def: [1, 1, 0] },
       well: { ar: "بئر مياه", en: "Water well", def: [0, 0, 0] },
       ac: { ar: "تكييف الفصول", en: "Air-conditioned classrooms", def: [0, 0, 1] },
-      fa: { ar: "نظام إنذار الحريق", en: "Fire alarm system", def: [0, 1, 1] },
+      fa: { ar: "نظام إنذار الحريق", en: "Fire alarm system", def: [1, 1, 1], req: 1 },
       cctv: { ar: "كاميرات المراقبة", en: "CCTV", def: [0, 1, 1] },
       net: { ar: "الشبكات واللاسلكي", en: "Network and Wi-Fi", def: [1, 1, 1] },
       smart: { ar: "شاشات تفاعلية في الفصول", en: "Interactive displays in classrooms", def: [0, 0, 1] },
@@ -85,7 +85,7 @@
       solar: { ar: "منظومة طاقة شمسية", en: "Solar PV system", def: [0, 0, 0] },
       well: { ar: "بئر مياه", en: "Water well", def: [0, 0, 0] },
       ac: { ar: "تكييف القاعات", en: "Air-conditioned teaching spaces", def: [0, 1, 1] },
-      fa: { ar: "نظام إنذار الحريق", en: "Fire alarm system", def: [1, 1, 1] },
+      fa: { ar: "نظام إنذار الحريق", en: "Fire alarm system", def: [1, 1, 1], req: 1 },
       cctv: { ar: "كاميرات المراقبة", en: "CCTV", def: [1, 1, 1] },
       net: { ar: "الشبكات واللاسلكي", en: "Network and Wi-Fi", def: [1, 1, 1] },
       smart: { ar: "شاشات تفاعلية في القاعات", en: "Interactive displays in rooms", def: [0, 1, 1] },
@@ -95,7 +95,7 @@
   };
   function options(E) {
     const lv = E.lv | 0, set = OPTS[E.kind] || OPTS.school, o = {};
-    Object.keys(set).forEach(k => { const v = E.opt && E.opt[k]; o[k] = v != null ? !!v : !!set[k].def[lv]; });
+    Object.keys(set).forEach(k => { const v = E.opt && E.opt[k]; o[k] = set[k].req ? true : v != null ? !!v : !!set[k].def[lv]; });   // a required system is on at every pricing level
     return o;
   }
 
@@ -578,7 +578,7 @@
     h += `<label class="field"><span>سنة التنفيذ</span><input type="number" data-k="year" min="2026" max="2045" step="1" value="${esc(E.year)}"></label></div>`;
     const O = Lb.options(E), set = Lb.OPTS[E.kind];
     // optional items in groups; standby power is one choice (none, solar, generator or both) as in the health works
-    const box = k => set[k] ? `<label class="edu-opt"><input type="checkbox" data-opt="${k}" ${O[k] ? "checked" : ""}><span>${esc(nm(set[k]))}</span></label>` : "";
+    const box = k => set[k] ? `<label class="edu-opt"><input type="checkbox" data-opt="${k}" ${O[k] ? "checked" : ""} ${set[k].req ? "disabled" : ""}><span>${esc(nm(set[k]))}${set[k].req ? T(" (إلزامي)", " (required)") : ""}</span></label>` : "";
     const pw = O.gen && O.solar ? "both" : O.gen ? "gen" : O.solar ? "solar" : "none";
     const grp = (t, inner) => `<div class="edu-og"><span class="edu-ogt">${esc(t)}</span><div class="edu-opts">${inner}</div></div>`;
     h += `<fieldset class="field"><legend>بنود اختيارية</legend>` +

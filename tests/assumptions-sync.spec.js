@@ -26,3 +26,12 @@ test("an edit on the assumptions page is kept over the server value, and the res
   expect(r[1]).toBe(4321);
   expect(r[0]).toBe(cfg.countries[0].rates[0]);
 });
+
+test("the device keeps only the edits: no rates, libraries or templates, and an older full copy is reduced", async ({ page }) => {
+  const saved = JSON.parse(JSON.stringify(cfg)); saved.countries[0].rates[1] = 4321; saved.ed = { "countries.0.rates.1": 4321 };
+  await start(page, saved);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hcp-yemen-assumptions-v1")))).toEqual({ ed: { "countries.0.rates.1": 4321 } });
+  expect(await page.evaluate(() => localStorage.getItem("hcp-cfg-v1"))).toBeNull();
+  const all = await page.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k)).join(" "));
+  expect(all).not.toContain("eqlib");
+});
