@@ -1,31 +1,7 @@
 // The app prices the road itself: reference rates by level, location and year, blank quantities from a reference scenario,
 // and a user's rate or quantity replacing them. Every rate and quantity here is invented (not the protected data.roads.rate).
 const { test, expect } = require("@playwright/test");
-const { openApp, cfg } = require("./helpers");
-
-const ITEMS = ["cut", "rock", "fill", "base", "sub", "prime", "tack", "ac", "clear", "subg", "patch", "crk", "mark", "sign", "guard", "kerb", "walk", "pipe", "mas", "shl", "mill", "wall", "box", "ditch", "bridge", "light", "g15", "cb1", "gabion", "hill", "stone", "mnt", "urb"];
-const rate = { at: "2026-01", base: 2026, loc: 1, sup: 5, it: Object.fromEntries(ITEMS.map(k => [k, [10, 20, 30, "ref"]])),
-  kind: { ref: ["مرجع تجريبي", "Test reference"], for: ["أجنبي تجريبي", "Test foreign"] },
-  ter: [{ k: "flat", ar: "أرض تجريبية", en: "Test flat", w: 9, q: { cut: 100, fill: 200, pipe: 10 } }, { k: "mount", ar: "جبل تجريبي", en: "Test mountain", w: 9, q: { cut: 500, rock: 700 } }, { k: "esc", ar: "عقبة تجريبية", en: "Test escarpment", w: 9, q: { cut: 500, rock: 700, hill: 1 } }],
-  urb: { kerb: 2000, light: 10 }, sgn: 2, hw: { l: [["AC/HRA", 50], ["DBM", 50], ["GB1", 200], ["GS2", 200]], fill: 1000 }, rh: { rpot: 5, rcrk: 100, rovf: 30, rdeep: 10, rmill: 50, rovs: 50 }, rhq: { pipe: 1 } };
-rate.it.dbst = [10, 20, 30, "for"];
-const priced = () => { const c = JSON.parse(JSON.stringify(cfg)); c.roads.rate = rate; c.roads.cmp.prog = [{ ar: "طريق تجريبي منشور", en: "Test published road", v: 1000000, y: 2026, km: [[10, ["طول تجريبي", "Test length"]]], src: ["مصدر تجريبي", "Test source"] }];
-  c.roads.cmp.award = [{ ar: "عقد تجريبي منشور", en: "Test published award", v: 500000, y: 2026, km: [[2, ["طول العقد", "Contract length"]]], src: ["جهة تجريبية", "Test body"] }];
-  c.roads.cmp.list = { t: ["قائمة أسعار تجريبية", "Test rate list"], y: 2024, fx: 0.5, n: ["ملاحظة تجريبية", "Test note"], it: [["cut", 40], ["gabion", 60, 80]] };
-  c.roads.cmp.ref = [{ t: "stone", c: "est", ar: "شارع حجري منشور", en: "Published stone street", v: 1100000, y: 2026, a: 50000, len: 50 / 7, s: ["رصف حجري تجريبي", "Test stone paving"], src: ["وثيقة تجريبية", "Test document"], e: { kind: "new", surf: "stone", len: 50 / 7, lanes: 2, lw: 3.5, psh: 0, gsh: 0, env: "rural", ter: "none", loc: 0 } },
-    { t: "urb", c: "award", ar: "تأهيل شارع منشور", en: "Published street rehabilitation", v: 2000000, y: 2026, a: 40000, len: 4, s: ["تغطية تجريبية", "Test overlay"], src: ["وثيقة تجريبية", "Test document"], e: { kind: "rehab", scn: "sur", len: 4, lanes: 2, lw: 5, psh: 0, gsh: 0, env: "urban", ter: "flat", loc: 0 } }]; return c; };
-
-async function openRoads(page, o = {}) {
-  const errors = await openApp(page, { cfg: priced(), ...o });
-  await page.evaluate(() => { const c = window.__eduHost.D; window.__hub(c); window.__hubShow(c); });
-  await page.click('#hub [data-sec="roads"]'); await page.click("#hub [data-hub-go]");
-  await expect(page.locator("#roads")).toBeVisible();
-  // the optional groups stay open once opened, so the tests can reach every cell
-  await page.evaluate(() => document.querySelectorAll("#rd-form details").forEach(d => { d.open = true; }));
-  return errors;
-}
-const st = page => page.evaluate(() => { const X = window.__roadsState().X; return { total: X.total, sub: X.sub, sup: X.sup, gap: X.gap, scen: X.scen, l: Object.fromEntries(X.B.lines.map(l => [l.id, { q: l.q, p: l.p, k: l.r.k, ref: l.r.ref }])) }; });
-const setK = async (page, k, v) => { const el = page.locator(`#rd-form [data-rk="${k}"]`); if (await el.evaluate(e => e.tagName) === "SELECT") return el.selectOption(String(v)); await el.fill(String(v)); await el.dispatchEvent("change"); };
+const { rate, priced, openRoads, st, setK } = require("./roads-fake");
 
 test("a new road is priced on opening with no input, and follows the level, the year and the location", async ({ page }) => {
   const errors = await openRoads(page);
@@ -170,7 +146,7 @@ test("the road type fills the section, the surface and the traffic class, and th
   expect(s.l.clear.q).toBe(367000); expect(s.l.fill.q).toBe(10000); expect(s.l.cut).toBeUndefined();   // earthworks on the whole platform
   expect(s.total).toBeGreaterThan(main.total); expect(s.gap).toBe(0);
   await expect(page.locator("#rd-warn")).toContainText("التقاطعات بمستويين");
-  await setK(page, "inq.ic", 2); s = await st(page); expect(s.gap).toBe(1); await setK(page, "inq.ic", "");
+  await setK(page, "inq.ic", 2); s = await st(page); expect(s.gap).toBe(0); expect(s.l.icb).toMatchObject({ q: 1134, p: 20, ref: 1 }); await setK(page, "inq.ic", "");
   await setK(page, "rc", "stone"); s = await st(page);
   expect(s.l.stone.q).toBe(70000); expect(s.l.kerb.q).toBe(20000);
   await expect(page.locator("#rd-build thead th")).toHaveCount(2);     // no asphalt rehabilitation of a stone street
@@ -243,5 +219,52 @@ test("the paved shoulder and the traffic level are main inputs, and the traffic 
   await setK(page, "tl", "T3"); await setK(page, "psh", 1.5); expect((await st(page)).l.pv_ACHRA_40.q).toBe(100000);
   await page.click('#rd-form [name="rd-work"][value="sur"]', { force: true });
   await expect(page.locator('#rd-form [data-rk="tl"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("an interchange is priced by the deck of its bridge: a published default area per interchange, or the area from the drawings", async ({ page }) => {
+  const errors = await openRoads(page);
+  const a = await st(page);
+  await setK(page, "inq.ic", 1); let s = await st(page);
+  // on an open road the bridge crosses the 9 m platform and its side slopes: (9 + 20) x 10
+  expect(s.l.icb).toMatchObject({ q: 290, p: 20, k: "ref", ref: 1 }); expect(s.l.ic).toBeUndefined(); expect(s.gap).toBe(0);
+  expect(s.sub).toBeCloseTo(a.sub + 5800, 4);
+  await setK(page, "rc", "street"); expect((await st(page)).l.icb.q).toBe(1000);   // in a city, the published junction bridge
+  await page.click('#rd-form [name="rd-work"][value="str"]', { force: true }); expect((await st(page)).l.icb).toBeUndefined();   // not part of a rehabilitation
+  await page.click('#rd-form [name="rd-work"][value="new"]', { force: true }); await setK(page, "rc", "main");
+  await expect(page.locator("#rd-warn")).toContainText("مساحة جسر التقاطع");
+  await setK(page, "inq.icb", 2500); s = await st(page);
+  expect(s.l.icb.q).toBe(2500); await expect(page.locator("#rd-warn")).not.toContainText("مساحة جسر التقاطع");
+  await setK(page, "inq.icb", ""); await setK(page, "inq.ic", ""); expect((await st(page)).l.icb).toBeUndefined();
+  // the published junction bridges stand beside the app rate on the method page, per m2 of deck
+  await page.click('#roads [data-rtab="out"]');
+  const row = page.locator('#rd-cmp tr[data-icb]').first();
+  await expect(row).toContainText("جسر تجريبي"); await expect(row).toContainText("100 × 10");
+  await expect(row.locator("td").nth(2)).toHaveText("10");   // 1,000,000 at 0.01 over 1,000 m2
+  await expect(page.locator("#rd-cmp")).toContainText("10 / 20 / 30");
+  expect(errors).toEqual([]);
+});
+
+test("the structural overlay follows the traffic, the subgrade and the existing layers once they are entered", async ({ page }) => {
+  const errors = await openRoads(page);
+  await page.click('#rd-form [name="rd-work"][value="str"]', { force: true });
+  const ov = async () => page.evaluate(() => { const l = window.__roadsState().X.B.lines.find(x => x.id === "r_ov"); return { mm: l.mm, scen: !!l.scen, b: l.basis[0] }; });
+  expect((await ov()).mm).toBe(50); await expect(page.locator("#rd-warn")).toContainText("سماكة التغطية");
+  // 10 trucks on a medium subgrade need 150; 50 of the 100 mm left after milling at 0.5 and 150 of base at 0.2 leave 95
+  await setK(page, "rtk", 10); await setK(page, "rsg", "m"); await setK(page, "rcd", "poor"); await setK(page, "rhb", 150); await setK(page, "rha", 100);
+  let o = await ov(); expect(o.mm).toBe(95); expect(o.scen).toBe(false); expect(o.b).toContain("150");
+  await expect(page.locator("#rd-warn")).not.toContainText("سماكة التغطية");
+  await expect(page.locator('#rd-form [data-rk="rovs"]')).toHaveAttribute("placeholder", "95");
+  await setK(page, "rtk", 100); expect((await ov()).mm).toBe(195);
+  await setK(page, "rtk", 10); await setK(page, "rsg", "g"); await setK(page, "rcd", "good"); await setK(page, "rha", 200);
+  expect((await ov()).mm).toBe(30);                      // the existing road is enough, so the smallest overlay after milling stays
+  await setK(page, "rovs", 70); expect((await ov()).mm).toBe(70);   // the thickness of the design replaces the calculation
+  expect(errors).toEqual([]);
+});
+
+test("an interchange beside other bridges warns against counting its bridge twice", async ({ page }) => {
+  const errors = await openRoads(page);
+  await setK(page, "inq.ic", 1); await expect(page.locator("#rd-warn")).not.toContainText("مرتين");
+  await setK(page, "inq.bridge", 500); await expect(page.locator("#rd-warn")).toContainText("مرتين");
   expect(errors).toEqual([]);
 });

@@ -115,3 +115,13 @@ test("the roads page reads in English", async ({ page }) => {
   expect(ar.filter(x => !/^عربي$/.test(x))).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("without reference rates an interchange stays a visible item with no rate", async ({ page }) => {
+  const errors = await openRoads(page);
+  const a = await st(page);
+  await setK(page, "inq.ic", 2);
+  const s = await st(page);
+  expect(s.lines.ic).toMatchObject({ q: 2, p: null }); expect(s.lines.icb).toBeUndefined();
+  expect(s.gap).toBe(a.gap + 1);
+  expect(errors).toEqual([]);
+});

@@ -54,6 +54,7 @@
     ["dr", "mas", "مباني حجرية أو خرسانة سيكلوبية للرؤوس والحماية", "Stone masonry or cyclopean concrete for headwalls and protection", "m3"],
     ["st", "bridge", "جسر، مساحة السطح الكاملة", "Bridge, full deck area", "m2"],
     ["st", "ic", "تقاطع بمستويين", "Grade-separated interchange", "no"],
+    ["st", "icb", "جسر تقاطع بمستويين، مساحة السطح الكاملة", "Grade-separated interchange bridge, full deck area", "m2"],
     ["st", "wall", "جدران ساندة خرسانية", "Concrete retaining walls", "m3"],
     ["st", "gabion", "جدران جابيون", "Gabion walls", "m3"],
     ["st", "hill", "حماية العقبة الجبلية: جدران ساندة وحواجز وتصريف ورصف خرساني للمقاطع الحادة", "Escarpment road protection: retaining walls, barriers, drainage and concrete paving on steep sections", "km", 1],
@@ -91,11 +92,28 @@
   // the thickness or the quantities of the street are entered; the published totals do not say how they split into items
   const lumpOf = (E, D) => {
     const it = (D && D.rate && D.rate.it) || {}; if (E.kind === "new" || ["none", "esc"].includes(E.ter)) return "";
-    if (["rpot", "rcrk", "rdeep", "rmill", "rovf"].some(k => E[k] !== "" && E[k] != null) || Object.keys(E.inq || {}).some(k => k !== "bridge" && num(E.inq[k]) > 0)) return "";
+    if (["rpot", "rcrk", "rdeep", "rmill", "rovf"].some(k => E[k] !== "" && E[k] != null) || Object.keys(E.inq || {}).some(k => !["bridge", "ic", "icb"].includes(k) && num(E.inq[k]) > 0)) return "";
     return E.scn === "mnt" && it.mnt ? "mnt" : E.scn === "sur" && E.env === "urban" && it.urb ? "urb" : "";
+  };
+  // the bridge of one interchange until its deck area is entered: { l, w } in m. In a city it is the published junction bridge;
+  // on an open road it crosses the platform (icq.r is the deck width and the length added for the side slopes)
+  const icDeck = (E, D) => {
+    const q = D && D.rate && D.rate.icq; if (!q || E.ter === "none") return null;
+    const d = E.env === "urban" ? q.u && { l: q.u[0], w: q.u[1] } : q.r && { l: widths(E).plat + q.r[1], w: q.r[0] };
+    return d && d.l > 0 && d.w > 0 ? d : null;
   };
   // a rehabilitation input: the value entered, or the reference condition when the cell is blank
   const rhv = (E, D, k) => (E[k] === "" || E[k] == null) ? (E.ter !== "none" && D && D.rate && D.rate.rh && D.rate.rh[k]) || 0 : num(E[k]);
+
+  // structural overlay by the effective thickness method of the Asphalt Institute (IS-139, up to 100 heavy trucks a day):
+  // the full-depth asphalt for the traffic and subgrade, less the asphalt left after milling and the granular base, each at the
+  // factor of its condition; null until the existing asphalt is entered
+  function overlay(E, D) {
+    const o = D && D.rate && D.rate.ov; if (!o || E.rha === "" || E.rha == null) return null;
+    const rows = o.t, row = rows.find(x => x[0] >= num(E.rtk)) || rows[rows.length - 1], ta = row[{ p: 1, m: 2, g: 3 }[E.rsg] || 2];
+    const left = Math.max(0, num(E.rha) - rhv(E, D, "rmill")), te = left * (o.f[E.rcd] || o.f.poor) + num(E.rhb) * o.b, need = Math.ceil((ta - te) / 5 - 1e-9) * 5;
+    return { mm: Math.max(o.min || 0, need), ta, te: R1(te), left: R1(left), trucks: row[0], enough: need <= (o.min || 0) };
+  }
 
   // the pavement design for the inputs: chart cell from the traffic and foundation classes, the capping layer of Key 3
   // for a weak subgrade, or the ERA gravel layer for a gravel road
@@ -190,9 +208,9 @@
         if (deep > 0) push({ id: "r_deep", g: "rh", ar: "إصلاح عميق للرصف شامل الأساس", en: "Deep pavement repair including the base", u: "m2", q: deep, basis: [`${rp("rdeep")}% من المساحة المرصوفة`, `${rp("rdeep")}% of the paved area`] });
         if (rp("rmill") > 0) push({ id: "r_mill", mm: rp("rmill"), g: "rh", ar: `كشط الطبقة الإسفلتية بسماكة ${rp("rmill")} مم`, en: `Asphalt milling, ${rp("rmill")} mm`, u: "m2", q: A, basis: [`${R1(W.paved)} م × ${R1(L)} م`, `${R1(W.paved)} m × ${R1(L)} m`] });
       }
-      const ov = sc === "mnt" ? 0 : rp(sc === "str" ? "rovs" : "rovf");
+      const oc = sc === "str" && (E.rovs === "" || E.rovs == null) ? overlay(E, D) : null, ov = sc === "mnt" ? 0 : oc ? oc.mm : rp(sc === "str" ? "rovs" : "rovf");
       if (ov > 0) {
-        push({ id: "r_ov", mm: ov, g: "rh", ar: `طبقة تسوية وتغطية إسفلتية بسماكة ${ov} مم`, en: `Asphalt overlay, ${ov} mm`, u: "m2", q: A, basis: [`${R1(W.paved)} م × ${R1(L)} م`, `${R1(W.paved)} m × ${R1(L)} m`] });
+        push({ id: "r_ov", mm: ov, g: "rh", ar: `طبقة تسوية وتغطية إسفلتية بسماكة ${ov} مم`, en: `Asphalt overlay, ${ov} mm`, u: "m2", q: A, oc, basis: [`${R1(W.paved)} م × ${R1(L)} م` + (oc ? `، السماكة المطلوبة ${oc.ta} مم ناقص الفعالة ${oc.te} مم` : ""), `${R1(W.paved)} m × ${R1(L)} m` + (oc ? `, required thickness ${oc.ta} mm less effective ${oc.te} mm` : "")] });
         const milled = sc === "str" && rp("rmill") > 0, sp = milled ? "tack_mill" : "tack_old";
         push({ id: "r_tack", g: "rh", ar: milled ? "رش Tack coat على سطح مكشوط" : "رش Tack coat على إسفلت قائم", en: milled ? "Tack coat on a milled surface" : "Tack coat on existing asphalt", u: "m2", q: A, sp,
           basis: [`${R1(W.paved)} م × ${R1(L)} م`, `${R1(W.paved)} m × ${R1(L)} m`] });
@@ -200,10 +218,19 @@
       if (D && D.rate && E.ter !== "none" && num(E.gsh) > 0) push({ id: "r_shl", g: "rh", ar: "معالجة الأكتاف", en: "Shoulder treatment", u: "m2", q: 2 * num(E.gsh) * L, basis: [`كتفان × ${num(E.gsh)} م × ${R1(L)} م`, `2 shoulders × ${num(E.gsh)} m × ${R1(L)} m`] });
     }
     if (E.kind !== "new" && D && D.rate) { const bl = k => E[k] === "" || E[k] == null, src = { r_pot: "rpot", r_crk: "rcrk", r_deep: "rdeep", r_mill: "rmill", r_ov: E.scn === "str" ? "rovs" : "rovf" };
-      lines.forEach(l => { if (src[l.id] && bl(src[l.id])) { l.scen = 1; l.basis = [l.basis[0] + "، حالة مرجعية", l.basis[1] + ", reference condition"]; } }); }
+      lines.forEach(l => { if (src[l.id] && bl(src[l.id]) && !l.oc) { l.scen = 1; l.basis = [l.basis[0] + "، حالة مرجعية", l.basis[1] + ", reference condition"]; } }); }
     // quantities entered per km (earthworks) or in total (everything else); a blank cell takes the reference scenario
     const SC = scenario(E, D);
     INQ.forEach(([g, id, ar, en, u, perKm]) => {
+      // an interchange belongs to a new road; it is priced by the deck of its bridge, and stays a visible gap without a rate or an area
+      if (id === "ic" || id === "icb") {
+        if (E.kind !== "new") return;
+        const n = num((E.inq || {}).ic), a = num((E.inq || {}).icb), d = a > 0 || !(n > 0) || !(D && D.rate && D.rate.it && D.rate.it.icb) ? null : icDeck(E, D);
+        if (id === "ic") { if (n > 0 && !(a > 0) && !d) push({ id, g, ar, en, u, q: n, basis: [`كمية مدخلة للمشروع`, `Quantity entered for the project`] }); }
+        else if (a > 0) push({ id, g, ar, en, u, q: a, basis: [`مساحة مدخلة للمشروع`, `Area entered for the project`] });
+        else if (d) push({ id, g, ar, en, u, q: n * d.l * d.w, scen: 1, basis: [`سيناريو مرجعي: ${R1(n)} تقاطع × جسر ${R1(d.l)} م × ${R1(d.w)} م`, `Reference scenario: ${R1(n)} interchange × bridge ${R1(d.l)} m × ${R1(d.w)} m`] });
+        return;
+      }
       const raw = (E.inq || {})[id], sv = (raw === "" || raw == null) ? SC.q[id] : 0;
       if (sv > 0 && id === "stone") { push({ id, g, ar, en, u, q: sv * num(E.len), basis: [`${R1(W.paved)} م عرض مرصوف × ${R1(L)} م`, `${R1(W.paved)} m paved width × ${R1(L)} m`] }); return; }
       if (sv > 0) { push({ id, g, ar, en, u, q: sv * num(E.len), scen: 1, basis: [`سيناريو مرجعي: ${R1(sv)} ${UNIT[u].ar} لكل كم × ${num(E.len)} كم`, `Reference scenario: ${R1(sv)} ${u} per km × ${num(E.len)} km`] }); return; }
@@ -275,13 +302,22 @@
     if (has("r_mnt") || has("r_urb")) warn.push(["سعر إجمالي من مشاريع منشورة تختلف نطاقاتها. أدخل حالة الطريق أو سماكة التغطية أو الكميات ليحسب بالبنود", "One value from published projects of differing scope. Enter the road condition, the overlay thickness or the quantities to price it by items"]);
     else if (E.kind !== "new" && E.env === "urban" && !["ditch", "kerb", "walk"].some(has)) warn.push(["أعمال التصريف والبردورات والأرصفة غير داخلة. أدخل كمياتها من تفاصيل المخططات", "Drainage, kerbs and sidewalks are not included. Enter their quantities from the drawings"]);
     if (E.kind === "new" && num(E.plat) > B.W.form) { if (B.lines.some(l => l.id === "fill" && l.scen)) warn.push(["ردم المنصة متوسط منشور لمحور كامل، ويستبدل بكميات المخططات لأنه أكبر بند", "The platform fill is the published average of a whole corridor; replace it with the drawing quantities, as it is the largest item"]);
-      if (!has("bridge") || !has("ic")) warn.push(["الجسور والتقاطعات بمستويين خارج السعر حتى تدخل مساحتها وعددها", "Bridges and grade-separated interchanges are outside the price until their area and number are entered"]); }
+      const nb = !has("bridge"), ni = !(has("ic") || has("icb"));
+      if (nb && ni) warn.push(["الجسور والتقاطعات بمستويين خارج السعر حتى تدخل مساحتها وعددها", "Bridges and grade-separated interchanges are outside the price until their area and number are entered"]);
+      else if (nb) warn.push(["جسور الأودية والعبارات الكبيرة خارج السعر حتى تدخل مساحتها", "Wadi bridges and large culverts are outside the price until their area is entered"]);
+      else if (ni) warn.push(["التقاطعات بمستويين خارج السعر حتى يدخل عددها", "Grade-separated interchanges are outside the price until their number is entered"]); }
+    if (E.kind !== "new" && E.scn === "str" && B.lines.some(l => l.id === "r_ov" && l.scen)) warn.push(["سماكة التغطية الإنشائية افتراضية. أدخل سماكة الأسفلت القائم وحالته ليحسبها التطبيق من الحركة والتربة", "The structural overlay thickness is a default; enter the existing asphalt thickness and condition and the app derives it from the traffic and the subgrade"]);
+    { const oc = (B.lines.find(l => l.id === "r_ov") || {}).oc; if (oc && oc.enough) warn.push(["الطبقات القائمة تكفي إنشائيا حسب الطريقة، والتغطية المحسوبة هي الحد الأدنى بعد الكشط", "The existing layers are structurally enough by this method; the overlay shown is the minimum after milling"]); }
+    { const ib = B.lines.find(l => l.id === "icb"); if (ib) {
+      if (has("bridge")) warn.push(["خانة الجسور للجسور الأخرى فقط. لا تدخل فيها مساحة جسر التقاطع حتى لا يحسب مرتين", "The bridges cell is for other bridges only; leave the interchange bridge out of it so it is not counted twice"]);
+      if (ib.scen) warn.push(["مساحة جسر التقاطع افتراضية. أدخل المساحة من المخططات لأن سعر التقاطع يتبعها", "The deck area of the interchange bridge is a default; enter the drawing area, as the interchange price follows it"]);
+      warn.push(["منحدرات التقاطع خارج السعر. أضف أطوالها لطول الطريق أو سعرها كطريق مستقل", "Interchange ramps are outside the price; add their length to the road or price them as a separate road"]); } }
     if (E.kind === "new" && E.ter === "mount" && E.surf === "paved" && B.lines.some(l => l.scen && l.id === "rock")) warn.push(["الكميات من ترقية طريق ترابي جبلي قائم. شق مسار جديد بالكامل يحتاج كميات الحفر من المسح", "Quantities from the upgrading of an existing mountain track; a wholly new alignment needs excavation quantities from a survey"]);
     if (B.lines.some(l => l.id === "hill" && l.scen)) warn.push(["بند حماية العقبة الجبلية معاير على مشروع منشور واحد، ويستبدل بكميات الجدران والحواجز من المسح", "The escarpment protection item is calibrated on one published project; replace it with the wall and barrier quantities of the survey"]);
     return { B, sub, gap, n, by, scen, supa, sup, util, cp, cont, total, ac, fh, warn, perKm: num(E.len) > 0 ? total / num(E.len) : 0 };
   }
 
-  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, refRate, rhv, design, widths, build, spray, rateOf, anDefault, price };
+  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, refRate, rhv, overlay, design, widths, build, spray, rateOf, anDefault, price };
 })();
 
 /* ---------------------------------------------------------------- the roads page */
@@ -289,7 +325,7 @@
   "use strict";
   const KEY = "hcp-roads-v1";
   const DEF = { kind: "new", name: "", lv: 1, loc: 0, year: "", ter: "flat", env: "rural", len: 10, lanes: 2, lw: 3.5, psh: 0, gsh: 1, plat: "", surf: "paved", chart: "B", tc: "T3", sg: "S3", cap: 0, lt: "L2", gwc: "",
-    scn: "sur", rpot: "", rcrk: "", rdeep: "", rmill: "", rovf: "", rovs: "", rseal: 0, inq: {}, qo: {}, rt: {}, an: {},
+    scn: "sur", rpot: "", rcrk: "", rdeep: "", rmill: "", rovf: "", rovs: "", rha: "", rhb: "", rcd: "poor", rtk: 30, rsg: "m", rseal: 0, inq: {}, qo: {}, rt: {}, an: {}, doc: {},
     stage: "scope", cls: 5, cpct: "", supm: "", supr: "", util: "" };
   // road types: each one fills the cross-section, the surface and the traffic class; every value stays editable in the optional details.
   // the dual carriageway takes the published Aden to Noubat Dokaim section: 3.65 m lanes, 1.2 m paved shoulders on both edges of
@@ -380,12 +416,18 @@
     } else {
       h += `<p class="hint">${T("أدخل نتائج مسح الحالة للقطاع المتجانس، أو افتراضات كل سيناريو عند غياب المسح، فيحسب البديلان ويظهر فرقهما. التقوية الإنشائية تحتاج تحقق إنشائي عند الاشتباه بفشل الأساس.", "Enter the condition survey results for the homogeneous section, or the assumptions of each scenario without a survey; both alternatives are then priced and compared. Structural strengthening needs a structural check where base failure is suspected.")}</p>`;
       h += `<div class="row2">${fld("rpot", T("ترقيع الحفر (% من المساحة)", "Pothole patching (% of area)"), E.rpot, 'min="0" max="100" step="0.5"')}${fld("rcrk", T("سد الشقوق (م لكل كم)", "Crack sealing (m per km)"), E.rcrk, 'min="0" step="10"')}</div>`;
+      // the overlay of the structural rehabilitation from the existing road; one entered thickness replaces the calculation
+      if (E.scn === "str" && R.rate && R.rate.ov) {
+        h += `<div class="edu-og"><span class="edu-ogt">${T("حساب سماكة التغطية الإنشائية", "Structural overlay thickness")}</span><div class="row2">${fld("rha", T("الأسفلت القائم (مم)", "Existing asphalt (mm)"), E.rha, 'min="0" max="400" step="5"')}${sel("rcd", T("حالة الأسفلت القائم", "Condition of the existing asphalt"), [["good", T("سليم بدون تشققات", "Sound, uncracked")], ["fair", T("تشققات خفيفة أو هبوط بسيط", "Fine cracking or slight rutting")], ["poor", T("تشققات أو هبوط واضح", "Appreciable cracking or rutting")]], E.rcd)}</div>`;
+        h += `<div class="row2">${fld("rhb", T("الأساس الحصوي القائم (مم)", "Existing granular base (mm)"), E.rhb, 'min="0" max="600" step="10"')}${sel("rtk", T("شاحنات ثقيلة يوميا", "Heavy trucks per day"), R.rate.ov.t.map(x => [x[0], x[0]]), E.rtk)}</div><div class="row2">${sel("rsg", T("التربة", "Subgrade"), [["p", T("ضعيفة CBR 3", "Poor, CBR 3")], ["m", T("متوسطة CBR 8", "Medium, CBR 8")], ["g", T("جيدة CBR 17", "Good, CBR 17")]], E.rsg)}<span></span></div>`;
+        h += `<p class="hint">${T("طريقة Asphalt Institute IS-139 للحركة الخفيفة والمتوسطة حتى 100 شاحنة ثقيلة يوميا. الحركة الأعلى تحتاج تصميما بقياس الانحراف.", "Asphalt Institute IS-139 method for light to medium traffic, up to 100 heavy trucks a day. Heavier traffic needs a design from deflection measurements.")}</p></div>`;
+      }
       h += `<div class="row2">${fld("rovf", T("تغطية السيناريو السطحي (مم)", "Surface overlay (mm)"), E.rovf, 'min="0" max="100" step="5"')}${fld("rovs", T("تغطية السيناريو الإنشائي (مم)", "Structural overlay (mm)"), E.rovs, 'min="0" max="200" step="5"')}</div>`;
       h += `<div class="row2">${fld("rdeep", T("إصلاح عميق (% من المساحة)", "Deep repair (% of area)"), E.rdeep, 'min="0" max="100" step="1"')}${fld("rmill", T("كشط (مم)", "Milling (mm)"), E.rmill, 'min="0" max="200" step="5"')}</div>`;
       h += `<label class="edu-opt"><input type="checkbox" data-rk="rseal" ${E.rseal ? "checked" : ""}><span>${T("إعادة معالجة سطحية DBST بدل التغطية عند صفر مم", "DBST reseal instead of an overlay at zero mm")}</span></label>`;
     }
     h += `</div></details>` + grpO("qty", T("كميات من المخططات (اختياري)", "Quantities from the drawings (optional)"));
-    const lb2 = L(), J = R.cmp && R.cmp.jahaf, grp = g => lb2.INQ.filter(r => r[0] === g && !["bridge", "ic"].includes(r[1]));
+    const lb2 = L(), J = R.cmp && R.cmp.jahaf, grp = g => lb2.INQ.filter(r => r[0] === g && !["bridge", "ic"].includes(r[1]) && (isNew || r[1] !== "icb"));
     ["ew", "pv", "dr", "st", "sf", "gen"].forEach(g => {
       h += `<div class="edu-og"><span class="edu-ogt">${esc(nm(lb2.GRP[g]))}</span><div class="row2 rd-q">` + grp(g).map(([, id, ar, en, u, pk]) =>
         fld("inq." + id, `${T(ar, en)} (${esc(P([lb2.UNIT[u].ar, lb2.UNIT[u].en]))}${pk ? T(" لكل كم", " per km") : ""})`, (E.inq || {})[id] == null ? "" : E.inq[id], 'min="0" step="any"')).join("") + `</div></div>`;
@@ -404,8 +446,9 @@
   // the scenario quantities as faint placeholders of the blank cells: per km for earthworks, project totals for the rest
   function phs(X, R) {
     const lb = L(), rh = (E.ter !== "none" && R.rate && R.rate.rh) || {};
-    lb.INQ.forEach(([, id, , , , pk]) => { const el = document.querySelector(`#rd-form [data-rk="inq.${id}"]`); if (!el || id === "bridge" || id === "ic") return; const v = X.B.SC.q[id]; el.placeholder = v > 0 ? String(Math.round(pk ? v : v * (+E.len || 0))) : ""; });
+    lb.INQ.forEach(([, id, , , , pk]) => { const el = document.querySelector(`#rd-form [data-rk="inq.${id}"]`); if (!el || id === "bridge" || id === "ic") return; if (id === "icb") { const l = X.B.lines.find(x => x.id === "icb" && x.scen); el.placeholder = l ? String(Math.round(l.q)) : ""; return; } const v = X.B.SC.q[id]; el.placeholder = v > 0 ? String(Math.round(pk ? v : v * (+E.len || 0))) : ""; });
     ["rpot", "rcrk", "rdeep", "rmill", "rovf", "rovs"].forEach(k => { const el = document.querySelector(`#rd-form [data-rk="${k}"]`); if (el) el.placeholder = rh[k] != null ? String(rh[k]) : ""; });
+    { const el = document.querySelector('#rd-form [data-rk="rovs"]'), oc = L().overlay(E, R); if (el && oc) el.placeholder = String(oc.mm); }
   }
   const midC = R => { const f = (R.fhwa || []).find(x => x[0] === E.stage); return f ? (f[3] + f[4]) / 2 : 0; };
 
@@ -459,6 +502,8 @@
         : T("المشروع المفتوح محفوظ: ", "The open project is saved: ") + (pjCur ? pjCur.name : ""); u.classList.toggle("err", d); }
     if (TAB === "boq") renderBoq(X);
     if (TAB === "out") renderOut(X);
+    if (TAB === "doc") renderDoc(X);
+    document.querySelectorAll("#roads select[data-rbqp]").forEach(x => { if (!x.options.length) x.innerHTML = `<option value="p">${esc(T("مسعر (نسخة داخلية)", "Priced (internal copy)"))}</option><option value="u">${esc(T("غير مسعر (للمقاولين)", "Unpriced (for contractors)"))}</option>`; x.value = docO().bq === "u" ? "u" : "p"; });
   }
 
   // the bill with a rate and its evidence for each line, and a price analysis on demand
@@ -528,6 +573,11 @@
       h += `<h3>${esc(P(Q.t))}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("البند", "Item")}</th><th class="n">${T(`المنشور (ر.ي، ${Q.y})`, `Published (YER, ${Q.y})`)}</th><th class="n">${T(`محدث إلى ${by2} (ر.س)`, `Updated to ${by2} (SAR)`)}</th><th class="n">${T("أسعار التطبيق أدنى / متوسط / أعلى (ر.س)", "App rates low / medium / high (SAR)")}</th></tr></thead><tbody>` +
         Q.it.map(([k, ...v]) => { const q = lb.INQK[k], n = LN[k] || (q ? [q[2], q[3], q[4]] : null), a = R.rate.it[k]; if (!n || !a) return ""; return `<tr data-yl="${esc(k)}"><td>${esc(T(n[0], n[1]))} (${esc(P([lb.UNIT[n[2]].ar, lb.UNIT[n[2]].en]))})</td><td class="n">${rng(v)}</td><td class="n">${rng(v.map(z => z * Q.fx * u))}</td><td class="n">${a.slice(0, 3).map(one).join(" / ")}</td></tr>`; }).join("") +
         `</tbody></table></div><p class="hint">${esc(P(Q.n))}</p>`; }
+    // published junction bridges in Yemen: the total cost over the full deck, in the prices of its year and moved to the base year
+    if (C.icb && R.rate) { const Q = C.icb, by3 = R.rate.base, a = R.rate.it.icb, CK = { total: ["تكلفة إجمالية منشورة", "Published total cost"] };
+      h += `<h3>${esc(P(Q.t))}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("الجسر", "Bridge")}</th><th class="n">${T("القيمة المنشورة", "Published value")}</th><th class="n">${T("ر.س لكل م² بسعر سنته", "SAR per m2, year prices")}</th><th class="n">${T(`محدث إلى ${by3} (ر.س/م²)`, `Updated to ${by3} (SAR/m2)`)}</th></tr></thead><tbody>` +
+        Q.it.map(b => { const u = b.v * b.fx / (b.l * b.w); return `<tr data-icb="${esc(b.en)}"><td>${esc(P([b.ar, b.en]))}<div class="hint"><span class="num" dir="ltr">${b.l} × ${b.w}</span> ${T("م، ", "m, ")}${esc(P(CK[b.c] || CK.total))}${T("، ", ", ")}${esc(P(b.src))}</div></td><td class="n">${fmt(b.v)} ${b.cur === "USD" ? T("دولار", "USD") : T("ر.ي", "YER")}</td><td class="n">${fmt(u)}</td><td class="n">${fmt(u * Math.pow(1 + (PX().esc || 0), Math.max(0, by3 - b.y)))}</td></tr>`; }).join("") +
+        (a ? `<tr class="tot"><td>${T("سعر جسر التقاطع في التطبيق، أدنى / متوسط / أعلى", "Interchange bridge rate in the app, low / medium / high")}</td><td></td><td></td><td class="n">${a.slice(0, 3).map(fmt).join(" / ")}</td></tr>` : "") + (R.rate.it.bridge && Q.it.some(b => b.k === "br") ? `<tr class="tot"><td>${T("سعر الجسور الأخرى في التطبيق، أدنى / متوسط / أعلى", "Rate of other bridges in the app, low / medium / high")}</td><td></td><td></td><td class="n">${R.rate.it.bridge.slice(0, 3).map(fmt).join(" / ")}</td></tr>` : "") + `</tbody></table></div><p class="hint">${esc(P(Q.n))}</p>`; }
     h += `${(C.prog || []).length ? `<h3>${T("مرجع عالمي", "World reference")}</h3>` : ""}<div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("المرجع", "Benchmark")}</th><th>${T("نوع العمل", "Work type")}</th><th class="n">${T("دولار لكل كم", "USD per km")}</th><th>${T("السنوات", "Years")}</th></tr></thead><tbody>`;
     (C.rocks || []).forEach(r => { h += `<tr><td>ROCKS ${r.k === "a" ? T("فعلي", "actual") : T("تقديري", "estimate")} (${r.n})</td><td>${esc(r.w)}<div class="hint">${esc(r.cn)}</div></td><td class="n">${fmt(r.md)}${r.lo != null && r.n > 1 ? `<div class="hint">${fmt(r.lo)} ${T("إلى", "to")} ${fmt(r.hi)}</div>` : ""}</td><td>${esc(r.y)}</td></tr>`; });
     h += `</tbody></table></div><p class="hint">${T(`تقديرك ${fmt(X.perKm / usd)} دولار لكل كم بسعر صرف ${usd}. أرقام ROCKS بأسعار سنة الإنجاز وبدون تعديل، للمقارنة فقط وخارج الإجمالي.`, `Your estimate is ${fmt(X.perKm / usd)} USD per km at ${usd} SAR per USD. ROCKS figures are at the completion-year prices, unadjusted, for comparison only and outside the total.`)}</p>`;
@@ -543,6 +593,7 @@
 
   // the priced bill with its totals, then the evidence of the rates and the basis of the quantities
   function exportXlsx() {
+    if (docO().bq === "u") return exportBlank();
     const h = H(), X = last || PR(E, D()), lb = L(), date = new Date().toISOString().slice(0, 10), ti = T("تقدير تكلفة الطريق", "Road cost estimate");
     const s1 = h.sheetBuilder(T("جدول الكميات", "Bill of quantities"), [7, 60, 12, 16, 16, 20]), M = (t, st) => [t, st];
     s1.full(ti, "title", 28); s1.full($("rd-desc").textContent, "subtitle", 22);
@@ -575,9 +626,139 @@
     s3.add([["م", "hdr"], ["البند", "hdr"], ["الوحدة", "hdr"], ["الكمية", "hdr"], ["الأساس", "hdr"]], 24);
     X.B.lines.forEach((l, i) => s3.add([[i + 1, "int"], [l.ar, "lbl"], [lb.UNIT[l.u].ar, "txt_c"], [Math.round(l.q * 100) / 100, "num2"], [l.basis[0] + (l.ovr != null ? "، كمية معدلة" + (l.ovr ? ": " + l.ovr : "") : ""), "txt"]]));
     const rep = (window.__trReport || (x => x))({ filename: `${ti} - ${(E.name || fmt2(E.len) + " km").replace(/[^\p{L}\p{N} _.-]/gu, "")} - ${date}.xlsx`, title: ti, sheets: [s1, s2, s3] });
-    try { h.saveBlob(h.XL.build(rep), rep.filename); $("rd-xst").textContent = T("تم حفظ ملف Excel", "Excel file saved"); }
-    catch (e) { console.error("roads export failed", e); $("rd-xst").textContent = T("تعذر إنشاء الملف", "Could not create the file"); }
-    setTimeout(() => { $("rd-xst").textContent = ""; }, 4000);
+    saveX(rep);
+  }
+  const say = (t, ms) => ["rd-xst", "rd-doc-st"].forEach(id => { const el = $(id); if (el) { el.textContent = t; if (ms) setTimeout(() => { el.textContent = ""; }, ms); } });
+  function saveX(rep) {
+    const h = H();
+    try { h.saveBlob(h.XL.build(rep), rep.filename); say(T("تم حفظ ملف Excel", "Excel file saved"), 4000); }
+    catch (e) { console.error("roads export failed", e); say(T("تعذر إنشاء الملف", "Could not create the file"), 4000); }
+  }
+  const fileName = t => String(t).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  // the bill for contractors: the items by group with the rates left empty, and none of the app's rates, evidence or allowances
+  function exportBlank() {
+    const h = H(), X = last || PR(E, D()), lb = L(), date = new Date().toISOString().slice(0, 10), s1 = h.sheetBuilder(T("جدول الكميات", "Bill of quantities"), [7, 58, 11, 15, 17, 19, 34]), M = (t, st) => [t, st];
+    s1.full(T("جدول الكميات غير مسعر", "Unpriced bill of quantities"), "title", 28); s1.full([E.name].concat(descParts(X, 1)).filter(Boolean).join(T("، ", ", ")), "subtitle", 24);
+    s1.full(T("يدون المقدم سعر الوحدة بالريال السعودي بدون ضرائب، شاملا التوريد والتنفيذ والاختبار والتكاليف غير المباشرة والأرباح، ويحسب الإجمالي آليا من الكمية في سعر الوحدة.", "The bidder enters the unit rate in SAR excluding taxes, covering supply, execution, testing, indirect costs and profit; the total is calculated from the quantity and the unit rate."), "note", 34);
+    s1.freeze = s1.add([M(T("م", "No."), "hdr"), M(T("البند", "Item"), "hdr"), M(T("الوحدة", "Unit"), "hdr"), M(T("الكمية", "Quantity"), "hdr"), M(T("سعر الوحدة (ر.س)", "Unit rate (SAR)"), "hdr"), M(T("الإجمالي (ر.س)", "Total (SAR)"), "hdr"), M(T("ملاحظات المقدم", "Bidder notes"), "hdr")], 28);
+    let n = 0; const tots = [];
+    lb.GORD.forEach(g => { const ls = X.B.lines.filter(l => l.g === g); if (!ls.length) return;
+      s1.full(nm(lb.GRP[g]), "section", 22); const first = s1.rows.length + 1;
+      ls.forEach(l => { const rn = s1.rows.length + 1; s1.add([[++n, "int"], [T(l.ar, l.en), "lbl"], [P([lb.UNIT[l.u].ar, lb.UNIT[l.u].en]), "txt_c"], [Math.round(l.q * 100) / 100, "num2"], [null, "num2"], [{ f: `D${rn}*E${rn}`, v: 0 }, "num"], ["", "txt"]]); });
+      const rn = s1.rows.length + 1;
+      s1.add([[null, "lbl_b"], [`${T("إجمالي", "Total")} ${nm(lb.GRP[g])}`, "lbl_b"], [null, "lbl_b"], [null, "num_b"], [null, "num_b"], [{ f: `SUM(F${first}:F${rn - 1})`, v: 0 }, "num_b"], [null, "lbl_b"]]); tots.push(`F${rn}`); });
+    s1.add([[null, "lbl_tot"], [T("إجمالي العرض بدون ضرائب", "Bid total, excluding taxes"), "lbl_tot"], [null, "lbl_tot"], [null, "num_tot"], [null, "num_tot"], [{ f: `SUM(${tots.join(",")})`, v: 0 }, "num_tot"], [null, "lbl_tot"]], 22);
+    s1.full(T("الكميات تقريبية، ويحاسب المقاول على الكميات المنفذة فعلا وفق المخططات المعتمدة وشروط العقد. أي بند لم يسعر يعد محملا على بقية البنود.", "Quantities are approximate; payment follows the quantities executed under the approved drawings and the contract conditions. An item left without a rate is deemed covered by the other items."), "note", 30);
+    const ti = T("جدول الكميات غير مسعر", "Unpriced bill of quantities");
+    saveX((window.__trReport || (x => x))({ filename: `${ti} - ${fileName(E.name || fmt2(E.len) + " km")} - ${date}.xlsx`, title: ti, sheets: [s1] }));
+  }
+
+  // ---------------------------------------------------------------- deliverables: document data, indicative quotation, basis of estimate
+  const docO = () => { if (!E.doc || typeof E.doc !== "object") E.doc = {}; return E.doc; };
+  const DF = [["name", "اسم المشروع", "Project name", "text", 120], ["ref", "رقم المرجع", "Reference number", "text", 60], ["by", "اسم المعد", "Prepared by", "text", 120], ["valid", "صلاحية التقدير بالأيام (اختياري)", "Estimate validity in days (optional)", "number", 365],
+    ["gov", "المحافظة", "Governorate", "text", 80], ["dist", "المديرية أو المدينة", "District or city", "text", 80]];
+  const WNM = { new: ["طريق جديد", "New road"], mnt: ["صيانة جزئية", "Partial maintenance"], sur: ["تأهيل سطحي", "Surface rehabilitation"], str: ["تأهيل إنشائي", "Structural rehabilitation"] };
+  const typeN = () => { const c = RC.find(c => c[0] === rcOf(E)); return c ? T(c[1], c[2]) : T("مقطع مدخل", "Entered section"); };
+  const lvlN = () => [T("أدنى", "Low"), T("متوسط", "Medium"), T("أعلى", "High")][+E.lv] || "";
+  const locN = () => { const l = PX().locs[+E.loc || 0]; return l ? tr(l.name) : ""; };
+  const descParts = X => [typeN(), P(WNM[workOf(E)]), `${fmt2(E.len)} ${T("كم", "km")}`, `${T("عدد الحارات", "lanes")} ${fmt2(E.lanes)}`, `${T("عرض مرصوف", "paved width")} ${fmt2(X.B.W.paved)} ${T("م", "m")}`];
+  const docRef = X => docO().ref || ("RD-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + String(Math.round(X.total) % 9973).padStart(4, "0"));
+  const rngTxt = X => { const a = X.ac, b = Math.abs; return a ? T(`قد تقل ${b(a[1])}% إلى ${b(a[2])}% أو تزيد ${b(a[3])}% إلى ${b(a[4])}%`, `${b(a[1])}% to ${b(a[2])}% lower or ${b(a[3])}% to ${b(a[4])}% higher`) : ""; };
+  // the parts of the total as the calculator adds them
+  const parts = X => [[T("أعمال الطريق", "Road works"), X.sub], [T("الإشراف الهندسي", "Engineering supervision"), X.sup], [T("ترحيل المرافق والخدمات", "Utility relocation"), X.util], [`${T("الاحتياطي", "Contingency")} ${fmt2(X.cp)}%`, X.cont]].filter(p => p[1] > 0);
+  const groups = X => { const lb = L(); return lb.GORD.map(g => { const ls = X.B.lines.filter(l => l.g === g && l.amt > 0); return { g, n: ls.length, v: ls.reduce((a, l) => a + l.amt, 0) }; }).filter(x => x.n); };
+  function renderDoc(X) {
+    const act = document.activeElement, o = docO();
+    if (!$("rd-doc-f").children.length) $("rd-doc-f").innerHTML = DF.map(([k, ar, en, ty, mx]) => `<label class="field"><span>${esc(T(ar, en))}</span><input type="${ty}" data-rdo="${k}" ${ty === "number" ? `min="1" max="${mx}" step="1"` : `maxlength="${mx}" autocomplete="off"`}></label>`).join("");
+    DF.forEach(([k]) => { const el = document.querySelector(`#rd-doc-f [data-rdo="${k}"]`); if (el && el !== act) el.value = (k === "name" ? E.name : o[k]) || ""; });
+    document.querySelector('#rd-doc-f [data-rdo="ref"]').placeholder = docRef(X);
+    $("rd-q-wrap").innerHTML = quoteHtml(X);
+  }
+  function quoteHtml(X) {
+    const o = docO(), A = H().A(), B = A.brand || {}, R = D(), lb = L(), en = EN(), W = X.B.W, isNew = E.kind === "new", sep = T("، ", ", ");
+    const dt = new Intl.DateTimeFormat(en ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" }).format(new Date());
+    const row = (a, b) => `<div><span>${esc(a)}</span><b>${b}</b></div>`, money = v => `<span class="num">${fmt(v)}</span>`, unp = X.B.lines.filter(l => l.amt == null);
+    const place = [[o.dist, o.gov ? (en ? o.gov : "محافظة " + o.gov.replace(/^محافظة\s+/, "")) : ""].filter(Boolean).join(sep) || T("اليمن", "Yemen"), locN()].filter(Boolean).join(sep), yr = E.year || (R.rate || {}).base || PX().base;
+    let h = `<article class="q-sheet" id="rd-q-sheet" dir="${en ? "ltr" : "rtl"}" lang="${en ? "en" : "ar"}" data-no-tr>
+    <header class="q-hero">
+    <img class="q-m m1" src="brand/m-oct-w.png" alt=""><img class="q-m m2" src="brand/m-flower-w.png" alt=""><img class="q-m m3" src="brand/m-dflower-w.png" alt="">
+    <div class="q-hero-top"><img class="q-logo" src="brand/logo-w.png" alt="${T("البرنامج السعودي لتنمية وإعمار اليمن", "Saudi Development and Reconstruction Program for Yemen")}">${B.logo ? `<img class="q-logo2" src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div class="q-orgx">${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    <h1>${T("عرض سعر استرشادي", "Indicative quotation")}</h1>
+    <div class="q-dia" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p>${T("القيمة التقديرية للمشروع بدون ضرائب", "Estimated project value, excluding taxes")}</p>
+  </header>
+    <div class="q-meta">${row(T("رقم المرجع", "Reference number"), `<span class="num">${esc(docRef(X))}</span>`)}${row(T("التاريخ", "Date"), esc(dt))}${o.valid ? row(T("صلاحية التقدير", "Estimate validity"), `${esc(o.valid)} ${T("يوما", "days")}`) : ""}</div>
+    <section class="q-sec"><h2>${T("بيانات المشروع", "Project details")}</h2><div class="q-grid">
+      ${row(T("اسم المشروع", "Project name"), E.name ? esc(E.name) : `<i>${T("يكتب اسم المشروع", "Enter the project name")}</i>`)}${row(T("نوع الطريق", "Road type"), esc(typeN()))}
+      ${row(T("نوع التنفيذ", "Type of work"), esc(P(WNM[workOf(E)])))}${row(T("الطول", "Length"), `<span class="num">${fmt2(E.len)}</span> ${T("كم", "km")}`)}
+      ${row(T("المقطع", "Section"), `${T("عدد الحارات", "Lanes")} <span class="num">${fmt2(E.lanes)}</span>${sep}${T("عرض مرصوف", "paved width")} <span class="num">${fmt2(W.paved)}</span> ${T("م", "m")}${isNew && W.plat > W.form ? `${sep}${T("منصة", "platform")} <span class="num">${fmt2(W.plat)}</span> ${T("م", "m")}` : ""}`)}${row(T("الموقع", "Location"), esc(place))}
+      ${R.rate ? row(T("طبيعة الأرض", "Terrain"), esc((t => t ? P([t.ar, t.en]) : T("كميات مدخلة", "Entered quantities"))((R.rate.ter || []).find(t => t.k === E.ter)))) + row(T("مستوى التسعير", "Price level"), esc(lvlN())) : ""}
+      ${X.ac ? row(T("فئة التقدير", "Estimate class"), `AACE Class ${X.ac[0]}`) : ""}${row(T("سنة التنفيذ المتوقعة", "Expected execution year"), `<span class="num">${esc(yr)}</span>`)}
+    </div></section>
+    <section class="q-total"><div><span>${T("القيمة التقديرية الإجمالية", "Total estimated value")}</span><strong><span class="num">${fmt(X.total)}</span> <small>${T("ريال سعودي", "SAR")}</small></strong></div>
+      <ul><li>${T("ما يعادل", "Equivalent to")} ${money(X.total / 3.75)} ${T("دولار أمريكي", "USD")}</li><li>${T("تكلفة الكيلومتر", "Cost per km")} ${money(X.perKm)} ${T("ر.س", "SAR")}</li>${X.ac ? `<li>${T("التكلفة الفعلية", "Actual cost may be")} ${esc(rngTxt(X))}</li>` : ""}</ul></section>
+    <section class="q-sec"><h2>${T("ملخص القيمة التقديرية", "Summary of the estimated value")}</h2><table class="q-table"><thead><tr><th class="c">${T("م", "No.")}</th><th>${T("البيان", "Description")}</th><th class="n">${T("القيمة (ر.س)", "Value (SAR)")}</th></tr></thead><tbody>` +
+      parts(X).map((p, i) => `<tr><td class="c">${i + 1}</td><td>${esc(p[0])}</td><td class="n">${fmt(p[1])}</td></tr>`).join("") + `</tbody><tfoot><tr><td></td><td>${T("الإجمالي بدون ضرائب", "Total, excluding taxes")}</td><td class="n">${fmt(X.total)}</td></tr></tfoot></table></section>
+    <section class="q-sec"><h2>${T("تفصيل أعمال الطريق", "Breakdown of the road works")}</h2><table class="q-table"><thead><tr><th class="c">${T("م", "No.")}</th><th>${T("مجموعة الأعمال", "Works group")}</th><th class="n">${T("عدد البنود", "Items")}</th><th class="n">${T("القيمة (ر.س)", "Value (SAR)")}</th><th class="n">${T("النسبة", "Share")}</th></tr></thead><tbody>` +
+      groups(X).map((g, i) => `<tr><td class="c">${i + 1}</td><td>${esc(nm(lb.GRP[g.g]))}</td><td class="n">${g.n}</td><td class="n">${fmt(g.v)}</td><td class="n">${(X.sub > 0 ? g.v / X.sub * 100 : 0).toFixed(1)}%</td></tr>`).join("") + `</tbody><tfoot><tr><td></td><td>${T("إجمالي أعمال الطريق", "Road works total")}</td><td class="n">${X.n}</td><td class="n">${fmt(X.sub)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
+    const basis = [T("هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما ولا يغني عن التسعير التفصيلي عند الطرح.", "This is an indicative estimate for planning and budget approval; it is not a binding offer and does not replace detailed pricing at tender."),
+      T(`الأسعار بالريال السعودي بدون ضرائب، شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، ومحدثة إلى سنة ${yr} ومعدلة بمعامل الموقع.`, `Prices are in SAR excluding taxes, include mobilisation, indirect costs and profit, and are updated to ${yr} and adjusted by the location factor.`)]
+      .concat(X.B.dsn.basis.slice(0, 1).map(b => T(`تصميم الرصف: ${b[0]}.`, `Pavement design: ${b[1]}.`)))
+      .concat(X.scen ? [T(`${X.scen} من بنود الجدول بكميات مرجعية من نوع الطريق وطبيعة الأرض، وتستبدل بكميات المخططات عند توفرها.`, `${X.scen} items of the bill use reference quantities from the road type and terrain, to be replaced by drawing quantities when available.`)] : [])
+      .concat(X.warn.concat(X.B.gaps).map(w => P(w).replace(/\.$/, "") + "."))
+      .concat(unp.length ? [T(`بنود بدون سعر خارج القيمة: ${unp.map(l => l.ar).join("، ")}.`, `Items without a rate, outside the value: ${unp.map(l => l.en).join(", ")}.`)] : [])
+      .concat([T("لا تشمل القيمة نزع الملكية وتعويضاته، وما لم يرد في جدول الكميات غير مشمول.", "Land acquisition and its compensation are excluded, and anything not listed in the bill of quantities is not included.")]);
+    return h + `<section class="q-sec"><h2>${T("الأسس والافتراضات", "Basis and assumptions")}</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+    <footer class="q-sign"><div><span>${T("إعداد", "Prepared by")}</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>${T("مراجعة", "Reviewed by")}</span><b></b><i></i></div><div><span>${T("اعتماد", "Approved by")}</span><b></b><i></i></div></footer>
+    <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org"><span lang="ar" dir="rtl">البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></footer></article>`;
+  }
+  function printQuote() {
+    const s = document.createElement("style"); s.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(s);
+    document.body.classList.add("print-rquote");
+    const done = () => { document.body.classList.remove("print-rquote"); s.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
+  }
+  // basis of estimate (Word, AACE 34R-05): the evidence of each quantity and rate, in Arabic as in the health and education pricers
+  function boeDoc(btn) {
+    btn.disabled = true;
+    try {
+      const X = last || PR(E, D()), R = D(), lb = L(), d = H().DX, o = docO(), b = [], A = Math.abs, Ls = X.B.lines.filter(l => l.amt > 0), tot = X.sub || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`, date = new Date().toISOString().slice(0, 10);
+      const c0 = RC.find(c => c[0] === rcOf(E)), px = PX(), loc = px.locs[+E.loc || 0] || {}, yr = E.year || (R.rate || {}).base || px.base, ter = ((R.rate || {}).ter || []).find(t => t.k === E.ter);
+      const title = E.name || `${c0 ? c0[1] : "طريق"} ${fmt2(E.len)} كم`, KN = l => l.r.ref ? ((R.rate.kind || {})[l.r.k] || [])[0] || (lb.EV[l.r.k] || {}).ar || l.r.src : (lb.EV[l.r.k] || {}).ar || "سعر مدخل";
+      const QN = l => l.ovr != null || /مدخلة/.test(l.basis[0]) ? "كمية مدخلة للمشروع" : l.scen ? "سيناريو مرجعي حسب نوع الطريق وطبيعة الأرض" : "المقطع العرضي والطول وتصميم الرصف";
+      const by = f => { const m = {}; Ls.forEach(l => { const k = f(l), q = m[k] = m[k] || [0, 0]; q[0]++; q[1] += l.amt; }); return Object.keys(m).sort((x, y) => m[y][1] - m[x][1]).map(k => [k, fmt(m[k][0]), fmt(m[k][1]), pc(m[k][1])]); };
+      b.push(d.band("أساس التقدير (Basis of Estimate)", title));
+      b.push(d.facts((E.name ? [["اسم المشروع", E.name]] : []).concat([["نوع الطريق", `${c0 ? c0[1] : "مقطع مدخل"}، ${WNM[workOf(E)][0]}`], ["الطول والمقطع", `${fmt2(E.len)} كم، عدد الحارات ${fmt2(E.lanes)}، عرض مرصوف ${fmt2(X.B.W.paved)} م`], ["الموقع", [o.dist, o.gov, loc.name || "اليمن"].filter(Boolean).join("، ")], ["مستوى التسعير", ["أدنى", "متوسط", "أعلى"][+E.lv] || ""], ["رقم المرجع", docRef(X)], ["التاريخ", date]]).concat(o.by ? [["إعداد", o.by]] : [])));
+      b.push(d.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير بندا بندا."));
+      b.push(d.h2("1. ملخص التقدير"));
+      b.push(d.facts([["القيمة التقديرية الإجمالية بدون ضرائب", `${fmt(X.total)} ر.س`], ["تكلفة الكيلومتر", `${fmt(X.perKm)} ر.س`]].concat(X.ac ? [["فئة التقدير", `Class ${X.ac[0]} حسب AACE 98R-18`], ["المدى المتوقع", `التكلفة الفعلية قد تقل ${A(X.ac[1])}% إلى ${A(X.ac[2])}% أو تزيد ${A(X.ac[3])}% إلى ${A(X.ac[4])}%`]] : [], [["سنة التنفيذ المتوقعة", String(yr)]])));
+      b.push(d.table(["البيان", "القيمة (ر.س)"], [["أعمال الطريق", X.sub], ["الإشراف الهندسي", X.sup], ["ترحيل المرافق والخدمات", X.util], [`الاحتياطي ${fmt2(X.cp)}%`, X.cont], ["الإجمالي بدون ضرائب", X.total]].filter(r => r[1] > 0).map(r => [r[0], fmt(r[1])]), [6638, 3000], [1]));
+      b.push(d.h2("2. درجة الأدلة في التقدير"));
+      b.push(d.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], by(QN), [4438, 1400, 2200, 1600], [1, 2, 3]));
+      b.push(d.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], by(KN), [4438, 1400, 2200, 1600], [1, 2, 3]));
+      b.push(d.h2("3. أساس الكميات"));
+      b.push(d.p(`${ter ? `طبيعة الأرض: ${ter.ar}. ` : ""}كميات الرصف من المقطع العرضي وتصميم TRL Road Note 31، وكميات الأعمال الترابية والتصريف من سيناريو مرجعي حتى تتوفر المخططات.`));
+      X.B.dsn.basis.forEach(x => b.push(d.li(x[0])));
+      b.push(d.table(["البند", "الوحدة", "الكمية", "أساس الكمية"], X.B.lines.map(l => [l.ar, lb.UNIT[l.u].ar, fmt2(l.q), l.basis[0] + (l.ovr != null ? "، كمية معدلة" + (l.ovr ? ": " + l.ovr : "") : "")]), [3738, 900, 1600, 3400], [2]));
+      b.push(d.h2("4. أساس الأسعار"));
+      METH.slice(0, 4).forEach(m => b.push(d.li(m[0])));
+      b.push(d.table(["البند", "سعر الوحدة (ر.س)", "الدليل"], X.B.lines.map(l => [l.ar, l.p != null ? fmt2(l.p) : "بدون سعر", l.p != null ? [KN(l), l.r.ref ? "" : l.r.src, l.r.d].filter(Boolean).join("، ") : "خارج القيمة"]), [4438, 1800, 3400], [1]));
+      b.push(d.h2("5. الموقع وسنة التنفيذ"));
+      b.push(d.table(["البند", "القيمة", "الأساس"], [["معامل الموقع", (loc.f || 1).toFixed(2), loc.name || "اليمن"], ["التصعيد السنوي", `${fmt2((px.esc || 0) * 100)}%`, `من سنة الأساس ${(R.rate || {}).base || px.base} حتى سنة التنفيذ ${yr}`]], [2838, 1400, 5400], [1]));
+      b.push(d.h2("6. الإشراف والاحتياطي"));
+      b.push(d.table(["البند", "القيمة", "الأساس"], [["الإشراف الهندسي", X.supa ? `${X.supa}%` : fmt(X.sup), X.supa ? "نسبة مبدئية من قيمة الأعمال، تستبدل بأشهر الإشراف وتكلفتها" : "أشهر الإشراف في التكلفة الشهرية"], ["الاحتياطي", `${fmt2(X.cp)}%`, E.cpct === "" || E.cpct == null ? `دليل FHWA لإعداد التقديرات، مرحلة ${X.fh ? X.fh[1] : ""}` : "نسبة مدخلة للمشروع"]], [2838, 1400, 5400], [1]));
+      b.push(d.h2("7. الافتراضات والاستثناءات"));
+      X.warn.concat(X.B.gaps).forEach(w => b.push(d.li(w[0])));
+      { const u = X.B.lines.filter(l => l.amt == null); if (u.length) b.push(d.li(`بنود بدون سعر خارج القيمة: ${u.map(l => l.ar).join("، ")}.`)); }
+      b.push(d.p("لا يشمل التقدير: الضرائب، ونزع الملكية وتعويضاته، وتكاليف التمويل، وتشغيل الطريق وصيانته بعد التسليم.", { b: 1 }));
+      b.push(d.h2("8. أكبر البنود قيمة"));
+      b.push(d.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], Ls.slice().sort((x, y) => y.amt - x.amt).slice(0, 10).map(l => [l.ar, fmt(l.amt), pc(l.amt), QN(l), KN(l)]), [3038, 1500, 900, 2100, 2100], [1, 2]));
+      b.push(d.h2("9. المراجع"));
+      ["AACE International 34R-05 أساس التقدير، و98R-18 تصنيف تقديرات مشاريع الطرق", "TRL Road Note 31 الطبعة الخامسة لتصميم الرصف", "دليل FHWA لإعداد التقديرات للاحتياطي وطريقة الأسعار التاريخية"].concat(X.B.lines.some(l => l.oc) ? ["Asphalt Institute IS-139 لسماكة التغطية الإنشائية بالسماكة الفعالة"] : []).concat(E.surf === "gravel" && E.kind === "new" ? ["دليل ERA للطرق منخفضة الحركة"] : []).forEach(x => b.push(d.li(x)));
+      H().saveBlob(d.build(b.join(""), "أساس التقدير", `أساس التقدير، ${title}، ${docRef(X)}`), `أساس التقدير ${fileName(title)}.docx`);
+      say(T("تم حفظ مستند أساس التقدير", "Basis of estimate saved"), 5000);
+    } catch (e) { console.error("roads basis of estimate failed", e); say(T("تعذر إعداد مستند أساس التقدير", "Could not prepare the basis of estimate"), 5000); }
+    finally { btn.disabled = false; }
   }
 
   // ---------------------------------------------------------------- my projects: saved in the account on the server, like the other sectors
@@ -674,8 +855,12 @@
     const root = $("roads");
     root.addEventListener("change", e => {
       const t = e.target;
+      if (t.dataset.rdo) { const k = t.dataset.rdo, v = t.type === "number" ? (t.value === "" ? "" : Math.min(365, Math.max(1, Math.round(+t.value) || 1))) : t.value.trim().slice(0, 200);
+        if (k === "name") E.name = v; else if (v === "") delete docO()[k]; else docO()[k] = v;
+        return changed(); }
+      if (t.hasAttribute("data-rbqp")) { if (t.value === "u") docO().bq = "u"; else delete docO().bq; return changed(); }
       if (t.dataset.rk) {
-        const k = t.dataset.rk, txt = ["name", "ter", "env", "surf", "chart", "tc", "sg", "lt", "stage"].includes(k);
+        const k = t.dataset.rk, txt = ["name", "ter", "env", "surf", "chart", "tc", "sg", "lt", "stage", "rcd", "rsg"].includes(k);
         if (k === "rc") { const c = RC.find(x => x[0] === t.value); if (!c) return; Object.assign(E, c[3], { cap: 0 }); return changed(true); }
         if (k === "tl") { E.tc = t.value; E.cap = 0; return changed(true); }
         if (k === "work") { E.kind = t.value === "new" ? "new" : "rehab"; if (E.kind === "rehab") { E.scn = t.value; if (E.surf !== "paved") E.surf = "paved"; } return changed(true); }
@@ -708,6 +893,7 @@
       if (b.hasAttribute("data-rd-out")) { const o = $("btn-logout"); if (o) o.click(); return; }
       if (b.dataset.rtab) return tab(b.dataset.rtab);
       if (b.hasAttribute("data-rd-x")) return exportXlsx();
+      if (b.dataset.rout) return b.dataset.rout === "quote" ? printQuote() : b.dataset.rout === "boe" ? boeDoc(b) : exportXlsx();
       if (b.id === "rd-edit") { EDIT = !EDIT; OPEN = null; return render(); }
       if (b.hasAttribute("data-rd-reset")) { if (!confirm(T("إعادة المثال الافتراضي؟ تمسح المدخلات والأسعار المدخلة لهذا المشروع.", "Reset to the default example? This clears the inputs and rates entered for this project."))) return; E = fresh(); OPEN = null; pjCur = null; $("rd-prj-name").value = ""; $("rd-prj-note").value = ""; return changed(true); }
       if (b.id === "rd-prj-new") return pjSave(true);
@@ -724,9 +910,9 @@
     });
   }
   function tab(t) {
-    TAB = ["calc", "boq", "out", "prj"].includes(t) ? t : "calc";
+    TAB = ["calc", "boq", "doc", "out", "prj"].includes(t) ? t : "calc";
     document.querySelectorAll("#roads [data-rtab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.rtab === TAB)));
-    ["calc", "boq", "out", "prj"].forEach(k => { $("rd-p-" + k).hidden = k !== TAB; });
+    ["calc", "boq", "doc", "out", "prj"].forEach(k => { $("rd-p-" + k).hidden = k !== TAB; });
     render(); $("roads").scrollTop = 0;
     if (TAB === "prj") { if (!$("rd-prj-name").value) $("rd-prj-name").value = pjCur ? pjCur.name : pjDefName(); pjDraw(); pjLoad(); }
   }

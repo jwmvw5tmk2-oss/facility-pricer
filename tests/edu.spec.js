@@ -229,3 +229,13 @@ test("schools: spaces left out of the programme drop their area and cost, and cl
   expect(await tot()).toBe(t0);
   expect(errors).toEqual([]);
 });
+
+test("printing the education quotation shows the sheet alone", async ({ page }) => {
+  const errors = await openEdu(page, "schools");
+  await page.click('[data-etab="out"]');
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.click('[data-eout="quote"]');
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#edu-q-sheet")).toBeVisible(); await expect(page.locator("#edu-out-f")).toBeHidden();
+  expect(errors).toEqual([]);
+});
