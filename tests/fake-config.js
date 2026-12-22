@@ -4,8 +4,14 @@
 "use strict";
 const loc = name => [{ f: 1, ex: "مدينة تجريبية", name: name + " 1" }, { f: 1.1, ex: "مدينة تجريبية", name: name + " 2" }, { f: 1.2, ex: "مدينة تجريبية", name: name + " 3" }];
 const type = (en, ar, unit, cat) => ({ ar, en, unit, cat, cap: "سعة تجريبية", cf: 1, gfa: 100, eq: 1000 });
+// fake equipment base prices: every item of the library gets an invented price from its name (the real ones are protected data.eqlib)
+const eqlib = (() => {
+  const t = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "hfce-equipment.js"), "utf8"), out = {};
+  for (const m of t.matchAll(/^\s+(\w+):\s*\[\s*"/gm)) { let h = 0; for (const ch of m[1]) h = (h * 31 + ch.charCodeAt(0)) % 997; out[m[1]] = 500 + h * 50; }
+  return out;
+})();
 module.exports = {
-  fx: 4, esc: 0.03, ext: 0.1, ffe: 0.05, baseYear: 2026, version: 1,
+  eqlib, fx: 4, esc: 0.03, ext: 0.1, ffe: 0.05, baseYear: 2026, version: 1,
   scope: { bld: [1, 0.2, 0.5, 0.8], ext: [1, 0.2, 0.5, 0.8], eq: [1, 0.3, 0.6, 1], ffe: [1, 0.3, 0.6, 1], soft: [0.05, 0.05, 0.05, 0.05], cont: [0.05, 0.05, 0.05, 0.05] },
   scopes: ["بناء جديد", "إعادة تأهيل خفيف", "إعادة تأهيل متوسط", "إعادة تأهيل شامل"],
   levels: [{ name: "أدنى", desc: "مستوى تجريبي", rate: 1000, eq: 0.8 }, { name: "متوسط", desc: "مستوى تجريبي", rate: 1500, eq: 1 }, { name: "أعلى", desc: "مستوى تجريبي", rate: 2000, eq: 1.2 }],

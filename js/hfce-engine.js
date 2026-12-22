@@ -12,11 +12,11 @@ function limCheck(el, lo, hi) {
   return ok;
 }
 
-/* equipment price calibration: each priced reference project (kept in the protected database, data.eqcal) counts with the same
+/* equipment base prices (protected, data.eqlib) and price calibration: each priced reference project (kept in the protected database, data.eqcal) counts with the same
    weight as the base price, so no single project sets the price; prices far outside the band are treated as a different scope and skipped */
-(function eqCal(c) {
+(function eqCal(c, lib) {
   const B = window.HFCE_BOQ; if (!B) return;
-  Object.keys(B.I).forEach(id => { const it = B.I[id]; if (it.p00 == null) it.p00 = it[3]; it[3] = it.p00; });
+  Object.keys(B.I).forEach(id => { const it = B.I[id]; if (it.p00 == null) it.p00 = lib && Number(lib[id]) >= 0 ? Number(lib[id]) : it[3]; it[3] = it.p00; });
   B.CAL = null;
   if (!c || !Array.isArray(c.refs) || !c.refs.length) return;
   const band = Array.isArray(c.band) ? c.band : [0.5, 2], wb = Number(c.wBase) > 0 ? Number(c.wBase) : 1;
@@ -28,7 +28,7 @@ function limCheck(el, lo, hi) {
     it[3] = Math.round((wb * p0 + ps.reduce((a, p) => a + p, 0)) / (wb + ps.length)); n++;
   });
   B.CAL = n ? { items: n, refs: c.refs.length } : null;
-})(DEFAULTS && DEFAULTS.eqcal);
+})(DEFAULTS && DEFAULTS.eqcal, DEFAULTS && DEFAULTS.eqlib);
 /* pricing data (DEFAULTS) is loaded from the server after sign-in */
 const CATS = ["المدن الطبية والمستشفيات العامة", "المستشفيات التخصصية", "المراكز التخصصية", "الطوارئ والأوبئة والإغاثة", "الرعاية الصحية الأولية والخدمات الطرفية", "الخدمات الصحية المساندة", "سيارات الإسعاف"];
 // display order of the categories: ambulances first

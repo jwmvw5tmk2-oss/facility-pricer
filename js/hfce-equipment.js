@@ -10,7 +10,8 @@
     gf: { ar: "أثاث عام", en: "General furniture", grp: "f" },
     it: { ar: "تقنية المعلومات والاتصالات", en: "IT and communications", grp: "f" }
   };
-  // id: [Arabic name, English name, category, unit price SAR, unit]
+  // id: [Arabic name, English name, category, unit price, unit]. The unit price here is always 0: the base prices are
+  // protected data loaded from the server after sign-in (data.eqlib) and set by the engine before any pricing
   const I = {
     // ---- beds and patient furniture
     bed_e: ["سرير مريض كهربائي ثلاثي الحركة مع مرتبة", "Electric hospital bed, 3-function, with mattress", "mf", 0],
