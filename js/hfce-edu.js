@@ -914,7 +914,7 @@
       const ls = W.lines.filter(l => l.d === d && pass(l)); if (!ls.length) return;
       h += `<tr class="grp"><td colspan="8" data-no-tr>${esc(nm(Lb.DISC[d]))}</td></tr>`;
       ls.forEach(l => {
-        shown++; const pc = l.u === "%", rk = (Lb.ITEM[l.id] || {}).rk, s = src[l.id] || (!pc && rk && rk[0] !== "@" && typeof wkPrice === "function" && H().D && H().D.works && H().D.works.cat && H().D.works.cat[rk] ? wkPrice(rk, W.lv) : "");
+        shown++; const pc = l.u === "%", rk = (Lb.ITEM[l.id] || {}).rk, s = src[l.id] || (!pc && rk && rk[0] !== "@" && H().wkPrice && H().D && H().D.works && H().D.works.cat && H().D.works.cat[rk] ? H().wkPrice(rk, W.lv) : "");
         h += `<tr class="${(l.off ? "off " : "") + (l.edited ? "ed" : "")}"><td class="num">${++no}</td>
           <td data-no-tr>${esc(en ? l.en : l.ar)}${s ? ` <span class="edu-src" title="${esc(s)}">${T("مصدر السعر", "Price source")}</span>` : ""}</td><td>${esc(pc ? "%" : l.u)}</td>
           <td class="n"><input type="number" class="edu-in" data-q="${l.id}" value="${pc ? l.q : fmt1(l.q).replace(/,/g, "")}" step="any" min="0" aria-label="الكمية" ${l.off ? "disabled" : ""}></td>
@@ -1015,7 +1015,7 @@
       return `<tr class="${pjCur && pjCur.id === id ? "open" : ""}"><td><span data-no-tr>${esc(p.name || "")}</span>${H().prjBadge ? " " + H().prjBadge(p) : ""}${p.note ? `<span class="pnote" data-no-tr>${esc(p.note)}</span>` : ""}</td><td>${esc(p.type || "")}</td>
         <td class="n">${fmt(Number(p.units) || 0)} <span class="hint">${esc(p.unit || "")}</span></td><td class="n">${fmt(Number(p.area) || 0)}</td><td class="n">${fmt(Number(p.total) || 0)}</td>
         <td>${esc((() => { try { return df.format(new Date(p.updated_at)); } catch (e) { return ""; } })())}</td>
-        <td><div class="acts"><button type="button" class="btn" data-pj="open" data-id="${id}">فتح</button><button type="button" class="btn ghost" data-pj="ren" data-id="${id}">إعادة تسمية</button>${(p.status || "draft") === "draft" ? `<button type="button" class="btn ghost" data-pj="del" data-id="${id}">حذف</button>` : ""}</div></td></tr>`; }).join("")
+        <td><div class="acts"><button type="button" class="btn" data-pj="open" data-id="${id}">فتح</button>${(p.status || "draft") === "draft" ? `<button type="button" class="btn ghost" data-pj="ren" data-id="${id}">إعادة تسمية</button><button type="button" class="btn ghost" data-pj="del" data-id="${id}">حذف</button>` : ""}</div></td></tr>`; }).join("")
       : `<tr><td colspan="7" class="hint">${pjLoaded ? "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى." : ""}</td></tr>`;
     $("edu-prj-upd").hidden = !pjCur;
     $("edu-prj-cur").textContent = pjCur ? trT("المشروع المفتوح في الحاسبة: ") + pjCur.name : "";

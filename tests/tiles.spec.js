@@ -8,9 +8,9 @@ test("discipline tiles keep the same grid when one is opened", async ({ page }) 
   for (const [tab, nav] of [["wk","#wk-disc"],["boq","#bq-nav"]]) {
     await page.click("#t-"+tab); await page.waitForTimeout(400);
     const tiles = page.locator(nav+" .wk-d");
-    const before = await page.evaluate(n => { const e=document.querySelector(n); const t=e.querySelector(".wk-d").getBoundingClientRect(); return {h:e.getBoundingClientRect().height, sw:e.scrollWidth, cw:e.clientWidth, tw:Math.round(t.width), th:Math.round(t.height), disp:getComputedStyle(e).display}; }, nav);
+    const before = await page.evaluate(n => { const e=document.querySelector(n); const x=e.querySelector(".wk-d"), t={width:x.offsetWidth,height:x.offsetHeight}; return {h:e.getBoundingClientRect().height, sw:e.scrollWidth, cw:e.clientWidth, tw:Math.round(t.width), th:Math.round(t.height), disp:getComputedStyle(e).display}; }, nav);
     await tiles.nth(2).click(); await page.waitForTimeout(400);
-    const after = await page.evaluate(n => { const e=document.querySelector(n); const t=e.querySelector(".wk-d").getBoundingClientRect(); return {h:e.getBoundingClientRect().height, sw:e.scrollWidth, cw:e.clientWidth, tw:Math.round(t.width), th:Math.round(t.height), disp:getComputedStyle(e).display}; }, nav);
+    const after = await page.evaluate(n => { const e=document.querySelector(n); const x=e.querySelector(".wk-d"), t={width:x.offsetWidth,height:x.offsetHeight}; return {h:e.getBoundingClientRect().height, sw:e.scrollWidth, cw:e.clientWidth, tw:Math.round(t.width), th:Math.round(t.height), disp:getComputedStyle(e).display}; }, nav);
     expect(after.disp).toBe("grid"); expect(after.sw).toBeLessThanOrEqual(after.cw + 1);
     expect(after.tw).toBe(before.tw); expect(after.th).toBe(before.th);
   }

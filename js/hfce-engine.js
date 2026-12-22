@@ -260,7 +260,10 @@ let A = (() => { const s = load(KEY_A); return migrateA(s) || clone(DEFAULTS); }
 const saveA = () => save(KEY_A, { ed: A.ed || {} });
 if (load(KEY_A)) saveA();
 // labs were briefly priced per m²: a saved lab "count" in the hundreds is really its area
+const NUM_IN = { units: 1, area: "", year: 2026, opsYears: 3, opsAdj: 0, opsScope: 0, ops: 0 };
 function fixLabUnits(o) {
+  Object.keys(NUM_IN).forEach(k => { const v = o[k]; if (v == null || typeof v === "number") return; const n = v === "" ? NaN : Number(v); o[k] = isFinite(n) ? n : NUM_IN[k]; });
+  const dv = o.boq && o.boq.drv; if (dv && typeof dv === "object") Object.keys(dv).forEach(k => { if (typeof dv[k] !== "number") { const n = Number(dv[k]); if (dv[k] !== "" && isFinite(n)) dv[k] = n; else delete dv[k]; } });
   const t = A.types[o.type];
   if (t && t.eqByArea && Number(o.units) > 100 && !(Number(o.area) > 0)) { o.area = Number(o.units); o.units = 1; }
   return o;
@@ -1137,7 +1140,7 @@ function renderCalc() {
   if (capOff) $("cmp-title").textContent = "تفصيل تكلفة التشغيل";
   $("cmp-hint").hidden = capOff;
   $("sum-desc").textContent = (capOff ? `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}` : `${R.C.name}، ${R.t.ar}، ${fmt(R.n)} ${unit}، ${SC[k]}، ${R.pk.name}، مستوى ${R.lvl.name}، تقدير ${CLS[R.cls].ar}، ${R.loc.name}`) +
-    (O ? `، ${opsName(O)} لمدة ${yrsTxt(O.years)}` : "") + (inp.year > A.baseYear ? `، تنفيذ ${inp.year}` : "");
+    (O ? `، ${opsName(O)} لمدة ${yrsTxt(O.years)}` : "") + (inp.year > A.baseYear ? `، تنفيذ ${Number(inp.year)}` : "");
   $("k-total-label").textContent = O ? (capOff ? "إجمالي تكلفة التشغيل" : "الإجمالي شامل التشغيل") : "الإجمالي التقديري";
   countUp($("k-total"), calcPrev.t, grand); calcPrev.t = grand;
   const ku = O ? O.cur.annual : col.perUnit;
@@ -1289,7 +1292,7 @@ function renderBoq() {
   $("bq-drv").innerHTML = shown.map(k => {
     const ed = drvOv[k] != null, v = bq.r.drv[k], note = !EN && BQ.NOTE[k] ? BQ.NOTE[k] : "";
     return `<label class="field bq-d ${ed ? "ed" : ""}"><span>${esc(EN ? BQ.DRV[k][1] : BQ.DRV[k][0])}</span>
-      <span class="bq-d-in"><input type="number" min="0" step="1" inputmode="numeric" value="${v}" data-k="drv:${k}" data-f="drv">${ed ? `<button type="button" class="linkbtn" data-act="drvreset" data-key="${k}" title="القيمة القياسية ${bq.r.base[k]}">↺ ${bq.r.base[k]}</button>` : ""}</span>
+      <span class="bq-d-in"><input type="number" min="0" step="1" inputmode="numeric" value="${esc(v)}" data-k="drv:${k}" data-f="drv">${ed ? `<button type="button" class="linkbtn" data-act="drvreset" data-key="${k}" title="القيمة القياسية ${bq.r.base[k]}">↺ ${bq.r.base[k]}</button>` : ""}</span>
       ${note ? `<small class="hint">${esc(note)}</small>` : ""}</label>`;
   }).join("");
 
@@ -2244,7 +2247,7 @@ function cfStatusHtml(S, conf, nLines) {
   const offers = (S.offers || []).slice().sort((a, b) => (a.at || "").localeCompare(b.at || ""));
   let h = `<p class="cf-st" data-no-tr>${TT(`القيمة المؤكدة بمصادر <b>${Math.floor(conf * 100 + 1e-9)}%</b>. البنود في القالب ${fmt(nLines)}، والمؤكدة كمياتها من المخططات ${fmt(qn)}${qby.length ? ` (${esc(qby.join("، "))})` : ""}.`,
     `Value confirmed with sources <b>${Math.floor(conf * 100 + 1e-9)}%</b>. Template items ${fmt(nLines)}, quantities confirmed from drawings ${fmt(qn)}${qby.length ? ` (${esc(qby.join(", "))})` : ""}.`)}</p>`;
-  if (offers.length) h += `<div class="tablewrap"><table class="bq-table cf-tb" data-no-tr><thead><tr><th>${TT("المقدم", "Bidder")}</th><th>${TT("رقم العرض", "Quotation")}</th><th>${TT("التاريخ", "Date")}</th><th class="n">${TT("البنود المسعرة", "Priced items")}</th><th>${TT("الحالة", "Status")}</th><th></th></tr></thead><tbody>${offers.map(o => `<tr><td>${esc(o.by)}</td><td>${esc(o.ref)}</td><td class="num">${esc(o.at || "")}</td><td class="n">${fmt(Object.keys(o.p || {}).length)}</td><td>${cfLive(o) ? TT("ساري", "Valid") : `<b class="cf-exp">${TT("منتهي الصلاحية", "Expired")}</b>`}</td><td><button type="button" class="linkbtn" data-cfx="del:${o.id}">${TT("حذف", "Delete")}</button></td></tr>`).join("")}</tbody></table></div>`;
+  if (offers.length) h += `<div class="tablewrap"><table class="bq-table cf-tb" data-no-tr><thead><tr><th>${TT("المقدم", "Bidder")}</th><th>${TT("رقم العرض", "Quotation")}</th><th>${TT("التاريخ", "Date")}</th><th class="n">${TT("البنود المسعرة", "Priced items")}</th><th>${TT("الحالة", "Status")}</th><th></th></tr></thead><tbody>${offers.map(o => `<tr><td>${esc(o.by)}</td><td>${esc(o.ref)}</td><td class="num">${esc(o.at || "")}</td><td class="n">${fmt(Object.keys(o.p || {}).length)}</td><td>${cfLive(o) ? TT("ساري", "Valid") : `<b class="cf-exp">${TT("منتهي الصلاحية", "Expired")}</b>`}</td><td><button type="button" class="linkbtn" data-cfx="del:${esc(o.id)}">${TT("حذف", "Delete")}</button></td></tr>`).join("")}</tbody></table></div>`;
   if (qn) h += `<button type="button" class="linkbtn" data-cfx="clearq">${TT("إلغاء الكميات المرفوعة", "Remove the uploaded quantities")}</button>`;
   return h;
 }
@@ -3859,7 +3862,7 @@ function renderDash() {
       ["الاحتياطي", bc / ar, "step", `${pct(cont[kb])} من أعمال البناء${R.dcr ? `، واحتياطي التصميم ${pct(R.dcr)}` : ""}`],
       ["تكلفة البناء الكاملة للمتر المربع", (sel.b + sel.x + sel.s + bc) / ar, "sub", "دون الأجهزة والتأثيث"],
       ["الأجهزة الطبية والتأثيث", eqf / ar, "step", "مع احتياطيها"],
-      ["التصعيد حتى سنة التنفيذ", sel.escv / ar, "step", `سنة التنفيذ ${inp.year}`],
+      ["التصعيد حتى سنة التنفيذ", sel.escv / ar, "step", `سنة التنفيذ ${Number(inp.year) || A.baseYear}`],
       ["التكلفة الشاملة للمتر المربع", sel.total / ar, "tot", "كل البنود"]
     ].filter(r => r[2] !== "step" || r[1] > 0.5);
     const fmax = Math.max(...steps.map(r => r[1]), 1);
@@ -3874,7 +3877,7 @@ function renderDash() {
     $("d-m2-sub").textContent = `${R.t.ar}، ${R.C.name}، مستوى ${R.lvl.name}، ${R.loc.name}، ${R.pk.w ? SC[k] : "بناء جديد"}`;
     $("d-m2-note").innerHTML = `سعر البناء المرجعي ${numSpan(R.rate)} ر.س/م² × معامل نوع المنشأة ${R.t.cf.toFixed(2)}` +
       (S.bld[kb] !== 1 && !R.wk ? ` × معامل نطاق العمل ${S.bld[kb].toFixed(2)}` : "") + (kb && R.wk ? "، والتأهيل محسوب من جدول بنود التأهيل التفصيلي" : "") + (R.loc.f !== 1 ? ` × معامل الموقع ${R.loc.f.toFixed(2)}` : "") +
-      `. بأسعار سنة الأساس ${A.baseYear}` + (R.escF > 1 ? `، ويعادل ${numSpan(bldM2 * R.escF)} ر.س/م² في سنة التنفيذ ${inp.year}` : "") + "." +
+      `. بأسعار سنة الأساس ${A.baseYear}` + (R.escF > 1 ? `، ويعادل ${numSpan(bldM2 * R.escF)} ر.س/م² في سنة التنفيذ ${Number(inp.year) || A.baseYear}` : "") + "." +
       (kb ? ` سعر البناء الجديد لنفس المنشأة ${numSpan(R.rate * R.t.cf * S.bld[0] * R.loc.f)} ر.س/م².` : "") +
       (R.pk.w ? "" : " النطاق المختار لا يشمل البناء، فالسعر هنا مرجعي لمبنى جديد.");
     const lv = A.levels.map((l, i) => ({ i, name: l.name, v: bldRate(R.C, i, R.loc.f) }));
@@ -4922,7 +4925,7 @@ function prjDraw() {
       <td>${esc(prjDate(p.updated_at))}</td>
       <td><div class="acts">${(() => { const st = p.status || "draft", B = (a, t, g) => `<button type="button" class="btn${g ? " ghost" : ""}" data-pa="${a}" data-id="${id}">${t}</button>`;
         return B("open", "فتح") + (st === "draft" ? B("send", "إرسال للمراجعة", 1) : st === "approved" ? B("ver", "إصدار جديد", 1) : B("wd", "سحب من المراجعة", 1))
-          + B("dup", "نسخة بديلة", 1) + B("act", "السعر الفعلي", 1) + B("ren", "إعادة تسمية", 1) + B("log", "السجل", 1) + (st === "draft" ? B("del", "حذف", 1) : ""); })()}</div></td>
+          + B("dup", "نسخة بديلة", 1) + B("act", "السعر الفعلي", 1) + (st === "draft" ? B("ren", "إعادة تسمية", 1) : "") + B("log", "السجل", 1) + (st === "draft" ? B("del", "حذف", 1) : ""); })()}</div></td>
     </tr>`; }).join("")
     : `<tr><td colspan="10" class="hint">${!prjLoaded ? "" : PRJ.length ? "لا توجد مشاريع مطابقة للبحث أو التصفية." : "لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى."}</td></tr>`;
   const filtered = view.length !== PRJ.length;
@@ -5277,7 +5280,7 @@ window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
 window.__eduHost = { A: () => A, D: DEFAULTS, idxState, idxRefresh, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob, DX, bkGen, CS_TXT, prjErr, prjNote, prjDiff, prjBadge, xlBrand, xlFoot, ART,
-  cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
+  wkPrice, cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
 buildInputs(); syncInputs(); renderCalc(); renderRef(); renderBrk(); renderAssumptions();
