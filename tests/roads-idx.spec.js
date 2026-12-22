@@ -35,6 +35,18 @@ test("the yearly escalation covers only the years after the latest release, and 
   expect(q).toBeCloseTo(20 * EW * 1.04, 2);
 });
 
+test("rates already moved to the base year start from the later month, so the year is not counted twice", async ({ page }) => {
+  const c = withIdx(); c.idx.rd.cb1 = { m: "2026-10", v: 102 }; for (const k of ["die", "asu", "asf"]) c.idx.rd.s[k].b1 = Object.assign({}, c.idx.rd.s[k].now);
+  c.roads.rate = Object.assign({}, c.roads.rate, { ib1: ["pipe", "mark"] });
+  await openRoads(page, { cfg: c });
+  let a = await st(page);
+  expect(a.l.pipe.p).toBe(20); expect(a.l.cut.p).toBeCloseTo(20 * EW, 2);
+  // the next release moves both, each from its own month
+  await page.evaluate(() => { const A = window.__eduHost.A(); A.idx = JSON.parse(JSON.stringify(A.idx)); A.idx.cci.now = { m: "2026-11", v: 104.04 }; });
+  await setK(page, "len", 10.001); a = await st(page);
+  expect(a.l.pipe.p).toBeCloseTo(20 * (0.1 + 0.9 * 1.02), 2); expect(a.l.cut.p).toBeCloseTo(20 * (0.1 + 0.9 * (0.2 * 2 + 0.8 * 1.0404)), 2);
+});
+
 test("the indices page shows each index with its publisher, release and official source, and the refresh button reprices", async ({ page }) => {
   const errors = await openRoads(page, { cfg: withIdx() });
   const ln = page.locator("#rd-ixl"), c = page.locator("#rd-ix");
@@ -71,6 +83,8 @@ test("a saved project keeps its price when a new release comes out, until the us
     window.__rpc = async (f, a) => { if (f === "list_my_projects") return db.rows.map(r => ({ id: r.id, name: r.name, sector: "roads", type: "طريق", total: r.totals.total, status: "draft" }));
       if (f === "save_my_project") { db.saves.push(JSON.parse(JSON.stringify(a))); const id = a.p_id || 1; db.rows = [{ id, name: a.p_name, inputs: a.p_inputs, totals: a.p_totals }]; return { id }; }
       if (f === "get_my_project") return JSON.parse(JSON.stringify(db.rows[0])); throw new Error(f); }; });
+  await page.evaluate(() => { const D = window.__eduHost.D.roads.rate; D.ib1 = ["pipe"]; const A = window.__eduHost.A(); A.idx = JSON.parse(JSON.stringify(A.idx)); A.idx.rd.cb1 = { m: "2026-10", v: 102 }; for (const k of ["die", "asu", "asf"]) A.idx.rd.s[k].b1 = Object.assign({}, A.idx.rd.s[k].now); });
+  await setK(page, "len", 11);
   const t0 = (await st(page)).total;
   await page.click('#roads [data-rtab="prj"]'); await page.fill("#rd-prj-name", "طريق محفوظ"); await page.click("#rd-prj-new");
   await expect(page.locator("#rd-prj-st")).toHaveText("تم حفظ المشروع.");
