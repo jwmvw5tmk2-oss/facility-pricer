@@ -228,7 +228,7 @@ test("an interchange is priced by the deck of its bridge: a published default ar
   await setK(page, "inq.ic", 1); let s = await st(page);
   // on an open road the bridge crosses the 9 m platform and its side slopes: (9 + 20) x 10
   expect(s.l.icb).toMatchObject({ q: 290, p: 20, k: "ref", ref: 1 }); expect(s.l.ic).toBeUndefined(); expect(s.gap).toBe(0);
-  expect(s.sub).toBeCloseTo(a.sub + 5800, 4);
+  expect(s.sub).toBeCloseTo(a.sub + 5800 + s.l.icr.q * s.l.icr.p + s.l.icx.q * s.l.icx.p + s.l.icf.q * s.l.icf.p, 4);
   await setK(page, "rc", "street"); expect((await st(page)).l.icb.q).toBe(1000);   // in a city, the published junction bridge
   await page.click('#rd-form [name="rd-work"][value="str"]', { force: true }); expect((await st(page)).l.icb).toBeUndefined();   // not part of a rehabilitation
   await page.click('#rd-form [name="rd-work"][value="new"]', { force: true }); await setK(page, "rc", "main");
@@ -266,5 +266,39 @@ test("an interchange beside other bridges warns against counting its bridge twic
   const errors = await openRoads(page);
   await setK(page, "inq.ic", 1); await expect(page.locator("#rd-warn")).not.toContainText("مرتين");
   await setK(page, "inq.bridge", 500); await expect(page.locator("#rd-warn")).toContainText("مرتين");
+  expect(errors).toEqual([]);
+});
+
+test("on an open road an interchange carries its ramps, its crossroad approaches and their fill", async ({ page }) => {
+  const errors = await openRoads(page);
+  await setK(page, "inq.ic", 2);
+  let s = await st(page);
+  // per interchange: 4 ramps of 100 m and 50 m of speed change lanes, 10 m wide; two approaches of 5 m at 5% on a 10 m top
+  expect(s.l.icr).toMatchObject({ q: 9000, ref: 1 }); expect(s.l.icx.q).toBe(4000);
+  // the m2 rate is the road's own pavement: asphalt 0.8, base 3, subbase 4, prime 20, clearing 20, subgrade 20
+  expect(s.l.icr.p).toBeCloseTo(67.8, 6); expect(s.l.icx.p).toBeCloseTo(67.8, 6);
+  // fill with 2:1 slopes: approaches 2 x 100 x (10 x 5 / 2 + 2 x 25 / 3), ramps from 0.725 m at the crossroad to the ground
+  expect(s.l.icf.q).toBeCloseTo(2 * (8333.3333 + 1590.1667), 1); expect(s.l.icf.p).toBe(20); expect(s.gap).toBe(0);
+  await expect(page.locator("#rd-warn")).toContainText("منحدرات التقاطع"); await expect(page.locator('#rd-form [data-rk="inq.icr"]')).toHaveAttribute("placeholder", "900");
+  // the length and the fill of the drawings replace the defaults, and zero removes the item
+  await setK(page, "inq.icr", 600); await setK(page, "inq.icf", 5000); s = await st(page);
+  expect(s.l.icr.q).toBe(6000); expect(s.l.icf.q).toBe(5000);
+  await setK(page, "inq.icr", 0); s = await st(page); expect(s.l.icr).toBeUndefined(); await setK(page, "inq.icr", "");
+  // a rate entered for a layer of the road reaches the ramps
+  await page.evaluate(() => { const E = window.__roadsState().E; E.rt = { pv_ACHRA_40: { p: 10, k: "quote", s: "x", d: "2026-01-01" }, fill: { p: 50, k: "quote", s: "x", d: "2026-01-01" } }; }); await setK(page, "len", 11);
+  s = await st(page); expect(s.l.icr.p).toBeCloseTo(77, 6); expect(s.l.icf.p).toBe(50);
+  expect(errors).toEqual([]);
+});
+
+test("ramps are not counted twice: a city bridge carries its own, and the corridor fill holds the interchange fill", async ({ page }) => {
+  const errors = await openRoads(page);
+  await setK(page, "inq.ic", 1); await setK(page, "rc", "street");
+  let s = await st(page); expect(s.l.icb.q).toBe(1000); for (const k of ["icr", "icx", "icf"]) expect(s.l[k], k).toBeUndefined();
+  await expect(page.locator("#rd-warn")).toContainText("ضمن سعر الجسر");
+  await setK(page, "inq.icr", 300); expect((await st(page)).l.icr.q).toBe(3000); await setK(page, "inq.icr", "");   // ramps beyond the bridge
+  await setK(page, "rc", "dual"); s = await st(page);
+  expect(s.l.icr.q).toBe(4500); expect(s.l.icf).toBeUndefined(); await expect(page.locator("#rd-warn")).toContainText("متوسط ردم المحور");
+  await setK(page, "inq.fill", 900); s = await st(page); expect(s.l.icf.q).toBeGreaterThan(8000);   // the project's own road fill leaves the interchange apart
+  await page.click('#rd-form [name="rd-work"][value="str"]', { force: true }); s = await st(page); expect(s.l.icr).toBeUndefined();
   expect(errors).toEqual([]);
 });
