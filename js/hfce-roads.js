@@ -219,6 +219,7 @@
     scn: "sur", rpot: "", rcrk: "", rdeep: "", rmill: "", rovf: "", rovs: "", rseal: 0, inq: {}, qo: {}, rt: {}, an: {},
     stage: "scope", cls: 5, cpct: "", supm: "", supr: "", util: "", pse: "", tdate: "", out: { eng: "", by: "", chk: "", ct: "", sta: "" } };
   let E = null, last = null, TAB = "calc", bound = false, OPEN = null;
+  let PJ = [], pjCur = null, pjBusy = false, pjLoaded = false;   // saved projects of the account; pjCur: { id, name, s } with the inputs as last saved
   const $ = id => document.getElementById(id), L = () => window.HFCE_ROADS, H = () => window.__eduHost;
   const D = () => { const h = H(); return h && h.D && h.D.roads ? h.D.roads : null; };
   const EN = () => !!(window.__i18n && window.__i18n.EN), T = (ar, en) => EN() ? en : ar, P = a => a ? (EN() ? a[1] : a[0]) : "";
@@ -228,8 +229,16 @@
   const nm = o => o ? (EN() ? o.en : o.ar) : "";
   // range texts of the reference data (CBR and traffic bands) read in English
   const rg = t => EN() ? String(t).replace(/أقل من/g, "below").replace(/أكثر من/g, "above").replace(/^من /, "").replace(/ إلى /g, " to ").replace(/ و/g, " and ").replace(/and(\d)/g, "and $1") : t;
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") return Object.assign(JSON.parse(JSON.stringify(DEF)), s); } catch (e) {} return JSON.parse(JSON.stringify(DEF)); }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) {} }
+  const fresh = () => JSON.parse(JSON.stringify(DEF));
+  // the draft on the device, with the saved project it belongs to
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (s && typeof s === "object") { const p = s._pj; delete s._pj; if (p && Number(p.id) > 0 && typeof p.s === "string") pjCur = { id: Number(p.id), name: String(p.name || ""), s: p.s }; return Object.assign(fresh(), s); } } catch (e) {}
+    return fresh();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(pjCur ? Object.assign({}, E, { _pj: pjCur }) : E)); } catch (e) {} }
+  // unsaved work: any difference from the saved project, or from the default example when nothing is saved
+  const dirty = () => JSON.stringify(E) !== (pjCur ? pjCur.s : JSON.stringify(DEF));
 
   const fld = (k, lab, v, a) => `<label class="field"><span>${esc(lab)}</span><input type="number" data-rk="${k}" value="${esc(v)}" ${a || ""}></label>`;
   const sel = (k, lab, opts, cur) => `<label class="field"><span>${esc(lab)}</span><select data-rk="${k}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(cur) === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
@@ -307,6 +316,9 @@
     if (E.kind === "rehab") { const o = E.scn === "str" ? "sur" : "str", Y = lb.price(Object.assign({}, E, { scn: o }), R);
       $("rd-build").innerHTML += `<tr><td>${o === "str" ? T("السيناريو الإنشائي للمقارنة", "Structural scenario, for comparison") : T("السيناريو السطحي للمقارنة", "Surface scenario, for comparison")}${Y.gap ? ` (${T("بنود بدون سعر:", "items without a rate:")} ${Y.gap})` : ""}</td><td class="n">${fmt(Y.total)}</td></tr>`; }
     if (X.gap) $("rd-build").innerHTML += `<tr><td colspan="2" class="hint">${T("الإجمالي ناقص قيمة البنود غير المسعرة، ولا تدخل بقيمة صفر.", "The total lacks the unpriced items; they do not count as zero.")}</td></tr>`;
+    { const d = dirty(), u = $("rd-unsaved"); u.hidden = !d && !pjCur;
+      u.textContent = d ? (pjCur ? T("تعديلات غير محفوظة على المشروع المفتوح: ", "Unsaved changes to the open project: ") + pjCur.name : T("هذا التقدير غير محفوظ في حسابك. احفظه من صفحة مشاريعي.", "This estimate is not saved to your account. Save it from the My projects page."))
+        : T("المشروع المفتوح محفوظ: ", "The open project is saved: ") + (pjCur ? pjCur.name : ""); u.classList.toggle("err", d); }
     if (TAB === "boq") renderBoq(X);
     if (TAB === "out") renderOut(X);
   }
@@ -344,14 +356,14 @@
   // comparisons outside the total, and the form fields
   function renderOut(X) {
     const R = D(), lb = L(), C = R.cmp || {}, usd = 3.75;
-    let h = `<table class="bq-table"><thead><tr><th>${T("المرجع", "Benchmark")}</th><th>${T("نوع العمل", "Work type")}</th><th class="n">${T("دولار لكل كم", "USD per km")}</th><th>${T("السنوات", "Years")}</th></tr></thead><tbody>`;
+    let h = `<div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("المرجع", "Benchmark")}</th><th>${T("نوع العمل", "Work type")}</th><th class="n">${T("دولار لكل كم", "USD per km")}</th><th>${T("السنوات", "Years")}</th></tr></thead><tbody>`;
     (C.rocks || []).forEach(r => { h += `<tr><td>ROCKS ${r.k === "a" ? T("فعلي", "actual") : T("تقديري", "estimate")} (${r.n})</td><td>${esc(r.w)}<div class="hint">${esc(r.cn)}</div></td><td class="n">${fmt(r.md)}${r.lo != null && r.n > 1 ? `<div class="hint">${fmt(r.lo)} ${T("إلى", "to")} ${fmt(r.hi)}</div>` : ""}</td><td>${esc(r.y)}</td></tr>`; });
-    h += `</tbody></table><p class="hint">${T(`تقديرك ${fmt(X.perKm / usd)} دولار لكل كم بسعر صرف ${usd}. أرقام ROCKS بأسعار سنة الإنجاز وبدون تعديل، للمقارنة فقط وخارج الإجمالي.`, `Your estimate is ${fmt(X.perKm / usd)} USD per km at ${usd} SAR per USD. ROCKS figures are at the completion-year prices, unadjusted, for comparison only and outside the total.`)}</p>`;
+    h += `</tbody></table></div><p class="hint">${T(`تقديرك ${fmt(X.perKm / usd)} دولار لكل كم بسعر صرف ${usd}. أرقام ROCKS بأسعار سنة الإنجاز وبدون تعديل، للمقارنة فقط وخارج الإجمالي.`, `Your estimate is ${fmt(X.perKm / usd)} USD per km at ${usd} SAR per USD. ROCKS figures are at the completion-year prices, unadjusted, for comparison only and outside the total.`)}</p>`;
     const br = X.B.lines.find(l => l.id === "bridge");
-    h += `<h3>${T("الجسور، للمقارنة فقط", "Bridges, comparison only")}</h3><table class="bq-table"><tbody>` +
+    h += `<h3>${T("الجسور، للمقارنة فقط", "Bridges, comparison only")}</h3><div class="tablewrap"><table class="bq-table"><tbody>` +
       (C.ardot || []).map(a => `<tr><td>ARDOT 2023 ${esc(P([a[1], a[2]]))}</td><td class="n">${fmt(a[3] * 10.7639 * usd)} ${T("ر.س/م²", "SAR/m2")}<div class="hint">${a[3]} USD/ft²</div></td></tr>`).join("") +
       (C.stone || []).map(s => `<tr><td>Stonehaven 2025 ${esc(P([s[1], s[2]]))}</td><td class="n">${fmt(s[3])} ${T("إلى", "to")} ${fmt(s[4])} ${T("ر.س/م²", "SAR/m2")}</td></tr>`).join("") +
-      (br && br.p != null ? `<tr class="tot"><td>${T("سعر الجسر في تقديرك", "Bridge rate in your estimate")}</td><td class="n">${fmt(br.p)} ${T("ر.س/م²", "SAR/m2")}</td></tr>` : "") + `</tbody></table>`;
+      (br && br.p != null ? `<tr class="tot"><td>${T("سعر الجسر في تقديرك", "Bridge rate in your estimate")}</td><td class="n">${fmt(br.p)} ${T("ر.س/م²", "SAR/m2")}</td></tr>` : "") + `</tbody></table></div>`;
     h += `<p class="hint">${T("طرق الاقتراب والإزالة خارج أسعار أركنساس. Stonehaven يحسب المتر على أساس GFA ما لم يذكر غير ذلك.", "Approaches and removal are outside the Arkansas rates. Stonehaven counts the m2 on a GFA basis unless stated.")}</p>`;
     $("rd-cmp").innerHTML = h;
     const o = E.out || {};
@@ -403,7 +415,95 @@
     setTimeout(() => { $("rd-xst").textContent = ""; }, 4000);
   }
 
+  // ---------------------------------------------------------------- my projects: saved in the account on the server, like the other sectors
+  const pjSay = (m, err) => { const st = $("rd-prj-st"); st.textContent = m || ""; st.classList.toggle("err", !!err); };
+  const pjErr = e => { const m = H().prjErr ? H().prjErr(e) : "تعذر تنفيذ العملية."; return (window.__trText || (x => x))(m); };
+  async function pjCall(fn, args) {
+    if (!window.__rpc) { const e = new Error("no session"); e.code = "no_session"; throw e; }
+    if (navigator.onLine === false) { const e = new Error("offline"); e.code = "offline"; throw e; }
+    return window.__rpc(fn, args);
+  }
+  // the summary shown in the list; an estimate with unpriced items says so next to its type
+  function pjSnap() {
+    const X = L().price(E, D()), n = E.kind === "new", g = X.gap || X.B.gaps.length, note = H().prjNote ? H().prjNote($("rd-prj-note").value) : $("rd-prj-note").value.trim().slice(0, 500);
+    const snap = { v: 1, sector: "roads", type: (n ? "طريق جديد" : "إعادة تأهيل طريق قائم") + (g ? "، التسعير غير مكتمل" : ""), typeEn: (n ? "New road" : "Road rehabilitation") + (g ? ", pricing incomplete" : ""),
+      unit: "كم", units: num0(E.len), area: Math.round(X.B.W.paved * X.B.L), scope: n ? E.surf : E.scn, cls: +E.cls || 5, gap: X.gap, total: Math.round(X.total) };
+    if (note) snap.note = note;
+    return snap;
+  }
+  const num0 = v => (isFinite(+v) ? +v : 0);
+  const pjDefName = () => (E.name || `${E.kind === "new" ? T("طريق جديد", "New road") : T("تأهيل طريق", "Road rehabilitation")} ${fmt2(E.len)} ${T("كم", "km")}`).slice(0, 120);
+  async function pjLoad() {
+    try { const r = await pjCall("list_my_projects"); PJ = Array.isArray(r) ? r.filter(p => p.sector === "roads") : []; pjLoaded = true; $("rd-prj-off").hidden = true; }
+    catch (e) { PJ = []; pjLoaded = false; const o = $("rd-prj-off"); o.hidden = false; o.textContent = pjErr(e); }
+    if (pjCur && pjLoaded && !PJ.some(p => Number(p.id) === pjCur.id)) { pjCur = null; save(); render(); }
+    pjDraw();
+  }
+  function pjDraw() {
+    const df = new Intl.DateTimeFormat(EN() ? "en-GB" : "ar-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }), day = v => { try { return df.format(new Date(v)); } catch (e) { return ""; } };
+    $("rd-prj-rows").innerHTML = PJ.length ? PJ.map(p => { const id = Number(p.id);
+      return `<tr class="${pjCur && pjCur.id === id ? "open" : ""}"><td><span data-no-tr>${esc(p.name || "")}</span>${p.note ? `<span class="pnote" data-no-tr>${esc(p.note)}</span>` : ""}</td><td data-no-tr>${esc(T(p.type, p.typeEn || p.type))}</td>
+        <td class="n">${fmt2(p.units)}</td><td class="n">${fmt(p.total)}</td><td>${esc(day(p.updated_at))}</td>
+        <td><div class="acts"><button type="button" class="btn" data-rpj="open" data-id="${id}">${T("فتح", "Open")}</button><button type="button" class="btn ghost" data-rpj="ren" data-id="${id}">${T("إعادة تسمية", "Rename")}</button><button type="button" class="btn ghost" data-rpj="del" data-id="${id}">${T("حذف", "Delete")}</button></div></td></tr>`; }).join("")
+      : `<tr><td colspan="6" class="hint">${pjLoaded ? T("لا توجد مشاريع محفوظة بعد. احفظ التقدير الحالي من الأعلى.", "No saved projects yet. Save the current estimate above.") : ""}</td></tr>`;
+    $("rd-prj-upd").hidden = !pjCur;
+    $("rd-prj-cur").textContent = pjCur ? T("المشروع المفتوح: ", "Open project: ") + pjCur.name : "";
+  }
+  async function pjSave(asNew) {
+    if (pjBusy || (!asNew && !pjCur)) return;
+    const name = $("rd-prj-name").value.trim();
+    if (!name || name.length > 120) { pjSay(T("اكتب اسما للمشروع لا يزيد على 120 حرفا.", "Enter a project name of up to 120 characters."), true); $("rd-prj-name").focus(); return; }
+    pjBusy = true; pjSay(T("جار الحفظ…", "Saving…"));
+    try {
+      const at = JSON.stringify(E), base = !asNew && pjCur ? JSON.parse(pjCur.s) : null;
+      const r = await pjCall("save_my_project", { p_id: asNew ? null : pjCur.id, p_name: name, p_inputs: JSON.parse(at), p_totals: pjSnap(), p_changes: base && H().prjDiff ? H().prjDiff(base, E) : null });
+      pjCur = { id: Number(r && r.id), name, s: at }; save(); render();
+      pjSay(asNew ? T("تم حفظ المشروع.", "Project saved.") : T("تم حفظ التعديلات على المشروع.", "Changes saved to the project.")); pjBusy = false; await pjLoad(); return;
+    } catch (e) { pjSay(pjErr(e), true); }
+    pjBusy = false;
+  }
+  async function pjAct(act, id) {
+    const p = PJ.find(x => Number(x.id) === id); if (!p || pjBusy) return;
+    if (act === "open") {
+      if (dirty() && !confirm(T("فتح المشروع يستبدل المدخلات الحالية، وفيها تعديلات غير محفوظة. هل تريد المتابعة؟", "Opening the project replaces the current inputs, which have unsaved changes. Continue?") + "\n\n" + p.name)) return;
+      pjBusy = true; pjSay(T("جار فتح المشروع…", "Opening the project…"));
+      try {
+        const r = await pjCall("get_my_project", { p_id: id }), s0 = r && r.inputs;
+        if (!s0 || typeof s0 !== "object" || !["new", "rehab"].includes(s0.kind)) throw new Error("bad_inputs");
+        E = Object.assign(fresh(), s0); OPEN = null; pjCur = { id, name: r.name, s: JSON.stringify(E) };
+        $("rd-prj-name").value = r.name; $("rd-prj-note").value = r.totals && typeof r.totals.note === "string" ? r.totals.note : "";
+        save(); renderForm(); pjSay(""); pjBusy = false; tab("calc"); return;
+      } catch (e) { pjSay(/bad_inputs/.test(e && e.message) ? T("تعذر فتح المشروع لأن بياناته لا تتوافق مع هذا الإصدار.", "The project could not be opened because its data does not match this version.") : pjErr(e), true); }
+      pjBusy = false; return;
+    }
+    if (act === "ren") {
+      const v = prompt(T("الاسم الجديد للمشروع:", "New project name:"), p.name); if (v == null) return;
+      const name = v.trim(); if (!name || name.length > 120) { pjSay(T("اكتب اسما للمشروع لا يزيد على 120 حرفا.", "Enter a project name of up to 120 characters."), true); return; }
+      pjBusy = true;
+      try { await pjCall("rename_my_project", { p_id: id, p_name: name }); if (pjCur && pjCur.id === id) { pjCur.name = name; $("rd-prj-name").value = name; save(); render(); } pjSay(T("تمت إعادة التسمية.", "Renamed.")); pjBusy = false; await pjLoad(); return; }
+      catch (e) { pjSay(pjErr(e), true); }
+      pjBusy = false; return;
+    }
+    if (act === "del") {
+      if (!confirm(T("حذف هذا المشروع نهائيا؟ لا يمكن التراجع عن الحذف.", "Delete this project permanently? This cannot be undone.") + "\n\n" + p.name)) return;
+      pjBusy = true;
+      try { await pjCall("delete_my_project", { p_id: id }); if (pjCur && pjCur.id === id) { pjCur = null; save(); render(); } pjSay(T("تم حذف المشروع.", "Project deleted.")); pjBusy = false; await pjLoad(); return; }
+      catch (e) { pjSay(pjErr(e), true); }
+      pjBusy = false;
+    }
+  }
+
   function changed(form) { save(); if (form) renderForm(); render(); }
+  // a cell of the bill changed: the figures are updated at once and the table after the focus has moved, back to the same cell,
+  // so typing a rate, its source and its date in sequence is not interrupted
+  function cellChanged() {
+    save(); last = L().price(E, D());
+    setTimeout(() => {
+      const a = document.activeElement, k = a && a.closest && a.closest("#rd-bq") ? ["rq", "rp", "rv", "rs", "rdt", "rvd", "ran"].find(x => a.dataset[x]) : null, id = k && a.dataset[k];
+      render();
+      if (k) { const n = [...document.querySelectorAll(`#rd-bq [data-${k}]`)].find(x => x.dataset[k] === id); if (n) n.focus({ preventScroll: true }); }
+    }, 0);
+  }
   const setPath = (k, v) => { if (k.startsWith("inq.")) { E.inq = E.inq || {}; const id = k.slice(4); if (v === "" || v == null) delete E.inq[id]; else E.inq[id] = v; } else E[k] = v; };
   function bind() {
     const root = $("roads");
@@ -424,7 +524,7 @@
         E.qo = E.qo || {}; const v = t.value === "" ? null : Math.max(0, +t.value);
         if (v == null || Math.abs(v - l.q0) < 1e-6) delete E.qo[id];
         else { const why = window.prompt(T("سبب تعديل الكمية (مثلا رقم المخطط)", "Reason for the quantity change (e.g. drawing number)"), (E.qo[id] && E.qo[id].r) || ""); E.qo[id] = { q: v, r: (why || "").slice(0, 160) }; }
-        return changed();
+        return cellChanged();
       }
       E.rt = E.rt || {}; const r = E.rt[id] = E.rt[id] || {};
       if (t.dataset.rp) r.p = t.value === "" ? "" : Math.max(0, +t.value);
@@ -432,8 +532,8 @@
       if (t.dataset.rs) r.s = t.value.slice(0, 160);
       if (t.dataset.rdt) r.d = t.value;
       if (t.dataset.rvd) r.v = t.value === "" ? "" : Math.max(0, Math.round(+t.value));
-      if (!(r.p !== "" && r.p != null) && !r.s && !r.d) delete E.rt[id];
-      return changed();
+      if (!(r.p !== "" && r.p != null) && !r.s && !r.d && !r.k) delete E.rt[id];
+      return cellChanged();
     });
     root.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -441,7 +541,10 @@
       if (b.hasAttribute("data-rd-out")) { const o = $("btn-logout"); if (o) o.click(); return; }
       if (b.dataset.rtab) return tab(b.dataset.rtab);
       if (b.hasAttribute("data-rd-x")) return exportXlsx();
-      if (b.hasAttribute("data-rd-reset")) { if (!confirm(T("إعادة المثال الافتراضي؟ تمسح المدخلات والأسعار المدخلة لهذا المشروع.", "Reset to the default example? This clears the inputs and rates entered for this project."))) return; E = JSON.parse(JSON.stringify(DEF)); OPEN = null; return changed(true); }
+      if (b.hasAttribute("data-rd-reset")) { if (!confirm(T("إعادة المثال الافتراضي؟ تمسح المدخلات والأسعار المدخلة لهذا المشروع.", "Reset to the default example? This clears the inputs and rates entered for this project."))) return; E = fresh(); OPEN = null; pjCur = null; $("rd-prj-name").value = ""; $("rd-prj-note").value = ""; return changed(true); }
+      if (b.id === "rd-prj-new") return pjSave(true);
+      if (b.id === "rd-prj-upd") return pjSave(false);
+      if (b.dataset.rpj) return pjAct(b.dataset.rpj, Number(b.dataset.id));
       if (b.hasAttribute("data-rd-jahaf")) { const J = (D().cmp || {}).jahaf; if (!J) return; E.inq = E.inq || {}; E.inq.cut = Math.round(J.cut / J.len * 1000); E.inq.rock = Math.round(J.rock / J.len * 1000); E.inq.fill = Math.round(J.fill / J.len * 1000); return changed(true); }
       if (b.dataset.ran) { OPEN = OPEN === b.dataset.ran ? null : b.dataset.ran; return render(); }
       const box = b.closest(".rd-anb"); if (!box) return;
@@ -453,10 +556,11 @@
     });
   }
   function tab(t) {
-    TAB = ["calc", "boq", "out"].includes(t) ? t : "calc";
+    TAB = ["calc", "boq", "out", "prj"].includes(t) ? t : "calc";
     document.querySelectorAll("#roads [data-rtab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.rtab === TAB)));
-    ["calc", "boq", "out"].forEach(k => { $("rd-p-" + k).hidden = k !== TAB; });
+    ["calc", "boq", "out", "prj"].forEach(k => { $("rd-p-" + k).hidden = k !== TAB; });
     render(); $("roads").scrollTop = 0;
+    if (TAB === "prj") { if (!$("rd-prj-name").value) $("rd-prj-name").value = pjCur ? pjCur.name : pjDefName(); pjDraw(); pjLoad(); }
   }
   function open() {
     if (!H() || !$("roads")) return false;
