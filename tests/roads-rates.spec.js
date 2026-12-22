@@ -78,7 +78,7 @@ test("the method behind the rates is on the estimate page and in the export, in 
   const JSZip = require("jszip"), fs = require("fs");
   const errors = await openRoads(page);
   await page.click('#roads [data-rtab="out"]');
-  await expect(page.locator("#rd-meth li")).toHaveCount(7);
+  await expect(page.locator("#rd-meth li")).toHaveCount(8);
   await expect(page.locator("#rd-meth")).toContainText("AACE 98R-18");
   await expect(page.locator("#rd-cmp")).toContainText("طريق تجريبي منشور");
   await expect(page.locator("#rd-cmp")).toContainText("100,000");

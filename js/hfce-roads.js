@@ -279,8 +279,32 @@
   const EV = { quote: { ar: "عرض سعر", en: "Quotation" }, award: { ar: "عقد مرسى", en: "Awarded contract" }, anal: { ar: "تحليل سعر", en: "Price analysis" }, hist: { ar: "سعر تاريخي", en: "Historical rate" },
     ref: { ar: "سعر مرجعي لليمن", en: "Yemen reference rate" }, one: { ar: "سعر مرجعي لليمن، مصدر واحد", en: "Yemen reference rate, single source" }, sim: { ar: "مشتق من أسعار مرجعية لليمن", en: "Derived from Yemen reference rates" }, pub: { ar: "مشتق من قيمة مشروع منشورة", en: "Derived from a published project value" }, est: { ar: "من تقديرات منشورة لمشاريع في اليمن", en: "From published estimates of projects in Yemen" }, cal: { ar: "معاير على قيم مشاريع منشورة في اليمن", en: "Calibrated on published project values in Yemen" }, for: { ar: "سعر أجنبي منشور", en: "Published foreign rate" } };
   const EVU = ["quote", "award", "hist"];   // the evidence types a user can enter
+  // price indices (data.idx, refreshed daily from their official releases). Each work moves with its own index: earthworks and
+  // granular layers with Yemen diesel in SAR and the construction cost index, asphalt with two published asphalt indices (the
+  // lower one at the low level, the higher at the high level, their mean at the medium), the rest with the construction cost
+  // index. A fixed share of every rate does not move, as in the price adjustment formula of works contracts.
+  const IXG = { as: ["ac", "dbst", "prime", "tack", "patch", "crk", "urb", "mnt"], ew: ["cut", "rock", "fill", "clear", "subg", "base", "sub", "g15", "mill", "shl", "gabion"] };
+  const ixR = o => o && o.base && o.now && o.base.v > 0 && o.now.v > 0 ? o.now.v / o.base.v : 0;
+  function ixState(X) {
+    const d = X && X.rd, S = (d && d.s) || {}, c = ixR(X && X.cci), a = [ixR(S.asu), ixR(S.asf)].filter(v => v > 0), g = ixR(S.die);
+    if (!d || !(c > 0) || !a.length || !(g > 0) || !/^\d{4}-\d{2}/.test(d.asOf || "")) return { on: false };
+    const fx = num(d.fix), wd = num((d.w || {}).die), k = v => fx + (1 - fx) * v, lo = Math.min(...a), hi = Math.max(...a);
+    return { on: true, y: +d.asOf.slice(0, 4), as: [lo, (lo + hi) / 2, hi].map(k), ew: k(wd * g + (1 - wd) * c), cn: k(c) };
+  }
+  const ixGrp = k => IXG.as.includes(k) ? "as" : IXG.ew.includes(k) ? "ew" : "cn";
+  const ixF = (I, k, lv) => { const v = I[ixGrp(k)]; return Array.isArray(v) ? v[lv] : v; };
+  // a published value of year y in the prices of the latest release: the mean of the two published road and structures indices
+  // with their range, or the yearly escalation for a year they do not cover
+  function updF(X, y, by, esc) {
+    const d = (X && X.rd) || {}, S = d.s || {}, h = d.h || {}, one = (o, t, q) => { const b = t && t[q]; return b > 0 && o && o.now && o.now.v > 0 ? o.now.v / b : 0; };
+    if (!(y < by)) return { lo: 1, mid: 1, hi: 1, ix: 0 };
+    const f = one(S.civ, h.civ, y < 2010 ? 2010 : y), u = one(S.nhc, h.nhc, y);
+    if (f > 0 && u > 0) return { lo: Math.min(f, u), mid: (f + u) / 2, hi: Math.max(f, u), ix: 1 };
+    const e = Math.pow(1 + (esc || 0), by - y); return { lo: e, mid: e, hi: e, ix: 0 };
+  }
   // the reference rate of a line: the protected rate at the chosen level, moved from the reference location to the project's
-  // and from the base year to the execution year; x carries the location factors and the yearly escalation of the app
+  // and from the base year to the execution year; x carries the location factors, the yearly escalation and the indices.
+  // b is the same rate before the update, so the effect of the update can be shown
   function refRate(E, l, D, x) {
     const r = D && D.rate; if (!r || !r.it) return null;
     const mm = l.mm > 0 ? l.mm : 0, m = l.mat;
@@ -288,8 +312,8 @@
       : ({ r_pot: ["patch", 1], r_deep: ["patch", 1], r_crk: ["crk", 1], r_mill: ["mill", mm / 1000], r_ov: ["ac", mm / 1000], r_tack: ["tack", 1], r_seal: ["dbst", 1], r_shl: ["shl", 1], r_mnt: ["mnt", 1], r_urb: ["urb", 1] }[l.id] || [l.id, 1]);
     const it = r.it[k]; if (!it || !(f > 0)) return null;
     const lv = [0, 1, 2].includes(+E.lv) ? +E.lv : 1, loc = x && x.locs && x.locs[+E.loc || 0], lf = loc && r.loc > 0 ? (loc.f || 1) / r.loc : 1;
-    const ef = Math.pow(1 + ((x && x.esc) || 0), Math.max(0, (num(E.year) || r.base) - r.base));
-    return { p: Math.round(it[lv] * f * lf * ef * 100) / 100, k: it[3], ref: 1, src: ((r.kind || {})[it[3]] || [""])[0] + (r.at ? `، معايرة ${r.at}` : ""), d: "" };
+    const I = ixState(x && x.ix), ef = (I.on ? ixF(I, k, lv) : 1) * Math.pow(1 + ((x && x.esc) || 0), Math.max(0, (num(E.year) || r.base) - (I.on ? Math.max(I.y, r.base) : r.base)));
+    return { p: Math.round(it[lv] * f * lf * ef * 100) / 100, b: it[lv] * f * lf, k: it[3], ref: 1, src: ((r.kind || {})[it[3]] || [""])[0] + (r.at ? `، معايرة ${r.at}` : ""), d: "" };
   }
   function rateOf(E, l, D, x) {
     const an = (E.an || {})[l.id];
@@ -305,7 +329,7 @@
     if (l.comp) {
       const rows = l.comp.map(c => ({ c, r: rateOf(E, c.l, D, x) })); if (!rows.length || rows.some(a => a.r.p == null)) return { p: null };
       const own = rows.some(a => !a.r.ref), k = rows.some(a => a.r.k === "for") ? "for" : l.comp.length > 1 ? "sim" : rows[0].r.k;
-      return { p: rows.reduce((t, a) => t + a.r.p * a.c.f, 0), k: own ? "anal" : k, ref: own ? 0 : 1, src: own ? "من أسعار بنود الطريق" : ((((D || {}).rate || {}).kind || {})[k] || [""])[0], d: "",
+      return { p: rows.reduce((t, a) => t + a.r.p * a.c.f, 0), b: rows.reduce((t, a) => t + (a.r.ref ? a.r.b : a.r.p) * a.c.f, 0), k: own ? "anal" : k, ref: own ? 0 : 1, src: own ? "من أسعار بنود الطريق" : ((((D || {}).rate || {}).kind || {})[k] || [""])[0], d: "",
         rows: l.comp.length > 1 ? rows.map(a => ({ n: a.c.l.ar, u: UNIT[a.c.l.u].ar, q: a.c.f, p: a.r.p, s: "" })) : [] };
     }
     return refRate(E, l, D, x) || { p: null };
@@ -319,10 +343,10 @@
   const DAY = 864e5;
   function price(E, D, today, x) {
     const B = build(E, D), now = today ? new Date(today) : new Date(), warn = [];
-    let sub = 0, gap = 0, n = 0; const by = { own: 0, yem: 0, for: 0 };
+    let sub = 0, gap = 0, n = 0, upd = 0; const by = { own: 0, yem: 0, for: 0 };
     B.lines.forEach(l => {
       const r = rateOf(E, l, D, x); l.r = r; l.p = r.p; l.amt = r.p != null ? l.q * r.p : null;
-      if (l.amt != null) { sub += l.amt; n++; by[!r.ref ? "own" : r.k === "for" ? "for" : "yem"] += l.amt; } else gap++;
+      if (l.amt != null) { sub += l.amt; n++; if (r.b != null) upd += l.q * (r.p - r.b); by[!r.ref ? "own" : r.k === "for" ? "for" : "yem"] += l.amt; } else gap++;
       if (!r.ref && r.d && r.v > 0 && (now - new Date(r.d)) / DAY > r.v) warn.push([`انتهت صلاحية سعر ${l.ar}`, `The rate of ${l.en} has expired`]);
     });
     // separate lines of the form: engineering supervision by staff and duration, utility relocation, contingencies by stage
@@ -354,10 +378,10 @@
       if (ir && !fc && E.env !== "urban" && B.lines.some(l => l.id === "fill" && l.scen) && num(E.plat) > B.W.form) warn.push(["ردم التقاطع ضمن متوسط ردم المحور فلا يضاف مرة أخرى", "The interchange fill is within the corridor average fill, so it is not added again"]); } }
     if (E.kind === "new" && E.ter === "mount" && E.surf === "paved" && B.lines.some(l => l.scen && l.id === "rock")) warn.push(["الكميات من ترقية طريق ترابي جبلي قائم. شق مسار جديد بالكامل يحتاج كميات الحفر من المسح", "Quantities from the upgrading of an existing mountain track; a wholly new alignment needs excavation quantities from a survey"]);
     if (B.lines.some(l => l.id === "hill" && l.scen)) warn.push(["بند حماية العقبة الجبلية معاير على مشروع منشور واحد، ويستبدل بكميات الجدران والحواجز من المسح", "The escarpment protection item is calibrated on one published project; replace it with the wall and barrier quantities of the survey"]);
-    return { B, sub, gap, n, by, scen, supa, sup, util, cp, cont, total, ac, fh, warn, perKm: num(E.len) > 0 ? total / num(E.len) : 0 };
+    return { B, sub, upd, gap, n, by, scen, supa, sup, util, cp, cont, total, ac, fh, warn, perKm: num(E.len) > 0 ? total / num(E.len) : 0 };
   }
 
-  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, icRamp, refRate, rhv, overlay, design, widths, build, spray, rateOf, anDefault, price };
+  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, icRamp, refRate, ixState, ixGrp, updF, rhv, overlay, design, widths, build, spray, rateOf, anDefault, price };
 })();
 
 /* ---------------------------------------------------------------- the roads page */
@@ -393,7 +417,8 @@
   // range texts of the reference data (CBR and traffic bands) read in English
   const rg = t => EN() ? String(t).replace(/أقل من/g, "below").replace(/أكثر من/g, "above").replace(/^من /, "").replace(/ إلى /g, " to ").replace(/ و/g, " and ").replace(/and(\d)/g, "and $1") : t;
   // location factors and the yearly escalation of the app, for the reference rates
-  const PX = () => { const h = H(), A = h && h.A ? h.A() : null, YE = A && A.countries ? A.countries.find(c => c.id === "YE") || A.countries[0] : null; return { esc: A ? A.esc : 0, base: A ? A.baseYear : 0, locs: YE ? YE.locations : [], levels: A ? A.levels : [] }; };
+  const PX = () => { const h = H(), A = h && h.A ? h.A() : null, YE = A && A.countries ? A.countries.find(c => c.id === "YE") || A.countries[0] : null; return { esc: A ? A.esc : 0, base: A ? A.baseYear : 0, locs: YE ? YE.locations : [], levels: A ? A.levels : [], ix: A ? A.idx : null }; };
+  const UPD = (y, by) => L().updF(PX().ix, y, by, PX().esc);
   const PR = (e, R) => L().price(e, R, null, PX());
   const fresh = () => JSON.parse(JSON.stringify(DEF));
   // fields of the removed estimate form, still present in older drafts and saved projects
@@ -496,10 +521,44 @@
   // published projects with their documented specification, at the medium level and the project's location, moved to the base year
   function refRows(R) {
     const px = PX(), by = (R.rate || {}).base; if (!R.rate) return [];
-    return ((R.cmp || {}).ref || []).map(r => { const X = L().price(Object.assign(fresh(), r.e, { lv: 1, year: by }), R, null, px), pub = r.v * Math.pow(1 + (px.esc || 0), Math.max(0, by - r.y)); return { r, pub, app: X.sub }; }).sort((a, b) => (b.r.c === "award") - (a.r.c === "award"));
+    return ((R.cmp || {}).ref || []).map(r => { const X = L().price(Object.assign(fresh(), r.e, { lv: 1, year: by }), R, null, px), u = UPD(r.y, by), pub = r.v * u.mid; return { r, pub, u, app: X.sub }; }).sort((a, b) => (b.r.c === "award") - (a.r.c === "award"));
   }
   const refTable = m => `<div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("المشروع المنشور ومواصفاته", "Published project and its specification")}</th><th class="n">${T("قيمته بأسعار اليوم (ر.س)", "Its value at current prices (SAR)")}</th><th class="n">${T("حساب التطبيق بنفس المواصفات (ر.س)", "App, same specification (SAR)")}</th><th>${T("نوع القيمة", "Type of value")}</th></tr></thead><tbody>` +
-    m.map(x => { const u = unit(x.r); return `<tr data-ref="${esc(x.r.t)}"><td>${esc(P([x.r.ar, x.r.en]))}<div class="hint">${esc(P(x.r.s))}${T("، ", ", ")}${esc(P(x.r.src))}</div></td><td class="n">${fmt(x.pub)}<div class="hint">${fmt(x.pub / u[0])} ${T("لكل", "per")} ${u[1]}</div></td><td class="n">${fmt(x.app)}<div class="hint">${fmt(x.app / u[0])} ${T("لكل", "per")} ${u[1]}</div></td><td>${esc(P(CV[x.r.c] || CV.est))}</td></tr>`; }).join("") + `</tbody></table></div>`;
+    m.map(x => { const u = unit(x.r); return `<tr data-ref="${esc(x.r.t)}"><td>${esc(P([x.r.ar, x.r.en]))}<div class="hint">${esc(P(x.r.s))}${T("، ", ", ")}${esc(P(x.r.src))}</div></td><td class="n">${fmt(x.pub)}<div class="hint">${fmt(x.pub / u[0])} ${T("لكل", "per")} ${u[1]}</div>${x.u && x.u.ix ? `<div class="hint">${fmt(x.r.v * x.u.lo)} ${T("إلى", "to")} ${fmt(x.r.v * x.u.hi)}</div>` : ""}</td><td class="n">${fmt(x.app)}<div class="hint">${fmt(x.app / u[0])} ${T("لكل", "per")} ${u[1]}</div></td><td>${esc(P(CV[x.r.c] || CV.est))}</td></tr>`; }).join("") + `</tbody></table></div>`;
+
+  // the price indices card: the same card and refresh as the health pricer, with the effect on this estimate
+  const MN = [["يناير", "January"], ["فبراير", "February"], ["مارس", "March"], ["أبريل", "April"], ["مايو", "May"], ["يونيو", "June"], ["يوليو", "July"], ["أغسطس", "August"], ["سبتمبر", "September"], ["أكتوبر", "October"], ["نوفمبر", "November"], ["ديسمبر", "December"]];
+  const mon = (m, ar) => { const p = String(m || "").split("-"), n = MN[+p[1] - 1]; return n ? `${ar ? n[0] : P(n)} ${p[0]}` : String(m || ""); };
+  let ixMsg = "", ixBusy = false;
+  const IXU = { die: ["الأعمال الترابية والطبقات الحبيبية", "Earthworks and granular layers"], cci: ["الخرسانة والتصريف والجسور والعمالة والمعدات", "Concrete, drainage, bridges, labour and equipment"], asu: ["الأسفلت، المؤشر الأول", "Asphalt, first index"], asf: ["الأسفلت، المؤشر الثاني", "Asphalt, second index"], civ: ["تحديث المشاريع المنشورة القديمة", "Updating the older published projects"], nhc: ["تحديث المشاريع المنشورة القديمة", "Updating the older published projects"] };
+  const pct = v => `<span class="num" dir="ltr">${v >= 0 ? "+" : ""}${v.toFixed(1)}%</span>`;
+  function renderIx(X) {
+    const el = $("rd-ix"); if (!el) return; const A = PX().ix, I = L().ixState(A); el.hidden = !I.on; if (!I.on) return;
+    const d = A.rd, was = el.open, b0 = X.sub - X.upd, S = Object.assign({ cci: A.cci }, d.s), nf = v => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const card = k => { const o = S[k]; if (!o || !o.now) return ""; const f = o.base && o.base.v > 0 ? (o.now.v / o.base.v - 1) * 100 : null;
+      return `<div class="ix-i"><div class="ix-top"><span class="ix-tag">${esc(P(IXU[k]))}</span><a class="ix-src" href="${esc(o.src || "#")}" target="_blank" rel="noopener">${T("المصدر الرسمي", "Official source")}</a></div>
+        <div class="ix-nm">${esc(T(o.ar, o.en))}</div>${o.by ? `<div class="ix-by">${esc(P(o.by))}</div>` : ""}
+        <div class="ix-v"><span class="num">${nf(o.now.v)}</span><small>${T("آخر نشرة", "latest release")} ${esc(mon(o.now.m))}</small></div>
+        ${f == null ? "" : `<div class="ix-row"><span>${T("الأساس", "Base")} ${esc(mon(o.base.m))}: <b class="num">${nf(o.base.v)}</b></span><span class="ix-ch ${f > 0 ? "up" : f < 0 ? "dn" : ""}">${T("التغير منذ الأساس", "Change since the base")} <b>${pct(f)}</b></span></div>`}
+        ${k === "die" && S.ear && S.ear.base && S.ear.now ? `<div class="ix-ap">${T("معامل الأعمال الترابية", "Earthworks factor")} <b class="num">${I.ew.toFixed(3)}</b>${T("، وللمراجعة مؤشر TP03a", ", and for review the TP03a index")} <b class="num">${(S.ear.now.v / S.ear.base.v).toFixed(3)}</b></div>` : ""}
+        ${o.st === "unreachable" ? `<div class="ix-ap">${T("تعذر الوصول إلى المصدر، والمعروض آخر قيمة معتمدة", "The source could not be reached; the last accepted value is shown")}</div>` : o.st === "rejected" ? `<div class="ix-ap">${T("نشرة جديدة بفرق كبير لم تعتمد آليا حتى تراجع", "A new release with a large change is held for review")}</div>` : ""}</div>`; };
+    el.innerHTML = `<summary>${T("مؤشرات الأسعار", "Price indices")} <span class="rd-chip">${T("محدثة حتى", "updated to")} ${esc(mon(d.asOf))}${b0 > 0 && Math.abs(X.upd) >= 1 ? `${T("، ", ", ")}${T("أثر التحديث على الأعمال", "effect on the works")} ${pct(X.upd / b0 * 100)}` : ""}</span></summary>
+      <p class="hint">${T("كل بند يتحرك بمؤشر أعماله من سنة الأساس حتى آخر نشرة، ويتم التحقق من المصادر يوميا.", "Each item moves with the index of its work from the base year to the latest release, and the sources are checked daily.")}</p>
+      <div class="ix-g">${["die", "cci", "asu", "asf", "civ", "nhc"].map(card).join("")}</div>
+      <div class="ix-f"><span class="ix-chk">${T("آخر تحقق من المصادر", "Last check of the sources")} <b class="num" dir="ltr">${esc(d.fetchedAt || "")}</b></span>
+        <button type="button" class="btn" id="rd-ix-go" ${ixBusy ? "disabled" : ""}>${ixBusy ? T("جاري التحقق من المصادر", "Checking the sources") : T("تحديث المؤشرات", "Refresh the indices")}</button>
+        <span class="ix-msg" id="rd-ix-msg" role="status" aria-live="polite">${esc(ixMsg)}</span></div>`;
+    el.open = was;
+  }
+  async function ixGo() {
+    if (ixBusy) return; const key = () => { const q = (PX().ix || {}); return JSON.stringify([q.cci && q.cci.now].concat(Object.values((q.rd || {}).s || {}).map(o => o.now))); }, b = key();
+    ixBusy = true; ixMsg = ""; renderIx(last);
+    const r = await H().idxRefresh(), S = r && r.idx && r.idx.rd ? Object.values(r.idx.rd.s) : null; ixBusy = false;
+    const n = S ? S.filter(o => o.st === "unreachable").length : 0;
+    ixMsg = !S ? T("تعذر التحديث الآن، والأسعار على آخر قيمة معتمدة.", "Could not refresh now; the prices stay on the last accepted values.")
+      : (key() !== b ? T("صدرت نشرة جديدة، وتم تحديث الأسعار.", "A new release is out and the prices are updated.") : n ? "" : T("المؤشرات على آخر نشرة.", "The indices are at their latest release.")) + (n ? T(` تعذر الوصول إلى ${n} من المصادر، وبقيت على آخر قيمة معتمدة.`, ` ${n} of the sources could not be reached and stay on the last accepted value.`) : "");
+    ixMsg = ixMsg.trim(); render();
+  }
 
   function render() {
     if (!E) return;
@@ -513,7 +572,7 @@
     $("rd-gap").hidden = !X.gap;
     const ac = X.ac, ab = Math.abs;
     $("rd-range").textContent = ac ? T(`تقدير تخطيطي: التكلفة الفعلية قد تقل ${ab(ac[1])}% إلى ${ab(ac[2])}% أو تزيد ${ab(ac[3])}% إلى ${ab(ac[4])}% حسب AACE Class ${ac[0]}.`, `Planning estimate: the actual cost may be ${ab(ac[1])}% to ${ab(ac[2])}% lower or ${ab(ac[3])}% to ${ab(ac[4])}% higher, per AACE Class ${ac[0]}.`) : "";
-    phs(X, R);
+    phs(X, R); renderIx(X);
     const w = X.B.gaps.concat(X.warn);
     $("rd-warn").hidden = !w.length; $("rd-warn").innerHTML = w.map(x => `<div>${esc(P(x))}</div>`).join("");
     // the same road under each type of work side by side; a gravel or stone surface has only the new road
@@ -590,7 +649,8 @@
   const METH = [["السعر المرجعي لكل بند محسوب بطريقة الأسعار التاريخية للبنود في دليل FHWA لإعداد التقديرات، بعد توحيد العملة والوحدة ونطاق السعر.","The reference rate of each item is calculated by the historical item-price approach of the FHWA estimating guidelines, after bringing currency, unit and price scope to one basis."],
     ["السعر المتوسط هو وسيط المصادر المستقلة، ولكل مصدر صوت واحد. الأدنى والأعلى أقل وأعلى سعر بينها. البند ذو المصدر الواحد موسوم، ومداه من التشتت المعتاد في بقية البنود. المدى يعرض الأسعار المشاهدة ولا يضمن عدم تجاوزها.","The medium rate is the median of the independent sources, one vote each. The low and high rates are the lowest and highest among them. A single-source item is marked, and its range follows the typical spread of the other items. The range shows the observed rates and does not guarantee they will not be exceeded."],
     ["البند الذي لا سعر مباشر له يشتق من أسعار مكوناته أو بند مشابه في اليمن. السعر الأجنبي المنشور يستخدم فقط عند غياب ذلك، وتظهر نسبته من قيمة الأعمال. سعر الرصف الحجري من تقديرات منشورة لمشاريع شوارع في اليمن، وليس من أسعار عقود.","An item with no direct rate is derived from the Yemen rates of its components or of a similar item. A published foreign rate is used only when neither exists, and its share of the works is shown. The stone paving rate comes from published estimates of street projects in Yemen, not from contract prices."],
-    ["الأسعار شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، وبدون ضرائب. تعدل بمعامل الموقع داخل اليمن، ثم بالتصعيد السنوي حتى سنة التنفيذ.","The rates include mobilisation, indirect costs and profit, and exclude taxes. They are adjusted by the location factor within Yemen, then by the yearly escalation to the execution year."],
+    ["الأسعار شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، وبدون ضرائب. تعدل بمعامل الموقع داخل اليمن، ثم بمؤشرات الأسعار حتى آخر نشرة، ثم بالتصعيد السنوي حتى سنة التنفيذ.","The rates include mobilisation, indirect costs and profit, and exclude taxes. They are adjusted by the location factor within Yemen, then by the price indices to the latest release, then by the yearly escalation to the execution year."],
+    ["كل بند يتحرك بمؤشر أعماله: الأعمال الترابية والطبقات الحبيبية بسعر الديزل في اليمن محولا للريال السعودي ومؤشر تكاليف البناء السعودي بأوزان مؤشر الأعمال الترابية الفرنسي TP03a، والأسفلت بمؤشرين منشورين، والبقية بمؤشر تكاليف البناء. ونسبة 10% من كل سعر ثابتة حسب معادلة تعديل الأسعار في وثائق البنك الدولي. السعر الذي يدخله المستخدم لا يتحرك.","Each item moves with the index of its work: earthworks and granular layers with the diesel price in Yemen in SAR and the Saudi construction cost index, by the weights of the French earthworks index TP03a, asphalt with two published indices, and the rest with the construction cost index. 10% of every rate is fixed, following the price adjustment formula of the World Bank documents. A rate entered by the user does not move."],
     ["كميات الرصف من المقطع العرضي وتصميم TRL Road Note 31. الكميات غير المدخلة من سيناريو مرجعي مسمى، وتستبدل بكميات المخططات قبل الاعتماد.","Pavement quantities come from the cross-section and the TRL Road Note 31 design. Quantities not entered come from a named reference scenario and are replaced by the drawing quantities before approval."],
     ["فئة التقدير ومداه حسب AACE 98R-18، والاحتياطي حسب مرحلة التصميم في دليل FHWA. نسبة الإشراف المبدئية افتراض يستبدل بأشهر الإشراف وتكلفتها.","The estimate class and range follow AACE 98R-18, and the contingency follows the design stage in the FHWA guidelines. The initial supervision share is an assumption, replaced by the supervision months and cost."],
     ["اختبرت الأسعار بطريقة الاستبعاد المتتالي: يستبعد كل مصدر مرة، ويقارن الإجمالي المحسوب من بقية المصادر. ويقارن إجمالي الكيلومتر بقيم مشاريع الطرق المنشورة للبرنامج، وبعض البنود معاير عليها: حماية العقبة الجبلية، وسعر المتر الإجمالي للصيانة الجزئية وتأهيل شوارع المدن، وردم الطريق المزدوج. وتعرض أسعار البنود بجانب قائمة تقديرية منشورة لصندوق صيانة الطرق في اليمن وعقد مرسى منشور.","The rates were tested by leave-one-out validation: each source is left out once and the total calculated from the others is compared. The total per km is also compared with the published road projects of the programme, on which some items are calibrated: the escarpment protection, the overall value per m2 of partial maintenance and of city street rehabilitation, and the fill of the dual carriageway. The item rates are also shown beside a published estimate list of the Road Maintenance Fund in Yemen and a published contract award."]];
@@ -600,15 +660,15 @@
     let h = "";
     { const m = refRows(R); if (m.length) h += `<h3>${T("مشاريع منشورة في اليمن وحساب التطبيق بنفس مواصفاتها", "Published projects in Yemen and the app with the same specification")}</h3>${refTable(m)}<p class="hint">${esc(P(C.refn || ["", ""]))}</p>`; }
     // published values of the programme's road projects, per km and moved to the base year of the rates
-    if ((C.prog || []).length) { const esc0 = PX().esc || 0, by0 = (R.rate || {}).base || PX().base;
+    if ((C.prog || []).length) { const by0 = (R.rate || {}).base || PX().base;
       h += `<h3>${T("مشاريع طرق منشورة للبرنامج", "Published road projects of the programme")}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("المشروع", "Project")}</th><th class="n">${T("القيمة المنشورة (ر.س)", "Published value (SAR)")}</th><th class="n">${T("الطول (كم)", "Length (km)")}</th><th class="n">${T("ر.س لكل كم", "SAR per km")}</th><th class="n">${T(`محدثة إلى ${by0}`, `Updated to ${by0}`)}</th></tr></thead><tbody>` +
-        C.prog.map(x => x.km.map((k, i) => `<tr><td>${i ? "" : esc(P([x.ar, x.en]))}<div class="hint">${esc(P(k[1]))}${i ? "" : `، ${esc(P(x.src))}`.replace("،", T("،", ","))}</div></td><td class="n">${i ? "" : fmt(x.v)}</td><td class="n">${k[0]}</td><td class="n">${fmt(x.v / k[0])}</td><td class="n">${fmt(x.v / k[0] * Math.pow(1 + esc0, Math.max(0, by0 - x.y)))}</td></tr>`).join("")).join("") +
+        C.prog.map(x => x.km.map((k, i) => `<tr><td>${i ? "" : esc(P([x.ar, x.en]))}<div class="hint">${esc(P(k[1]))}${i ? "" : `، ${esc(P(x.src))}`.replace("،", T("،", ","))}</div></td><td class="n">${i ? "" : fmt(x.v)}</td><td class="n">${k[0]}</td><td class="n">${fmt(x.v / k[0])}</td><td class="n">${fmt(x.v / k[0] * UPD(x.y, by0).mid)}</td></tr>`).join("")).join("") +
         `<tr class="tot"><td>${T("قيمة العقد المتوقعة في تقديرك", "Expected contract value in your estimate")}</td><td class="n">${fmt(X.sub)}</td><td class="n">${fmt2(E.len)}</td><td class="n">${fmt(+E.len > 0 ? X.sub / E.len : 0)}</td><td class="n"></td></tr></tbody></table></div><p class="hint">${T("قيم إجمالية معلنة في الصحافة، تختبر إجمالي الكيلومتر ولا تعطي سعر بند.", "Total values reported in the press; they test the total per km and give no item rate.")}</p>`; }
-    if ((C.award || []).length) { const esc1 = PX().esc || 0, by1 = (R.rate || {}).base || PX().base;
+    if ((C.award || []).length) { const by1 = (R.rate || {}).base || PX().base;
       h += `<h3>${T("عقود طرق مرساة ومنشورة في اليمن", "Published road contract awards in Yemen")}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("العقد", "Contract")}</th><th class="n">${T("القيمة (ر.س)", "Value (SAR)")}</th><th class="n">${T("الطول (كم)", "Length (km)")}</th><th class="n">${T("ر.س لكل كم", "SAR per km")}</th><th class="n">${T(`محدثة إلى ${by1}`, `Updated to ${by1}`)}</th></tr></thead><tbody>` +
-        C.award.map(x => x.km.map(k => `<tr><td>${esc(P([x.ar, x.en]))}<div class="hint">${esc(P(k[1]))}${T("، ", ", ")}${esc(P(x.src))}</div></td><td class="n">${fmt(x.v)}</td><td class="n">${k[0]}</td><td class="n">${fmt(x.v / k[0])}</td><td class="n">${fmt(x.v / k[0] * Math.pow(1 + esc1, Math.max(0, by1 - x.y)))}</td></tr>`).join("")).join("") + `</tbody></table></div>`; }
+        C.award.map(x => x.km.map(k => `<tr><td>${esc(P([x.ar, x.en]))}<div class="hint">${esc(P(k[1]))}${T("، ", ", ")}${esc(P(x.src))}</div></td><td class="n">${fmt(x.v)}</td><td class="n">${k[0]}</td><td class="n">${fmt(x.v / k[0])}</td><td class="n">${fmt(x.v / k[0] * UPD(x.y, by1).mid)}</td></tr>`).join("")).join("") + `</tbody></table></div>`; }
     // a published Yemen list of item rates, moved to the base year, beside the app rates at the reference location
-    if (C.list && R.rate) { const Q = C.list, by2 = R.rate.base, u = Math.pow(1 + (PX().esc || 0), Math.max(0, by2 - Q.y)), one = n => n < 10 ? fmt2(n) : fmt2(Math.round(n * 10) / 10), rng = v => v.map(one).join(T(" إلى ", " to "));
+    if (C.list && R.rate) { const Q = C.list, by2 = R.rate.base, u = UPD(Q.y, by2).mid, one = n => n < 10 ? fmt2(n) : fmt2(Math.round(n * 10) / 10), rng = v => v.map(one).join(T(" إلى ", " to "));
       const LN = { base: ["أساس حبيبي", "Granular base", "m3"], prime: ["رش Prime coat", "Prime coat", "m2"], tack: ["رش Tack coat", "Tack coat", "m2"], ac: ["خرسانة إسفلتية", "Asphalt concrete", "m3"], patch: ["ترقيع الحفر", "Pothole patching", "m2"], crk: ["سد الشقوق", "Crack sealing", "m"] };
       h += `<h3>${esc(P(Q.t))}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("البند", "Item")}</th><th class="n">${T(`المنشور (ر.ي، ${Q.y})`, `Published (YER, ${Q.y})`)}</th><th class="n">${T(`محدث إلى ${by2} (ر.س)`, `Updated to ${by2} (SAR)`)}</th><th class="n">${T("أسعار التطبيق أدنى / متوسط / أعلى (ر.س)", "App rates low / medium / high (SAR)")}</th></tr></thead><tbody>` +
         Q.it.map(([k, ...v]) => { const q = lb.INQK[k], n = LN[k] || (q ? [q[2], q[3], q[4]] : null), a = R.rate.it[k]; if (!n || !a) return ""; return `<tr data-yl="${esc(k)}"><td>${esc(T(n[0], n[1]))} (${esc(P([lb.UNIT[n[2]].ar, lb.UNIT[n[2]].en]))})</td><td class="n">${rng(v)}</td><td class="n">${rng(v.map(z => z * Q.fx * u))}</td><td class="n">${a.slice(0, 3).map(one).join(" / ")}</td></tr>`; }).join("") +
@@ -616,7 +676,7 @@
     // published junction bridges in Yemen: the total cost over the full deck, in the prices of its year and moved to the base year
     if (C.icb && R.rate) { const Q = C.icb, by3 = R.rate.base, a = R.rate.it.icb, CK = { total: ["تكلفة إجمالية منشورة", "Published total cost"] };
       h += `<h3>${esc(P(Q.t))}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("الجسر", "Bridge")}</th><th class="n">${T("القيمة المنشورة", "Published value")}</th><th class="n">${T("ر.س لكل م² بسعر سنته", "SAR per m2, year prices")}</th><th class="n">${T(`محدث إلى ${by3} (ر.س/م²)`, `Updated to ${by3} (SAR/m2)`)}</th></tr></thead><tbody>` +
-        Q.it.map(b => { const u = b.v * b.fx / (b.l * b.w); return `<tr data-icb="${esc(b.en)}"><td>${esc(P([b.ar, b.en]))}<div class="hint"><span class="num" dir="ltr">${b.l} × ${b.w}</span> ${T("م، ", "m, ")}${esc(P(CK[b.c] || CK.total))}${T("، ", ", ")}${esc(P(b.src))}</div></td><td class="n">${fmt(b.v)} ${b.cur === "USD" ? T("دولار", "USD") : T("ر.ي", "YER")}</td><td class="n">${fmt(u)}</td><td class="n">${fmt(u * Math.pow(1 + (PX().esc || 0), Math.max(0, by3 - b.y)))}</td></tr>`; }).join("") +
+        Q.it.map(b => { const u = b.v * b.fx / (b.l * b.w), z = UPD(b.y, by3); return `<tr data-icb="${esc(b.en)}"><td>${esc(P([b.ar, b.en]))}<div class="hint"><span class="num" dir="ltr">${b.l} × ${b.w}</span> ${T("م، ", "m, ")}${esc(P(CK[b.c] || CK.total))}${T("، ", ", ")}${esc(P(b.src))}</div></td><td class="n">${fmt(b.v)} ${b.cur === "USD" ? T("دولار", "USD") : T("ر.ي", "YER")}</td><td class="n">${fmt(u)}</td><td class="n">${fmt(u * z.mid)}${z.ix ? `<div class="hint">${fmt(u * z.lo)} ${T("إلى", "to")} ${fmt(u * z.hi)}</div>` : ""}</td></tr>`; }).join("") +
         (a ? `<tr class="tot"><td>${T("سعر جسر التقاطع في التطبيق، أدنى / متوسط / أعلى", "Interchange bridge rate in the app, low / medium / high")}</td><td></td><td></td><td class="n">${a.slice(0, 3).map(fmt).join(" / ")}</td></tr>` : "") + (R.rate.it.bridge && Q.it.some(b => b.k === "br") ? `<tr class="tot"><td>${T("سعر الجسور الأخرى في التطبيق، أدنى / متوسط / أعلى", "Rate of other bridges in the app, low / medium / high")}</td><td></td><td></td><td class="n">${R.rate.it.bridge.slice(0, 3).map(fmt).join(" / ")}</td></tr>` : "") + `</tbody></table></div><p class="hint">${esc(P(Q.n))}</p>`; }
     h += `${(C.prog || []).length ? `<h3>${T("مرجع عالمي", "World reference")}</h3>` : ""}<div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("المرجع", "Benchmark")}</th><th>${T("نوع العمل", "Work type")}</th><th class="n">${T("دولار لكل كم", "USD per km")}</th><th>${T("السنوات", "Years")}</th></tr></thead><tbody>`;
     (C.rocks || []).forEach(r => { h += `<tr><td>ROCKS ${r.k === "a" ? T("فعلي", "actual") : T("تقديري", "estimate")} (${r.n})</td><td>${esc(r.w)}<div class="hint">${esc(r.cn)}</div></td><td class="n">${fmt(r.md)}${r.lo != null && r.n > 1 ? `<div class="hint">${fmt(r.lo)} ${T("إلى", "to")} ${fmt(r.hi)}</div>` : ""}</td><td>${esc(r.y)}</td></tr>`; });
@@ -743,6 +803,7 @@
       groups(X).map((g, i) => `<tr><td class="c">${i + 1}</td><td>${esc(nm(lb.GRP[g.g]))}</td><td class="n">${g.n}</td><td class="n">${fmt(g.v)}</td><td class="n">${(X.sub > 0 ? g.v / X.sub * 100 : 0).toFixed(1)}%</td></tr>`).join("") + `</tbody><tfoot><tr><td></td><td>${T("إجمالي أعمال الطريق", "Road works total")}</td><td class="n">${X.n}</td><td class="n">${fmt(X.sub)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
     const basis = [T("هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما ولا يغني عن التسعير التفصيلي عند الطرح.", "This is an indicative estimate for planning and budget approval; it is not a binding offer and does not replace detailed pricing at tender."),
       T(`الأسعار بالريال السعودي بدون ضرائب، شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، ومحدثة إلى سنة ${yr} ومعدلة بمعامل الموقع.`, `Prices are in SAR excluding taxes, include mobilisation, indirect costs and profit, and are updated to ${yr} and adjusted by the location factor.`)]
+      .concat((I => I.on ? [T(`بنود الأسعار المرجعية محدثة بمؤشرات أسعار رسمية منشورة حتى ${mon(PX().ix.rd.asOf)}.`, `The reference rates are updated by published official price indices to ${mon(PX().ix.rd.asOf)}.`)] : [])(lb.ixState(PX().ix)))
       .concat(X.B.dsn.basis.slice(0, 1).map(b => T(`تصميم الرصف: ${b[0]}.`, `Pavement design: ${b[1]}.`)))
       .concat(X.scen ? [T(`${X.scen} من بنود الجدول بكميات مرجعية من نوع الطريق وطبيعة الأرض، وتستبدل بكميات المخططات عند توفرها.`, `${X.scen} items of the bill use reference quantities from the road type and terrain, to be replaced by drawing quantities when available.`)] : [])
       .concat(X.warn.concat(X.B.gaps).map(w => P(w).replace(/\.$/, "") + "."))
@@ -759,6 +820,8 @@
     window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
   }
   // basis of estimate (Word, AACE 34R-05): the evidence of each quantity and rate, in Arabic as in the health and education pricers
+  const ixBoe = px => { const I = L().ixState(px.ix); if (!I.on) return []; const S = px.ix.rd.s, C = px.ix.cci, f = v => v.toFixed(3), r = o => `${o.ar}، ${o.base ? `${mon(o.base.m, 1)} = ${o.base.v}، ` : ""}${mon(o.now.m, 1)} = ${o.now.v}`;
+    return [["معامل الأعمال الترابية والطبقات الحبيبية", f(I.ew), `${r(S.die)}. ${r(C)}`], ["معامل الأسفلت", f(I.as[[0, 1, 2].includes(+E.lv) ? +E.lv : 1]), [S.asu, S.asf].filter(o => o && o.now).map(r).join(". ")], ["معامل الخرسانة والتصريف وبقية البنود", f(I.cn), r(C)]]; };
   function boeDoc(btn) {
     btn.disabled = true;
     try {
@@ -781,10 +844,10 @@
       X.B.dsn.basis.forEach(x => b.push(d.li(x[0])));
       b.push(d.table(["البند", "الوحدة", "الكمية", "أساس الكمية"], X.B.lines.map(l => [l.ar, lb.UNIT[l.u].ar, fmt2(l.q), l.basis[0] + (l.ovr != null ? "، كمية معدلة" + (l.ovr ? ": " + l.ovr : "") : "")]), [3738, 900, 1600, 3400], [2]));
       b.push(d.h2("4. أساس الأسعار"));
-      METH.slice(0, 4).forEach(m => b.push(d.li(m[0])));
+      METH.slice(0, 5).forEach(m => b.push(d.li(m[0])));
       b.push(d.table(["البند", "سعر الوحدة (ر.س)", "الدليل"], X.B.lines.map(l => [l.ar, l.p != null ? fmt2(l.p) : "بدون سعر", l.p != null ? [KN(l), l.r.ref ? "" : l.r.src, l.r.d].filter(Boolean).join("، ") : "خارج القيمة"]), [4438, 1800, 3400], [1]));
       b.push(d.h2("5. الموقع وسنة التنفيذ"));
-      b.push(d.table(["البند", "القيمة", "الأساس"], [["معامل الموقع", (loc.f || 1).toFixed(2), loc.name || "اليمن"], ["التصعيد السنوي", `${fmt2((px.esc || 0) * 100)}%`, `من سنة الأساس ${(R.rate || {}).base || px.base} حتى سنة التنفيذ ${yr}`]], [2838, 1400, 5400], [1]));
+      b.push(d.table(["البند", "القيمة", "الأساس"], [["معامل الموقع", (loc.f || 1).toFixed(2), loc.name || "اليمن"]].concat(ixBoe(px)).concat([["التصعيد السنوي", `${fmt2((px.esc || 0) * 100)}%`, `${L().ixState(px.ix).on ? "بعد آخر نشرة للمؤشرات" : `من سنة الأساس ${(R.rate || {}).base || px.base}`} حتى سنة التنفيذ ${yr}`]]), [2838, 1400, 5400], [1]));
       b.push(d.h2("6. الإشراف والاحتياطي"));
       b.push(d.table(["البند", "القيمة", "الأساس"], [["الإشراف الهندسي", X.supa ? `${X.supa}%` : fmt(X.sup), X.supa ? "نسبة مبدئية من قيمة الأعمال، تستبدل بأشهر الإشراف وتكلفتها" : "أشهر الإشراف في التكلفة الشهرية"], ["الاحتياطي", `${fmt2(X.cp)}%`, E.cpct === "" || E.cpct == null ? `دليل FHWA لإعداد التقديرات، مرحلة ${X.fh ? X.fh[1] : ""}` : "نسبة مدخلة للمشروع"]], [2838, 1400, 5400], [1]));
       b.push(d.h2("7. الافتراضات والاستثناءات"));
@@ -935,6 +998,7 @@
       if (b.hasAttribute("data-rd-x")) return exportXlsx();
       if (b.dataset.rout) return b.dataset.rout === "quote" ? printQuote() : b.dataset.rout === "boe" ? boeDoc(b) : exportXlsx();
       if (b.id === "rd-edit") { EDIT = !EDIT; OPEN = null; return render(); }
+      if (b.id === "rd-ix-go") { ixGo(); return; }
       if (b.hasAttribute("data-rd-reset")) { if (!confirm(T("إعادة المثال الافتراضي؟ تمسح المدخلات والأسعار المدخلة لهذا المشروع.", "Reset to the default example? This clears the inputs and rates entered for this project."))) return; E = fresh(); OPEN = null; pjCur = null; $("rd-prj-name").value = ""; $("rd-prj-note").value = ""; return changed(true); }
       if (b.id === "rd-prj-new") return pjSave(true);
       if (b.id === "rd-prj-upd") return pjSave(false);
