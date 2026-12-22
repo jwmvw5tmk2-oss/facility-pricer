@@ -63,10 +63,13 @@ function computeProject(inp, A) {
   const rh = wk ? [null, 1, 2, 3].map(k => k && window.HFCE_WORKS.rehab(wk, k, A, inp.works && inp.works.t === t.en ? inp.works : null)) : null;   // rehabilitation bills, line by line
   // preliminary unit costs (AACE 56R-08 class 5): the reference unit price of the type (the reference table, priced from the
   // detailed bills at the typical capacity) times the quantity, adjusted for size. Building per m2: RSMeans Square Foot
-  // Project Size Modifier; equipment and furniture: capacity factor 0.6 (AACE 59R-10). The detailed level prices the bills.
-  const SM = sizeMod(t, n, area, gfaC), CFE = capF(t, eqUnits), lv = Number(inp.level) | 0;
+  // Project Size Modifier; equipment and furniture from the equipment bill at the entered capacity. The detailed level prices the bills.
+  const SM = sizeMod(t, n, area, gfaC), lv = Number(inp.level) | 0;
   const rbq = /سرير|كرسي|عيادة|غرفة/.test(t.unit) && !t.eqByArea && !capU(t) ? null : refBoq(t, C, lv, A), rwk = cls === 1 && gfaC > 0 && worksOn(A, C) && worksFits(t, area) ? (refWorks(t, C, lv, A) || refWorks(t, C, lv, A, Math.ceil(1500 / gfaC))) : null;
-  const oldE = (rbq ? rbq.e : t.eq * lvl.eq * C.eq) * eqUnits * CFE, oldF = rbq ? rbq.f * eqUnits * CFE : Bn * SM * (t.ffe != null ? t.ffe : A.ffe);
+  // equipment at the entered capacity: the equipment bill itself (items per bed, chair or room, fixed items and a minimum
+  // count per item), the same bill the detailed level prices; the capacity exponent stays only for types without a bill
+  const pbq = rbq && capU(t) && eqUnits > 0 ? boqOf(t, eqUnits, null, A, C, lvl) : null, CFE = pbq ? 1 : capF(t, eqUnits);
+  const oldE = pbq ? pbq.e : (rbq ? rbq.e : t.eq * lvl.eq * C.eq) * eqUnits * CFE, oldF = pbq ? pbq.f : rbq ? rbq.f * eqUnits * CFE : Bn * SM * (t.ffe != null ? t.ffe : A.ffe);
   const pB = k => (rwk ? rwk.rb[k] / gfaC * area : Bn * S.bld[k]) * SM, pX = k => (rwk ? rwk.rx[k] / gfaC * area : Bn * A.ext * S.ext[k]) * SM;
   const ops = opsOf(inp, A, C, t, n, escF), cap = ops && ops.only ? 0 : 1, opT = ops && ops.on ? ops.cur.total : 0;   // hospital operation; "operation only" drops the capital works
   // value share of the lines whose quantity or price was entered for this project (taken from drawings or quotations)
@@ -101,7 +104,7 @@ function computeProject(inp, A) {
     return { b, x, e, ad, ff, s, c, dc, base, escv, total, op: opT, grand: total + opT, perUnit: n > 0 ? total / n : 0, usd: total / A.fx, local: C.fx > 0 ? total * C.fx : 0 };
   });
   cols.forEach(cl => { cl.ratio = cols[0].total > 0 ? cl.total / cols[0].total : 0; });
-  return { cls, eff, pend, conf, dcr, t, lvl, loc, pk, n, area, Bn, SM, CFE, rbq: !!rbq, rwk: !!rwk, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
+  return { cls, eff, pend, conf, dcr, t, lvl, loc, pk, n, area, Bn, SM, CFE, rbq: !!rbq, pbq: !!pbq, rwk: !!rwk, escF: IX.on && cols[0].base > 0 ? cols[0].total / cols[0].base : escF, opsEscF: escF, IX, kC, kM, addTotal, cols, C, rate, gfaC, bq, oldE, oldF, ops, wk, rh };
 }
 
 // building size adjustment for the rate per m2, RSMeans Square Foot Project Size Modifier (2024): the cost multiplier is 1.10
@@ -116,8 +119,10 @@ function sizeMod(t, n, area, gfaC) {
   for (let i = 1; i < SZ.length; i++) if (r <= SZ[i][0]) { const [a, fa] = SZ[i - 1], [b, fb] = SZ[i], w = Math.log(r / a) / Math.log(b / a); return fa + (fb - fa) * w; }
   return 1;
 }
-// equipment capacity factor (AACE 59R-10, exponent 0.6) on the capacity of beds, chairs, clinics and rooms; separate
-// centres, laboratories and stations are priced each at the full unit cost.
+// equipment capacity factor (AACE 59R-10, exponent 0.6) on the capacity of beds, chairs, clinics and rooms, used only for types
+// without an equipment bill; separate centres, laboratories and stations are priced each at the full unit cost.
+// the typical capacity range of a type (its cap text, e.g. 51 to 150 beds), for the note when the entered capacity is outside it
+function capRange(t) { const m = String(t.cap || "").replace(/,/g, "").match(/\d+/g); return m && m.length >= 2 ? [+m[0], +m[1]] : null; }
 const CAPX = 0.6;
 function capF(t, q) { if (!capU(t) || !(q > 0)) return 1; const r = Math.max(0.01, Math.min(100, q / refUnits(t))); return Math.pow(r, CAPX - 1); }
 // accuracy range: a detailed works bill of quantities narrows the estimate from AACE class 5 to class 4
@@ -1142,6 +1147,7 @@ function renderCalc() {
     : R.pend ? `تفصيلي، في طريقه للنهائي: يحسب السعر والمدى بالمستوى التفصيلي حتى تتأكد 60% من القيمة بمصادرها. البنود المؤكدة ${Math.floor(R.conf * 100 + 1e-9)}% من القيمة.`
     : `جداول الكميات بعد إدخال الكميات من المخططات والأسعار من العروض. البنود المؤكدة ${Math.floor(R.conf * 100 + 1e-9)}% من القيمة، ويضيق المدى كلما زادت.`
   if (R.cls > 1 && !R.wk && R.pk.w) $("cls-note").textContent += " " + WK_PM;
+  { const cr = capU(R.t) ? capRange(R.t) : null; if (cr && R.n > 0 && (R.n < cr[0] || R.n > cr[1])) $("cls-note").textContent += " السعة المدخلة خارج المدى النموذجي لهذا النوع، فتراجع كميات التجهيز مع البرنامج الوظيفي."; }
   if (R.pk.w && R.dcr != null) $("cls-note").textContent += ` احتياطي التصميم ${pct(R.dcr)} على الأعمال الإنشائية وفق GSA P120${R.eff === 3 ? "، ويقل حتى صفر كلما زادت البنود المؤكدة" : ""}.`;
   $("k-range").innerHTML = `المدى المتوقع للتقدير (${RG[2]}): ${numSpan(grand * RG[0])} إلى ${numSpan(grand * RG[1])} ر.س`;
   { const sc = document.querySelector(".rule-scale"); if (sc) { sc.querySelector(".lo").textContent = RG[3]; sc.querySelector(".hi").textContent = RG[4]; } }
@@ -2644,8 +2650,8 @@ function boeBlob() {
       ["سعر المتر المربع للبناء", R.rwk ? "من جدول الأعمال المرجعي" : `${fmt(R.rate * t.cf)} ر.س`, R.rwk ? `تكلفة المتر المربع في جدول كميات الأعمال لنوع المنشأة عند السعة النموذجية، بالمستوى ${R.lvl.name} في ${R.C.name}` : `سعر المتر للمستوى ${R.lvl.name} في ${R.C.name} (${fmt(R.rate)} ر.س) × معامل نوع المنشأة ${t.cf}`],
       ["معامل حجم المبنى", szT, "RSMeans Square Foot Project Size Modifier 2024: 1.10 تحت نصف الحجم النموذجي، 0.94 عند ضعفه، 0.90 فوق 3.5 أضعافه"],
       ["أعمال الموقع", R.rwk ? "من جدول الأعمال المرجعي" : pct(A.ext), R.rwk ? "تكلفة أعمال الموقع للمتر المربع في الجدول المرجعي" : "نسبة من تكلفة المبنى"],
-      ["الأجهزة الطبية", `${fmt(R.oldE)} ر.س`, R.rbq ? `تكلفة الوحدة في جدول التجهيز عند السعة النموذجية (${fmt(ru)} ${t.unit}) × ${fmt(R.n)}${capU(t) ? ` × معامل السعة ${cfT}، محسوب بأس 0.6 وفق AACE 59R-10` : ""}` : `${fmt(t.eq)} ر.س لكل ${t.unit} × معامل المستوى والدولة${capU(t) ? ` × معامل السعة ${cfT}` : ""}`],
-      ["الأثاث وتقنية المعلومات", `${fmt(R.oldF)} ر.س`, R.rbq ? "تكلفة الوحدة في جدول التجهيز عند السعة النموذجية بنفس معامل السعة" : `${pct(t.ffe != null ? t.ffe : A.ffe)} من تكلفة المبنى`]], [2438, 1900, 5300], [1]));
+      ["الأجهزة الطبية", `${fmt(R.oldE)} ر.س`, R.pbq ? `جدول التجهيز عند السعة المدخلة (${fmt(R.n)} ${t.unit}): بنود لكل وحدة وبنود ثابتة وحد أدنى لكل بند` : R.rbq ? `تكلفة الوحدة في جدول التجهيز عند السعة النموذجية (${fmt(ru)} ${t.unit}) × ${fmt(R.n)}${capU(t) ? ` × معامل السعة ${cfT}، محسوب بأس 0.6 وفق AACE 59R-10` : ""}` : `${fmt(t.eq)} ر.س لكل ${t.unit} × معامل المستوى والدولة${capU(t) ? ` × معامل السعة ${cfT}` : ""}`],
+      ["الأثاث وتقنية المعلومات", `${fmt(R.oldF)} ر.س`, R.pbq ? "من جدول التجهيز عند السعة المدخلة" : R.rbq ? "تكلفة الوحدة في جدول التجهيز عند السعة النموذجية بنفس معامل السعة" : `${pct(t.ffe != null ? t.ffe : A.ffe)} من تكلفة المبنى`]], [2438, 1900, 5300], [1]));
     body.push(D.note("الجداول التالية تفصل جدول الكميات التفصيلي للمشروع نفسه، وهو ما يقاس عليه التقدير المبدئي، ويبين أساس كل كمية وكل سعر فيه.", {}));
   } else if (R.eff === 2) {
     body.push(D.p(R.pend ? `التقدير محسوب بالمستوى التفصيلي (Class 4) في طريقه للنهائي، لأن القيمة المؤكدة بمصادرها ${Math.floor(R.conf * 100 + 1e-9)}% وأقل من 60%. يتحول للنهائي تلقائيا عند تأكيد 60% من القيمة بكميات المخططات وعروض الأسعار.`

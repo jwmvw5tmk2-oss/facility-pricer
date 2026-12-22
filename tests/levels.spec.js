@@ -114,8 +114,9 @@ test("each level carries its own design contingency, and an unconfirmed final ke
   expect(errors).toEqual([]);
 });
 
-// Preliminary unit costs follow the size of the facility (RSMeans size modifier on the building, capacity factor 0.6 on the
-// equipment): a small hospital costs more per bed than a large one, and the detailed bill stays inside the class 5 range.
+// Preliminary unit costs follow the size of the facility: the RSMeans size modifier on the building, and the equipment bill at
+// the entered capacity (items per bed, fixed items and minimum counts), so a small hospital costs more per bed than a large one;
+// a capacity outside the typical range of the type is flagged for review against the functional programme.
 test("the preliminary estimate adjusts for size around the typical capacity", async ({ page }) => {
   const { cfg } = require("./helpers");
   const c = JSON.parse(JSON.stringify(cfg)); c.types.forEach(t => { if (t.unit === "سرير") t.cap = "50 إلى 150 سرير"; });
@@ -123,9 +124,14 @@ test("the preliminary estimate adjusts for size around the typical capacity", as
   await page.selectOption("#in-type", { label: "مستشفى عام" });
   await page.locator("#in-cls .chip").nth(0).click();
   const per = async n => { await page.fill("#in-units", String(n)); await page.locator("#in-units").dispatchEvent("input"); const t = await settled(page); return t / n; };
-  const small = await per(20), typ = await per(100), big = await per(400);
-  expect(small).toBeGreaterThan(typ * 1.3);
-  expect(big).toBeLessThan(typ * 0.75);
+  const small = await per(20);
+  await expect(page.locator("#cls-note")).toContainText("خارج المدى النموذجي");
+  const typ = await per(100);
+  await expect(page.locator("#cls-note")).not.toContainText("خارج المدى النموذجي");
+  const big = await per(400);
+  await expect(page.locator("#cls-note")).toContainText("خارج المدى النموذجي");
+  expect(small).toBeGreaterThan(typ * 1.1);
+  expect(big).toBeLessThan(typ);
   expect(errors).toEqual([]);
 });
 
