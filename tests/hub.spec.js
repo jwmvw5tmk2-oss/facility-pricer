@@ -1,4 +1,4 @@
-// Sector picker: the first page after sign-in lists the sectors, opens health facilities, schools and colleges, and shows the others as coming soon.
+// Sector picker: the first page after sign-in lists the sectors, opens health facilities, schools, colleges and roads, and shows the others as coming soon.
 // Fake configuration only.
 const { test, expect } = require("@playwright/test");
 const { openApp, cfg } = require("./helpers");
@@ -10,11 +10,11 @@ async function openHub(page, en) {
   return errors;
 }
 
-test("six sectors: health, schools and colleges open, the others show coming soon", async ({ page }) => {
+test("six sectors: health, schools, colleges and roads open, the others show coming soon", async ({ page }) => {
   const errors = await openHub(page);
   const tiles = page.locator("#hub-grid .hub-t");
   await expect(tiles).toHaveCount(6);
-  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(3);
+  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(2);
   await expect(page.locator(".hub-hero h1")).toContainText("مسعر المنشآت");
   await expect(page.locator(".hub-hero h1")).toContainText("Facility Pricer");
   // health facilities: the description, the figures, the linked indices and the standards
@@ -27,8 +27,12 @@ test("six sectors: health, schools and colleges open, the others show coming soo
   await expect(page.locator('#hub-grid [data-sec="schools"]')).toHaveAttribute("aria-pressed", "true");
   await expect(d).toContainText("معايير وزارة التربية والتعليم اليمنية");
   await expect(d.locator(".hub-go")).toBeEnabled();
-  // a coming-soon sector shows its planned scope and a disabled button
+  // roads: its own standards and an enabled button
   await page.click('#hub-grid [data-sec="roads"]');
+  await expect(d).toContainText("TRL Overseas Road Note 31");
+  await expect(d.locator(".hub-go")).toBeEnabled();
+  // a coming-soon sector shows its planned scope and a disabled button
+  await page.click('#hub-grid [data-sec="dev"]');
   await expect(d).toContainText("النطاق المخطط");
   await expect(d.locator(".hub-go")).toBeDisabled();
   // health facilities opens the app and is remembered for the session; the header button brings the page back
@@ -47,7 +51,11 @@ test("the sector page is fully translated and left to right in English", async (
   await expect(page.locator("#hub")).toHaveAttribute("dir", "ltr");
   const txt = await page.locator("#hub").innerText();
   expect(txt.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);   // only the language button keeps its Arabic label
-  await page.click('#hub-grid [data-sec="roads"]');
+  for (const sec of ["roads", "dev"]) {
+    await page.click(`#hub-grid [data-sec="${sec}"]`);
+    const t2 = await page.locator("#hub").innerText();
+    expect(t2.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);
+  }
   const t2 = await page.locator("#hub").innerText();
   expect(t2.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);
   expect(errors).toEqual([]);
