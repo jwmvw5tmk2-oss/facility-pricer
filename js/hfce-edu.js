@@ -574,22 +574,22 @@
     h += `<label class="field"><span>نوع المشروع</span><select data-k="scope">${[0, 1, 2, 3].map(i => `<option value="${i}" ${(+E.scope || 0) === i ? "selected" : ""}>${esc(SCN[i])}</option>`).join("")}</select></label>`;
     if (+E.scope) h += `<p class="hint">التأهيل يجدد نسبة من كل بند حسب المستوى، أو حسب تقييم حالة المبنى في صفحة جدول الكميات إن وجد.</p>`;
     h += `<label class="field"><span>موقع المشروع</span><select data-k="loc">${YE.locations.map((l, i) => `<option value="${i}" ${+E.loc === i ? "selected" : ""}>${esc(l.name)} (${esc(l.ex)})</option>`).join("")}</select></label>`;
-    h += `<div class="row2"><label class="field"><span>عدد الأدوار</span><input type="number" data-k="floors" min="1" max="6" step="1" inputmode="numeric" placeholder="تلقائي" value="${esc(E.floors)}"></label>`;
+    h += `<div class="row2${sc ? "" : " wide"}"><label class="field"><span>عدد الأدوار</span><input type="number" data-k="floors" min="1" max="6" step="1" inputmode="numeric" placeholder="تلقائي" value="${esc(E.floors)}"></label>`;
     h += `<label class="field"><span>سنة التنفيذ</span><input type="number" data-k="year" min="2026" max="2045" step="1" value="${esc(E.year)}"></label></div>`;
     const O = Lb.options(E), set = Lb.OPTS[E.kind];
     // optional items in groups; standby power is one choice (none, solar, generator or both) as in the health works
     const box = k => set[k] ? `<label class="edu-opt"><input type="checkbox" data-opt="${k}" ${O[k] ? "checked" : ""} ${set[k].req ? "disabled" : ""}><span>${esc(nm(set[k]))}${set[k].req ? T(" (إلزامي)", " (required)") : ""}</span></label>` : "";
     const pw = O.gen && O.solar ? "both" : O.gen ? "gen" : O.solar ? "solar" : "none";
     const grp = (t, inner) => `<div class="edu-og"><span class="edu-ogt">${esc(t)}</span><div class="edu-opts">${inner}</div></div>`;
-    h += `<fieldset class="field"><legend>بنود اختيارية</legend>` +
+    h += `<fieldset class="field wide"><legend>بنود اختيارية</legend><div class="edu-of">` +
       grp(T("المباني الملحقة والموقع", "Ancillary buildings and site"), ["guard", "canteen", "wall", "shade", "court", "hall", "mosque"].map(box).join("")) +
       `<div class="edu-og"><span class="edu-ogt">${T("الطاقة والمياه", "Power and water")}</span><label class="field"><span>${T("مصدر الطاقة الاحتياطية", "Standby power source")}</span><select data-power>` +
       [["none", "بدون", "None"], ["solar", "طاقة شمسية", "Solar PV"], ["gen", "مولد ديزل", "Diesel generator"], ["both", "مولد وطاقة شمسية", "Generator and solar PV"]].map(([v, a, e]) =>
         `<option value="${v}" ${pw === v ? "selected" : ""}>${esc(T(a, e))}</option>`).join("") + `</select></label><div class="edu-opts">${box("well")}</div></div>` +
       grp(T("الأنظمة", "Systems"), ["ac", "fa", "cctv", "net", "smart"].map(box).join("")) +
       grp(T("التشطيب والتأثيث", "Finishes and furniture"), ["stone", "ffe"].map(box).join("")) +
-      `<p class="hint">الاختيار الافتراضي حسب مستوى التسعير، ويمكن تعديله لكل مشروع.</p></fieldset>`;
-    h += `<div class="edu-btns"><button type="button" class="btn ghost" data-edu-reset>إعادة المثال الافتراضي</button>${Object.keys(E.q).length + Object.keys(E.p).length + E.off.length ? `<button type="button" class="btn ghost" data-edu-clear>إلغاء تعديلات البنود</button>` : ""}</div>`;
+      `</div></fieldset>`;
+    h += `<div class="edu-btns"><button type="button" class="btn ghost" data-edu-reset>إعادة المثال الافتراضي</button>${Object.keys(E.q).length + Object.keys(E.p).length + E.off.length ? `<button type="button" class="btn ghost" data-edu-clear>إلغاء تعديلات البنود</button>` : ""}<p class="hint">الاختيار الافتراضي حسب مستوى التسعير، ويمكن تعديله لكل مشروع.</p></div>`;
     $("edu-form").innerHTML = h;
   }
 

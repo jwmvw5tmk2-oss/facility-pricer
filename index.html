@@ -211,7 +211,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.8125rem;list-style-pos
 .cls-bar.pre{border-color:var(--brass)}
 .cls-bar.pre .cls-n{color:var(--ink)}
 @media print{.cls-bar{display:none!important}}
-.rd-lv .chip{min-width:0}.rd-lv .chip span{padding-inline:3px;font-size:.82rem}.rd-lv{grid-template-columns:1.2fr 1fr}html[lang="en"] .rd-lv .chip span{font-size:.75rem;padding-inline:1px}.rd-lv .seg{gap:5px}
+.rd-lv .chip{min-width:0}.rd-lv .chip span{padding-inline:3px;font-size:.82rem}.rd-lv{grid-template-columns:1.2fr 1fr}html[lang="en"] #rd-form .rd-lv .chip span{font-size:.75rem;padding-inline:1px}.rd-lv .seg{gap:5px}
 @media (max-width:520px){.rd-lv{grid-template-columns:1fr}}
 .vchk summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-weight:700}
 .vchk summary::-webkit-details-marker{display:none}
@@ -1321,7 +1321,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   #p-calc .inputs>p.hint{display:none}
   #p-calc .inputs>div:last-child{display:flex;justify-content:flex-end}
   #p-calc .inputs.cols2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;
-    grid-template-areas:"h h" "ctry type" "units loc" "pkg pkg" "scope level" "dims reset" "add add"}
+    grid-template-areas:"h h" "ctry type" "units loc" "pkg pkg" "scope level" "scope cls" "dims reset" "add add"}
   #p-calc .inputs.cols2>h2{grid-area:h}
   #p-calc .inputs.cols2>label:has(#in-country){grid-area:ctry}
   #p-calc .inputs.cols2>label:has(#in-type){grid-area:type}
@@ -1330,9 +1330,10 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   #p-calc .inputs.cols2>fieldset:has(#in-pkg){grid-area:pkg}
   #p-calc .inputs.cols2>fieldset:has(#in-scope){grid-area:scope}
   #p-calc .inputs.cols2>fieldset:has(#in-level){grid-area:level}
+  #p-calc .inputs.cols2>fieldset:has(#in-cls){grid-area:cls}
   #p-calc .inputs.cols2>.row2{grid-area:dims}
   #p-calc .inputs.cols2>#addons-box{grid-area:add}
-  #p-calc .inputs.cols2.has-ops{grid-template-areas:"h h" "ctry type" "units loc" "pkg pkg" "scope level" "ops ops" "dims reset" "add add"}
+  #p-calc .inputs.cols2.has-ops{grid-template-areas:"h h" "ctry type" "units loc" "pkg pkg" "scope level" "scope cls" "ops ops" "dims reset" "add add"}
   #p-calc .inputs.cols2>#ops-box{grid-area:ops}
   #p-calc .inputs.cols2>div:last-child{grid-area:reset;align-items:end}
   #p-calc .inputs.cols2 #in-level{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -1343,7 +1344,8 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   #p-calc .results{gap:12px;overflow:visible}
   #p-calc .results>*{flex-shrink:0}
   #p-calc .results>.card:not(.summary){display:flex;flex-direction:column;padding:14px 18px}
-  #p-calc .results>details.params{margin-top:auto}
+  #p-calc .results>.card:not(.summary):not(details){flex:1 0 auto}
+  #p-calc .results>.card>.tablewrap{flex:1 0 auto;display:grid}
   #p-calc .results>.card:not(.summary)>h2{margin-bottom:8px}
   #p-calc .results>.card>p.hint{display:none}
   #p-calc .results>.card>p#k-ref:not([hidden]){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px 0 0;color:var(--brass)}
@@ -1757,6 +1759,38 @@ body.hub-open{overflow:hidden}
 .rd-src{display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-width:360px}.rd-src input,.rd-src .btn{margin:0!important;max-width:150px}.rd-src .btn{padding:4px 10px;font-size:.8rem}
 .rd-anb .bq-table input{width:100%;min-width:70px}
 .edu-src{font-size:.7rem;font-weight:700;color:var(--hi);border:1px solid var(--line-2);border-radius:999px;padding:0 6px;cursor:help;white-space:nowrap}
+/* calculator pages: the inputs card and the results column start and end on the same lines */
+.edu-grid>.edu-in{position:relative;top:auto;align-content:start}
+.edu-grid>.edu-in.spread{align-content:space-between}
+.edu-of{display:grid;gap:0 14px;min-width:0}
+.edu-opt input{flex:none}#edu-form legend{padding-bottom:5px}#edu-form .row2{align-items:end}#edu-form>label.field,#edu-form>.row2{align-self:end}
+#rd-form .chip,#edu-form .chip{min-width:0}#rd-form .chip span,#edu-form .chip span{padding-inline:4px}
+@media (min-width:620px){
+  #edu-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;grid-auto-flow:dense}
+  #edu-form>.row2.wide{gap:14px}#edu-form .edu-opt{font-size:.82rem;gap:6px}#edu-form .edu-og{gap:5px;padding:7px 0;align-content:start}
+  #edu-form .edu-btns{align-items:center}#edu-form .edu-btns .hint{flex:1 1 200px;margin:0}
+  #edu-form>.wide,#edu-form>.hint,#edu-form>.edu-btns{grid-column:1/-1}
+  .edu-of{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .edu-of .edu-og:nth-of-type(2){border-top:0;padding-top:2px}
+}
+@media (min-width:901px){#roads .edu-grid{align-items:stretch}}
+@media (max-width:1099px){#edu .edu-grid{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:1100px){
+  #edu .edu-grid{grid-template-columns:minmax(0,47fr) minmax(0,53fr);align-items:stretch}
+  #edu .edu-hd h1{font-size:1.7rem;margin:8px 0 0}#edu .edu-tabs{margin-bottom:10px}
+  #edu .edu-kpis{grid-template-columns:minmax(min-content,1.7fr) repeat(3,minmax(min-content,1fr))}
+  #edu .edu-kpis .kpi{padding-inline:12px}#edu .edu-kpis .kpi.main{padding-inline:0 12px}
+  #edu-form{padding:14px 16px}
+  #edu .edu-out>.summary{flex:1 0 auto;display:flex;flex-direction:column}
+  #edu .grow .edu-bw{flex:1 0 auto;display:grid}
+}
+@media (min-width:901px){
+  .edu-grid>.edu-out,#roads .edu-grid>.edu-out{display:flex;flex-direction:column}
+  .edu-grid>.edu-out>*{flex:none}
+  .edu-grid>.edu-out.far{align-self:start;position:sticky;top:10px}
+  #roads .rd-cmpc{flex:1 0 auto;display:flex;flex-direction:column}
+  #roads .grow .rd-cmpc>.tablewrap{flex:1 0 auto;display:grid}
+}
 .hub-foot{margin-top:18px;font-size:.8rem;color:var(--faint)}
 @media (max-width:860px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hub-cols{grid-template-columns:1fr}.hub-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.hub-hero{gap:14px}.hub-logo{width:74px;height:74px}.hub-t{padding:12px;gap:10px}.hub-b{width:44px;height:44px}.hub-d{padding:18px 16px}}
@@ -1800,7 +1834,21 @@ body.hub-open{overflow:hidden}
       }
     }
   }
-  const later = () => { if (!raf) raf = requestAnimationFrame(fitCalc); };
+  // the other calculators: a small difference in height is shared between the rows of the shorter column, a large one (an opened list) stays at its end; when the inputs are far longer, the results keep their height and stay in view
+  function fitPair() {
+    for (const o of document.querySelectorAll(".edu-grid>.edu-out")) {
+      const t = o.querySelector("#edu-build,#rd-build"), f = o.previousElementSibling; o.classList.remove("grow", "far"); if (!o.offsetParent || !t) continue;
+      const card = t.closest(".card"), free = card.getBoundingClientRect().bottom - Math.max(...[...card.children].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().bottom)) - parseFloat(getComputedStyle(card).paddingBottom);
+      const row = free / Math.max(1, t.querySelectorAll("tr").length); if (f.offsetTop !== o.offsetTop || free <= 1) continue;
+      o.classList.add(row <= 45 ? "grow" : "far");
+    }
+    for (const f of document.querySelectorAll(".edu-grid>.edu-in")) {
+      f.classList.remove("spread"); if (!f.offsetParent || !f.lastElementChild) continue;
+      const free = f.getBoundingClientRect().bottom - f.lastElementChild.getBoundingClientRect().bottom - parseFloat(getComputedStyle(f).paddingBottom);
+      f.classList.toggle("spread", free > 1 && free / f.children.length <= 16);
+    }
+  }
+  const later = () => { if (!raf) raf = requestAnimationFrame(() => { fitCalc(); fitPair(); }); };
   window.__fitCalc = later;
   window.addEventListener("resize", later);
   if (MQ.addEventListener) MQ.addEventListener("change", later);
@@ -1898,7 +1946,7 @@ body.hub-open{overflow:hidden}
             </div>
             <p class="hint" id="edu-range"></p>
             <div class="warn" id="edu-warn" hidden></div>
-            <table class="edu-build"><tbody id="edu-build"></tbody></table>
+            <div class="edu-bw"><table class="edu-build"><tbody id="edu-build"></tbody></table></div>
           </div>
           <details class="card vchk" id="edu-vchk">
             <summary><span class="vchk-h">التحقق من السعر</span><span class="vchk-v" id="edu-vchk-v"></span></summary>
@@ -2880,7 +2928,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.66.0";
+  const APP_VER = "2.66.1";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3540,11 +3588,11 @@ boot();
   }).catch(() => {});
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.66.0"></script>
-<script defer src="js/hfce-works.js?v=2.66.0"></script>
-<script defer src="js/hfce-dxf.js?v=2.66.0"></script>
-<script defer src="js/hfce-edu.js?v=2.66.0"></script>
-<script defer src="js/hfce-roads.js?v=2.66.0"></script>
-<script defer src="js/hfce-engine.js?v=2.66.0"></script>
+<script defer src="js/hfce-equipment.js?v=2.66.1"></script>
+<script defer src="js/hfce-works.js?v=2.66.1"></script>
+<script defer src="js/hfce-dxf.js?v=2.66.1"></script>
+<script defer src="js/hfce-edu.js?v=2.66.1"></script>
+<script defer src="js/hfce-roads.js?v=2.66.1"></script>
+<script defer src="js/hfce-engine.js?v=2.66.1"></script>
 </body>
 </html>
