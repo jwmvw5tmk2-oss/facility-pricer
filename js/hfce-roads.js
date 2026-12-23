@@ -350,8 +350,27 @@
   }
 
   const DAY = 864e5;
-  function price(E, D, today, x) {
-    const B = build(E, D), now = today ? new Date(today) : new Date(), warn = [];
+  // the standard section of each road type; the estimate types: 1 preliminary, 2 detailed, 3 final (AACE 98R-18 classes 5, 4 and 2)
+  const SEC = { main: { lanes: 2, lw: 3.5, psh: 0, gsh: 1, env: "rural", surf: "paved", tc: "T3" }, rural: { lanes: 2, lw: 3, psh: 0, gsh: 1, env: "rural", surf: "paved", tc: "T3" }, gravel: { lanes: 2, lw: 3, psh: 0, gsh: 0, env: "rural", surf: "gravel", tc: "T3" },
+    dual: { lanes: 4, lw: 3.65, psh: 2.4, gsh: 0, plat: 36.7, env: "rural", surf: "paved", tc: "T6", chart: "HW" }, street: { lanes: 2, lw: 3.5, psh: 0, gsh: 0, env: "urban", surf: "paved", tc: "T3" }, stone: { lanes: 2, lw: 3.5, psh: 0, gsh: 0, env: "urban", surf: "stone", tc: "T3" } };
+  Object.keys(SEC).forEach(k => { SEC[k] = Object.assign({ plat: "", chart: "B" }, SEC[k]); });
+  const secOf = E => E.surf === "stone" ? "stone" : E.surf === "gravel" ? "gravel" : num(E.plat) > 0 ? "dual" : E.env === "urban" ? "street" : num(E.lw) > 0 && num(E.lw) <= 3 ? "rural" : "main";
+  const ESTC = [0, 5, 4, 2], FIN = 0.6;
+  // a preliminary estimate: the standard section of the road type over the length, scaled by the paved width. The edits of the
+  // bill, the drawing quantities and the optional details stay out of it; bridges and interchanges are main inputs and stay in
+  function buildStd(E, D) {
+    const S = SEC[secOf(E)], q = E.inq || {}, keep = {}; ["bridge", "ic", "icb"].forEach(k => { if (q[k] != null) keep[k] = q[k]; });
+    const s = Object.assign({}, E, S, { sg: "S3", cap: 0, lt: "L2", gwc: "", rpot: "", rcrk: "", rdeep: "", rmill: "", rovf: "", rovs: "", rha: "", rhb: "", rcd: "poor", rtk: 30, rsg: "m", rseal: 0, qo: {}, rt: {}, an: {}, inq: keep });
+    if (E.chart === S.chart && E.tc) s.tc = E.tc;
+    if (E.ter === "none") s.ter = "flat";
+    const B = build(s, D), W = widths(E), k = B.W.paved > 0 && W.paved > 0 ? W.paved / B.W.paved : 1;
+    B.lines.forEach(l => { if (/^(bridge|ic|icb|icr|icf|icx)$/.test(l.id)) return; l.q *= k; l.q0 = l.q; l.scen = 1;
+      l.basis = [`المقطع القياسي لنوع الطريق بعرض ${R1(W.paved)} م مرصوف × ${R1(B.L)} م`, `Standard section of the road type at ${R1(W.paved)} m paved width × ${R1(B.L)} m`]; });
+    return { B: Object.assign(B, { W }), s };
+  }
+  function price(E0, D, today, x) {
+    const est = [1, 2, 3].includes(+E0.est) ? +E0.est : 2, std = est === 1 ? buildStd(E0, D) : null, E = std ? std.s : E0;
+    const B = std ? std.B : build(E, D), now = today ? new Date(today) : new Date(), warn = [];
     let sub = 0, gap = 0, n = 0, upd = 0; const by = { own: 0, yem: 0, for: 0 };
     B.lines.forEach(l => {
       const r = rateOf(E, l, D, x); l.r = r; l.p = r.p; l.amt = r.p != null ? l.q * r.p : null;
@@ -361,10 +380,20 @@
     // separate lines of the form: engineering supervision by staff and duration, utility relocation, contingencies by stage
     const supa = !(num(E.supm) > 0) && !(num(E.supr) > 0) && D && D.rate && D.rate.sup > 0 ? D.rate.sup : 0;   // the reference share until the staff is entered
     const sup = supa ? sub * supa / 100 : num(E.supm) * num(E.supr), util = num(E.util);
-    const fh = ((D && D.fhwa) || []).find(x => x[0] === E.stage) || null;
-    const cp = E.cpct === "" || E.cpct == null ? (fh ? (fh[3] + fh[4]) / 2 : 0) : num(E.cpct);
+    // the share of the value resting on drawings (qs), and the confirmed share: half for a drawing quantity, half for a rate from a
+    // valid quotation, a contract, or an analysis whose resources all carry a source. A final estimate takes effect at 60%
+    const dw = !!(String(E.dqr || "").trim() && E.dqd), okR = r => !r.ref && (r.k === "anal" ? (r.rows || []).length > 0 && r.rows.every(a => a.s) : (r.k === "quote" || r.k === "award") && !!r.src && !!r.d && !(r.v > 0 && (now - new Date(r.d)) / DAY > r.v));
+    let qA = 0, cA = 0; B.lines.forEach(l => { if (!(l.amt > 0)) return; const q = !l.scen && (dw || !!l.ovr), p = okR(l.r); qA += q ? l.amt : 0; cA += l.amt * ((q ? 0.5 : 0) + (p ? 0.5 : 0)); });
+    const qs = sub > 0 ? qA / sub : 0, conf = sub > 0 ? cA / sub : 0, pend = est === 3 && (conf < FIN - 1e-9 || gap > 0 || B.gaps.length > 0), eff = pend ? 2 : est;
+    // contingency from the FHWA range of the design stage. Preliminary: the top of the scoping range. Detailed: from the top of the 15 to
+    // 30% design range down to its bottom as drawing quantities replace the reference ones. Final: from the top of the 50 to 70% design
+    // range at 60% confirmed down to zero, the completed design, when everything is confirmed
+    const FH = k => ((D && D.fhwa) || []).find(x => x[0] === k), sc0 = FH("scope"), fh = (eff === 1 ? sc0 : eff === 2 ? FH("d30") : FH("d70")) || sc0 || null;
+    const cpA = !fh ? 0 : eff === 1 ? fh[4] : eff === 2 ? fh[4] - (fh[4] - fh[3]) * qs : fh[4] * Math.max(0, Math.min(1, (1 - conf) / (1 - FIN)));
+    const cp = E.cpct === "" || E.cpct == null ? Math.round(cpA * 10) / 10 : num(E.cpct);
     const cont = sub * cp / 100, total = sub + sup + util + cont;
-    const ac = ((D && D.aace) || []).find(x => x[0] === +E.cls) || null;
+    const ac = ((D && D.aace) || []).find(x => x[0] === ESTC[eff]) || null;
+    if (pend) warn.push([gap > 0 || B.gaps.length ? "التقدير محسوب كتفصيلي حتى تسعر كل البنود وتتأكد 60% من القيمة بمخططات وعروض أسعار" : "التقدير محسوب كتفصيلي حتى تتأكد 60% من القيمة. اكتب مرجع المخططات وتاريخها مع الكميات، وعرض السعر أو العقد بمصدره وتاريخه في جدول الكميات", gap > 0 || B.gaps.length ? "The estimate is priced as detailed until every item has a rate and 60% of the value is confirmed by drawings and quotations" : "The estimate is priced as detailed until 60% of the value is confirmed. Enter the drawings reference and date with the quantities, and the quotation or contract with its source and date in the bill of quantities"]);
     if (num(E.supm) > 0 && !(num(E.supr) > 0)) warn.push(["أدخل التكلفة الشهرية لطاقم الإشراف", "Enter the monthly cost of the supervision staff"]);
     const scen = B.lines.filter(l => l.scen).length;
     const has = id => B.lines.some(l => l.id === id);
@@ -387,10 +416,10 @@
       if (ir && !fc && E.env !== "urban" && B.lines.some(l => l.id === "fill" && l.scen) && num(E.plat) > B.W.form) warn.push(["ردم التقاطع ضمن متوسط ردم المحور فلا يضاف مرة أخرى", "The interchange fill is within the corridor average fill, so it is not added again"]); } }
     if (E.kind === "new" && E.ter === "mount" && E.surf === "paved" && B.lines.some(l => l.scen && l.id === "rock")) warn.push(["الكميات من ترقية طريق ترابي جبلي قائم. شق مسار جديد بالكامل يحتاج كميات الحفر من المسح", "Quantities from the upgrading of an existing mountain track; a wholly new alignment needs excavation quantities from a survey"]);
     if (B.lines.some(l => l.id === "hill" && l.scen)) warn.push(["بند حماية العقبة الجبلية معاير على مشروع منشور واحد، ويستبدل بكميات الجدران والحواجز من المسح", "The escarpment protection item is calibrated on one published project; replace it with the wall and barrier quantities of the survey"]);
-    return { B, sub, upd, gap, n, by, scen, supa, sup, util, cp, cont, total, ac, fh, warn, perKm: num(E.len) > 0 ? total / num(E.len) : 0 };
+    return { est, eff, pend, conf, qs, B, sub, upd, gap, n, by, scen, supa, sup, util, cp, cont, total, ac, fh, warn, perKm: num(E.len) > 0 ? total / num(E.len) : 0 };
   }
 
-  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, icRamp, refRate, ixState, ixPin, ixGrp, updF, rhv, overlay, design, widths, build, spray, rateOf, anDefault, price };
+  window.HFCE_ROADS = { GRP, GORD, MAT, UNIT, INQ, INQK, EV, EVU, scenario, icRamp, refRate, ixState, ixPin, ixGrp, updF, rhv, overlay, design, widths, build, spray, rateOf, anDefault, price, SEC };
 })();
 
 /* ---------------------------------------------------------------- the roads page */
@@ -399,17 +428,12 @@
   const KEY = "hcp-roads-v1";
   const DEF = { kind: "new", name: "", lv: 1, loc: 0, year: "", ter: "flat", env: "rural", len: 10, lanes: 2, lw: 3.5, psh: 0, gsh: 1, plat: "", surf: "paved", chart: "B", tc: "T3", sg: "S3", cap: 0, lt: "L2", gwc: "",
     scn: "sur", rpot: "", rcrk: "", rdeep: "", rmill: "", rovf: "", rovs: "", rha: "", rhb: "", rcd: "poor", rtk: 30, rsg: "m", rseal: 0, inq: {}, qo: {}, rt: {}, an: {}, doc: {},
-    stage: "scope", cls: 5, cpct: "", supm: "", supr: "", util: "" };
+    est: 2, dqr: "", dqd: "", cpct: "", supm: "", supr: "", util: "" };
   // road types: each one fills the cross-section, the surface and the traffic class; every value stays editable in the optional details.
   // the dual carriageway takes the published Aden to Noubat Dokaim section: 3.65 m lanes, 1.2 m paved shoulders on both edges of
   // each carriageway, a 36.7 m platform and 50, 50, 200 and 200 mm layers (World Bank PAD843 and its ESIA, 2014)
-  const RC = [["main", "طريق بين المدن", "Inter-city road", { lanes: 2, lw: 3.5, psh: 0, gsh: 1, env: "rural", surf: "paved", tc: "T3" }],
-    ["rural", "طريق ريفي معبد", "Paved rural road", { lanes: 2, lw: 3, psh: 0, gsh: 1, env: "rural", surf: "paved", tc: "T3" }],
-    ["gravel", "طريق ريفي حصوي", "Gravel rural road", { lanes: 2, lw: 3, psh: 0, gsh: 0, env: "rural", surf: "gravel", tc: "T3" }],
-    ["dual", "طريق مزدوج", "Dual carriageway", { lanes: 4, lw: 3.65, psh: 2.4, gsh: 0, plat: 36.7, env: "rural", surf: "paved", tc: "T6", chart: "HW" }],
-    ["street", "شارع داخل المدينة", "City street", { lanes: 2, lw: 3.5, psh: 0, gsh: 0, env: "urban", surf: "paved", tc: "T3" }],
-    ["stone", "شارع برصف حجري", "Stone-paved street", { lanes: 2, lw: 3.5, psh: 0, gsh: 0, env: "urban", surf: "stone", tc: "T3" }]];
-  RC.forEach(c => { c[3] = Object.assign({ plat: "", chart: "B" }, c[3]); });
+  const RC = [["main", "طريق بين المدن", "Inter-city road"], ["rural", "طريق ريفي معبد", "Paved rural road"], ["gravel", "طريق ريفي حصوي", "Gravel rural road"], ["dual", "طريق مزدوج", "Dual carriageway"],
+    ["street", "شارع داخل المدينة", "City street"], ["stone", "شارع برصف حجري", "Stone-paved street"]].map(c => c.concat(window.HFCE_ROADS.SEC[c[0]]));
   const rcOf = e => { const f = RC.find(c => Object.keys(c[3]).every(k => ["lanes", "psh", "tc", "chart"].includes(k) || String(c[3][k]) === String(e[k]))); return f ? f[0] : "own"; };
   const workOf = e => e.kind === "new" ? "new" : ["str", "mnt"].includes(e.scn) ? e.scn : "sur";
   // the group of published projects that share the specification of the estimate
@@ -431,7 +455,9 @@
   const PR = (e, R) => L().price(e, R, null, PX());
   const fresh = () => JSON.parse(JSON.stringify(DEF));
   // fields of the removed estimate form, still present in older drafts and saved projects
-  const clean = e => { delete e.out; delete e.pse; delete e.tdate; return e; };
+  // an estimate made with the earlier stage list keeps its contingency
+  const clean = e => { delete e.out; delete e.pse; delete e.tdate;
+    if ("stage" in e || "cls" in e) { const z = { d30: 25, d70: 15, d100: 0 }[e.stage]; if (z != null && (e.cpct === "" || e.cpct == null)) e.cpct = z; delete e.stage; delete e.cls; } return e; };
   // the draft on the device, with the saved project it belongs to
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -455,9 +481,11 @@
     let h = `<h2>${T("المدخلات", "Inputs")}</h2>`;
     h += `<div class="row2">${sel("rc", T("نوع الطريق", "Road type"), rc === "own" ? [["own", T("مقطع مدخل", "Entered section")]].concat(rcs) : rcs, rc)}${fld("len", T("الطول (كم)", "Length (km)"), E.len, 'min="0.1" max="500" step="0.1"')}</div>`;
     h += `<fieldset class="field"><legend>${T("نوع التنفيذ", "Type of work")}</legend>${seg("work", [["new", T("طريق جديد", "New road")], ["mnt", T("صيانة جزئية", "Partial maintenance")], ["sur", T("تأهيل سطحي", "Surface rehabilitation")], ["str", T("تأهيل إنشائي", "Structural rehabilitation")]], workOf(E))}</fieldset>`;
-    if (R.rate) {
+    const estF = `<fieldset class="field"><legend>${T("نوع التقدير", "Estimate type")}</legend><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[1, 2, 3].map(v => `<label class="chip"><input type="radio" name="rcls-f" data-rcls="${v}" ${(+E.est || 2) === v ? "checked" : ""}><span>${esc(P(ESTN[v]))}</span></label>`).join("")}</div></fieldset>`;
+    if (!R.rate) h += estF;
+    else {
       const px = PX();
-      h += `<fieldset class="field"><legend>${T("مستوى التسعير", "Price level")}</legend>${seg("lv", [[0, T("أدنى", "Low")], [1, T("متوسط", "Medium")], [2, T("أعلى", "High")]], E.lv)}</fieldset>`;
+      h += `<div class="row2 rd-lv">${estF}<fieldset class="field"><legend>${T("مستوى التسعير", "Price level")}</legend>${seg("lv", [[0, T("أدنى", "Low")], [1, T("متوسط", "Medium")], [2, T("أعلى", "High")]], E.lv)}</fieldset></div>`;
       h += `<div class="row2">${sel("ter", T("طبيعة الأرض", "Terrain"), R.rate.ter.map(t => [t.k, P([t.ar, t.en])]).concat([["none", T("بدون، أدخل الكميات بنفسي", "None, I enter the quantities")]]), E.ter)}${sel("loc", T("موقع المشروع", "Project location"), px.locs.map((l, i) => [i, tr(l.name)]), E.loc)}</div>`;
     }
     const TL = [["T3", T("خفيفة", "Light")], ["T5", T("متوسطة", "Medium")], ["T6", T("ثقيلة", "Heavy")]], tl = isNew && E.surf === "paved" && E.chart === "B";
@@ -501,6 +529,8 @@
       h += `<label class="edu-opt"><input type="checkbox" data-rk="rseal" ${E.rseal ? "checked" : ""}><span>${T("إعادة معالجة سطحية DBST بدل التغطية عند صفر مم", "DBST reseal instead of an overlay at zero mm")}</span></label>`;
     }
     h += `</div></details>` + grpO("qty", T("كميات من المخططات (اختياري)", "Quantities from the drawings (optional)"));
+    h += `<div class="row2"><label class="field"><span>${T("مرجع المخططات (رقم أو اسم)", "Drawings reference (number or name)")}</span><input type="text" data-rk="dqr" value="${esc(E.dqr || "")}" maxlength="120" autocomplete="off"></label><label class="field"><span>${T("تاريخ المخططات", "Date of the drawings")}</span><input type="date" data-rk="dqd" value="${esc(E.dqd || "")}"></label></div>`;
+    h += `<p class="hint">${T("بعد كتابة المرجع والتاريخ تعد أبعاد الطريق والكميات المدخلة مأخوذة من المخططات، فيقل الاحتياطي في التقدير التفصيلي وتحسب ضمن المؤكد في النهائي. الخانة الفارغة تبقى كمية مرجعية.", "Once the reference and date are entered, the road dimensions and the entered quantities count as taken from the drawings: the contingency of a detailed estimate falls, and they count as confirmed in a final one. A blank cell stays a reference quantity.")}</p>`;
     const lb2 = L(), J = R.cmp && R.cmp.jahaf, grp = g => lb2.INQ.filter(r => r[0] === g && !["bridge", "ic"].includes(r[1]) && (isNew || !["icb", "icr", "icf"].includes(r[1])));
     ["ew", "pv", "dr", "st", "sf", "gen"].forEach(g => {
       h += `<div class="edu-og"><span class="edu-ogt">${esc(nm(lb2.GRP[g]))}</span><div class="row2 rd-q">` + grp(g).map(([, id, ar, en, u, pk]) =>
@@ -511,9 +541,8 @@
     h += `</div></details>` + grpO("add", T("الإشراف والاحتياطي (اختياري)", "Supervision and contingency (optional)"));
     h += `<div class="row2">${fld("supm", T("الإشراف الهندسي (شخص شهر)", "Engineering supervision (person-months)"), E.supm, 'min="0" step="1"')}${fld("supr", T("التكلفة الشهرية للشخص (ر.س)", "Monthly cost per person (SAR)"), E.supr, 'min="0" step="100"')}</div>`;
     h += `<div class="row2">${fld("util", T("ترحيل المرافق والخدمات (ر.س)", "Utility relocation (SAR)"), E.util, 'min="0" step="1000"')}<span></span></div>`;
-    h += sel("stage", T("مرحلة التصميم", "Design stage"), (R.fhwa || []).map(f => [f[0], `${P([f[1], f[2]])}، ${T("احتياطي", "contingency")} ${f[3]}${f[4] !== f[3] ? " - " + f[4] : ""}%`]), E.stage);
-    h += `<div class="row2">${fld("cpct", T("نسبة الاحتياطي (%)", "Contingency (%)"), E.cpct, 'min="0" max="50" step="1" placeholder="' + esc(midC(R)) + '"')}${sel("cls", T("فئة التقدير AACE 98R-18", "AACE 98R-18 class"), (R.aace || []).map(a => [a[0], `Class ${a[0]}`]), E.cls)}</div>`;
-    h += `<p class="hint">${T("الاحتياطي الافتراضي منتصف مدى FHWA للمرحلة. الفئة تحددها مخرجات التصميم المتاحة، وليس اسم المرحلة وحده. الأسعار لا تشمل الضرائب.", "The default contingency is the middle of the FHWA range for the stage. The class follows the available design deliverables, not the stage name alone. Prices exclude taxes.")}</p>`;
+    h += `<div class="row2">${fld("cpct", T("نسبة الاحتياطي (%)", "Contingency (%)"), E.cpct, 'min="0" max="50" step="1" placeholder=""')}<span></span></div>`;
+    h += `<p class="hint">${T("الاحتياطي يتبع نوع التقدير حسب مدى FHWA: مبدئي، ثم تفصيلي يقل مع كميات المخططات، ثم نهائي يقل حتى الصفر مع اكتمال التأكيد. النسبة المكتوبة هنا تحل محله. الأسعار لا تشمل الضرائب.", "The contingency follows the estimate type on the FHWA ranges: preliminary, then detailed, falling with drawing quantities, then final, falling to zero as the value is confirmed. A share entered here replaces it. Prices exclude taxes.")}</p>`;
     h += `</div></details>`;
     $("rd-form").innerHTML = h;
   }
@@ -522,9 +551,22 @@
     const lb = L(), rh = (E.ter !== "none" && R.rate && R.rate.rh) || {};
     lb.INQ.forEach(([, id, , , , pk]) => { const el = document.querySelector(`#rd-form [data-rk="inq.${id}"]`); if (!el || id === "bridge" || id === "ic") return; if (id === "icb" || id === "icr" || id === "icf") { const l = X.B.lines.find(x => x.id === id && x.scen); el.placeholder = l ? String(Math.round(l.len || l.q)) : ""; return; } const v = X.B.SC.q[id]; el.placeholder = v > 0 ? String(Math.round(pk ? v : v * (+E.len || 0))) : ""; });
     ["rpot", "rcrk", "rdeep", "rmill", "rovf", "rovs"].forEach(k => { const el = document.querySelector(`#rd-form [data-rk="${k}"]`); if (el) el.placeholder = rh[k] != null ? String(rh[k]) : ""; });
+    { const el = document.querySelector('#rd-form [data-rk="cpct"]'); if (el) el.placeholder = E.cpct === "" || E.cpct == null ? String(X.cp) : ""; }
     { const el = document.querySelector('#rd-form [data-rk="rovs"]'), oc = L().overlay(E, R); if (el && oc) el.placeholder = String(oc.mm); }
   }
-  const midC = R => { const f = (R.fhwa || []).find(x => x[0] === E.stage); return f ? (f[3] + f[4]) / 2 : 0; };
+  // the estimate type, the same choice and wording as in the other sectors
+  const ESTN = [null, ["مبدئي", "Preliminary"], ["تفصيلي", "Detailed"], ["نهائي", "Final"]], cfP = X => Math.floor(X.conf * 100 + 1e-9);
+  const estN = X => P(ESTN[X.eff]), estAr = X => `${ESTN[X.eff][0]}${X.ac ? ` (AACE Class ${X.ac[0]})` : ""}${X.pend ? `، في طريقه للنهائي، المؤكد ${cfP(X)}%` : ""}`;
+  const estEn = X => `${ESTN[X.eff][1]}${X.ac ? ` (AACE Class ${X.ac[0]})` : ""}${X.pend ? `, on its way to final, ${cfP(X)}% confirmed` : ""}`, estT = X => T(estAr(X), estEn(X));
+  function estBars(X) {
+    const N = [null, ["سعر سريع من المقطع القياسي لنوع الطريق في طوله وعرضه، بدون تعديلات الجدول والتفاصيل الاختيارية.", "A quick price from the standard section of the road type over its length and width, without the edits of the bill and the optional details."],
+      ["جدول كميات من مقطع الطريق وتصميم الرصف وطبيعة الأرض.", "A bill of quantities from the road section, the pavement design and the terrain."], ["الكميات من المخططات والأسعار من عروض أو عقود.", "Quantities from the drawings and rates from quotations or contracts."]];
+    document.querySelectorAll("#roads [data-rclsbar]").forEach((el, j) => {
+      el.innerHTML = `<span class="cls-l">${T("نوع التقدير", "Estimate type")}</span><div class="seg">${[1, 2, 3].map(v => `<label class="chip"><input type="radio" name="rcls-${j}" data-rcls="${v}" ${X.est === v ? "checked" : ""}><span>${esc(P(ESTN[v]))}</span></label>`).join("")}</div>
+        <span class="cls-n">${X.pend ? esc(T(`تفصيلي، في طريقه للنهائي، المؤكد ${cfP(X)}%.`, `Detailed, on its way to final, ${cfP(X)}% confirmed.`)) + " " : ""}${esc(P(N[X.est]))}${X.eff === 2 && X.qs > 0 ? " " + esc(T(`كميات المخططات ${Math.floor(X.qs * 100 + 1e-9)}% من القيمة.`, `Drawing quantities cover ${Math.floor(X.qs * 100 + 1e-9)}% of the value.`)) : ""}${X.eff === 3 ? " " + esc(T(`المؤكد ${cfP(X)}%.`, `${cfP(X)}% confirmed.`)) : ""} ${T("الاحتياطي", "Contingency")} <span class="num">${fmt2(X.cp)}%</span>${X.ac ? esc(T(`، وقد تقل التكلفة الفعلية حتى ${Math.abs(X.ac[2])}% أو تزيد حتى ${X.ac[4]}%`, `; the actual cost may be up to ${Math.abs(X.ac[2])}% lower or ${X.ac[4]}% higher`)) : ""}.</span>`;
+      el.classList.toggle("pre", X.est === 1);
+    });
+  }
 
   const unit = r => r.a ? [r.a, T("م²", "m2")] : [r.len, T("كم", "km")], CV = { award: ["عقد مرسى", "Contract award"], est: ["تكلفة تقديرية", "Estimated cost"], bud: ["موازنة أو متوسط منشور", "Budget or published average"] };
   // published projects with their documented specification, at the medium level and the project's location, moved to the base year
@@ -593,13 +635,13 @@
     const lb = L(), X = PR(E, R); last = X;
     const wk = workOf(E), WN = { new: T("طريق جديد", "New road"), mnt: T("صيانة جزئية", "Partial maintenance"), sur: T("تأهيل سطحي", "Surface rehabilitation"), str: T("تأهيل إنشائي", "Structural rehabilitation") }, c0 = RC.find(c => c[0] === rcOf(E)), sep = T("، ", ", ");
     const locN = (PX().locs[+E.loc || 0] || {}).name, lvN = [T("مستوى أدنى", "low level"), T("مستوى متوسط", "medium level"), T("مستوى أعلى", "high level")][+E.lv] || "";
-    $("rd-desc").textContent = [E.name, c0 ? T(c0[1], c0[2]) : T("مقطع مدخل", "Entered section"), WN[wk], `${fmt2(E.len)} ${T("كم", "km")}`, `${T("عدد الحارات", "lanes")} ${fmt2(E.lanes)}`, `${T("عرض مرصوف", "paved width")} ${fmt2(X.B.W.paved)} ${T("م", "m")}`, R.rate ? lvN : "", R.rate && locN ? tr(locN) : ""].filter(Boolean).join(sep);
+    $("rd-desc").textContent = [E.name, c0 ? T(c0[1], c0[2]) : T("مقطع مدخل", "Entered section"), WN[wk], `${fmt2(E.len)} ${T("كم", "km")}`, `${T("عدد الحارات", "lanes")} ${fmt2(E.lanes)}`, `${T("عرض مرصوف", "paved width")} ${fmt2(X.B.W.paved)} ${T("م", "m")}`, R.rate ? lvN : "", R.rate && locN ? tr(locN) : "", T(`تقدير ${ESTN[X.eff][0]}`, `${ESTN[X.eff][1].toLowerCase()} estimate`)].filter(Boolean).join(sep);
     $("rd-total").textContent = fmt(X.total); $("rd-km").textContent = fmt(X.perKm); $("rd-usd").textContent = fmt(X.total / 3.75);
     $("rd-gap").textContent = X.gap ? `${T("بنود بدون سعر:", "Items without a rate:")} ${X.gap}. ${T("الإجمالي ناقص قيمتها، ولا تدخل بقيمة صفر.", "The total lacks them; they do not count as zero.")}` : "";
     $("rd-gap").hidden = !X.gap;
     const ac = X.ac, ab = Math.abs;
-    $("rd-range").textContent = ac ? T(`تقدير تخطيطي: التكلفة الفعلية قد تقل ${ab(ac[1])}% إلى ${ab(ac[2])}% أو تزيد ${ab(ac[3])}% إلى ${ab(ac[4])}% حسب AACE Class ${ac[0]}.`, `Planning estimate: the actual cost may be ${ab(ac[1])}% to ${ab(ac[2])}% lower or ${ab(ac[3])}% to ${ab(ac[4])}% higher, per AACE Class ${ac[0]}.`) : "";
-    phs(X, R); renderIx(X);
+    $("rd-range").textContent = ac ? T(`تقدير ${ESTN[X.eff][0]}: التكلفة الفعلية قد تقل ${ab(ac[1])}% إلى ${ab(ac[2])}% أو تزيد ${ab(ac[3])}% إلى ${ab(ac[4])}% حسب AACE Class ${ac[0]}.${X.pend ? ` في طريقه للنهائي، المؤكد ${cfP(X)}%.` : ""}`, `${ESTN[X.eff][1]} estimate: the actual cost may be ${ab(ac[1])}% to ${ab(ac[2])}% lower or ${ab(ac[3])}% to ${ab(ac[4])}% higher, per AACE Class ${ac[0]}.${X.pend ? ` On its way to final, ${cfP(X)}% confirmed.` : ""}`) : "";
+    phs(X, R); estBars(X); renderIx(X);
     const w = X.B.gaps.concat(X.warn);
     $("rd-warn").hidden = !w.length; $("rd-warn").innerHTML = w.map(x => `<div>${esc(P(x))}</div>`).join("");
     // the same road under each type of work side by side; a gravel or stone surface has only the new road
@@ -638,8 +680,8 @@
   function renderBoq(X) {
     const lb = L(), R = D(), un = u => esc(P([lb.UNIT[u].ar, lb.UNIT[u].en]));
     $("rd-bq-n").textContent = `${T("عدد البنود", "Items")} ${X.B.lines.length}${T("، ", ", ")}${T("المسعر", "priced")} ${X.n}${T("، ", ", ")}${T("بدون سعر", "without a rate")} ${X.gap}`;
-    $("rd-edit").textContent = EDIT ? T("إنهاء التعديل", "Finish editing") : T("تعديل الكميات والأسعار", "Edit quantities and rates"); $("rd-edit").setAttribute("aria-pressed", String(EDIT)); $("rd-edit-n").hidden = !EDIT;
-    if (!EDIT) {
+    $("rd-edit").textContent = EDIT ? T("إنهاء التعديل", "Finish editing") : T("تعديل الكميات والأسعار", "Edit quantities and rates"); $("rd-edit").setAttribute("aria-pressed", String(EDIT)); $("rd-edit").hidden = X.est === 1; $("rd-edit-n").hidden = !EDIT || X.est === 1;
+    if (!EDIT || X.est === 1) {
       let t = `<thead><tr><th>${T("البند", "Item")}</th><th>${T("الوحدة", "Unit")}</th><th class="n">${T("الكمية", "Quantity")}</th><th class="n">${T("سعر الوحدة (ر.س)", "Unit rate (SAR)")}</th><th class="n">${T("الإجمالي (ر.س)", "Total (SAR)")}</th></tr></thead><tbody>`, g = "";
       X.B.lines.forEach(l => {
         if (l.g !== g) { g = l.g; t += `<tr class="grp"><td colspan="4">${esc(nm(lb.GRP[g]))}</td><td class="n">${fmt(X.B.lines.reduce((a, z) => a + (z.g === g ? z.amt || 0 : 0), 0))}</td></tr>`; }
@@ -681,7 +723,7 @@
     ["الأسعار شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، وبدون ضرائب. تعدل بمعامل الموقع داخل اليمن، ثم بمؤشرات الأسعار من شهر الأساس حتى آخر نشرة، ثم بالتصعيد السنوي حتى سنة التنفيذ.","The rates include mobilisation, indirect costs and profit, and exclude taxes. They are adjusted by the location factor within Yemen, then by the price indices from their base month to the latest release, then by the yearly escalation to the execution year."],
     ["كل بند يتحرك بمؤشر أعماله: الأعمال الترابية والطبقات الحبيبية بسعر الديزل في اليمن محولا للريال السعودي ومؤشر تكاليف البناء السعودي بأوزان مؤشر الأعمال الترابية الفرنسي TP03a، والأسفلت بمؤشرين منشورين، والبقية بمؤشر تكاليف البناء. ونسبة 10% من كل سعر ثابتة حسب معادلة تعديل الأسعار في وثائق البنك الدولي. شهر الأساس يناير 2026، والبنود المأخوذة من قيم منشورة محدثة لسنة 2026 تبدأ من آخر نشرة وقت معايرتها حتى لا يحسب غلاء السنة مرتين. السعر الذي يدخله المستخدم لا يتحرك، والمشروع المحفوظ يبقى على مؤشراته حتى يحدثها المستخدم.","Each item moves with the index of its work: earthworks and granular layers with the diesel price in Yemen in SAR and the Saudi construction cost index, by the weights of the French earthworks index TP03a, asphalt with two published indices, and the rest with the construction cost index. 10% of every rate is fixed, following the price adjustment formula of the World Bank documents. The base month is January 2026, and the items taken from published values already moved to 2026 start from the latest release at their calibration, so the movement of the year is not counted twice. A rate entered by the user does not move, and a saved project keeps its indices until the user updates them."],
     ["كميات الرصف من المقطع العرضي وتصميم TRL Road Note 31. الكميات غير المدخلة من سيناريو مرجعي مسمى، وتستبدل بكميات المخططات قبل الاعتماد.","Pavement quantities come from the cross-section and the TRL Road Note 31 design. Quantities not entered come from a named reference scenario and are replaced by the drawing quantities before approval."],
-    ["فئة التقدير ومداه حسب AACE 98R-18، والاحتياطي حسب مرحلة التصميم في دليل FHWA. نسبة الإشراف المبدئية افتراض يستبدل بأشهر الإشراف وتكلفتها.","The estimate class and range follow AACE 98R-18, and the contingency follows the design stage in the FHWA guidelines. The initial supervision share is an assumption, replaced by the supervision months and cost."],
+    ["أنواع التقدير ثلاثة ومداها حسب AACE 98R-18: مبدئي Class 5 من المقطع القياسي لنوع الطريق، وتفصيلي Class 4 من جدول الكميات، ونهائي Class 2 بعد تأكيد 60% من القيمة بمخططات وعروض أو عقود. الاحتياطي من مدى مرحلة التصميم في دليل FHWA، ويقل كلما حلت كميات المخططات والأسعار المؤكدة محل المرجعية. نسبة الإشراف المبدئية افتراض يستبدل بأشهر الإشراف وتكلفتها.","There are three estimate types, with ranges per AACE 98R-18: preliminary, Class 5, from the standard section of the road type; detailed, Class 4, from the bill of quantities; and final, Class 2, once drawings and quotations or contracts confirm 60% of the value. The contingency comes from the range of the design stage in the FHWA guidelines and falls as drawing quantities and confirmed rates replace the reference ones. The initial supervision share is an assumption, replaced by the supervision months and cost."],
     ["اختبرت الأسعار بطريقة الاستبعاد المتتالي: يستبعد كل مصدر مرة، ويقارن الإجمالي المحسوب من بقية المصادر. ويقارن إجمالي الكيلومتر بقيم مشاريع الطرق المنشورة للبرنامج، وبعض البنود معاير عليها: حماية العقبة الجبلية، وسعر المتر الإجمالي للصيانة الجزئية وتأهيل شوارع المدن، وردم الطريق المزدوج. وتعرض أسعار البنود بجانب قائمة تقديرية منشورة لصندوق صيانة الطرق في اليمن وعقد مرسى منشور.","The rates were tested by leave-one-out validation: each source is left out once and the total calculated from the others is compared. The total per km is also compared with the published road projects of the programme, on which some items are calibrated: the escarpment protection, the overall value per m2 of partial maintenance and of city street rehabilitation, and the fill of the dual carriageway. The item rates are also shown beside a published estimate list of the Road Maintenance Fund in Yemen and a published contract award."]];
   // comparisons outside the total, and the form fields
   function renderOut(X) {
@@ -822,7 +864,7 @@
       ${row(T("نوع التنفيذ", "Type of work"), esc(P(WNM[workOf(E)])))}${row(T("الطول", "Length"), `<span class="num">${fmt2(E.len)}</span> ${T("كم", "km")}`)}
       ${row(T("المقطع", "Section"), `${T("عدد الحارات", "Lanes")} <span class="num">${fmt2(E.lanes)}</span>${sep}${T("عرض مرصوف", "paved width")} <span class="num">${fmt2(W.paved)}</span> ${T("م", "m")}${isNew && W.plat > W.form ? `${sep}${T("منصة", "platform")} <span class="num">${fmt2(W.plat)}</span> ${T("م", "m")}` : ""}`)}${row(T("الموقع", "Location"), esc(place))}
       ${R.rate ? row(T("طبيعة الأرض", "Terrain"), esc((t => t ? P([t.ar, t.en]) : T("كميات مدخلة", "Entered quantities"))((R.rate.ter || []).find(t => t.k === E.ter)))) + row(T("مستوى التسعير", "Price level"), esc(lvlN())) : ""}
-      ${X.ac ? row(T("فئة التقدير", "Estimate class"), `AACE Class ${X.ac[0]}`) : ""}${row(T("سنة التنفيذ المتوقعة", "Expected execution year"), `<span class="num">${esc(yr)}</span>`)}
+      ${X.ac ? row(T("نوع التقدير", "Estimate type"), esc(estT(X))) : ""}${row(T("سنة التنفيذ المتوقعة", "Expected execution year"), `<span class="num">${esc(yr)}</span>`)}
     </div></section>
     <section class="q-total"><div><span>${T("القيمة التقديرية الإجمالية", "Total estimated value")}</span><strong><span class="num">${fmt(X.total)}</span> <small>${T("ريال سعودي", "SAR")}</small></strong></div>
       <ul><li>${T("ما يعادل", "Equivalent to")} ${money(X.total / 3.75)} ${T("دولار أمريكي", "USD")}</li><li>${T("تكلفة الكيلومتر", "Cost per km")} ${money(X.perKm)} ${T("ر.س", "SAR")}</li>${X.ac ? `<li>${T("التكلفة الفعلية", "Actual cost may be")} ${esc(rngTxt(X))}</li>` : ""}</ul></section>
@@ -866,7 +908,7 @@
       b.push(d.facts((E.name ? [["اسم المشروع", E.name]] : []).concat([["نوع الطريق", `${c0 ? c0[1] : "مقطع مدخل"}، ${WNM[workOf(E)][0]}`], ["الطول والمقطع", `${fmt2(E.len)} كم، عدد الحارات ${fmt2(E.lanes)}، عرض مرصوف ${fmt2(X.B.W.paved)} م`], ["الموقع", [o.dist, o.gov, loc.name || "اليمن"].filter(Boolean).join("، ")], ["مستوى التسعير", ["أدنى", "متوسط", "أعلى"][+E.lv] || ""], ["رقم المرجع", docRef(X)], ["التاريخ", date]]).concat(o.by ? [["إعداد", o.by]] : [])));
       b.push(d.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير بندا بندا."));
       b.push(d.h2("1. ملخص التقدير"));
-      b.push(d.facts([["القيمة التقديرية الإجمالية بدون ضرائب", `${fmt(X.total)} ر.س`], ["تكلفة الكيلومتر", `${fmt(X.perKm)} ر.س`]].concat(X.ac ? [["فئة التقدير", `Class ${X.ac[0]} حسب AACE 98R-18`], ["المدى المتوقع", `التكلفة الفعلية قد تقل ${A(X.ac[1])}% إلى ${A(X.ac[2])}% أو تزيد ${A(X.ac[3])}% إلى ${A(X.ac[4])}%`]] : [], [["سنة التنفيذ المتوقعة", String(yr)]])));
+      b.push(d.facts([["القيمة التقديرية الإجمالية بدون ضرائب", `${fmt(X.total)} ر.س`], ["تكلفة الكيلومتر", `${fmt(X.perKm)} ر.س`]].concat(X.ac ? [["نوع التقدير", `${estAr(X)} حسب AACE 98R-18`], ["المدى المتوقع", `التكلفة الفعلية قد تقل ${A(X.ac[1])}% إلى ${A(X.ac[2])}% أو تزيد ${A(X.ac[3])}% إلى ${A(X.ac[4])}%`]] : [], [["سنة التنفيذ المتوقعة", String(yr)]])));
       b.push(d.table(["البيان", "القيمة (ر.س)"], [["أعمال الطريق", X.sub], ["الإشراف الهندسي", X.sup], ["ترحيل المرافق والخدمات", X.util], [`الاحتياطي ${fmt2(X.cp)}%`, X.cont], ["الإجمالي بدون ضرائب", X.total]].filter(r => r[1] > 0).map(r => [r[0], fmt(r[1])]), [6638, 3000], [1]));
       b.push(d.h2("2. درجة الأدلة في التقدير"));
       b.push(d.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], by(QN), [4438, 1400, 2200, 1600], [1, 2, 3]));
@@ -881,7 +923,7 @@
       b.push(d.h2("5. الموقع وسنة التنفيذ"));
       b.push(d.table(["البند", "القيمة", "الأساس"], [["معامل الموقع", (loc.f || 1).toFixed(2), loc.name || "اليمن"]].concat(ixBoe(px, X.B.lines.some(l => l.r && l.r.late))).concat([["التصعيد السنوي", `${fmt2((px.esc || 0) * 100)}%`, `${ixDate() ? "بعد آخر نشرة للمؤشرات" : `من سنة الأساس ${(R.rate || {}).base || px.base}`} حتى سنة التنفيذ ${yr}`]]), [2838, 1400, 5400], [1]));
       b.push(d.h2("6. الإشراف والاحتياطي"));
-      b.push(d.table(["البند", "القيمة", "الأساس"], [["الإشراف الهندسي", X.supa ? `${X.supa}%` : fmt(X.sup), X.supa ? "نسبة مبدئية من قيمة الأعمال، تستبدل بأشهر الإشراف وتكلفتها" : "أشهر الإشراف في التكلفة الشهرية"], ["الاحتياطي", `${fmt2(X.cp)}%`, E.cpct === "" || E.cpct == null ? `دليل FHWA لإعداد التقديرات، مرحلة ${X.fh ? X.fh[1] : ""}` : "نسبة مدخلة للمشروع"]], [2838, 1400, 5400], [1]));
+      b.push(d.table(["البند", "القيمة", "الأساس"], [["الإشراف الهندسي", X.supa ? `${X.supa}%` : fmt(X.sup), X.supa ? "نسبة مبدئية من قيمة الأعمال، تستبدل بأشهر الإشراف وتكلفتها" : "أشهر الإشراف في التكلفة الشهرية"], ["الاحتياطي", `${fmt2(X.cp)}%`, E.cpct === "" || E.cpct == null ? `دليل FHWA لإعداد التقديرات، مرحلة ${X.fh ? `${X.fh[1]}، المدى ${X.fh[3]}% إلى ${X.fh[4]}%` : ""}. ${X.eff === 1 ? "أعلى المدى لأن التقدير من المقطع القياسي" : X.eff === 2 ? `كميات المخططات ${Math.floor(X.qs * 100 + 1e-9)}% من القيمة، والنسبة تقل كلما زادت` : `المؤكد ${cfP(X)}% من القيمة، والنسبة تصل إلى صفر عند اكتمال التأكيد`}` : "نسبة مدخلة للمشروع"]], [2838, 1400, 5400], [1]));
       b.push(d.h2("7. الافتراضات والاستثناءات"));
       X.warn.concat(X.B.gaps).forEach(w => b.push(d.li(w[0])));
       { const u = X.B.lines.filter(l => l.amt == null); if (u.length) b.push(d.li(`بنود بدون سعر خارج القيمة: ${u.map(l => l.ar).join("، ")}.`)); }
@@ -908,7 +950,7 @@
   function pjSnap() {
     const X = PR(E, D()), n = E.kind === "new", g = X.gap || X.B.gaps.length, note = H().prjNote ? H().prjNote($("rd-prj-note").value) : $("rd-prj-note").value.trim().slice(0, 500);
     const snap = { v: 1, sector: "roads", type: (n ? "طريق جديد" : "إعادة تأهيل طريق قائم") + (g ? "، التسعير غير مكتمل" : ""), typeEn: (n ? "New road" : "Road rehabilitation") + (g ? ", pricing incomplete" : ""),
-      unit: "كم", units: num0(E.len), area: Math.round(X.B.W.paved * X.B.L), scope: n ? E.surf : E.scn, cls: +E.cls || 5, gap: X.gap, total: Math.round(X.total) };
+      unit: "كم", units: num0(E.len), area: Math.round(X.B.W.paved * X.B.L), scope: n ? E.surf : E.scn, cls: X.eff, gap: X.gap, total: Math.round(X.total) };
     if (note) snap.note = note;
     return snap;
   }
@@ -996,16 +1038,17 @@
       if (t.dataset.rdo) { const k = t.dataset.rdo, v = t.type === "number" ? (t.value === "" ? "" : Math.min(365, Math.max(1, Math.round(+t.value) || 1))) : t.value.trim().slice(0, 200);
         if (k === "name") E.name = v; else if (v === "") delete docO()[k]; else docO()[k] = v;
         return changed(); }
+      if (t.dataset.rcls) { E.est = +t.dataset.rcls; OPEN = null; return changed(true); }
       if (t.hasAttribute("data-rbqp")) { if (t.value === "u") docO().bq = "u"; else delete docO().bq; return changed(); }
       if (t.dataset.rk) {
-        const k = t.dataset.rk, txt = ["name", "ter", "env", "surf", "chart", "tc", "sg", "lt", "stage", "rcd", "rsg"].includes(k);
+        const k = t.dataset.rk, txt = ["name", "ter", "env", "surf", "chart", "tc", "sg", "lt", "dqr", "dqd", "rcd", "rsg"].includes(k);
         if (k === "rc") { const c = RC.find(x => x[0] === t.value); if (!c) return; Object.assign(E, c[3], { cap: 0 }); return changed(true); }
         if (k === "tl") { E.tc = t.value; E.cap = 0; return changed(true); }
         if (k === "work") { E.kind = t.value === "new" ? "new" : "rehab"; if (E.kind === "rehab") { E.scn = t.value; if (E.surf !== "paved") E.surf = "paved"; } return changed(true); }
         let v = t.type === "checkbox" ? (t.checked ? 1 : 0) : txt ? t.value : (t.value === "" ? "" : Math.max(0, +t.value));
         if (k === "sg" || k === "chart") E.cap = 0;
         setPath(k, v);
-        return changed(["env", "surf", "chart", "tc", "sg", "stage", "lanes", "lw", "psh", "gsh", "plat"].includes(k));
+        return changed(["env", "surf", "chart", "tc", "sg", "lanes", "lw", "psh", "gsh", "plat"].includes(k));
       }
       const id = t.dataset.rq || t.dataset.rp || t.dataset.rv || t.dataset.rs || t.dataset.rdt || t.dataset.rvd;
       if (!id) return;

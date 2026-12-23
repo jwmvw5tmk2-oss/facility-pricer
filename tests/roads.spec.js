@@ -33,7 +33,7 @@ test("the pavement quantities follow the chart cell and the cross-section, and a
   await page.click('#roads [data-rtab="boq"]'); if (await page.locator("#rd-bq input").count() === 0) await page.click("#rd-edit");
   const p = page.locator('#rd-bq input[data-rp="pv_ACHRA_40"]'); await p.fill("10"); await p.dispatchEvent("change");
   s = await st(page);
-  // 700,000 of priced works and the middle of the stage contingency range (20 to 30%)
+  // 700,000 of priced works and the top of the early design contingency range (15 to 25%): no drawing quantities yet
   expect(s.sub).toBe(700000);
   expect(Math.round(s.total)).toBe(875000);
   expect(s.gap).toBe(Object.keys(s.lines).length - 1);

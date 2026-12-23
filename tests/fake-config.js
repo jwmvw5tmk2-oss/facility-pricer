@@ -19,8 +19,8 @@ const roads = {
     ftb: [["L1", "أقل من 0.1"]] },
   spray: [["prime", "رش تجريبي", "Test prime", 0.2, 0.4, null, null], ["tack_new", "لصق تجريبي جديد", "Test tack new", 0.1, 0.3, null, null],
     ["tack_old", "لصق تجريبي قائم", "Test tack old", 0.2, 0.4, null, null], ["tack_mill", "لصق تجريبي مكشوط", "Test tack milled", 0.4, 0.6, null, null]],
-  era: { g15: 120, dc1: 4, dc2: 5 }, aace: [[5, -20, -40, 30, 60], [2, -5, -10, 5, 10]],
-  fhwa: [["scope", "مرحلة تجريبية", "Test stage", 20, 30], ["d100", "مرحلة نهائية تجريبية", "Final test stage", 0, 0]],
+  era: { g15: 120, dc1: 4, dc2: 5 }, aace: [[5, -20, -40, 30, 60], [4, -10, -25, 15, 35], [2, -5, -10, 5, 10]],
+  fhwa: [["scope", "مرحلة تجريبية", "Test stage", 20, 40], ["d30", "تصميم أولي تجريبي", "Early test design", 15, 25], ["d70", "تصميم متقدم تجريبي", "Advanced test design", 5, 12], ["d100", "مرحلة نهائية تجريبية", "Final test stage", 0, 0]],
   cmp: { rocks: [{ w: "Test work", k: "a", n: 2, md: 1000, lo: 900, hi: 1100, cn: "Test", y: "2020" }], ardot: [["t", "جسر تجريبي", "Test bridge", 100]], stone: [["t", "تجريبي", "Test", 100, 200]],
     jahaf: { len: 1000, cut: 100, rock: 200, fill: 300 } }
 };

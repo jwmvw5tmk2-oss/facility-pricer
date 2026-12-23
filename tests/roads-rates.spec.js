@@ -55,7 +55,7 @@ test("a user's rate replaces the reference rate and clearing it brings the refer
   const p2 = page.locator('#rd-bq input[data-rp="cut"]'); await p2.fill(""); await p2.dispatchEvent("change");
   await expect.poll(async () => (await st(page)).l.cut.p).toBe(20);
   await page.click('#roads [data-rtab="calc"]');
-  await expect(page.locator("#rd-range")).toContainText("تقدير تخطيطي");
+  await expect(page.locator("#rd-range")).toContainText("تقدير تفصيلي");
   expect(errors).toEqual([]);
 });
 

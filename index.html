@@ -211,6 +211,8 @@ details summary{cursor:pointer;font-weight:600;font-size:.8125rem;list-style-pos
 .cls-bar.pre{border-color:var(--brass)}
 .cls-bar.pre .cls-n{color:var(--ink)}
 @media print{.cls-bar{display:none!important}}
+.rd-lv .chip{min-width:0}.rd-lv .chip span{padding-inline:3px;font-size:.82rem}.rd-lv{grid-template-columns:1.2fr 1fr}html[lang="en"] .rd-lv .chip span{font-size:.75rem;padding-inline:1px}.rd-lv .seg{gap:5px}
+@media (max-width:520px){.rd-lv{grid-template-columns:1fr}}
 .vchk summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-weight:700}
 .vchk summary::-webkit-details-marker{display:none}
 .vchk summary::after{content:"";margin-inline-start:auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
@@ -2020,6 +2022,7 @@ body.hub-open{overflow:hidden}
       </div>
     </section>
     <section class="edu-pane" id="rd-p-boq" role="tabpanel" hidden>
+      <div class="card cls-bar" data-rclsbar data-no-tr></div>
       <div class="card bq-card">
         <div class="edu-bqh"><h2>جدول الكميات</h2><label class="bqx-f"><span>تسعير الجدول</span><select data-rbqp data-no-tr aria-label="جدول مسعر أو غير مسعر"></select></label><button type="button" class="btn ghost" id="rd-edit" data-no-tr></button></div>
         <p class="hint" id="rd-edit-n" hidden>اكتب كميتك أو سعرك مع مصدره وتاريخه، أو حلل السعر من الموارد، فيحل محل السعر المرجعي. امسح الخانة ليرجع السعر المرجعي.</p>
@@ -2028,6 +2031,7 @@ body.hub-open{overflow:hidden}
       </div>
     </section>
     <section class="edu-pane" id="rd-p-doc" role="tabpanel" hidden>
+      <div class="card cls-bar" data-rclsbar data-no-tr></div>
       <div class="card">
         <h2>بيانات المستند</h2>
         <div class="bq-drv" id="rd-doc-f" data-no-tr></div>
@@ -2876,7 +2880,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.65.1";
+  const APP_VER = "2.66.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3536,11 +3540,11 @@ boot();
   }).catch(() => {});
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.65.1"></script>
-<script defer src="js/hfce-works.js?v=2.65.1"></script>
-<script defer src="js/hfce-dxf.js?v=2.65.1"></script>
-<script defer src="js/hfce-edu.js?v=2.65.1"></script>
-<script defer src="js/hfce-roads.js?v=2.65.1"></script>
-<script defer src="js/hfce-engine.js?v=2.65.1"></script>
+<script defer src="js/hfce-equipment.js?v=2.66.0"></script>
+<script defer src="js/hfce-works.js?v=2.66.0"></script>
+<script defer src="js/hfce-dxf.js?v=2.66.0"></script>
+<script defer src="js/hfce-edu.js?v=2.66.0"></script>
+<script defer src="js/hfce-roads.js?v=2.66.0"></script>
+<script defer src="js/hfce-engine.js?v=2.66.0"></script>
 </body>
 </html>
