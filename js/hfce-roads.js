@@ -734,7 +734,7 @@
     if ((C.prog || []).length) { const by0 = (R.rate || {}).base || PX().base;
       h += `<h3>${T("مشاريع طرق منشورة للبرنامج", "Published road projects of the programme")}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("المشروع", "Project")}</th><th class="n">${T("القيمة المنشورة (ر.س)", "Published value (SAR)")}</th><th class="n">${T("الطول (كم)", "Length (km)")}</th><th class="n">${T("ر.س لكل كم", "SAR per km")}</th><th class="n">${T(`محدثة إلى ${by0}`, `Updated to ${by0}`)}</th></tr></thead><tbody>` +
         C.prog.map(x => x.km.map((k, i) => `<tr><td>${i ? "" : esc(P([x.ar, x.en]))}<div class="hint">${esc(P(k[1]))}${i ? "" : `، ${esc(P(x.src))}`.replace("،", T("،", ","))}</div></td><td class="n">${i ? "" : fmt(x.v)}</td><td class="n">${k[0]}</td><td class="n">${fmt(x.v / k[0])}</td><td class="n">${fmt(x.v / k[0] * UPD(x.y, by0).mid)}</td></tr>`).join("")).join("") +
-        `<tr class="tot"><td>${T("قيمة العقد المتوقعة في تقديرك", "Expected contract value in your estimate")}</td><td class="n">${fmt(X.sub)}</td><td class="n">${fmt2(E.len)}</td><td class="n">${fmt(+E.len > 0 ? X.sub / E.len : 0)}</td><td class="n"></td></tr></tbody></table></div><p class="hint">${T("قيم إجمالية معلنة في الصحافة، تختبر إجمالي الكيلومتر ولا تعطي سعر بند.", "Total values reported in the press; they test the total per km and give no item rate.")}</p>`; }
+        `<tr class="tot"><td>${T("قيمة العقد المتوقعة في تقديرك", "Expected contract value in your estimate")}</td><td class="n">${fmt(X.sub)}</td><td class="n">${fmt2(E.len)}</td><td class="n">${fmt(+E.len > 0 ? X.sub / E.len : 0)}</td><td class="n"></td></tr></tbody></table></div><p class="hint">${T("الإعلان لم يحدد الطول الذي تغطيه القيمة، فحسبت تكلفة الكيلومتر على الحالتين. الجدول للمقارنة فقط ولا يدخل في حساب السعر.", "The announcement did not state the length the value covers, so the cost per km is worked out for both cases. This table is for comparison only and is not used in the price.")}</p>`; }
     if ((C.award || []).length) { const by1 = (R.rate || {}).base || PX().base;
       h += `<h3>${T("عقود طرق مرساة ومنشورة في اليمن", "Published road contract awards in Yemen")}</h3><div class="tablewrap"><table class="bq-table"><thead><tr><th>${T("العقد", "Contract")}</th><th class="n">${T("القيمة (ر.س)", "Value (SAR)")}</th><th class="n">${T("الطول (كم)", "Length (km)")}</th><th class="n">${T("ر.س لكل كم", "SAR per km")}</th><th class="n">${T(`محدثة إلى ${by1}`, `Updated to ${by1}`)}</th></tr></thead><tbody>` +
         C.award.map(x => x.km.map(k => `<tr><td>${esc(P([x.ar, x.en]))}<div class="hint">${esc(P(k[1]))}${T("، ", ", ")}${esc(P(x.src))}</div></td><td class="n">${fmt(x.v)}</td><td class="n">${k[0]}</td><td class="n">${fmt(x.v / k[0])}</td><td class="n">${fmt(x.v / k[0] * UPD(x.y, by1).mid)}</td></tr>`).join("")).join("") + `</tbody></table></div>`; }
@@ -1026,8 +1026,13 @@
     save(); last = PR(E, D());
     setTimeout(() => {
       const a = document.activeElement, k = a && a.closest && a.closest("#rd-bq") ? ["rq", "rp", "rv", "rs", "rdt", "rvd", "ran"].find(x => a.dataset[x]) : null, id = k && a.dataset[k];
+      // letters already typed in the new cell, and the place of the cursor, are kept when the table is drawn again
+      const v = k ? a.value : "", typed = k && a.matches("input") && v !== a.defaultValue, at = k && /^(text|search)$/.test(a.type) ? [a.selectionStart, a.selectionEnd] : null;
       render();
-      if (k) { const n = [...document.querySelectorAll(`#rd-bq [data-${k}]`)].find(x => x.dataset[k] === id); if (n) n.focus({ preventScroll: true }); }
+      const n = k && [...document.querySelectorAll(`#rd-bq [data-${k}]`)].find(x => x.dataset[k] === id); if (!n) return;
+      n.focus({ preventScroll: true });
+      if (typed) { n.value = ""; n.value = v; n.addEventListener("blur", () => { if (n.isConnected && n.value === v) n.dispatchEvent(new Event("change", { bubbles: true })); }, { once: true }); }
+      if (at) n.setSelectionRange(at[0], at[1]); else if (!typed && n.type === "number") n.select();
     }, 0);
   }
   const setPath = (k, v) => { if (k.startsWith("inq.")) { E.inq = E.inq || {}; const id = k.slice(4); if (v === "" || v == null) delete E.inq[id]; else E.inq[id] = v; } else E[k] = v; };

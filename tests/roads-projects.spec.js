@@ -87,6 +87,17 @@ test("a rate, its source and the next item are typed in sequence without losing 
   expect(errors).toEqual([]);
 });
 
+test("letters typed while the table is drawn again stay in the cell, in order, and are saved", async ({ page }) => {
+  await start(page); await tab(page, "boq");
+  // both steps in one task: the rate is committed and the first letters of the source arrive before the table is drawn again
+  await page.evaluate(() => { const q = s => document.querySelector(`#rd-bq ${s}`), p = q('input[data-rp="clear"]'); p.focus(); p.value = "5"; p.dispatchEvent(new Event("change", { bubbles: true })); const n = q('input[data-rs="clear"]'); n.focus(); document.execCommand("insertText", false, "sour"); });
+  await page.waitForTimeout(100); await expect(page.locator('#rd-bq input[data-rs="clear"]')).toBeFocused();
+  await page.keyboard.type("ce A"); await expect(page.locator('#rd-bq input[data-rs="clear"]')).toHaveValue("source A");
+  await page.evaluate(() => { const q = s => document.querySelector(`#rd-bq ${s}`), p = q('input[data-rp="subg"]'); p.focus(); p.value = "3"; p.dispatchEvent(new Event("change", { bubbles: true })); q('input[data-rs="subg"]').focus(); document.execCommand("insertText", false, "source B"); });
+  await page.waitForTimeout(100); await page.keyboard.press("Tab");
+  await expect.poll(() => page.evaluate(() => { const r = window.__roadsState().E.rt; return [r.clear.s, r.subg.s]; })).toEqual(["source A", "source B"]);
+});
+
 test("no roads page is wider than a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await start(page);
