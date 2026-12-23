@@ -86,3 +86,17 @@ for (const en of [false, true]) test(`export status message clears so the header
   await expect(page.locator("#export-status")).toHaveText("", { timeout: 8000 });
   expect(errors).toEqual([]);
 });
+test("the white theme is the first one a visitor sees, and a chosen theme is kept", async ({ page }) => {
+  await openApp(page);
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#FFFFFF");
+  await page.evaluate(() => window.__setTheme("neon"));
+  await page.addInitScript(() => localStorage.setItem("hcp-theme3", "neon"));   // openApp clears the storage on every load
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "neon");
+});
+test("white theme: the application mark shows on the sign-in card", async ({ page }) => {
+  await page.goto("/index.html");
+  await expect(page.locator(".gate .mark-app").locator("svg,img").first()).toBeVisible();
+});
