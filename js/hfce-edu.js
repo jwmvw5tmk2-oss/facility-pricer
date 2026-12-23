@@ -560,10 +560,10 @@
     const Lb = L(), A = H().A(), YE = A.countries.find(c => c.id === "YE") || A.countries[0], sc = E.kind === "school";
     let h = "";
     if (sc) {
-      h += `<label class="field"><span>المرحلة الدراسية</span><select data-k="stage">${Object.keys(Lb.STAGE).map(k => `<option value="${k}" ${E.stage === k ? "selected" : ""}>${esc(nm(Lb.STAGE[k]))}</option>`).join("")}</select></label>`;
+      h += `<label class="field"><span>نوع المدرسة</span><select data-k="stage">${Object.keys(Lb.STAGE).map(k => `<option value="${k}" ${E.stage === k ? "selected" : ""}>${esc(nm(Lb.STAGE[k]))}</option>`).join("")}</select></label>`;
       h += `<div class="row2"><label class="field"><span>عدد الفصول</span><input type="number" data-k="classes" min="3" max="120" step="1" inputmode="numeric" value="${esc(E.classes)}"></label>`;
       h += `<label class="field"><span>طلاب الفصل</span><input type="number" data-k="spc" min="15" max="60" step="1" inputmode="numeric" placeholder="${(Lb.STAGE[E.stage] || Lb.STAGE.sec).spc}" value="${esc(E.spc)}"></label></div>`;
-      h += `<fieldset class="field"><legend>نوع المدرسة</legend>${seg("gender", Object.keys(Lb.GENDER).map(k => [k, nm(Lb.GENDER[k])]), E.gender)}</fieldset>`;
+      h += `<fieldset class="field"><legend>فئة الطلاب</legend>${seg("gender", Object.keys(Lb.GENDER).map(k => [k, nm(Lb.GENDER[k])]), E.gender)}</fieldset>`;
     } else {
       h += `<label class="field"><span>نوع الكلية</span><select data-k="ctype">${Object.keys(Lb.CTYPE).map(k => `<option value="${k}" ${E.ctype === k ? "selected" : ""}>${esc(nm(Lb.CTYPE[k]))}</option>`).join("")}</select></label>`;
       h += `<label class="field"><span>عدد الطلاب</span><input type="number" data-k="students" min="100" max="20000" step="50" inputmode="numeric" value="${esc(E.students)}"></label>`;

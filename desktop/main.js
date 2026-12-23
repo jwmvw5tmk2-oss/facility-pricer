@@ -2,7 +2,7 @@
 const { app, BrowserWindow, shell, Menu, session } = require("electron");
 const path = require("path");
 
-const HOME = "https://jwmvw5tmk2-oss.github.io/facility-pricer/";
+const HOME = "https://facility-pricer.pages.dev/";
 const OFFLINE = require("url").pathToFileURL(path.join(__dirname, "offline.html")).href;
 let win = null;
 
@@ -11,7 +11,7 @@ function openOutside(url) {
   let u; try { u = new URL(url); } catch (e) { return; }
   if (u.protocol === "https:" || u.protocol === "http:" || u.protocol === "mailto:") shell.openExternal(u.href);
 }
-const inApp = url => { try { const u = new URL(url); return u.origin === "https://jwmvw5tmk2-oss.github.io" && u.pathname.startsWith("/facility-pricer/") && !u.pathname.startsWith("/facility-pricer/rasd"); } catch (e) { return false; } };
+const inApp = url => { try { const u = new URL(url); return u.origin === new URL(HOME).origin && !u.pathname.startsWith("/rasd"); } catch (e) { return false; } };
 
 // one copy only: a second launch brings the open window to the front and exits at once
 if (!app.requestSingleInstanceLock()) {
@@ -51,7 +51,7 @@ function create() {
   win.webContents.on("did-fail-load", (e, code, desc, url, isMain) => {
     if (isMain && code !== -3) win.loadFile(path.join(__dirname, "offline.html"));
   });
-  // the host answers with a server error (5xx, such as a GitHub outage page): the app's saved copy opens if there is one,
+  // the host answers with a server error (5xx): the app's saved copy opens if there is one,
   // otherwise the waiting page retries by itself instead of showing the host's error page
   win.webContents.on("did-navigate", (e, url, code) => {
     if (code >= 500 && inApp(url)) win.loadFile(path.join(__dirname, "offline.html"), { query: { e: "server" } });

@@ -72,7 +72,7 @@ const swReady = page => page.waitForFunction(async () => {
   const r = await navigator.serviceWorker.getRegistration(); if (!r || !r.active || !navigator.serviceWorker.controller) return false;
   const ks = await caches.keys(); if (!ks.length) return false;
   const c = await caches.open(ks[0]);
-  return (await Promise.all(["index.html", "js/hfce-equipment.js", "js/hfce-works.js", "js/hfce-dxf.js", "js/hfce-engine.js"].map(f => c.match(f, { ignoreSearch: true })))).every(Boolean);
+  return (await Promise.all(["./", "js/hfce-equipment.js", "js/hfce-works.js", "js/hfce-dxf.js", "js/hfce-engine.js"].map(f => c.match(f, { ignoreSearch: true })))).every(Boolean);
 }, null, { timeout: 30000 });
 test.describe("offline after the first visit", () => {
   test.use({ serviceWorkers: "allow" });
