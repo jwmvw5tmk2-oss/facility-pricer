@@ -20,11 +20,11 @@ test("sign-in keeps the prices in memory only, and a suspended account is cleare
   await expect(page.locator("#hub")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("hcp-cfg-v1"))).toBeNull();
   expect(await page.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k)).join(" "))).not.toContain("eqlib");
-  await page.evaluate(() => ["hcp-edu-v1-school", "hcp-edu-v1-college", "hcp-dxf-map-v1", "hcp-roads-v1"].forEach(k => localStorage.setItem(k, "{}")));
+  await page.evaluate(() => ["hcp-edu-v1-school", "hcp-edu-v1-college", "hcp-dxf-map-v1", "hcp-roads-v1", "hcp-dev-v1"].forEach(k => localStorage.setItem(k, "{}")));
   active = false;
   await page.reload();
   await expect(page.locator("#g-blocked")).toBeVisible();
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /edu|dxf|roads|yemen-(assum|inputs|tracker)|cfg|auth/.test(k)))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /edu|dxf|roads|dev|yemen-(assum|inputs|tracker)|cfg|auth/.test(k)))).toEqual([]);
 });
 
 test("the fire alarm of a school is on at the lowest pricing level and cannot be switched off", async ({ page }) => {

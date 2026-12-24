@@ -10,11 +10,11 @@ async function openHub(page, en) {
   return errors;
 }
 
-test("six sectors: health, schools, colleges and roads open, the others show coming soon", async ({ page }) => {
+test("six sectors: energy and water shows coming soon, the others open", async ({ page }) => {
   const errors = await openHub(page);
   const tiles = page.locator("#hub-grid .hub-t");
   await expect(tiles).toHaveCount(6);
-  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(2);
+  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(1);
   await expect(page.locator(".hub-hero h1")).toContainText("مسعر المنشآت");
   await expect(page.locator(".hub-hero h1")).toContainText("Facility Pricer");
   // health facilities: the description, the figures, the linked indices and the standards
@@ -31,8 +31,12 @@ test("six sectors: health, schools, colleges and roads open, the others show com
   await page.click('#hub-grid [data-sec="roads"]');
   await expect(d).toContainText("TRL Overseas Road Note 31");
   await expect(d.locator(".hub-go")).toBeEnabled();
-  // a coming-soon sector shows its planned scope and a disabled button
+  // development programmes: its own standards and an enabled button
   await page.click('#hub-grid [data-sec="dev"]');
+  await expect(d).toContainText("GAO-20-195G");
+  await expect(d.locator(".hub-go")).toBeEnabled();
+  // a coming-soon sector shows its planned scope and a disabled button
+  await page.click('#hub-grid [data-sec="energy"]');
   await expect(d).toContainText("النطاق المخطط");
   await expect(d.locator(".hub-go")).toBeDisabled();
   // health facilities opens the app and is remembered for the session; the header button brings the page back

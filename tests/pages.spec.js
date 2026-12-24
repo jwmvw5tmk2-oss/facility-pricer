@@ -1,10 +1,10 @@
 // Every page of every section: text fills its card, boxes fill their rows, and on a phone nothing is cut or scrolled sideways. Fake configuration only.
 const { test, expect } = require("@playwright/test");
 const { openApp } = require("./helpers");
-const { priced } = require("./roads-fake");
-const ROOT = { health: ".app", schools: "#edu", colleges: "#edu", roads: "#roads" };
+const { priced } = require("./roads-fake"), { dev } = require("./dev-fake"), both = () => Object.assign(priced(), { dev });
+const ROOT = { health: ".app", schools: "#edu", colleges: "#edu", roads: "#roads", dev: "#dvp" };
 async function each(page, sec, fn, o = {}) {
-  await openApp(page, { cfg: priced(), works: false, ...o });
+  await openApp(page, { cfg: both(), works: false, ...o });
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; const c = window.__eduHost.D; window.__hub(c); window.__hubShow(c); });
   if (sec !== "health") await page.click(`#hub [data-sec="${sec}"]`);
   await page.click("#hub [data-hub-go]");
