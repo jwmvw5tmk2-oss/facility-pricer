@@ -93,3 +93,25 @@ test("every sector is named as a pricer and the sector page uses the same width 
   const appW = await page.evaluate(() => Math.round(document.querySelector(".app .top").getBoundingClientRect().width));
   expect(Math.abs(hubW - appW)).toBeLessThanOrEqual(2);
 });
+
+test("the six drawings stand on one ground line, the page fits the screen without side scrolling, and the chosen sector joins its sheet", async ({ page }) => {
+  for (const [w, h] of [[1920, 1000], [1366, 768], [820, 1180], [390, 844]]) for (const theme of ["light", "neon", "dark"]) {
+    await page.setViewportSize({ width: w, height: h });
+    await openHub(page);
+    await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+    const m = await page.evaluate(() => { const r = e => e.getBoundingClientRect(), hub = document.querySelector("#hub"), T = [...document.querySelectorAll("#hub-grid .hub-t")];
+      return { cols: getComputedStyle(document.querySelector("#hub-grid")).gridTemplateColumns.split(" ").length, gl: T.map(t => Math.round(r(t.querySelector(".gl")).top)), side: hub.scrollWidth - hub.clientWidth,
+        cut: [...document.querySelectorAll("#hub b, #hub small, #hub h1, #hub h2, #hub li, #hub .hub-stats span")].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").length,
+        gap: r(document.querySelector("#hub-d")).top - r(document.querySelector("#hub-grid")).bottom, bottom: r(document.querySelector("#hub-stage")).bottom }; });
+    const at = `${w} ${theme}`;
+    for (let i = 0; i < 6; i += m.cols) expect(new Set(m.gl.slice(i, i + m.cols)).size, at).toBe(1);
+    expect(m.side, at).toBe(0); expect(m.cut, at).toBe(0); expect(Math.abs(m.gap), at).toBeLessThan(1);
+    if (w >= 1366) expect(m.bottom, at).toBeLessThanOrEqual(h);
+  }
+});
+test("the release behind the prices is written on the first page, in both languages, and left out when there is none", async ({ page }) => {
+  await openApp(page);
+  const show = asOf => page.evaluate(a => window.__hubShow({ idx: { asOf: a } }), asOf);
+  await show("2026-11"); await expect(page.locator("#hub-asof")).toHaveText("مؤشرات الأسعار محدثة حتى نوفمبر 2026");
+  await show(""); await expect(page.locator("#hub-asof")).toBeHidden();
+});

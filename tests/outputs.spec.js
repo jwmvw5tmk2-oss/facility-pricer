@@ -137,10 +137,11 @@ test("quotation equals the calculator total for every package and scope", async 
   for (let p = 0; p < c.packages.length; p++) {
     for (let sc = 0; sc < 4; sc++) {
       await page.click("#t-calc");
-      await page.locator(`#pkg-${p}`).check({ force: true });
+      await page.locator(`label:has(#pkg-${p})`).click(); await expect(page.locator(`#pkg-${p}`)).toBeChecked();
       // a scope the calculator does not offer with this package is not a case to compare
       if (!(await page.locator("#in-scope label.chip").nth(sc).isVisible())) continue;
-      await page.locator(`#scope-${sc}`).check({ force: true });
+      // the chips move while the package changes, so the click waits for them to settle
+      await page.locator("#in-scope label.chip").nth(sc).click(); await expect(page.locator(`#scope-${sc}`)).toBeChecked();
       const calc = await calcTotal();
       expect(calc, `package ${p} scope ${sc}`).toBeGreaterThan(0);
       await page.click("#t-out");

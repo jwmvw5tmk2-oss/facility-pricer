@@ -1,5 +1,5 @@
 // offline cache for the app shell (pricing data is never cached here; it lives with the signed-in session)
-const CACHE = "hcp-2.66.5";
+const CACHE = "hcp-2.66.6";
 // the page is kept as "./" only: the host answers index.html with a redirect, and a redirected copy cannot open a page
 const FILES = ["./", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "logo.svg", "brand/logo-w.png", "brand/m-oct-w.png", "brand/m-flower-w.png", "brand/m-flower-f.png", "brand/m-dflower-w.png", "brand/m-oct-t.png", "brand/m-dflower-t.png", "brand/f-arch.png", "brand/f-star.png", "brand/f-najdi.png", "brand/f-sadu.png", "brand/f-grid.png", "js/hfce-equipment.js", "js/hfce-works.js", "js/hfce-dxf.js", "js/hfce-edu.js", "js/hfce-roads.js", "js/hfce-engine.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
