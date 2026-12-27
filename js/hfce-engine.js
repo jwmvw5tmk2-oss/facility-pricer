@@ -1283,10 +1283,10 @@ function renderBoq() {
   const std = BQ.STD[R.C.id] || BQ.STD.YE;
   $("bq-basis").innerHTML = EN ? `Quantities follow: ${esc(std[2])}. Prices include supply, installation, commissioning and training at ${A.baseYear} prices, ` +
     `multiplied by the level factor ${R.lvl.eq.toFixed(2)} and the country factor ${(std[1] || 1).toFixed(2)}. ` +
-    `The estimate adds to this schedule an equipment contingency of ${pct(A.scope.cont[0])} and escalation to the execution year, and the scope-of-work factor in rehabilitation projects. Major add-on equipment in the calculator is counted on top of this schedule.${BQ.CAL ? ` Unit prices of ${BQ.CAL.items} items are calibrated on ${BQ.CAL.refs} priced reference project(s): the price used is the average of the base price and the project prices with equal weights, and prices far from the base are left out as a different scope.` : ""}` :
+    `The estimate adds to this schedule an equipment contingency of ${pct(A.scope.cont[0])} and escalation to the execution year, and the scope-of-work factor in rehabilitation projects. Major add-on equipment in the calculator is counted on top of this schedule. The prices are reference prices, to be confirmed by suppliers.` :
     `مرجع الكميات: ${esc(std[0])}. الأسعار شاملة التوريد والتركيب والتشغيل والتدريب بأسعار ${A.baseYear}، ` +
     `مضروبة في معامل المستوى ${R.lvl.eq.toFixed(2)} ومعامل الدولة ${(std[1] || 1).toFixed(2)}. ` +
-    `يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الأجهزة الكبرى الإضافية في الحاسبة تحتسب فوق هذا الجدول.${BQ.CAL ? ` أسعار ${BQ.CAL.items} بندا معايرة على عدد ${BQ.CAL.refs} من المشاريع المرجعية المسعرة، والسعر المعتمد متوسط السعر الأساسي وأسعار هذه المشاريع بأوزان متساوية، ويستبعد السعر البعيد جدا عن الأساسي لاختلاف نطاقه.` : ""}`;
+    `يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الأجهزة الكبرى الإضافية في الحاسبة تحتسب فوق هذا الجدول. الأسعار مرجعية وتؤكد بعروض الموردين.`;
 
   // planning inputs
   const ov = inp.boq && inp.boq.t === t.en ? inp.boq : {}, drvOv = ov.drv || {};
@@ -1673,11 +1673,11 @@ function renderWorks() {
     return dTile("@m", EN ? "Mechanical works" : "الأعمال الميكانيكية", mT, " grp", EN ? "Review all mechanical lines" : "مراجعة كل بنود الأعمال الميكانيكية", "") + one;
   }).join("");
   $("wk-basis").innerHTML = EN ? `<span>${esc(tiers.desc || "")}</span>. Quantities are calculated from the functional programme (beds, rooms and departments) and from an assumed building geometry that can be edited, using ratios from the Saudi Building Code SBC, FGI, ASHRAE 170, NFPA and WHO. ` +
-    `Prices are in Saudi riyals at ${A.works.baseYear || A.baseYear} prices, supply and installation included, for the main cities${lf !== 1 ? `, multiplied by the location factor ${lf.toFixed(2)}` : ""}. Each rate comes from a published cost guide for the Saudi market (Currie &amp; Brown 2024, AECOM 2024 and Turner &amp; Townsend 2025) or from its system costs, multiplied by the Yemen factor of the level, which follows the AACE location factor method. Items without a published rate carry a team estimate calibrated on the guides, and the rates are checked against awarded prices.` +
-    (md ? `<br><b>${esc(SCN[md])}:</b> each item of the new build of the same facility at a renewal share set by the rehabilitation level and at the same unit rate. The structure stays apart from repairs; removal, structural repairs and working inside an existing building are added, and preliminaries are calculated on the rehabilitation value. The renewal shares are team assumptions, edited per item in the quantity column after the technical survey of the building.` : "")
+    `Prices are in Saudi riyals at ${A.works.baseYear || A.baseYear} prices, supply and installation included, for the main cities${lf !== 1 ? `, multiplied by the location factor ${lf.toFixed(2)}` : ""}. Each rate comes from a published cost guide for the Saudi market (Currie &amp; Brown 2024, AECOM 2024 and Turner &amp; Townsend 2025) or from its system costs, multiplied by the Yemen factor of the level, which follows the AACE location factor method. Items without a published rate carry an estimate based on the guides.` +
+    (md ? `<br><b>${esc(SCN[md])}:</b> each item of the new build of the same facility at a renewal share set by the rehabilitation level and at the same unit rate. The structure stays apart from repairs; removal, structural repairs and working inside an existing building are added, and preliminaries are calculated on the rehabilitation value. The renewal shares are estimates, edited per item in the quantity column after the technical survey of the building.` : "")
     : `المستوى ${esc(R.lvl.name)}: ${esc(tiers.desc || "")}. الكميات محسوبة من البرنامج الوظيفي (الأسرة والغرف والأقسام) ومن هندسة مبنى افتراضية قابلة للتعديل، بنسب كود البناء السعودي SBC و FGI و ASHRAE 170 و NFPA ومنظمة الصحة العالمية. ` +
     `الأسعار بالريال السعودي بأسعار ${A.works.baseYear || A.baseYear} شاملة التوريد والتركيب للمدن الرئيسية${lf !== 1 ? `، ومضروبة في معامل الموقع ${lf.toFixed(2)}` : ""}. ${esc(A.works.note || "")}` +
-    (md ? `<br><b>${EN ? "" : "جدول "}${esc(SCN[md])}:</b> كل بند من بنود البناء الجديد للمنشأة نفسها بنسبة تجديد حسب مستوى التأهيل وبنفس سعر الوحدة، والهيكل الإنشائي قائم عدا الإصلاحات، وتضاف أعمال الإزالة والإصلاحات الإنشائية والعمل داخل مبنى قائم، وتحسب الأعمال التمهيدية على قيمة التأهيل. نسب التجديد افتراضات فريق تعدل لكل بند من عمود الكمية بعد المسح الفني للمبنى.` : "");
+    (md ? `<br><b>${EN ? "" : "جدول "}${esc(SCN[md])}:</b> كل بند من بنود البناء الجديد للمنشأة نفسها بنسبة تجديد حسب مستوى التأهيل وبنفس سعر الوحدة، والهيكل الإنشائي قائم عدا الإصلاحات، وتضاف أعمال الإزالة والإصلاحات الإنشائية والعمل داخل مبنى قائم، وتحسب الأعمال التمهيدية على قيمة التأهيل. نسب التجديد تقديرية وتعدل لكل بند من عمود الكمية بعد المسح الفني للمبنى.` : "");
   const G = W.G, S = W.S;
   const gi = (lab, v, u) => `<div>${esc(lab)}<b><span class="num">${v}</span> ${esc(u || "")}</b></div>`;
   $("wk-geo").innerHTML = gi("عدد الأدوار", G.F) + gi("مسطح الدور", fmt(G.A0), "م²") + gi("محيط المبنى", fmt(G.Pm), EN ? "m" : "م") + gi("عدد الأعمدة", fmt(G.cols)) +
@@ -2303,9 +2303,9 @@ function rvRevisionHtml(S, R) {
   return `<p class="cf-st" data-no-tr>${head} ${sum}</p><div class="tablewrap"><table class="bq-table rv-tb" data-no-tr><thead><tr><th>${TT("البند", "Item")}</th><th>${TT("المخطط", "Drawing")}</th><th>${TT("النسخة", "Revision")}</th><th class="n">${TT("السابقة", "Before")}</th><th class="n">${TT("الجديدة", "New")}</th><th class="n">${TT("الوحدة", "Unit")}</th><th class="n">${TT("أثر القيمة (ر.س)", "Value effect (SAR)")}</th><th>${TT("الحالة", "Status")}</th></tr></thead><tbody>${rows}</tbody></table></div>${ch.length > 80 ? `<p class="hint">${TT(`يظهر أكبر 80 تغييرا من ${fmt(ch.length)}، والكل في ملف Excel.`, `The 80 largest of ${fmt(ch.length)} changes are shown; all are in the Excel file.`)}</p>` : ""}`;
 }
 // Pareto: the few items that carry most of the value, with the evidence behind their quantity and price
-const RV_Q = { drw: ["من المخطط", "Drawing"], std: ["معيار منشور", "Published standard"], team: ["تقدير الفريق", "Team estimate"] };
+const RV_Q = { drw: ["من المخطط", "Drawing"], std: ["معيار منشور", "Published standard"], team: ["تقدير", "Estimate"] };
 const RV_P = { quote: ["عرض سعر", "Quotation"], guide: ["دليل منشور", "Published guide"], sys: ["تكلفة نظام في دليل", "System cost in a guide"], teamg: ["تقدير معاير على الأدلة", "Team, calibrated on guides"],
-  team: ["تقدير الفريق", "Team estimate"], lib: ["مكتبة الأسعار", "Price library"], libc: ["مكتبة معايرة", "Calibrated library"], pct: ["نسبة", "Percentage"] };
+  team: ["تقدير", "Estimate"], lib: ["قائمة الأسعار", "Price list"], libc: ["قائمة الأسعار", "Price list"], pct: ["نسبة", "Percentage"] };
 function rvPareto(R) {
   const L = boeLines(R, Number(inp.scope) | 0).slice().sort((a, b) => b.v - a.v), tot = L.reduce((a, l) => a + l.v, 0);
   let cum = 0; const top = [];
@@ -2345,6 +2345,8 @@ function rvBook(R) {
    Documents where every quantity and every price of the estimate comes from and how much of the value rests on each kind
    of evidence, so the estimate can be defended line by line: published standards and official indices first, then
    quotations and published cost guides, and the team's calibrated estimates stated plainly as such. */
+// the title box has one size in every output: 52 mm high on the 182 mm of the printed quotation
+const BNW = 1740, BNH = 497;
 // ---- programme identity art for the Excel and Word outputs: the banner (gradient, motifs, white logo, gold diamonds),
 // the strip of programme symbols for the footer, and a faint motif for the page background. Images load once; the
 // drawing is synchronous so the file builders stay synchronous, and they fall back to plain coloured cells if not ready.
@@ -2474,8 +2476,8 @@ const DX = (() => {
     return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="2" behindDoc="0" locked="1" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>right</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>-22000</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="${m.n}" name="Picture ${m.n}" descr=""/><wp:cNvGraphicFramePr/>${graphic(m, cx, cy, "")}</wp:anchor></w:drawing></w:r>`; };
   const PW = 9638 * 635;
   // the title band of the first page: the programme's banner as a picture when the identity art is ready, otherwise a teal block with a gold rule
-  const band = (title, sub) => { MED = []; const b = ART.ok ? ART.banner(title, sub, 1740, 460) : null;
-    if (b) return `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="160"/><w:jc w:val="center"/></w:pPr>${inlinePic(b, PW, Math.round(PW * 460 / 1740), title + "، " + sub)}</w:p>`;
+  const band = (title, sub) => { MED = []; const b = ART.ok ? ART.banner(title, sub, BNW, BNH) : null;
+    if (b) return `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="160"/><w:jc w:val="center"/></w:pPr>${inlinePic(b, PW, Math.round(PW * BNH / BNW), title + "، " + sub)}</w:p>`;
     return bandPlain(title, sub); };
   const bandPlain = (title, sub) => `<w:tbl>${tblPr([9638], NB, 140)}<w:tr>${tc(para(title, { sz: 40, b: 1, c: "FFFFFF", jc: "right", after: 20 }) + para(sub, { sz: 20, c: "E6EFEE", jc: "right", after: 0 }), 9638, { fill: C1 })}</w:tr><w:tr><w:trPr><w:trHeight w:val="70" w:hRule="exact"/></w:trPr>${tc(para("", { sz: 2, after: 0 }), 9638, { fill: GD })}</w:tr></w:tbl>` + para("", { after: 120, sz: 8 });
   // key facts as two-column cards
@@ -2530,7 +2532,7 @@ const DX = (() => {
 
 // the evidence behind each line: quantity (drawing, published standard, team allowance) and price (quotation, published
 // cost guide, calibrated equipment library, team estimate); values at base prices before the location factor
-const BOE_Q = { drw: "من مخططات المشروع (قالب الكميات)", std: "معيار أو دليل تصميم منشور", team: "تقدير تصميمي للفريق" };
+const BOE_Q = { drw: "من مخططات المشروع (قالب الكميات)", std: "معيار أو دليل تصميم منشور", team: "تقدير" };
 // price source of a works item: published guide, system cost in a guide, or team estimate calibrated on guides; the Saudi price and the Yemen factor of the level
 function wkPrice(id, lv) {
   const W = A.works || {}, c = W.cat && W.cat[id], g = W.gs && W.gs[id], f = W.yf && W.yf.f ? W.yf.f[lv] : null;
@@ -2538,7 +2540,7 @@ function wkPrice(id, lv) {
   const name = c === 1 && W.src && W.src[id] ? W.src[id] : (W.catTxt && W.catTxt[c]) || "";
   return `${name}: ${fmt(g)} ر.س في السعودية${f != null ? ` × معامل اليمن ${f}` : ""}`;
 }
-const BOE_P = { quote: "عروض أسعار مقاولين أو موردين (قالب الأسعار)", guide: "دليل تكلفة منشور ومؤرخ", lib: "مكتبة أسعار التجهيز في التطبيق", libc: "مكتبة أسعار التجهيز معايرة على جدول كميات مسعر لمشروع مرجعي", pct: "نسبة من قيمة الأعمال (أعمال عامة وتمهيدية)", sys: "تكلفة الأنظمة الكهروميكانيكية في دليل منشور موزعة على البنود بالكميات", teamg: "تقدير الفريق معاير على أسعار الأدلة المنشورة", team: "تقدير الفريق" };
+const BOE_P = { quote: "عروض أسعار مقاولين أو موردين (قالب الأسعار)", guide: "دليل تكلفة منشور ومؤرخ", lib: "من قائمة أسعار التطبيق، ويؤكد بعرض مورد", libc: "من قائمة أسعار التطبيق، ويؤكد بعرض مورد", pct: "نسبة من قيمة الأعمال (أعمال عامة وتمهيدية)", sys: "تكلفة الأنظمة الكهروميكانيكية في دليل منشور موزعة على البنود بالكميات", teamg: "تقدير مبني على أدلة الأسعار المنشورة", team: "تقدير" };
 // evidence class of a works item price: 1 guide, 2 system cost in a guide, 3 team estimate calibrated on guides
 function wkCat(id) { const W = A.works || {}, c = W.cat && W.cat[id]; return c === 1 ? "guide" : c === 2 ? "sys" : c === 3 ? "teamg" : W.src && W.src[id] ? "guide" : "team"; }
 function boeLines(RB, k) {
@@ -2570,8 +2572,8 @@ const AMB_CODE = (() => { const o = { amb_veh: "AMB-V", amb_del: "AMB-G05" };
    "amb_aed", "amb_mon", "amb_bp", "amb_spo2", "amb_glu", "amb_thr", "amb_bag", "amb_burn", "amb_deliv", "amb_blk", "amb_ppe", "amb_dis", "amb_cab", "amb_seat", "amb_iv"].forEach((k, i) => { o[k] = "AMB-M" + String(i + 1).padStart(2, "0"); });
   return o; })();
 const AMB_INC = { amb_o2f: 1, amb_cab: 1, amb_seat: 1, amb_iv: 1 };   // inside the vehicle conversion price (supplier offers), required but not priced twice
-const AMB_PS = { quote: "عرض مورد", pub: "سعر منشور", lib: "مكتبة الأسعار", team: "تقدير الفريق", inc: "مشمول في سعر السيارة" };
-const AMB_PB = { quote: "عرض سعر مورد (قالب الأسعار)", pub: "سعر منشور لمصنع تحويل سيارات إسعاف، مقارن بسعر استرشادي منشور", lib: "مكتبة أسعار التجهيز في التطبيق", team: "تقدير الفريق، يستبدل بعروض أسعار الموردين", inc: "مشمول في سعر تحويل السيارة حسب عروض الموردين، مطلوب في المواصفات ولا يسعر مرتين" };
+const AMB_PS = { quote: "عرض مورد", pub: "سعر معلن", lib: "قائمة التطبيق", team: "تقدير", inc: "مشمول في سعر السيارة" };
+const AMB_PB = { quote: "عرض سعر مورد (قالب الأسعار)", pub: "سعر معلن في موقع مصنع سيارات الإسعاف", lib: "من قائمة أسعار التطبيق، ويؤكد بعرض مورد", team: "تقدير، ويؤكد بعروض الموردين", inc: "داخل سعر السيارة، فلا يحسب مرتين" };
 // the range in words for Arabic paragraphs, where a plus or minus sign before a number moves to its other side
 const rgWords = RG => `أقل بنسبة ${Math.round((1 - RG[0]) * 100)}% وأعلى بنسبة ${Math.round((RG[1] - 1) * 100)}%`;
 // equipment prices beside the published ones: the price without freight and installation, the published range, the judgement and the
@@ -2596,7 +2598,7 @@ function boeVehBlob(M) {
   body.push(D.band("أساس التقدير (Basis of Estimate)", title));
   body.push(D.facts([["نوع المشروع", `${t.ar}، عدد ${vehCap(n)}`], ["الموقع", vehLoc(o, R)],
     ["نوع التنفيذ ومستوى التسعير", `توريد، مستوى ${R.lvl.name}`], ["رقم المرجع", outRef()], ["التاريخ", date]].concat(o.by ? [["إعداد", o.by]] : [])));
-  body.push(D.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في جدول كميات التوريد، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير والدفاع عنه بندا بندا. القيم في الجداول بأسعار سنة الأساس قبل الاحتياطي والتحديث بالمؤشرات، ما لم يذكر غير ذلك."));
+  body.push(D.p("هذا الملف يوضح من أين جاءت كل كمية وكل سعر، بندا بندا. الأسعار في الجداول قبل الاحتياطي وقبل زيادة الأسعار خلال السنة. ترتيب الملف حسب دليل AACE International 34R-05."));
   body.push(D.h2("1. ملخص التقدير"));
   body.push(D.facts([
     ["القيمة التقديرية الإجمالية", `${fmt(M.grand)} ر.س`],
@@ -2605,35 +2607,34 @@ function boeVehBlob(M) {
     ["طريقة التقدير", "جدول كميات تفصيلي ببنود ومواصفات نموذج كراسة الإسعاف في البرنامج"],
     ["المدى المتوقع", `من ${fmt(M.grand * M.RG[0])} إلى ${fmt(M.grand * M.RG[1])} ر.س`], ["نسبة المدى", rgWords(M.RG)],
     ["سنة التوريد المتوقعة", String(M.d.year || A.baseYear)]]));
-  body.push(D.h2("2. درجة الأدلة في التقدير"));
+  body.push(D.h2("2. من أين جاءت الكميات والأسعار"));
   body.push(D.p("أساس الكميات:", { b: 1, keep: 1, after: 40 }));
   body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], [["نموذج كراسة الإسعاف في البرنامج: الكمية لكل سيارة × عدد السيارات", fmt(L.length), fmt(tot), "100.0%"]], [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.p("أساس الأسعار:", { b: 1, keep: 1, after: 40 }));
   body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], Object.keys(AMB_PB).map(b => { const ls = L.filter(l => l.pb === b), v = ls.reduce((a, l) => a + l.v, 0); return ls.length ? [AMB_PB[b], fmt(ls.length), fmt(v), pc(v)] : null; }).filter(Boolean), [4438, 1400, 2200, 1600], [1, 2, 3]));
-  body.push(D.note("ترتيب قوة الأدلة: عروض أسعار الموردين أقواها، ثم الأسعار المنشورة المؤرخة، ثم مكتبة أسعار التجهيز، ثم تقديرات الفريق. البند القائم على تقدير الفريق يستبدل بعرض سعر مورد عبر قالب الأسعار.", {}));
+  body.push(D.note("أقوى سعر هو عرض المورد، وبعده السعر المعلن، وبعده قائمة التطبيق، وآخرها التقدير. لما يصل عرض المورد يدخل سعره من قالب الأسعار.", {}));
   body.push(D.h2("3. جدول كميات التوريد وأساس أسعاره"));
   body.push(D.table(["البند", "رقم البند في جدول الموردين", "الكمية", "سعر الوحدة (ر.س)", "القيمة (ر.س)", "أساس السعر"], L.map(l => [l.ar, l.code, fmt(l.q), fmt(l.p), fmt(l.v), AMB_PS[l.pb]]).concat([[{ t: "الإجمالي قبل الاحتياطي", b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: fmt(tot), b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }]]), [3238, 1300, 800, 1400, 1500, 1400], [1, 2, 3, 4, 5]));
-  body.push(D.note("أساس السعر في الجدول: سعر منشور لمصنع تحويل سيارات إسعاف، أو مكتبة أسعار التجهيز في التطبيق، أو تقدير الفريق، أو عرض مورد عبر قالب الأسعار.", {}));
   body.push(D.h2("4. أساس الأسعار"));
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear}، لمستوى التسعير ${R.lvl.name}، شاملة التوريد وتركيب التجهيزات داخل السيارة وتشغيلها.`));
-  body.push(D.li(`سعر المركبة: 55,000 دولار أمريكي لسيارة إسعاف دفع رباعي على هيكل تويوتا لاندكروزر 79 من صفحة أسعار مصنع التحويل Infinity Chassis لسنة 2026، بسعر صرف ${A.fx} ر.س للدولار، ومقارن بالسعر الاسترشادي لسيارة الإسعاف ذات الدفع الرباعي في كتالوج إمدادات اليونيسف (S0008751)، وهو سعر تسليم في المصنع لا يشمل الشحن والتأمين.`));
-  body.push(D.li("أجهزة التنفس الاصطناعي والشفط وإزالة الرجفان ومراقبة العلامات الحيوية والتنفس اليدوي والجبائر وقياس الأكسجين والسكر: من مكتبة أسعار التجهيز في التطبيق للجهاز نفسه."));
-  body.push(D.li("النقل والتأمين والتخليص والتسليم في المحافظة وتركيب الهوية، وبقية التجهيزات الصغيرة والتجهيزات الثابتة في المقصورة: تقدير الفريق حتى تتوفر عروض أسعار الموردين."));
+  body.push(D.li(`سعر السيارة 55,000 دولار، وهو السعر المعلن في موقع المصنع Infinity Chassis لسنة 2026 لسيارة إسعاف لاندكروزر 79 دفع رباعي. الدولار محسوب ${A.fx} ريال، والسعر من المصنع بدون شحن.`));
+  body.push(D.li("أجهزة التنفس والشفط والصدمات ومراقبة المريض والجبائر وقياس الأكسجين والسكر: أسعارها من قائمة التطبيق."));
+  body.push(D.li("النقل والتخليص والتسليم وتركيب الهوية وبقية التجهيزات الصغيرة: تقدير إلى أن تصل عروض الموردين."));
   if (n > 0) body.push(boePub(D, [{ id: "amb", set: 1, ar: "سيارة إسعاف مجهزة، بدون النقل", up: L.filter(l => l.id !== "amb_del").reduce((a, l) => a + l.v, 0) / n }].concat(L.map(l => ({ id: l.id, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, up: l.p })))));
   body.push(D.h2("5. التحديث والاحتياطي"));
   const X = A.idx || {}, med = X.med;
   body.push(D.table(["البيان", "القيمة", "الأساس"], [
     ["مؤشر أسعار الأجهزة الطبية WPU11790541", med && med.now ? `${med.base.m} = ${med.base.v}، ${med.now.m} = ${med.now.v}` : "غير مفعل", "مكتب إحصاءات العمل الأمريكي، data.bls.gov"],
-    ["التصعيد السنوي حتى سنة التوريد", pct(A.esc), "افتراض الفريق بعد آخر نشرة للمؤشر"],
+    ["التصعيد السنوي حتى سنة التوريد", pct(A.esc), "افتراض بعد آخر نشرة للمؤشر"],
     ["احتياطي التوريد", pct(S.cont[0]), "إعداد المالك، نفس احتياطي التجهيز"], ["قيمة الاحتياطي", `${fmt(ce)} ر.س`, "النسبة × قيمة جدول الكميات"],
     ["مستوى التسعير", R.lvl.name, "حسب المورد وفق قرار المالك"]], [3238, 2400, 4000]));
   body.push(D.h2("6. الافتراضات والاستثناءات"));
   ["الكميات لكل سيارة من نموذج كراسة الإسعاف في البرنامج، والمواصفات في جدول الكميات والمواصفات المرفق بالكراسة.",
    "السعر يشمل المركبة جديدة مع التحويل الطبي والتجهيزات، والنقل والتأمين والتخليص حتى التسليم في المحافظة.",
-   "بنود الفحص والاختبارات والتوثيق والضمان وخدمات ما بعد البيع في جدول الموردين مقطوعية بلا كمية، وتكلفتها محملة على أسعار البنود."].forEach(s => body.push(D.li(s)));
+   "الفحص والاختبارات والضمان وخدمات ما بعد البيع داخلة في أسعار البنود، وليس لها سعر منفصل."].forEach(s => body.push(D.li(s)));
   body.push(D.p("لا يشمل التقدير: تشغيل السيارات (السائقين والمسعفين والوقود)، والصيانة بعد فترة الضمان، والمستهلكات الدوائية.", { b: 1 }));
   body.push(D.h2("7. أكبر البنود قيمة"));
-  body.push(D.p("البنود القليلة الأعلى قيمة تحمل معظم التكلفة، ومراجعتها وطلب عروض أسعارها أولى خطوات التحقق من التقدير.", { keep: 1 }));
+  body.push(D.p("هذه أكبر البنود في التكلفة. ابدأ بها في المراجعة وطلب عروض الأسعار.", { keep: 1 }));
   body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس السعر"], L.slice().sort((a, b) => b.v - a.v).slice(0, 8).map(l => [l.ar, fmt(l.v), pc(l.v), AMB_PS[l.pb]]), [4838, 1700, 1300, 1800], [1, 2, 3]));
   body.push(D.h2("8. المراجع"));
   ["AACE International 34R-05 أساس التقدير",
@@ -2654,7 +2655,7 @@ function boeBlob() {
   body.push(D.band("أساس التقدير (Basis of Estimate)", title));
   body.push(D.facts([["نوع المشروع والسعة", `${t.ar}، ${fmt(R.n)} ${t.unit}، ${fmt(R.area)} م²`], ["الموقع", `${R.C.full || R.C.name}، ${R.loc.name}`],
     ["نوع المشروع ومستوى التسعير", `${A.scopes[k]}، مستوى ${R.lvl.name}`], ["رقم المرجع", outRef()], ["التاريخ", date]].concat(o.by ? [["إعداد", o.by]] : [])));
-  body.push(D.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير والدفاع عنه بندا بندا. القيم في الجداول بأسعار سنة الأساس للمدن الرئيسية قبل معامل الموقع والاحتياطي والتحديث بالمؤشرات، ما لم يذكر غير ذلك."));
+  body.push(D.p("هذا الملف يوضح من أين جاءت كل كمية وكل سعر في التقدير، بندا بندا. الأسعار في الجداول للمدن الرئيسية، قبل معامل الموقع والاحتياطي وزيادة الأسعار. ترتيب الملف حسب دليل AACE International 34R-05."));
   // 1 summary
   body.push(D.h2("1. ملخص التقدير"));
   body.push(D.facts([
@@ -2684,12 +2685,12 @@ function boeBlob() {
     body.push(D.p(`التقدير النهائي (Class 2) بكميات محصورة من مخططات المشروع وأسعار من عروض المقاولين والموردين، رفعت عبر قوالب التأكيد. القيمة المؤكدة بمصادرها ${Math.floor(R.conf * 100 + 1e-9)}%، وهي فوق حد 60% المطلوب للمستوى النهائي.`));
   }
   // 2 evidence
-  body.push(D.h2("2. درجة الأدلة في التقدير"));
+  body.push(D.h2("2. من أين جاءت الكميات والأسعار"));
   body.push(D.p("أساس الكميات:", { b: 1, keep: 1, after: 40 }));
   body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pc(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.p("أساس الأسعار:", { b: 1, keep: 1, after: 40 }));
   body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", BOE_P).map(([b, n, v]) => [BOE_P[b], fmt(n), fmt(v), pc(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
-  body.push(D.note("ترتيب قوة الأدلة: عروض الأسعار وكميات المخططات أقواها، ثم المعايير وأدلة التكلفة المنشورة والمؤشرات الرسمية، ثم تقديرات الفريق المعايرة. البند القائم على تقدير الفريق يستبدل بعرض سعر أو بكمية من المخططات عبر قوالب التأكيد في المستوى النهائي.", {}));
+  body.push(D.note("الأقوى عروض الأسعار وكميات المخططات، وبعدها الأدلة والمؤشرات المنشورة، وآخرها التقدير. أي بند تقديري يتغير لما يصل عرض سعره أو كميته من المخططات.", {}));
   // 3 quantity basis
   body.push(D.h2("3. أساس الكميات"));
   body.push(D.p(R.wk || RB.wk ? `كميات الأعمال محسوبة من البرنامج الوظيفي للمنشأة (الأسرة والغرف والأقسام) ومن هندسة مبنى افتراضية${RB.wk ? ` من ${tbFloors(RB.wk.G.F)}` : ""}، وتقاس وفق قواعد الحصر في RICS NRM2، وتستبدل بكميات المخططات المعتمدة عند رفعها. كميات التجهيز من نسب تخطيطية حسب ${(BQ.STD[RB.C.id] || BQ.STD.YE)[0]}.`
@@ -2700,14 +2701,14 @@ function boeBlob() {
   // 4 cost basis
   body.push(D.h2("4. أساس الأسعار"));
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.works && A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل.`));
-  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير الفريق"}. البنود المسعرة من دليل منشور مذكورة أدناه بمصدرها وسنتها وسعرها في السعودية.`));
+  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير"}. البنود المسعرة من دليل منشور مذكورة أدناه بمصدرها وسنتها وسعرها في السعودية.`));
   { const Y = A.works && A.works.yf;
     if (Y && Y.f && R.lvl && RB.wk) {
       body.push(D.p(`${Y.method}. معامل المستوى المختار (${R.lvl.name}) هو ${Y.f[RB.wk.lv]}.`));
       body.push(D.table(["المستوى", "المعامل", "ما يمثله"], Y.comp, [1838, 1200, 6600], [1]));
       body.push(D.table(["مكون المعامل", "الأساس والمصدر"], Y.parts, [2638, 7000]));
     } }
-  body.push(D.li(BQ.CAL ? `أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)، معايرة على ${BQ.CAL.refs} جدول كميات مسعر لمشروع مرجعي بوزن متساو مع السعر الأساسي، في ${fmt(BQ.CAL.items)} بندا.` : "أسعار التجهيز: مكتبة أسعار التطبيق (مستوى متوسط، أجهزة بشهادة CE أو FDA، توريد وتركيب وتشغيل)."));
+  body.push(D.li("أسعار التجهيز من قائمة أسعار التطبيق: مستوى متوسط، أجهزة بشهادة CE أو FDA، وتشمل التوريد والتركيب والتشغيل. تؤكد بعروض الموردين."));
   { const g = {}; L.filter(l => l.pb === "guide").forEach(l => { (g[l.pr] = g[l.pr] || []).push(l); });
     const gs = Object.keys(g);
     if (gs.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور والسعر في السعودية"], gs.flatMap(s => g[s].map(l => [l.ar, fmt(l.p), s])).slice(0, 40), [3438, 1800, 4400], [1])); }
@@ -2719,7 +2720,7 @@ function boeBlob() {
   body.push(D.table(["البيان", "القيمة", "المصدر"], [
     ["الرقم القياسي لتكاليف البناء", cci && cci.now ? `${cci.base.m} = ${cci.base.v}، ${cci.now.m} = ${cci.now.v}` : "غير مفعل", "الهيئة العامة للإحصاء، stats.gov.sa"],
     ["مؤشر أسعار الأجهزة الطبية WPU11790541", med && med.now ? `${med.base.m} = ${med.base.v}، ${med.now.m} = ${med.now.v}` : "غير مفعل", "مكتب إحصاءات العمل الأمريكي، data.bls.gov"],
-    ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض الفريق بعد آخر نشرة للمؤشر"],
+    ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض بعد آخر نشرة للمؤشر"],
     ["معامل الموقع", R.loc.f.toFixed(2), R.loc.comp ? `${R.loc.name}: ${R.loc.comp}` : R.loc.name],
     ["معامل نوع المنشأة", String(t.cf), t.ar],
     ["مستوى التسعير", R.lvl.name, "حسب المقاول وفق قرار المالك"]], [2838, 1400, 5400]));
@@ -2741,7 +2742,7 @@ function boeBlob() {
   body.push(D.p("لا يشمل التقدير: قيمة الأرض، وتكاليف التمويل، والتكاليف الداخلية للمالك غير التصميم والإشراف" + (M.ops ? "" : "، وتكلفة التشغيل") + ".", { b: 1 }));
   // 8 largest lines
   body.push(D.h2("8. أكبر البنود قيمة"));
-  body.push(D.p("البنود القليلة الأعلى قيمة تحمل معظم التكلفة، ومراجعتها أولى خطوات التحقق من التقدير.", { keep: 1 }));
+  body.push(D.p("هذه أكبر البنود في التكلفة. ابدأ بها في المراجعة.", { keep: 1 }));
   const top = L.slice().sort((a, b) => b.v - a.v).slice(0, 15);
   body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], top.map(l => [l.ar, fmt(l.v), pc(l.v), BOE_Q[l.qb], BOE_P[l.pb]]), [3038, 1500, 900, 2000, 2200], [1, 2]));
   // 9 checks
@@ -2786,14 +2787,14 @@ function boeEduBlob(I) {
   body.push(D.band("أساس التقدير (Basis of Estimate)", I.title));
   body.push(D.facts([["نوع المبنى والسعة", `${I.kindAr}، ${I.cap}، ${fmt(W.G.gfa)} م²`], ["الموقع", `${YE.full || YE.name}، ${R.loc.name}`],
     ["مستوى التسعير", `${lv.name}`], ["رقم المرجع", I.ref], ["التاريخ", date]].concat(M.o.by ? [["إعداد", M.o.by]] : [])));
-  body.push(D.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير والدفاع عنه بندا بندا. القيم في الجداول بأسعار سنة الأساس للمدن الرئيسية قبل معامل الموقع والاحتياطي والتحديث بالمؤشرات."));
+  body.push(D.p("هذا الملف يوضح من أين جاءت كل كمية وكل سعر في التقدير، بندا بندا. الأسعار في الجداول للمدن الرئيسية، قبل معامل الموقع والاحتياطي وزيادة الأسعار. ترتيب الملف حسب دليل AACE International 34R-05."));
   body.push(D.h2("1. ملخص التقدير"));
   body.push(D.facts([["القيمة التقديرية الإجمالية", `${fmt(M.grand)} ر.س`], ["مستوى التقدير", `${clsN} وفق تصنيف AACE 56R-08 للمباني`],
     ["المدى المتوقع", `${fmt(R.total * R.rg[0])} إلى ${fmt(R.total * R.rg[1])} ر.س`], ["القيمة المؤكدة بمصادرها (مخططات وعروض)", `${Math.floor((R.conf || 0) * 100 + 1e-9)}%`],
     ["سنة التنفيذ المتوقعة", String(R.yr)]]));
   body.push(D.p(R.eff === 1 ? `التقدير المبدئي بطريقة المساحة وسعر المتر المربع: سعر المتر ${fmt(R.rB)} ر.س مأخوذ من جدول الكميات التفصيلي لمبنى قياسي بنفس المستوى والخيارات، والأثاث ${fmt(R.rF)} ر.س للطالب. الجداول التالية تفصل جدول الكميات الذي يقاس عليه.`
     : "التقدير بجداول كميات تشتق كمياتها من البرنامج الوظيفي وهندسة المبنى، وتسعر بندا بندا." + (R.eff === 3 ? " وفي المستوى النهائي تؤكد الكميات من المخططات والأسعار من عروض المقاولين عبر قوالب التأكيد." : "")));
-  body.push(D.h2("2. درجة الأدلة في التقدير"));
+  body.push(D.h2("2. من أين جاءت الكميات والأسعار"));
   body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pcv(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", P).map(([b, n, v]) => [P[b], fmt(n), fmt(v), pcv(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.h2("3. أساس الكميات"));
@@ -2802,8 +2803,8 @@ function boeEduBlob(I) {
     const rr = Object.keys(refs).sort((a, b) => refs[b] - refs[a]);
     if (rr.length) body.push(D.table(["المعيار أو الدليل المستخدم في الكميات", "قيمة البنود (ر.س)", "النسبة"], rr.map(r => [r, fmt(refs[r]), pcv(refs[r])]), [6038, 2200, 1400], [1, 2])); }
   body.push(D.h2("4. أساس الأسعار"));
-  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير الفريق"}، وهي نفس أسعار بنود المنشآت الصحية للبنود المشتركة.`));
-  body.push(D.li("أسعار الأثاث والتجهيزات التعليمية: أسعار منشورة مؤرخة في السوق السعودي، والبنود التي لا سعر منشورا لها تقدير فريق يستبدل بعروض الموردين."));
+  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير"}، وهي نفس أسعار بنود المنشآت الصحية للبنود المشتركة.`));
+  body.push(D.li("أسعار الأثاث والتجهيزات التعليمية: أسعار منشورة مؤرخة في السوق السعودي، والبنود التي لا سعر منشورا لها تقدير يستبدل بعروض الموردين."));
   { const Y = A.works && A.works.yf;
     if (Y && Y.f) { body.push(D.p(`${Y.method}. معامل المستوى المختار (${lv.name}) هو ${Y.f[W.lv]}.`));
       body.push(D.table(["المستوى", "المعامل", "ما يمثله"], Y.comp, [1838, 1200, 6600], [1]));
@@ -2814,7 +2815,7 @@ function boeEduBlob(I) {
   const X = A.idx || {}, cci = X.cci;
   body.push(D.table(["البيان", "القيمة", "المصدر"], [
     ["الرقم القياسي لتكاليف البناء", cci && cci.now ? `${cci.base.m} = ${cci.base.v}، ${cci.now.m} = ${cci.now.v}` : "غير مفعل", "الهيئة العامة للإحصاء، stats.gov.sa"],
-    ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض الفريق بعد آخر نشرة للمؤشر"],
+    ["التصعيد السنوي حتى سنة التنفيذ", pct(A.esc), "افتراض بعد آخر نشرة للمؤشر"],
     ["معامل الموقع", (R.loc.f || 1).toFixed(2), R.loc.comp ? `${R.loc.name}: ${R.loc.comp}` : R.loc.name],
     ["مستوى التسعير", lv.name, "حسب المقاول وفق قرار المالك"]], [2838, 1400, 5400]));
   body.push(D.h2("6. البدلات والاحتياطي"));
@@ -2827,7 +2828,7 @@ function boeEduBlob(I) {
    "المباني الملحقة (غرفة الحارس والمقصف) بسعر متر المبنى الرئيسي مضافا إليه 10%."].forEach(t => body.push(D.li(t)));
   body.push(D.p("لا يشمل التقدير: قيمة الأرض، وتكاليف التمويل، والتكاليف الداخلية للمالك غير التصميم والإشراف، وتكلفة التشغيل.", { b: 1 }));
   body.push(D.h2("8. أكبر البنود قيمة"));
-  body.push(D.p("البنود القليلة الأعلى قيمة تحمل معظم التكلفة، ومراجعتها أولى خطوات التحقق من التقدير.", { keep: 1 }));
+  body.push(D.p("هذه أكبر البنود في التكلفة. ابدأ بها في المراجعة.", { keep: 1 }));
   body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], L.slice().sort((a, b) => b.v - a.v).slice(0, 15).map(l => [l.ar, fmt(l.v), pcv(l.v), BOE_Q[l.qb], P[l.pb]]), [3038, 1500, 900, 2000, 2200], [1, 2]));
   body.push(D.h2("9. المراجع"));
   ["AACE International 34R-05 أساس التقدير، و56R-08 تصنيف تقديرات المباني", "RICS NRM2 قواعد الحصر التفصيلي لجداول الكميات", "GSA P-120 جدول احتياطي الموقع والتصميم حسب مرحلة التصميم",
@@ -3252,16 +3253,16 @@ function quoteHtml(M) {
     h += `</tbody><tfoot><tr><td></td><td>التكلفة السنوية للتشغيل</td><td class="n">${fmt(O.cur.annual)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
   }
   const basis = [
-    "هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما ولا يغني عن التسعير التفصيلي عند الطرح.",
+    "السعر تقديري للتخطيط والميزانية وليس عرضا ملزما، والسعر النهائي يحدد وقت الطرح.",
     `الأسعار بالريال السعودي بأسعار سنة ${A.baseYear}` + (c.escv > 0 ? `، مع تصعيد سنوي ${pct(A.esc)} حتى سنة التنفيذ ${d.year}.` : "."),
     ...(isVeh(t) ? [] : [`معامل موقع المشروع ${lf.toFixed(2)} (${R.loc.name}).`])
   ];
   if (M.works) basis.push(R.wk ? "قيمة الأعمال محسوبة من جدول كميات تفصيلي، كمياته مشتقة من البرنامج الوظيفي للمنشأة وفق كود البناء السعودي ومعايير FGI ومنظمة الصحة العالمية، وتستبدل بكميات المخططات المعتمدة عند توفرها." : "قيمة الأعمال محسوبة بسعر المتر المربع المرجعي لنوع المنشأة ومستوى التسعير.");
-  if (M.eq && isVeh(t)) basis.push("الكميات لكل سيارة من نموذج كراسة الإسعاف في البرنامج مضروبة في عدد السيارات، والسعر يشمل المركبة جديدة مع التحويل الطبي والتجهيزات والنقل والتأمين والتخليص حتى التسليم في المحافظة.", "لا يشمل التقدير تشغيل السيارات ولا الصيانة بعد فترة الضمان ولا المستهلكات الدوائية.");
+  if (M.eq && isVeh(t)) basis.push("السعر يشمل سيارة جديدة مع التحويل الطبي والتجهيزات والنقل والتخليص والتسليم في المحافظة. كميات التجهيزات من كراسة الإسعاف في البرنامج.", "لا يشمل السعر تشغيل السيارة ولا الصيانة بعد الضمان ولا الأدوية.");
   else if (M.eq) basis.push(R.bq ? "قيمة التجهيز محسوبة من جدول كميات الأجهزة الطبية والأثاث وتقنية المعلومات، وكمياته وفق معايير وزارة الصحة السعودية." : "قيمة التجهيز محسوبة بمعدل مرجعي للوحدة حسب نوع المنشأة.");
   if (M.ops) basis.push(`تكلفة التشغيل محسوبة لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} وفق بنود التشغيل الأساسية${R.ops.adj ? `، بنسبة تعديل ${Math.round(R.ops.adj * 100)}%` + (R.ops.why ? ` (${R.ops.why})` : "") : ""}.`);
-  basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
-  h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+  basis.push("أي شيء غير مكتوب في البنود أعلاه غير محسوب في السعر.");
+  h += `<section class="q-sec"><h2>ملاحظات على السعر</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
   <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
   <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org">${bqEN() ? "" : `<span data-no-tr>البرنامج السعودي لتنمية وإعمار اليمن</span>`}<span lang="en" dir="ltr" data-no-tr>The Saudi Development and Reconstruction Program for Yemen</span></div></footer>
   </article>`;
@@ -3284,7 +3285,7 @@ function outReport() {
   });
   sh.add([[null, "lbl_tot"], ["الإجمالي", "lbl_tot"], [Math.round(M.grand), "num_tot"]], 22);
   sh.blank();
-  sh.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما.", "note", 22);
+  sh.full("السعر تقديري للتخطيط والميزانية، وليس عرضا ملزما.", "note", 22);
   let sheets;
   if (R.cls === 1 && !isVeh(R.t)) sh.full("القيمة أعلاه تقدير مبدئي بسعر المتر المربع، وجداول الكميات المرفقة تفصيلية للمراجعة.", "note", 22);
   xlFoot(sh);
@@ -3307,7 +3308,7 @@ function outReport() {
     commit();
   });
   $("out-quote").addEventListener("click", () => {
-    const st = document.createElement("style"); st.id = "q-page"; st.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(st);
+    const st = document.createElement("style"); st.id = "q-page"; st.textContent = "@page{size:A4 portrait;margin:11mm 12mm}@page:first{margin-top:5mm}"; document.head.appendChild(st);
     document.body.classList.add("print-quote");
     const done = () => { document.body.classList.remove("print-quote"); st.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
@@ -4453,8 +4454,8 @@ function sheetBuilder(name, cols) {
 // and the symbols strip with the programme name at the end
 const xlPx = sh => sh.cols.reduce((a, w) => a + Math.round(w * 7 + 5), 0);
 function xlBrand(sh, title, sub) {
-  const en = bqEN(), W = xlPx(sh), H = Math.round(W * 230 / 870);
-  const b = ART.ok ? ART.banner(title, sub, 1740, 460, en) : null;
+  const en = bqEN(), W = xlPx(sh), H = Math.round(W * BNH / BNW);
+  const b = ART.ok ? ART.banner(title, sub, BNW, BNH, en) : null;
   const r = sh.full(title, b ? "banner_u" : "banner", Math.round(H * 0.75));
   if (b) (sh.pics = sh.pics || []).push({ u8: b, row: r - 1, col: 0, cx: W * 9525, cy: H * 9525 });
   return r;

@@ -37,7 +37,7 @@
     sbc701: ["الكود الصحي السعودي SBC 701 والصرف الخاص SBC 702", "SBC 701 and SBC 702"],
     sbc801: ["كود الحماية من الحرائق SBC 801 مع NFPA 101 و72", "SBC 801 with NFPA 101 and 72"],
     sdrpy: ["نموذج كراسة البرنامج لمدرسة ثانوية 24 فصلا (المبنى الرئيسي، الموقع العام والسور، غرفة حارس ومقصف، مظلة)", "Programme school tender model, 24 classrooms"],
-    team: ["تقدير تصميمي للفريق، يعدل من مخططات المشروع", "Team design allowance, to be replaced by project drawings"]
+    team: ["تقدير، يعدل من مخططات المشروع", "Estimate, to be replaced by project drawings"]
   };
 
   // school stages: students per class (Yemen MoE: 40 for basic, 50 for secondary in towns) and m2 per student in the classroom
@@ -782,19 +782,19 @@
       h += `</tbody><tfoot><tr><td></td><td>الإجمالي قبل التصميم والاحتياطي والتحديث</td><td></td><td class="n">${fmt(sum)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
     }
     const O = W.O, inc = Object.keys(Lb.OPTS[E.kind]).filter(k => O[k] && k !== "ffe" && k !== "stone" && k !== "net").map(k => Lb.OPTS[E.kind][k].ar);
-    const basis = ["هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما ولا يغني عن التسعير التفصيلي عند الطرح.",
+    const basis = ["السعر تقديري للتخطيط والميزانية وليس عرضا ملزما، والسعر النهائي يحدد وقت الطرح.",
       `الأسعار بالريال السعودي بأسعار سنة ${R.A.baseYear}، مع تحديث بالمؤشر الرسمي وتصعيد سنوي حتى سنة التنفيذ ${R.yr}.`, `معامل موقع المشروع ${(R.loc.f || 1).toFixed(2)} (${R.loc.name}).`,
       R.cls === 1 ? "القيمة محسوبة بسعر المتر المربع لمبنى قياسي بنفس المستوى والبنود الاختيارية." : `القيمة محسوبة من جدول كميات تفصيلي، كمياته مشتقة من البرنامج الوظيفي وفق معايير ${sc ? "وزارة التربية والتعليم ومنظمة الصحة العالمية للمدارس" : "تخطيط المساحات الجامعية ومنظمة الصحة العالمية"} وكود البناء السعودي.`,
       `البرنامج الوظيفي ${fmt(W.P.net)} م² صافية و${fmt(W.G.gfa)} م² إجمالية، ودورات المياه ${fmt(W.P.wc)} مرحاضا.`];
     if (inc.length) basis.push(`يشمل العرض: ${inc.join("، ")}.`);
-    basis.push("ما لم يرد في البنود أعلاه غير مشمول في القيمة التقديرية.");
-    h += `<section class="q-sec"><h2>الأسس والافتراضات</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+    basis.push("أي شيء غير مكتوب في البنود أعلاه غير محسوب في السعر.");
+    h += `<section class="q-sec"><h2>ملاحظات على السعر</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
     <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
     <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org"><span>البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></footer></article>`;
     return h;
   }
   function printQuote() {
-    const st = document.createElement("style"); st.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(st);
+    const st = document.createElement("style"); st.textContent = "@page{size:A4 portrait;margin:11mm 12mm}@page:first{margin-top:5mm}"; document.head.appendChild(st);
     document.body.classList.add("print-equote");
     const done = () => { document.body.classList.remove("print-equote"); st.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
@@ -947,7 +947,7 @@
     s1.blank();
     s1.kv("المساحة الإجمالية", `${fmt(W.G.gfa)} م²، ${W.G.F} أدوار، سعر المتر ${fmt(R.total / W.G.gfa)} ر.س`, "lbl_b", "txt");
     s1.kv("الطلاب", `${fmt(W.P.S)} طالب، تكلفة الطالب ${fmt(R.total / W.P.S)} ر.س` + (sc ? `، تكلفة الفصل ${fmt(R.total / W.P.n)} ر.س` : ""), "lbl_b", "txt");
-    s1.full("تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما. الأسعار بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع.", "note", 22);
+    s1.full("السعر تقديري للتخطيط والميزانية، وليس عرضا ملزما. الأسعار بأسعار المدن الرئيسية لسنة الأساس قبل معامل الموقع.", "note", 22);
     if (h.xlFoot) h.xlFoot(s1);
     // the bill: unit price × quantity as a formula; unpriced for contractors leaves the prices empty and keeps the formulas
     const U = E.bqp === "u";

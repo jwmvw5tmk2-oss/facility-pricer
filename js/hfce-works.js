@@ -50,7 +50,7 @@
     who: ["منظمة الصحة العالمية: المعايير الأساسية للصحة البيئية في المنشآت الصحية، وأدلة WASH FIT", "WHO Essential environmental health standards in health care; WASH FIT"],
     pim: ["أدلة ما قبل التركيب لأجهزة التصوير (GE HealthCare و Siemens و Philips)", "Imaging pre-installation manuals (GE, Siemens, Philips)"],
     bcis: ["التوزيع العنصري لتكلفة المستشفيات العامة BCIS (الخدمات 49%، الهيكل 33%، التشطيبات 8%، الأساسات 6%)", "BCIS elemental split for general hospitals"],
-    team: ["تقدير تصميمي للفريق، يعدل من مخططات المشروع", "Team design allowance, to be replaced by project drawings"]
+    team: ["تقدير، يعدل من مخططات المشروع", "Estimate, to be replaced by project drawings"]
   };
 
   // ---------------------------------------------------------------- tier presets (packages included by default)

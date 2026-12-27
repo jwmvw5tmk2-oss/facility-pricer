@@ -70,7 +70,7 @@ test("the quotation carries the programme logo, the items and what the prices co
   await openItems(page); await add(page, "طاولة عمليات", "eq:ortab"); await add(page, "كشاف عمليات", "eq:orlight"); await line(page, 0, "x", "سطح شفاف للأشعة");
   await page.click("#it-go"); const q = page.locator("#it-q-sheet"); await expect(q.locator("img.q-logo")).toHaveAttribute("src", "brand/logo-w.png");
   for (const [k, v] of [["name", "طلب تجريبي"], ["to", "جهة تجريبية"], ["valid", "30"]]) { const e = page.locator(`[data-ito="${k}"]`); await e.fill(v); await e.dispatchEvent("change"); }
-  for (const t of ["عرض سعر استرشادي", "طلب تجريبي", "جهة تجريبية", "سطح شفاف للأشعة", "231,500", "الشحن والتأمين والتوصيل إلى الموقع", "سعر الوحدة ثابت", "بدون ضرائب"]) await expect(q).toContainText(t);
+  for (const t of ["عرض سعر استرشادي", "طلب تجريبي", "جهة تجريبية", "سطح شفاف للأشعة", "231,500", "الشحن والتأمين والتوصيل", "سعر الوحدة ثابت", "بدون ضرائب"]) await expect(q).toContainText(t);
   await page.click('#itp [data-itab="calc"]'); await page.locator('[data-itop="ins"]').uncheck(); await page.click('#itp [data-itab="doc"]'); await expect(q).toContainText("ولا تشمل التركيب");
   if (browserName === "chromium") expect(await pages(page)).toBe(1);
 });
@@ -149,4 +149,10 @@ test("the analysis step judges against published prices and supplier quotations,
   await page.click('#itp [data-itab="doc"]'); await expect(page.locator("#it-an-sheet")).toHaveCount(0); if (browserName === "chromium") expect(await pages(page)).toBe(1);
   await page.check("#it-an-add"); await expect(page.locator("#it-an-sheet")).toContainText("كيف جاء"); if (browserName === "chromium") expect(await pages(page)).toBeGreaterThan(1);
   const [d] = await Promise.all([page.waitForEvent("download"), page.click('[data-itout="xlsx"]')]); expect(Object.keys(files(readFileSync(await d.path()))).some(k => /sheet2\.xml$/.test(k))).toBe(true); expect(errors).toEqual([]);
+});
+
+test("the title box has one size in the quotation and in the price analysis, however long they are", async ({ page }) => {
+  const css = await (await page.request.get("/index.html")).text();
+  expect(css.match(/\.q-hero\{[^}]*min-height:52mm/g)).toHaveLength(1);
+  expect(css).not.toMatch(/\.q-(fit|f1|f2)[^{},]*\.q-hero[^{]*\{/);
 });

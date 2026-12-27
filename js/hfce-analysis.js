@@ -13,7 +13,7 @@
   const EVO = Object.keys(EV);
   // the devices of an ambulance priced from the equipment library; the vehicle comes from a published price, the rest is estimated
   const AMB_LIB = ["amb_spl", "amb_bvm", "amb_vent", "amb_sucf", "amb_sucp", "amb_aed", "amb_mon", "amb_spo2", "amb_glu"], RDK = { pub: "pub", est: "drv", cal: "drv", for: "drv", quote: "quote", award: "quote" };
-  const wkEv = c => [c === 1 ? "دليل تكلفة منشور" : c === 2 ? "تكلفة الأنظمة في دليل AECOM 2024 موزعة على البنود بالكميات" : "تقدير الفريق معاير على أسعار الأدلة المنشورة", c === 1 ? "Published cost guide" : c === 2 ? "System costs in the AECOM 2024 guide, distributed over the items by quantity" : "Team estimate calibrated on the published guides"];
+  const wkEv = c => [c === 1 ? "دليل تكلفة منشور" : c === 2 ? "تكلفة الأنظمة في دليل AECOM 2024 موزعة على البنود بالكميات" : "تقدير مبني على أدلة الأسعار المنشورة", c === 1 ? "Published cost guide" : c === 2 ? "System costs in the AECOM 2024 guide, distributed over the items by quantity" : "Estimate based on the published guides"];
 
   // evidence of one item of the catalogue: { k, n: name, src: [{ t, u, d }] }
   function evidence(c, A, D) {

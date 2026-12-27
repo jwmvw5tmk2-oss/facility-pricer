@@ -872,20 +872,20 @@
       parts(X).map((p, i) => `<tr><td class="c">${i + 1}</td><td>${esc(p[0])}</td><td class="n">${fmt(p[1])}</td></tr>`).join("") + `</tbody><tfoot><tr><td></td><td>${T("الإجمالي بدون ضرائب", "Total, excluding taxes")}</td><td class="n">${fmt(X.total)}</td></tr></tfoot></table></section>
     <section class="q-sec"><h2>${T("تفصيل أعمال الطريق", "Breakdown of the road works")}</h2><table class="q-table"><thead><tr><th class="c">${T("م", "No.")}</th><th>${T("مجموعة الأعمال", "Works group")}</th><th class="n">${T("عدد البنود", "Items")}</th><th class="n">${T("القيمة (ر.س)", "Value (SAR)")}</th><th class="n">${T("النسبة", "Share")}</th></tr></thead><tbody>` +
       groups(X).map((g, i) => `<tr><td class="c">${i + 1}</td><td>${esc(nm(lb.GRP[g.g]))}</td><td class="n">${g.n}</td><td class="n">${fmt(g.v)}</td><td class="n">${(X.sub > 0 ? g.v / X.sub * 100 : 0).toFixed(1)}%</td></tr>`).join("") + `</tbody><tfoot><tr><td></td><td>${T("إجمالي أعمال الطريق", "Road works total")}</td><td class="n">${X.n}</td><td class="n">${fmt(X.sub)}</td><td class="n">100%</td></tr></tfoot></table></section>`;
-    const basis = [T("هذا العرض تقدير استرشادي لأغراض التخطيط واعتماد الميزانية، وليس عرضا ملزما ولا يغني عن التسعير التفصيلي عند الطرح.", "This is an indicative estimate for planning and budget approval; it is not a binding offer and does not replace detailed pricing at tender."),
+    const basis = [T("السعر تقديري للتخطيط والميزانية وليس عرضا ملزما، والسعر النهائي يحدد وقت الطرح.", "The price is an estimate for planning and budgeting, not a binding offer. The final price is set at tender."),
       T(`الأسعار بالريال السعودي بدون ضرائب، شاملة تجهيز الموقع والتكاليف غير المباشرة والأرباح، ومحدثة إلى سنة ${yr} ومعدلة بمعامل الموقع.`, `Prices are in SAR excluding taxes, include mobilisation, indirect costs and profit, and are updated to ${yr} and adjusted by the location factor.`)]
       .concat(ixDate() ? [T(`الأسعار المرجعية محدثة بمؤشرات أسعار رسمية منشورة حتى ${mon(ixDate())}.`, `The reference rates are updated by published official price indices to ${mon(ixDate())}.`)] : [])
       .concat(X.B.dsn.basis.slice(0, 1).map(b => T(`تصميم الرصف: ${b[0]}.`, `Pavement design: ${b[1]}.`)))
       .concat(X.scen ? [T(`${X.scen} من بنود الجدول بكميات مرجعية من نوع الطريق وطبيعة الأرض، وتستبدل بكميات المخططات عند توفرها.`, `${X.scen} items of the bill use reference quantities from the road type and terrain, to be replaced by drawing quantities when available.`)] : [])
       .concat(X.warn.concat(X.B.gaps).map(w => P(w).replace(/\.$/, "") + "."))
       .concat(unp.length ? [T(`بنود بدون سعر خارج القيمة: ${unp.map(l => l.ar).join("، ")}.`, `Items without a rate, outside the value: ${unp.map(l => l.en).join(", ")}.`)] : [])
-      .concat([T("لا تشمل القيمة نزع الملكية وتعويضاته، وما لم يرد في جدول الكميات غير مشمول.", "Land acquisition and its compensation are excluded, and anything not listed in the bill of quantities is not included.")]);
-    return h + `<section class="q-sec"><h2>${T("الأسس والافتراضات", "Basis and assumptions")}</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+      .concat([T("لا تشمل القيمة نزع الملكية وتعويضاته، وأي شيء غير مكتوب في جدول الكميات غير محسوب.", "Land acquisition and its compensation are excluded, and anything not listed in the bill of quantities is not included.")]);
+    return h + `<section class="q-sec"><h2>${T("ملاحظات على السعر", "Notes on the price")}</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
     <footer class="q-sign"><div><span>${T("إعداد", "Prepared by")}</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>${T("مراجعة", "Reviewed by")}</span><b></b><i></i></div><div><span>${T("اعتماد", "Approved by")}</span><b></b><i></i></div></footer>
     <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org"><span lang="ar" dir="rtl">البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></footer></article>`;
   }
   function printQuote() {
-    const s = document.createElement("style"); s.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(s);
+    const s = document.createElement("style"); s.textContent = "@page{size:A4 portrait;margin:11mm 12mm}@page:first{margin-top:5mm}"; document.head.appendChild(s);
     document.body.classList.add("print-rquote");
     const done = () => { document.body.classList.remove("print-rquote"); s.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
@@ -906,11 +906,11 @@
       const by = f => { const m = {}; Ls.forEach(l => { const k = f(l), q = m[k] = m[k] || [0, 0]; q[0]++; q[1] += l.amt; }); return Object.keys(m).sort((x, y) => m[y][1] - m[x][1]).map(k => [k, fmt(m[k][0]), fmt(m[k][1]), pc(m[k][1])]); };
       b.push(d.band("أساس التقدير (Basis of Estimate)", title));
       b.push(d.facts((E.name ? [["اسم المشروع", E.name]] : []).concat([["نوع الطريق", `${c0 ? c0[1] : "مقطع مدخل"}، ${WNM[workOf(E)][0]}`], ["الطول والمقطع", `${fmt2(E.len)} كم، عدد الحارات ${fmt2(E.lanes)}، عرض مرصوف ${fmt2(X.B.W.paved)} م`], ["الموقع", [o.dist, o.gov, loc.name || "اليمن"].filter(Boolean).join("، ")], ["مستوى التسعير", ["أدنى", "متوسط", "أعلى"][+E.lv] || ""], ["رقم المرجع", docRef(X)], ["التاريخ", date]]).concat(o.by ? [["إعداد", o.by]] : [])));
-      b.push(d.p("أعد هذا المستند وفق التوصية العملية AACE International 34R-05 لتوثيق أساس التقدير. يبين مصدر كل كمية وكل سعر في التقدير، ونسبة القيمة القائمة على كل نوع من الأدلة، حتى يمكن مراجعة التقدير بندا بندا."));
+      b.push(d.p("هذا الملف يوضح من أين جاءت كل كمية وكل سعر في التقدير، بندا بندا. ترتيب الملف حسب دليل AACE International 34R-05."));
       b.push(d.h2("1. ملخص التقدير"));
       b.push(d.facts([["القيمة التقديرية الإجمالية بدون ضرائب", `${fmt(X.total)} ر.س`], ["تكلفة الكيلومتر", `${fmt(X.perKm)} ر.س`]].concat(X.ac ? [["نوع التقدير", `${estAr(X)} حسب AACE 98R-18`], ["المدى المتوقع", `التكلفة الفعلية قد تقل ${A(X.ac[1])}% إلى ${A(X.ac[2])}% أو تزيد ${A(X.ac[3])}% إلى ${A(X.ac[4])}%`]] : [], [["سنة التنفيذ المتوقعة", String(yr)]])));
       b.push(d.table(["البيان", "القيمة (ر.س)"], [["أعمال الطريق", X.sub], ["الإشراف الهندسي", X.sup], ["ترحيل المرافق والخدمات", X.util], [`الاحتياطي ${fmt2(X.cp)}%`, X.cont], ["الإجمالي بدون ضرائب", X.total]].filter(r => r[1] > 0).map(r => [r[0], fmt(r[1])]), [6638, 3000], [1]));
-      b.push(d.h2("2. درجة الأدلة في التقدير"));
+      b.push(d.h2("2. من أين جاءت الكميات والأسعار"));
       b.push(d.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], by(QN), [4438, 1400, 2200, 1600], [1, 2, 3]));
       b.push(d.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], by(KN), [4438, 1400, 2200, 1600], [1, 2, 3]));
       b.push(d.h2("3. أساس الكميات"));
