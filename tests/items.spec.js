@@ -166,6 +166,6 @@ test("a price comes from two sources only in the words of the user: a published 
 test("the accuracy of a set: what was compared, what is near the market and the effect of the items away from it", async ({ page }) => {
   await openApp(page); const r = await page.evaluate(() => { const A = window.HFCE_ANALYSIS, L = (id, q, p) => ({ c: { id }, ar: id, en: id, q, p, v: q * p, ev: { k: "est" } });
     const K = { v: 1600, d: 300, L: [L("a", 1, 750), L("b", 2, 200), L("c", 1, 150), L("del", 1, 300)] }, D = { pubp: { at: "2026-01-01", it: { a: { r: [["x", 180, 220, "https://example.com/x"]] }, b: { r: [["y", 40, 40, "https://example.com/y"]] } } } };
-    const acc = A.accuracy(K, D); return { b: acc.base, cov: acc.cov, n: acc.n, ok: acc.ok, adj: Math.round(acc.adj), off: acc.off.map(x => x.ar), t: A.trust({ acc }, v => String(Math.round(v))).map(x => x[0]).join(" "), s: A.brief(K.L[1])[0], none: A.accuracy(K, {}) }; });
-  expect(r).toMatchObject({ b: 1300, cov: 1150, n: 2, ok: 750, adj: -100, off: ["b"], s: "أعلى 33%", none: null }); expect(r.t).toContain("88.5%"); expect(r.t).toContain("ينقص سعر السيارة 100 ريال، يعني 7.7%");
+    const acc = A.accuracy(K, D); return { b: acc.base, cov: acc.cov, n: acc.n, ok: acc.ok, adj: Math.round(acc.adj), mk: Math.round(acc.mk), off: acc.off.map(x => x.ar), t: A.trust({ acc }, v => String(Math.round(v))).map(x => x[0]).join(" "), s: A.brief(K.L[1])[0], none: A.accuracy(K, {}) }; });
+  expect(r).toMatchObject({ b: 1600, cov: 1150, n: 2, ok: 750, adj: -100, mk: 1500, off: ["b"], s: "أعلى 33%", none: null }); expect(r.t).toContain("71.9%"); expect(r.t).toContain("ينقص سعر السيارة 100 ريال، يعني 6.3%"); expect(r.t).toContain("أعلى من المتوسط بنسبة 6.7%");
 });

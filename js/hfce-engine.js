@@ -2623,7 +2623,7 @@ function boeVehBlob(M) {
   body.push(D.li("بقية البنود، وهي الأجهزة والنقالات والمستلزمات والنقل والتسليم وتركيب الهوية: أسعارها تقدير إلى أن تصل عروض الموردين."));
   if (n > 0) body.push(boePub(D, [{ id: "amb", set: 1, ar: "سيارة إسعاف مجهزة، بدون النقل", up: L.filter(l => l.id !== "amb_del").reduce((a, l) => a + l.v, 0) / n }].concat(L.map(l => ({ id: l.id, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, up: l.p }))), 1));
   { const AN = window.HFCE_ANALYSIS, k = n > 0 ? L.filter(l => l.p > 0).map(l => ({ c: { id: l.id }, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, en: "", q: l.q / n, p: l.p, v: l.v / n, ev: { k: "est" } })) : [],
-      acc = AN && AN.accuracy({ L: k.filter(l => l.c.id !== "amb_del"), v: k.reduce((a, l) => a + l.v, 0), d: k.filter(l => l.c.id === "amb_del").reduce((a, l) => a + l.v, 0) }, DEFAULTS), t = acc ? AN.trust({ acc }, fmt) : [];
+      acc = AN && AN.accuracy({ L: k, v: k.reduce((a, l) => a + l.v, 0), d: k.filter(l => l.c.id === "amb_del").reduce((a, l) => a + l.v, 0) }, DEFAULTS), t = acc ? AN.trust({ acc }, fmt) : [];
     if (t.length) { body.push(D.p("كيف قدرنا السعر وكم هو دقيق:", { b: 1, keep: 1, after: 40 })); t.forEach(x => body.push(D.li(x[0]))); } }
   body.push(D.h2("5. التحديث والاحتياطي"));
   const X = A.idx || {}, med = X.med;

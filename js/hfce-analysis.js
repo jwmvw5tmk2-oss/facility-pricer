@@ -85,7 +85,7 @@
   function published(id, bare, D) {
     const P = ((D || {}).pubp || {}).it || {}, p = P[id]; if (!p || !Array.isArray(p.r) || !p.r.length) return null;
     const r = p.r.map(x => ({ t: x[0], lo: num(x[1]) * USD, hi: num(x[2]) * USD, u0: num(x[1]), u1: num(x[2]), u: x[3] || "", d: x[4] || D.pubp.at || "" })), lo = Math.min(...r.map(x => x.lo)), hi = Math.max(...r.map(x => x.hi));
-    return { r, lo, hi, n: p.n || null, bare, d: !(bare > 0) ? null : bare < lo ? bare / lo - 1 : bare > hi ? bare / hi - 1 : 0 };
+    return { r, lo, hi, avg: r.reduce((t, x) => t + (x.lo + x.hi) / 2, 0) / r.length, n: p.n || null, bare, d: !(bare > 0) ? null : bare < lo ? bare / lo - 1 : bare > hi ? bare / hi - 1 : 0 };
   }
   const TAG = { ok: "ok", mid: "mid", bad: "bad", na: "na" }, pcAr = d => `${Math.round(Math.abs(d) * 100)}%`;
   // the judgement: supplier quotations first, then the published range, then the source of the price itself
@@ -98,12 +98,14 @@
     return { t: "na", st: "need", n: ["يحتاج عرض مورد", "Needs a supplier quotation"] };
   }
 
-  // how far a set can be trusted: every item beside its published price as it is sold, so transport is left out. cov: the value compared,
-  // ok: the value within the market prices or up to 15% from them, adj: the change if the items outside went to the nearest market price
+  // how far a set can be trusted: every item beside its published price as it is sold, and transport beside its published charges.
+  // cov: the value compared, ok: the value within the market prices or up to 15% from them, adj: the change if the items outside went to
+  // the nearest market price, mk: the set bought piece by piece at the average of the published prices, from mlo to mhi (an item
+  // without a published price keeps ours)
   function accuracy(K, D) {
-    const id = l => l.c.id, B = K.v - K.d, r = { base: B, cov: 0, n: 0, ok: 0, nok: 0, adj: 0, off: [], wide: [] };
-    K.L.forEach(l => { l.pub = published(id(l), l.p, D); if (!l.pub || l.pub.d == null) { l.pub = null; return; }
-      const p = l.pub; l.vd = verdict({ l: { p: l.p }, pub: p, ev: l.ev }); r.n++; r.cov += l.v; r.adj += (Math.min(Math.max(l.p, p.lo), p.hi) - l.p) * l.q;
+    const id = l => l.c.id, B = K.v, r = { base: B, cov: 0, n: 0, ok: 0, nok: 0, adj: 0, mk: 0, mlo: 0, mhi: 0, off: [], wide: [] };
+    K.L.forEach(l => { l.pub = published(id(l), l.p, D); if (!l.pub || l.pub.d == null) { l.pub = null; r.mk += l.v; r.mlo += l.v; r.mhi += l.v; return; } r.mk += l.pub.avg * l.q; r.mlo += l.pub.lo * l.q; r.mhi += l.pub.hi * l.q;
+      if (l.c.id === "amb_del") r.del = 1; const p = l.pub; l.vd = verdict({ l: { p: l.p }, pub: p, ev: l.ev }); r.n++; r.cov += l.v; r.adj += (Math.min(Math.max(l.p, p.lo), p.hi) - l.p) * l.q;
       if (l.vd.t === "ok") { r.ok += l.v; r.nok++; } else r.off.push(l); if (p.hi > 5 * p.lo) r.wide.push(l); });
     return r.n && B > 0 ? r : null;
   }
@@ -114,12 +116,13 @@
   function trust(a, f) {
     const r = a.acc; if (!r) return []; const pc = v => `${Math.round(v * 1000) / 10}%`, n = l => l.map(x => x.ar).join("، "), ne = l => l.map(x => x.en).join(", "), ch = r.adj / r.base;
     return [["وضعنا لكل بند سعرا تقديريا لمواصفة متوسطة، وبعدها قارناه بسعر معلن لنفس البند أو لبند مشابه، بالرابط والتاريخ.", "Each item was given an estimated price for a medium specification, then compared with a published price of the same or a similar item, with its link and date."],
-      [`قارنا ${r.n} بندا قيمتها ${f(r.cov)} ريال من أصل ${f(r.base)} ريال، يعني ${pc(r.cov / r.base)} من سعر السيارة المجهزة بدون النقل.`, `${r.n} items worth SAR ${f(r.cov)} of SAR ${f(r.base)} were compared, ${pc(r.cov / r.base)} of the equipped vehicle without transport.`],
+      [`لو اشترينا السيارة قطعة قطعة بمتوسط الأسعار المعلنة ومعها النقل، المجموع ${f(r.mk)} ريال. سعرنا ${f(r.base)} ريال، يعني ${Math.abs(r.base / r.mk - 1) < 0.0005 ? "نفس المتوسط" : `${r.base > r.mk ? "أعلى" : "أقل"} من المتوسط بنسبة ${pc(Math.abs(r.base / r.mk - 1))}`}. والمجموع بأقل الأسعار ${f(r.mlo)} وبأعلاها ${f(r.mhi)}.`, `Bought piece by piece at the average of the published prices, with transport, the vehicle comes to SAR ${f(r.mk)}. Ours is SAR ${f(r.base)}, ${pc(Math.abs(r.base / r.mk - 1))} ${r.base >= r.mk ? "above" : "below"} it. The lowest prices add up to ${f(r.mlo)} and the highest to ${f(r.mhi)}.`],
+      [`قارنا ${r.n} بندا قيمتها ${f(r.cov)} ريال من أصل ${f(r.base)} ريال، يعني ${pc(r.cov / r.base)} من سعر السيارة المجهزة مع النقل.`, `${r.n} items worth SAR ${f(r.cov)} of SAR ${f(r.base)} were compared, ${pc(r.cov / r.base)} of the equipped vehicle with transport.`],
       [`بنود قيمتها ${pc(r.ok / r.base)} سعرها داخل أسعار السوق أو بفرق حتى 15%.`, `Items worth ${pc(r.ok / r.base)} are within market prices or up to 15% from them.`]]
       .concat(r.off.length ? [[`بنود سعرها أبعد من ذلك وتحتاج عرض مورد: ${n(r.off)}.`, `Items further away, which need a quotation: ${ne(r.off)}.`]] : [])
       .concat(Math.abs(r.adj) >= 1 ? [[`لو نقلنا كل بند خارج السوق إلى أقرب سعر معلن ${r.adj < 0 ? "ينقص" : "يزيد"} سعر السيارة ${f(Math.abs(r.adj))} ريال، يعني ${pc(Math.abs(ch))} من سعرها.`, `Moving every item outside the market to the nearest published price ${r.adj < 0 ? "lowers" : "raises"} the vehicle by SAR ${f(Math.abs(r.adj))}, ${pc(Math.abs(ch))}.`]] : [])
       .concat(r.wide.length ? [[`أسعار السوق متباعدة حسب بلد الصنع في: ${n(r.wide)}. يحدد المنشأ في المواصفة.`, `Market prices vary widely by country of origin for: ${ne(r.wide)}. The origin is to be set in the specification.`]] : [])
-      .concat([["النقل والتسليم تقدير ولم يدخل في هذه المقارنة، ويؤكد بعرض شحن.", "Transport and delivery is an estimate outside this comparison, to be confirmed by a freight quotation."]]);
+      .concat(r.del ? [] : [["النقل والتسليم تقدير ولم يدخل في هذه المقارنة، ويؤكد بعرض شحن.", "Transport and delivery is an estimate outside this comparison, to be confirmed by a freight quotation."]]);
   }
 
   // the analysis of a priced list (the result of HFCE_ITEMS.price)
