@@ -116,3 +116,9 @@ test("encrypted templates stay encrypted in the repository", () => {
     expect(Math.max(...cnt) / b.length, f).toBeLessThan(0.02);
   }
 });
+
+test("printed pages have white margins in every theme and in the desktop application", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8");
+  expect(html).toMatch(/^@page\{background:#fff\}$/m);
+  expect(html).toContain("@media print{:root,:root[data-theme]{color-scheme:light!important}}");
+});
