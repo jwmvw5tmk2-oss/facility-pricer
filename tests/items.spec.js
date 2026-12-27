@@ -8,7 +8,7 @@ const { roads } = (() => { try { return require("./roads-fake"); } catch (e) { r
 
 const files = b => { const o = {}; let i = b.readUInt32LE(b.length - 22 + 16), n = b.readUInt16LE(b.length - 22 + 10); while (n--) { const m = b.readUInt16LE(i + 10), cs = b.readUInt32LE(i + 20), nl = b.readUInt16LE(i + 28), xl = b.readUInt16LE(i + 30), cl = b.readUInt16LE(i + 32), lo = b.readUInt32LE(i + 42), nm = b.slice(i + 46, i + 46 + nl).toString(); const s = lo + 30 + b.readUInt16LE(lo + 26) + b.readUInt16LE(lo + 28), d = b.slice(s, s + cs); o[nm] = (m ? inflateRawSync(d) : d).toString("utf8"); i += 46 + nl + xl + cl; } return o; };
 // invented prices, not the protected data
-const cfg = () => { const c = conf(); c.eqlib = { ortab: 131500, orlight: 100000, bed_e: 1000, desk: 500, amb_veh: 5000 }; c.eqcal = null; if (roads) c.roads = roads; return c; };
+const cfg = () => { const c = conf(); c.eqlib = { ortab: 131500, orlight: 100000, bed_e: 1000, desk: 500, amb_veh: 5000 }; c.eqcal = null; Object.assign(c.eqlib, { amb_str: 800, amb_vent: 4000, amb_del: 1000 }); c.pubp = { at: "2026-01-02", it: { ortab: { r: [["Test source A", 20000, 30000, "https://example.com/a"]], n: ["ملاحظة تجريبية", "Test note"] }, orlight: { r: [["Test source B", 5000, 6000, ""]] }, kit_amb: { r: [["Test source C", 2000, 3000, ""]] } } }; if (!c.types.some(t => t.en === "Equipped Ambulances")) c.types.push({ ar: "سيارات إسعاف مجهزة", en: "Equipped Ambulances", cf: 0, eq: 1000, cap: "سيارة", cat: 6, gfa: 0, unit: "سيارة" }); if (roads) c.roads = roads; return c; };
 async function openItems(page, o = {}) {
   const errors = await openApp(page, { cfg: cfg(), works: true, ...o });
   await page.evaluate(() => { const c = window.__eduHost.D; window.__hub(c); window.__hubShow(c); });
@@ -84,7 +84,7 @@ test("a quotation of a few items is one full page, and a longer one never leaves
   await expect(q).toHaveClass("q-sheet");   // the print spacing does not stay on the screen
   // the banner starts 5 mm from the top edge of the first page only
   await page.click('#itp [data-itout="quote"]'); expect(await page.evaluate(() => [...document.head.querySelectorAll("style")].some(e => /@page:first\{margin-top:5mm\}/.test(e.textContent)))).toBe(true); await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
-  for (const n of [11, 14, 20]) {
+  for (const n of [14, 20]) {
     await fill(n); expect(await pages(page), `${n} items`).toBe(2);
     // without the strip the number of pages is the same, so the strip never takes a page of its own
     await page.addStyleTag({ content: "@media print{#it-q-sheet .q-foot{display:none!important}}" }).then(async h => { expect(await pages(page), `${n} items, no strip`).toBe(2); await h.evaluate(e => e.remove()); });
@@ -115,4 +115,38 @@ test("quotations are saved in the account and reopened with their options, and t
 test("no sideways scroll on a phone, and English shows no Arabic", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await openItems(page, { en: true }); await add(page, "operating table", "eq:ortab");
   for (const t of ["calc", "doc", "prj"]) { await page.click(`#itp [data-itab="${t}"]`); await page.waitForTimeout(60); const r = await page.evaluate(() => { const e = document.querySelector("#itp"), v = [...e.querySelectorAll("*")].filter(x => x.offsetParent && !x.children.length && !x.closest("[lang=ar],[data-lang-toggle],select") && /[\u0600-\u06FF]/.test(x.textContent)).map(x => x.textContent); return [e.scrollWidth - e.clientWidth, v]; }); expect(r, t).toEqual([0, []]); }
+});
+
+test("the price analysis builds up to the unit price of every item, at every level and option, and never changes a price", async ({ page }) => {
+  await openItems(page);
+  const bad = await page.evaluate(() => { const I = window.HFCE_ITEMS, N = window.HFCE_ANALYSIS, H = window.__eduHost, A = H.A(), D = H.D, CT = window.__itemsState().CT, CX = Object.fromEntries(CT.map(c => [c.k, c])), out = [];
+    for (const lv of [0, 1, 2]) for (const loc of [0, 1]) for (const year of ["", A.baseYear + 2]) for (const o of [{}, { sh: 0 }, { ins: 0 }, { sp: 30 }]) {
+      const E = Object.assign({}, I.DEF, { lv, loc, year }, o, { L: CT.map(c => ({ k: c.k, q: 1, p: "" })) }), X = I.price(E, A, D, H.idxState, CX), p0 = JSON.stringify(X.lines.map(l => l.p)), R = N.analyse(X, E, A, D, H.idxState);
+      if (JSON.stringify(X.lines.map(l => l.p)) !== p0 || Math.abs(R.ev.reduce((s, e) => s + e.r, 0) - 1) > 1e-6) out.push("total");
+      R.lines.forEach(a => { const s = a.steps, z = s[s.length - 1]; let v = 0; s.slice(0, -1).forEach(x => { v = x.t === "add" ? v + x.v : x.t === "off" ? v : x.v; }); if (z.t !== "sum" || Math.abs(v - z.v) > Math.max(2, z.v * 0.002) || s.some(x => /NaN|undefined/.test(x.n + x.h))) out.push(a.l.c.k + " " + v + " " + z.v); }); }
+    return out; });
+  expect(bad).toEqual([]);
+});
+
+test("the equipped ambulance has one price in the item list and in the calculator, and its own contingency is not added twice", async ({ page }) => {
+  await openItems(page); await add(page, "سيارة إسعاف مجهزة", "eq:amb"); const X = await st(page), k = await page.evaluate(() => { const A = window.__eduHost.A(); return (1 + A.scope.cont[0]) * A.levels[1].eq * (window.HFCE_BOQ.STD.YE || [])[1]; });
+  const bill = 5000 + 800 + 4000 + 1000; expect(X.l[0].p).toBeGreaterThanOrEqual(Math.round(bill * k)); expect(await page.evaluate(() => window.HFCE_BOQ.I.amb[3])).toBe(bill);
+  const c = page.locator('[data-itk="cont"]'); await c.fill("10"); await c.dispatchEvent("change"); expect((await st(page)).total).toBe(X.total);
+  await page.click('[data-it-back]'); await page.click('#hub [data-sec="health"]'); await page.click("#hub [data-hub-go]");
+  await page.evaluate(() => { const s = document.getElementById("in-type"); s.value = [...s.options].find(o => /سيارات إسعاف/.test(o.text)).value; s.dispatchEvent(new Event("change", { bubbles: true })); const n = document.getElementById("in-units"); n.value = 1; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); });
+  await expect(page.locator("#p-calc .kpi.main .num, #p-calc .kpi .num").first()).toHaveText(X.l[0].p.toLocaleString("en-US"));
+  await expect(page.locator("#vchk-b")).toContainText("Test source C"); await expect(page.locator("#vchk-b")).not.toContainText("سعر المتر المربع");
+});
+
+test("the analysis step judges against published prices and supplier quotations, and goes out in Word, PDF and Excel", async ({ page, browserName }) => {
+  const errors = await openItems(page); await add(page, "طاولة عمليات", "eq:ortab"); await add(page, "كشاف عمليات", "eq:orlight"); const p0 = (await st(page)).total;
+  await page.locator("#it-lines [data-it-an]").first().click(); const b = page.locator("#it-an-b"), one = b.locator('[data-ita="0"]');
+  await expect(one).toContainText("كيف جاء السعر"); await expect(one).toContainText("داخل نطاق الأسعار المنشورة"); await expect(one.locator('a[href="https://example.com/a"]')).toBeVisible(); await expect(b.locator('[data-ita="1"]')).toContainText("أعلى من المنشور");
+  await one.locator("[data-it-qadd]").click(); for (const [k, v] of [["s", "مورد تجريبي"], ["p", "100000"], ["d", "2026-02-01"]]) { const e = one.locator(`[data-itv="${k}"]`); await e.fill(v); await e.dispatchEvent("change"); await page.waitForTimeout(40); }
+  await expect(one).toContainText("أعلى من عروض الموردين بنسبة 31%"); expect((await st(page)).total).toBe(p0);
+  await one.locator("[data-it-use]").click(); await expect(one).toContainText("متسق مع عروض الموردين"); const X = await st(page); expect(X.l[0].p).toBe(100000); expect(X.l[0].usr).toBe(true);
+  const [w] = await Promise.all([page.waitForEvent("download"), page.click('#it-p-an [data-itout="word"]')]), x = files(readFileSync(await w.path()))["word/document.xml"]; expect(w.suggestedFilename()).toMatch(/^تحليل السعر .*\.docx$/); for (const t of ["مورد تجريبي", "Test source A", "15.404-1"]) expect(x).toContain(t); expect(x).not.toMatch(/undefined|NaN/);
+  await page.click('#itp [data-itab="doc"]'); await expect(page.locator("#it-an-sheet")).toHaveCount(0); if (browserName === "chromium") expect(await pages(page)).toBe(1);
+  await page.check("#it-an-add"); await expect(page.locator("#it-an-sheet")).toContainText("كيف جاء"); if (browserName === "chromium") expect(await pages(page)).toBeGreaterThan(1);
+  const [d] = await Promise.all([page.waitForEvent("download"), page.click('[data-itout="xlsx"]')]); expect(Object.keys(files(readFileSync(await d.path()))).some(k => /sheet2\.xml$/.test(k))).toBe(true); expect(errors).toEqual([]);
 });

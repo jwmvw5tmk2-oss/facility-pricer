@@ -29,6 +29,8 @@ function limCheck(el, lo, hi) {
   });
   B.CAL = n ? { items: n, refs: c.refs.length } : null;
 })(DEFAULTS && DEFAULTS.eqcal, DEFAULTS && DEFAULTS.eqlib);
+/* the equipped ambulance of a hospital bill is the sum of the ambulance bill (vehicle, devices, delivery), so the two never differ */
+(function ambSum() { const B = window.HFCE_BOQ, R = B && B.D.ambv; if (R && B.I.amb && Number(B.I.amb_veh[3]) > 0) B.I.amb[3] = R[3].reduce((s, r) => s + (Number(B.I[r[0]][3]) || 0) * r[1], 0); })();
 /* pricing data (DEFAULTS) is loaded from the server after sign-in */
 const CATS = ["المدن الطبية والمستشفيات العامة", "المستشفيات التخصصية", "المراكز التخصصية", "الطوارئ والأوبئة والإغاثة", "الرعاية الصحية الأولية والخدمات الطرفية", "الخدمات الصحية المساندة", "سيارات الإسعاف"];
 // display order of the categories: ambulances first
@@ -1471,7 +1473,9 @@ function renderVal(R) {
   box.hidden = !cap || !(col.total > 0); if (box.hidden) return;
   const rows = [], ds = [];
   const alt = computeProject(Object.assign({}, inp, { cls: R.cls === 1 ? 2 : 1 }), A), ac = alt.cols[k] || alt.cols[0];
-  const bill = x => !!(x.wk || x.bq);
+  const bill = x => !!(x.wk || x.bq), VB = isVeh(R.t) && R.n > 0 && (R.bq || alt.bq), PV = VB && window.HFCE_ANALYSIS ? window.HFCE_ANALYSIS.published("kit_amb", VB.r.lines.filter(l => !l.off && l.id !== "amb_del").reduce((v, l) => v + l.tot, 0) / R.n, DEFAULTS) : null;
+  // the ambulance has one bill at every estimate level, so the independent check is the published price of an equipped ambulance
+  if (isVeh(R.t)) { if (PV) { ds.push(PV.d); rows.push(window.__i18n && window.__i18n.EN ? ["Published price of an equipped ambulance, without transport and contingency", `SAR ${fmt(PV.lo)} to ${fmt(PV.hi)}; ours is SAR ${fmt(PV.bare)}. Source: ${PV.r.map(x => x.t).join(", ")}, seen ${PV.r[0].d}`, PV.d] : ["السعر المنشور لسيارة إسعاف مجهزة، بدون النقل والاحتياطي", `من ${fmt(PV.lo)} إلى ${fmt(PV.hi)} ر.س، وسعرنا ${fmt(PV.bare)} ر.س. المصدر: ${PV.r.map(x => x.t).join("، ")}، اطلاع ${PV.r[0].d}`, PV.d]); } else rows.push(["السعر المنشور لسيارة إسعاف مجهزة", "لا يوجد سعر منشور محفوظ في التطبيق", null]); } else
   if (bill(R) !== bill(alt) && ac.total > 0) { const d = col.total / ac.total - 1; ds.push(d);
     rows.push([R.cls === 1 ? "التقدير التفصيلي بجداول الكميات" : "التقدير المبدئي بسعر المتر المربع وتكلفة التجهيز للوحدة", `${fmt(ac.total)} ر.س`, d]); }
   else rows.push(["طريقة تقدير ثانية مستقلة", "لا تتوفر جداول كميات لهذا النوع أو هذه الدولة", null]);
@@ -2548,7 +2552,7 @@ function boeLines(RB, k) {
       pb: pc ? "pct" : pOk(key, l.p) ? "quote" : wkCat(l.id), pr: pc ? "" : wkPrice(l.id, W.lv) }); });
   if (RB.bq && (RB.pk.e || RB.pk.f)) RB.bq.r.lines.forEach(l => { const g = BQ.CATS[l.cat].grp; if (l.off || !(l.tot > 0) || !((RB.pk.e && g === "e") || (RB.pk.f && g === "f"))) return;
     const key = "e:" + l.key;
-    out.push({ g, ar: l.ar, d: BQ.D[l.dep] ? BQ.D[l.dep][0] : "", u: "عدد", q: l.q, p: l.up, v: l.tot,
+    out.push({ g, id: l.id, ar: l.ar, d: BQ.D[l.dep] ? BQ.D[l.dep][0] : "", u: "عدد", q: l.q, p: l.up, v: l.tot,
       qb: l.added ? "team" : qOk(key, l.q) ? "drw" : "std", qr: (BQ.STD[RB.C.id] || BQ.STD.YE)[0],
       pb: l.added ? "team" : pOk(key, l.up) ? "quote" : BQ.CAL ? "libc" : "lib", pr: "" }); });
   return out;
@@ -2570,13 +2574,23 @@ const AMB_PS = { quote: "عرض مورد", pub: "سعر منشور", lib: "مك�
 const AMB_PB = { quote: "عرض سعر مورد (قالب الأسعار)", pub: "سعر منشور لمصنع تحويل سيارات إسعاف، مقارن بسعر استرشادي منشور", lib: "مكتبة أسعار التجهيز في التطبيق", team: "تقدير الفريق، يستبدل بعروض أسعار الموردين", inc: "مشمول في سعر تحويل السيارة حسب عروض الموردين، مطلوب في المواصفات ولا يسعر مرتين" };
 // the range in words for Arabic paragraphs, where a plus or minus sign before a number moves to its other side
 const rgWords = RG => `أقل بنسبة ${Math.round((1 - RG[0]) * 100)}% وأعلى بنسبة ${Math.round((RG[1] - 1) * 100)}%`;
+// equipment prices beside the published ones: the price without freight and installation, the published range, the judgement and the
+// source. rows: [{ id, ar, up: unit price }]; an item without a published price is left out
+function boePub(D, rows) {
+  const AN = window.HFCE_ANALYSIS, I = window.HFCE_ITEMS; if (!AN || !I) return "";
+  const seen = new Set(), T = rows.filter(r => r.up > 0 && !seen.has(r.id) && seen.add(r.id)).map(r => { const sh = r.set ? null : I.shares({ s: "eq", id: r.id, g: "eq." + (r.id.startsWith("amb_") ? "amb" : BQ.I[r.id][2]), f: "" }), bare = sh ? (I.options(r.up, sh, { sh: 0, ins: 0, sp: "" }) || {}).p : r.up, P = AN.published(r.set ? "kit_" + r.id : r.id, bare, DEFAULTS); return P ? { r, P } : null; }).filter(Boolean);
+  if (!T.length) return "";
+  const rg = P => P.lo === P.hi ? fmt(P.lo) : `من ${fmt(P.lo)} إلى ${fmt(P.hi)}`;
+  return D.p("مقارنة أسعار الأجهزة بالأسعار المنشورة:", { b: 1, keep: 1, after: 40 }) + D.table(["البند", "سعر التقدير بدون الشحن والتركيب (ر.س)", "المنشور (ر.س)", "الحكم", "المصدر"], T.map(({ r, P }) => [r.ar, fmt(P.bare), rg(P), AN.verdict({ l: { p: r.up }, pub: P, ev: { k: "ref" } }).n[0], P.r.map(x => x.t).join("، ")]), [2638, 1600, 1900, 1700, 1800], [1, 2]) +
+    D.note(`الأسعار المنشورة للاسترشاد، وتاريخ الاطلاع عليها ${T[0].P.r[0].d}. السعر مقبول داخل النطاق أو قريبا منه في حدود 15%، وغير ذلك يراجع بعرض مورد.`);
+}
 function boeVehBlob(M) {
   const o = M.o, R = M.R, S = A.scope, t = R.t, n = R.n, D = DX, body = [], date = todayISO();
   const RB = R.bq ? R : computeProject(Object.assign({}, M.d, { cls: 2 }), A);
   const CF = inp.cf && inp.cf.t === t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {};
   const L = ((RB.bq && RB.bq.r.lines) || []).filter(l => !l.off && (l.tot > 0 || AMB_INC[l.id])).map(l => {
     const pb = live["e:" + l.key] != null && Math.abs(live["e:" + l.key] - l.up) < 0.005 ? "quote" : l.id === "amb_veh" ? "pub" : AMB_INC[l.id] && !(l.up > 0) ? "inc" : AMB_LIB[l.id] ? "lib" : "team";
-    return { ar: l.ar, code: AMB_CODE[l.id] || "", q: l.q, p: l.up, v: l.tot, pb }; });
+    return { id: l.id, ar: l.ar, code: AMB_CODE[l.id] || "", q: l.q, p: l.up, v: l.tot, pb }; });
   const tot = L.reduce((a, l) => a + l.v, 0) || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`;
   const title = o.name || `توريد ${t.ar}، ${vehCap(n)}`, ce = tot * S.cont[0];
   body.push(D.band("أساس التقدير (Basis of Estimate)", title));
@@ -2605,6 +2619,7 @@ function boeVehBlob(M) {
   body.push(D.li(`سعر المركبة: 55,000 دولار أمريكي لسيارة إسعاف دفع رباعي على هيكل تويوتا لاندكروزر 79 من صفحة أسعار مصنع التحويل Infinity Chassis لسنة 2026، بسعر صرف ${A.fx} ر.س للدولار، ومقارن بالسعر الاسترشادي لسيارة الإسعاف ذات الدفع الرباعي في كتالوج إمدادات اليونيسف (S0008751)، وهو سعر تسليم في المصنع لا يشمل الشحن والتأمين.`));
   body.push(D.li("أجهزة التنفس الاصطناعي والشفط وإزالة الرجفان ومراقبة العلامات الحيوية والتنفس اليدوي والجبائر وقياس الأكسجين والسكر: من مكتبة أسعار التجهيز في التطبيق للجهاز نفسه."));
   body.push(D.li("النقل والتأمين والتخليص والتسليم في المحافظة وتركيب الهوية، وبقية التجهيزات الصغيرة والتجهيزات الثابتة في المقصورة: تقدير الفريق حتى تتوفر عروض أسعار الموردين."));
+  if (n > 0) body.push(boePub(D, [{ id: "amb", set: 1, ar: "سيارة إسعاف مجهزة، بدون النقل", up: L.filter(l => l.id !== "amb_del").reduce((a, l) => a + l.v, 0) / n }].concat(L.map(l => ({ id: l.id, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, up: l.p })))));
   body.push(D.h2("5. التحديث والاحتياطي"));
   const X = A.idx || {}, med = X.med;
   body.push(D.table(["البيان", "القيمة", "الأساس"], [
@@ -2739,6 +2754,7 @@ function boeBlob() {
   body.push(D.table(["المشروع", "المصدر الرسمي", "تحديث لاحق", "المعتمد للمقارنة"], [
     ["مدينة الملك سلمان الطبية والتعليمية بالمهرة، المرحلة الأولى، مستشفى تعليمي 110 أسرة", "وكالة الأنباء السعودية (واس)، مارس 2021، عند انطلاق المشروع: 213 مليون ر.س", "جريدة الرياض بعد بدء التنفيذ في 2021: 225.6 مليون ر.س", "225.6 مليون ر.س، لأنه أحدث رقم للنطاق نفسه بعد بدء التنفيذ"]], [2638, 2600, 2300, 2100]));
   // 10 references
+  body.push(boePub(D, L.filter(l => l.id).sort((a, b) => b.v - a.v).map(l => ({ id: l.id, ar: l.ar, up: l.p }))));
   body.push(D.h2("10. المراجع"));
   ["AACE International 34R-05 أساس التقدير، و56R-08 تصنيف تقديرات المباني، و31R-03 مراجعة التقدير",
    "RICS NRM2 قواعد الحصر التفصيلي لجداول الكميات",
