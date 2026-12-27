@@ -173,6 +173,8 @@
   const tpl = (E, t) => { const a = TP[t.id] || [["", "", {}]]; return a[(E.P || {})[t.id]] || a[0]; }, dfl = (E, t, f) => { const v = tpl(E, t)[2][f.k]; return v == null ? f.d : v; };
   // governorates with their location class
   const GOV = [["many", "عدة محافظات", "Several governorates", 1], ["aden", "عدن", "Aden", 0], ["hc", "حضرموت الساحل", "Hadramout, coast", 0], ["hv", "حضرموت الوادي", "Hadramout, valley", 1], ["marib", "مأرب", "Marib", 1], ["shabwa", "شبوة", "Shabwa", 1], ["mahra", "المهرة", "Al-Mahra", 1], ["taiz", "تعز", "Taiz", 1], ["lahj", "لحج", "Lahj", 1], ["abyan", "أبين", "Abyan", 1], ["dhale", "الضالع", "Al-Dhale", 1], ["hodeidah", "الحديدة والساحل الغربي", "Hodeidah and the west coast", 1], ["socotra", "سقطرى", "Socotra", 2], ["jawf", "الجوف", "Al-Jawf", 2], ["saada", "صعدة", "Saada", 2]];
+  // Socotra has its own location class when the settings hold one (the fourth), otherwise the remote class
+  const govLoc = (g, locs) => g[0] === "socotra" && (locs || []).length > 3 ? 3 : g[3];
   const SCP = [["tr", "التدريب", "Training"], ["tm", "إدارة البرنامج", "Programme management"], ["me", "المتابعة والتقييم", "Monitoring and evaluation"], ["ind", "التكاليف غير المباشرة", "Indirect cost"]], TRS = ["solar", "water", "house", "women", "agri", "clean", "herit"];
   const ESTN = [null, ["مبدئي", "Preliminary"], ["تفصيلي", "Detailed"], ["نهائي", "Final"]], CONF = 0.6;
   const DEF = { type: "solar", P: {}, V: {}, R: {}, X: {}, pl: "aden", mo: "", gv: "", loc: 0, lv: 1, year: "", est: 2, tc: "", to: "", tf: "", me: "", ind: "", cpct: "", name: "", doc: {} };
@@ -236,7 +238,7 @@
     if (!lines.length) warn.push(["أدخل كميات البرنامج أو أضف بندا", "Enter the quantities of the programme or add an item"]);
     return Object.assign({ B, W, lines, sub, gap, conf, est, eff, pend: est === 3 && eff === 2, cp, rng, ben, perBen: ben > 0 ? z.total / ben : 0, cats, warn }, z);
   }
-  window.HFCE_DEV = { TY, TP, GOV, CAT, CORD, UNIT, DEF, build, price, vals, factors };
+  window.HFCE_DEV = { TY, TP, GOV, govLoc, CAT, CORD, UNIT, DEF, build, price, vals, factors };
 
   // ================================================================= interface
   const KEY = "hcp-dev-v1", $ = id => document.getElementById(id), H = () => window.__eduHost;
@@ -465,7 +467,7 @@
       if (d.dvsc) { E.X = E.X || {}; if (t.checked) delete E.X[d.dvsc]; else E.X[d.dvsc] = 1; return changed(true); }
       if (t.hasAttribute("data-dvtp")) { const f = document.activeElement; if (f && f !== t && f.blur) f.blur(); E.P = E.P || {}; E.P[E.type] = +t.value; if (E.V) delete E.V[E.type]; E.mo = ""; E.gv = ""; return changed(true); }
       if (d.dvf) { const f = cur().f.find(x => x.k === d.dvf); E.V = E.V || {}; const V = E.V[E.type] = E.V[E.type] || {}; if (t.value === "") delete V[d.dvf]; else V[d.dvf] = f && f.c ? t.value : nv(); return changed(); }
-      if (d.dvk) { const k = d.dvk; if (k === "type") { if (!TYK[t.value]) return; E.type = t.value; ["mo", "gv", "tc", "to", "tf"].forEach(z => { E[z] = ""; }); return changed(true); } if (k === "pl") { const g = GOV.find(z => z[0] === t.value); if (!g) return; E.pl = g[0]; E.loc = g[3]; return changed(true); } E[k] = k === "loc" ? +t.value : nv(); return changed(); }
+      if (d.dvk) { const k = d.dvk; if (k === "type") { if (!TYK[t.value]) return; E.type = t.value; ["mo", "gv", "tc", "to", "tf"].forEach(z => { E[z] = ""; }); return changed(true); } if (k === "pl") { const g = GOV.find(z => z[0] === t.value); if (!g) return; E.pl = g[0]; E.loc = govLoc(g, PX().locs); return changed(true); } E[k] = k === "loc" ? +t.value : nv(); return changed(); }
       if (d.dvo) { const v = t.type === "number" ? (t.value === "" ? "" : Math.min(365, Math.max(1, Math.round(+t.value) || 1))) : t.value.trim().slice(0, 200); if (d.dvo === "name") E.name = v; else if (v === "") delete docO()[d.dvo]; else docO()[d.dvo] = v; return changed(); }
       if (t.hasAttribute("data-dvbqp")) { if (t.value === "u") docO().bq = "u"; else delete docO().bq; return changed(); }
       if (d.dvl) { const l = last && last.lines.find(x => x.id === d.id); if (!l) return; const R = rec(), k = d.dvl;

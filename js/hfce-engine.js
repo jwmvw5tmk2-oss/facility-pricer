@@ -240,7 +240,7 @@ function validA(a) {
     return a && a.version === 2 && a.types.length === DEFAULTS.types.length && a.levels.length === 3 &&
       a.packages.length === DEFAULTS.packages.length && a.addons.length === 4 && a.scope && a.scope.cont.length === 4 &&
       Array.isArray(a.countries) && a.countries.length === DEFAULTS.countries.length &&
-      a.countries.every(c => c.rates.length === 3 && c.locations.length === 3);
+      a.countries.every(c => c.rates.length === 3 && c.locations.length >= 3);
   } catch (e) { return false; }
 }
 // keeps the user's own edits when facility types or countries are added in a newer version
@@ -278,7 +278,7 @@ let inp = (() => {
   if (s && Number.isInteger(s.type) && s.type < A.types.length && Array.isArray(s.addons)) {
     const o = Object.assign(clone(EXAMPLE), s);
     if (!(Number.isInteger(o.country) && o.country >= 0 && o.country < A.countries.length)) o.country = 0;
-    if (!(Number.isInteger(o.loc) && o.loc >= 0 && o.loc < 3)) o.loc = 0;
+    if (!(Number.isInteger(o.loc) && o.loc >= 0 && o.loc < A.countries[o.country].locations.length)) o.loc = 0;
     return fixLabUnits(o);
   }
   return clone(EXAMPLE);
@@ -4993,7 +4993,7 @@ function prjInputs(s, typeEn) {
   if (ti >= 0) o.type = ti;
   if (!(Number.isInteger(o.type) && o.type >= 0 && o.type < A.types.length)) return null;
   if (!(Number.isInteger(o.country) && o.country >= 0 && o.country < A.countries.length)) o.country = 0;
-  if (!(Number.isInteger(o.loc) && o.loc >= 0 && o.loc < 3)) o.loc = 0;
+  if (!(Number.isInteger(o.loc) && o.loc >= 0 && o.loc < A.countries[o.country].locations.length)) o.loc = 0;
   ["pkg", "scope", "level"].forEach(k => { if (!Number.isInteger(o[k]) || o[k] < 0) o[k] = EXAMPLE[k]; });
   if (o.pkg >= A.packages.length) o.pkg = EXAMPLE.pkg;
   if (o.level > 2) o.level = EXAMPLE.level;

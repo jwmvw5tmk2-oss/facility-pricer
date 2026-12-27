@@ -156,3 +156,21 @@ test("ambulances priced from their bill read as detailed, and as preliminary on 
   await expect(page.locator("#k-range")).toContainText("−30% / +50%");
   expect(errors).toEqual([]);
 });
+
+// a country can have more than three location classes (the island class is the fourth)
+const four = () => { const c = JSON.parse(JSON.stringify(require("./fake-config.js"))), n = { f: 1.4, ex: "مدينة تجريبية", name: "موقع 4" }; c.countries[0].locations.push(n); c.locations.push(n); return c; };
+// the app reads its saved inputs again, with the settings given (openApp clears the storage, so it cannot be used twice)
+const restart = (page, c) => page.evaluate(c => { window.__startApp(c); return [document.querySelectorAll("#in-loc option").length, document.getElementById("in-loc").value]; }, c);
+test("a fourth location class is offered, priced and kept after a reload", async ({ page }) => {
+  await openApp(page, { cfg: four() }); await page.waitForFunction(() => document.querySelectorAll("#in-loc option").length === 4);
+  const pick = v => page.evaluate(v => { const s = document.getElementById("in-loc"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, v);
+  const tot = () => settled(page);
+  await pick("0"); const a = await tot(); await pick("3"); expect(await tot()).not.toEqual(a);
+  await page.waitForFunction(() => Object.keys(localStorage).some(k => { try { return JSON.parse(localStorage.getItem(k)).loc === 3; } catch (e) { return false; } }));
+  expect(await restart(page, four())).toEqual([4, "3"]);
+});
+test("a saved fourth class falls back to the first when the country has three", async ({ page }) => {
+  await openApp(page, { cfg: four() }); await page.waitForFunction(() => document.querySelectorAll("#in-loc option").length === 4);
+  await page.evaluate(() => { const s = document.getElementById("in-loc"); s.value = "3"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(await restart(page, require("./fake-config.js"))).toEqual([3, "0"]);
+});

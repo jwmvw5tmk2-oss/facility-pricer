@@ -103,3 +103,8 @@ test("every model of every type is priced with no gap", async ({ page }) => {
   const bad = await page.evaluate(() => { const L = window.HFCE_DEV, D = window.__eduHost.D.dev, o = []; for (const t of L.TY) (L.TP[t.id] || []).forEach((m, i) => { for (const k of Object.keys(m[2])) if (!t.f.some(f => f.k === k)) o.push(`${t.id} ${i} ${k}`); const X = L.price(Object.assign({}, L.DEF, { type: t.id, P: { [t.id]: i } }), D, { locs: [] }); if (X.gap || !(X.total > 0)) o.push(`${t.id} ${i}`); }); return o; });
   expect(bad).toEqual([]);
 });
+
+test("Socotra takes its own location class when the settings have one, and the remote class otherwise", async ({ page }) => {
+  await openDev(page, {}); const g = await page.evaluate(() => { const L = window.HFCE_DEV, z = L.GOV.find(x => x[0] === "socotra"), l = n => Array.from({ length: n }, () => ({})); return [L.govLoc(z, l(3)), L.govLoc(z, l(4)), L.govLoc(L.GOV.find(x => x[0] === "saada"), l(4)), L.govLoc(L.GOV.find(x => x[0] === "aden"), l(4))]; });
+  expect(g).toEqual([2, 3, 2, 0]);
+});
