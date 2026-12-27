@@ -1283,10 +1283,10 @@ function renderBoq() {
   const std = BQ.STD[R.C.id] || BQ.STD.YE;
   $("bq-basis").innerHTML = EN ? `Quantities follow: ${esc(std[2])}. Prices include supply, installation, commissioning and training at ${A.baseYear} prices, ` +
     `multiplied by the level factor ${R.lvl.eq.toFixed(2)} and the country factor ${(std[1] || 1).toFixed(2)}. ` +
-    `The estimate adds to this schedule an equipment contingency of ${pct(A.scope.cont[0])} and escalation to the execution year, and the scope-of-work factor in rehabilitation projects. Major add-on equipment in the calculator is counted on top of this schedule. The prices are reference prices, to be confirmed by suppliers.` :
+    `The estimate adds to this schedule an equipment contingency of ${pct(A.scope.cont[0])} and escalation to the execution year, and the scope-of-work factor in rehabilitation projects. Major add-on equipment in the calculator is counted on top of this schedule. The prices are estimates, to be confirmed by suppliers.` :
     `مرجع الكميات: ${esc(std[0])}. الأسعار شاملة التوريد والتركيب والتشغيل والتدريب بأسعار ${A.baseYear}، ` +
     `مضروبة في معامل المستوى ${R.lvl.eq.toFixed(2)} ومعامل الدولة ${(std[1] || 1).toFixed(2)}. ` +
-    `يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الأجهزة الكبرى الإضافية في الحاسبة تحتسب فوق هذا الجدول. الأسعار مرجعية وتؤكد بعروض الموردين.`;
+    `يضيف التقدير على هذا الجدول احتياطي التجهيز ${pct(A.scope.cont[0])} والتصعيد حتى سنة التنفيذ، ومعامل نطاق العمل في مشاريع التأهيل. الأجهزة الكبرى الإضافية في الحاسبة تحتسب فوق هذا الجدول. الأسعار تقدير وتؤكد بعروض الموردين.`;
 
   // planning inputs
   const ov = inp.boq && inp.boq.t === t.en ? inp.boq : {}, drvOv = ov.drv || {};
@@ -2304,8 +2304,7 @@ function rvRevisionHtml(S, R) {
 }
 // Pareto: the few items that carry most of the value, with the evidence behind their quantity and price
 const RV_Q = { drw: ["من المخطط", "Drawing"], std: ["معيار منشور", "Published standard"], team: ["تقدير", "Estimate"] };
-const RV_P = { quote: ["عرض سعر", "Quotation"], guide: ["دليل منشور", "Published guide"], sys: ["تكلفة نظام في دليل", "System cost in a guide"], teamg: ["تقدير معاير على الأدلة", "Team, calibrated on guides"],
-  team: ["تقدير", "Estimate"], lib: ["قائمة الأسعار", "Price list"], libc: ["قائمة الأسعار", "Price list"], pct: ["نسبة", "Percentage"] };
+const RV_E = ["تقدير", "Estimate"], RV_P = { quote: ["عرض مورد", "Quotation"], guide: ["سعر معلن", "Published price"], team: RV_E };
 function rvPareto(R) {
   const L = boeLines(R, Number(inp.scope) | 0).slice().sort((a, b) => b.v - a.v), tot = L.reduce((a, l) => a + l.v, 0);
   let cum = 0; const top = [];
@@ -2540,7 +2539,10 @@ function wkPrice(id, lv) {
   const name = c === 1 && W.src && W.src[id] ? W.src[id] : (W.catTxt && W.catTxt[c]) || "";
   return `${name}: ${fmt(g)} ر.س في السعودية${f != null ? ` × معامل اليمن ${f}` : ""}`;
 }
-const BOE_P = { quote: "عروض أسعار مقاولين أو موردين (قالب الأسعار)", guide: "دليل تكلفة منشور ومؤرخ", lib: "من قائمة أسعار التطبيق، ويؤكد بعرض مورد", libc: "من قائمة أسعار التطبيق، ويؤكد بعرض مورد", pct: "نسبة من قيمة الأعمال (أعمال عامة وتمهيدية)", sys: "تكلفة الأنظمة الكهروميكانيكية في دليل منشور موزعة على البنود بالكميات", teamg: "تقدير مبني على أدلة الأسعار المنشورة", team: "تقدير" };
+// the user reads two sources only: a published price or an estimate, beside the quotations uploaded in the price template
+const BOE_P = { quote: "عرض مورد", guide: "سعر معلن", pub: "سعر معلن", lib: "تقدير", libc: "تقدير", pct: "تقدير", sys: "تقدير", teamg: "تقدير", team: "تقدير", bld: "تقدير" };
+// the rows of [class, count, value] put together when they read the same
+const boeSame = (rows, map) => { const m = {}; rows.forEach(([b, n, v]) => { const q = m[map[b]] = m[map[b]] || [0, 0]; q[0] += n; q[1] += v; }); return Object.keys(m).map(k => [k, m[k][0], m[k][1]]); };
 // evidence class of a works item price: 1 guide, 2 system cost in a guide, 3 team estimate calibrated on guides
 function wkCat(id) { const W = A.works || {}, c = W.cat && W.cat[id]; return c === 1 ? "guide" : c === 2 ? "sys" : c === 3 ? "teamg" : W.src && W.src[id] ? "guide" : "team"; }
 function boeLines(RB, k) {
@@ -2572,8 +2574,8 @@ const AMB_CODE = (() => { const o = { amb_veh: "AMB-V", amb_del: "AMB-G05" };
    "amb_aed", "amb_mon", "amb_bp", "amb_spo2", "amb_glu", "amb_thr", "amb_bag", "amb_burn", "amb_deliv", "amb_blk", "amb_ppe", "amb_dis", "amb_cab", "amb_seat", "amb_iv"].forEach((k, i) => { o[k] = "AMB-M" + String(i + 1).padStart(2, "0"); });
   return o; })();
 const AMB_INC = { amb_o2f: 1, amb_cab: 1, amb_seat: 1, amb_iv: 1 };   // inside the vehicle conversion price (supplier offers), required but not priced twice
-const AMB_PS = { quote: "عرض مورد", pub: "سعر معلن", lib: "قائمة التطبيق", team: "تقدير", inc: "مشمول في سعر السيارة" };
-const AMB_PB = { quote: "عرض سعر مورد (قالب الأسعار)", pub: "سعر معلن في موقع مصنع سيارات الإسعاف", lib: "من قائمة أسعار التطبيق، ويؤكد بعرض مورد", team: "تقدير، ويؤكد بعروض الموردين", inc: "داخل سعر السيارة، فلا يحسب مرتين" };
+const AMB_PS = { quote: "عرض مورد", pub: "سعر معلن", lib: "تقدير", team: "تقدير", inc: "مشمول في سعر السيارة" };
+const AMB_PB = Object.assign({}, AMB_PS, { inc: "داخل سعر السيارة، فلا يحسب مرتين" });
 // the range in words for Arabic paragraphs, where a plus or minus sign before a number moves to its other side
 const rgWords = RG => `أقل بنسبة ${Math.round((1 - RG[0]) * 100)}% وأعلى بنسبة ${Math.round((RG[1] - 1) * 100)}%`;
 // equipment prices beside the published ones: the price without freight and installation, the published range, the judgement and the
@@ -2611,15 +2613,14 @@ function boeVehBlob(M) {
   body.push(D.p("أساس الكميات:", { b: 1, keep: 1, after: 40 }));
   body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], [["نموذج كراسة الإسعاف في البرنامج: الكمية لكل سيارة × عدد السيارات", fmt(L.length), fmt(tot), "100.0%"]], [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.p("أساس الأسعار:", { b: 1, keep: 1, after: 40 }));
-  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], Object.keys(AMB_PB).map(b => { const ls = L.filter(l => l.pb === b), v = ls.reduce((a, l) => a + l.v, 0); return ls.length ? [AMB_PB[b], fmt(ls.length), fmt(v), pc(v)] : null; }).filter(Boolean), [4438, 1400, 2200, 1600], [1, 2, 3]));
-  body.push(D.note("أقوى سعر هو عرض المورد، وبعده السعر المعلن، وبعده قائمة التطبيق، وآخرها التقدير. لما يصل عرض المورد يدخل سعره من قالب الأسعار.", {}));
+  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], [...new Set(Object.values(AMB_PB))].map(b => { const ls = L.filter(l => AMB_PB[l.pb] === b), v = ls.reduce((a, l) => a + l.v, 0); return ls.length ? [b, fmt(ls.length), fmt(v), pc(v)] : null; }).filter(Boolean), [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.note("السعر المعلن منشور في موقع البائع أو في دليل أسعار، والتقدير يؤكد بعرض مورد. لما يصل عرض المورد يدخل سعره من قالب الأسعار.", {}));
   body.push(D.h2("3. جدول كميات التوريد وأساس أسعاره"));
   body.push(D.table(["البند", "رقم البند في جدول الموردين", "الكمية", "سعر الوحدة (ر.س)", "القيمة (ر.س)", "أساس السعر"], L.map(l => [l.ar, l.code, fmt(l.q), fmt(l.p), fmt(l.v), AMB_PS[l.pb]]).concat([[{ t: "الإجمالي قبل الاحتياطي", b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }, { t: fmt(tot), b: 1, fill: "EEF5F4" }, { t: "", fill: "EEF5F4" }]]), [3238, 1300, 800, 1400, 1500, 1400], [1, 2, 3, 4, 5]));
   body.push(D.h2("4. أساس الأسعار"));
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear}، لمستوى التسعير ${R.lvl.name}، شاملة التوريد وتركيب التجهيزات داخل السيارة وتشغيلها.`));
   body.push(D.li(`سعر السيارة 55,000 دولار، وهو السعر المعلن في موقع المصنع Infinity Chassis لسنة 2026 لسيارة إسعاف لاندكروزر 79 دفع رباعي. الدولار محسوب ${A.fx} ريال، والسعر من المصنع بدون شحن.`));
-  body.push(D.li("أجهزة التنفس والشفط والصدمات ومراقبة المريض والجبائر وقياس الأكسجين والسكر: أسعارها من قائمة التطبيق."));
-  body.push(D.li("النقل والتخليص والتسليم وتركيب الهوية وبقية التجهيزات الصغيرة: تقدير إلى أن تصل عروض الموردين."));
+  body.push(D.li("بقية البنود، وهي الأجهزة والنقالات والمستلزمات والنقل والتسليم وتركيب الهوية: أسعارها تقدير إلى أن تصل عروض الموردين."));
   if (n > 0) body.push(boePub(D, [{ id: "amb", set: 1, ar: "سيارة إسعاف مجهزة، بدون النقل", up: L.filter(l => l.id !== "amb_del").reduce((a, l) => a + l.v, 0) / n }].concat(L.map(l => ({ id: l.id, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, up: l.p })))));
   body.push(D.h2("5. التحديث والاحتياطي"));
   const X = A.idx || {}, med = X.med;
@@ -2689,7 +2690,7 @@ function boeBlob() {
   body.push(D.p("أساس الكميات:", { b: 1, keep: 1, after: 40 }));
   body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pc(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.p("أساس الأسعار:", { b: 1, keep: 1, after: 40 }));
-  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", BOE_P).map(([b, n, v]) => [BOE_P[b], fmt(n), fmt(v), pc(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], boeSame(sum("pb", BOE_P), BOE_P).map(([b, n, v]) => [b, fmt(n), fmt(v), pc(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.note("الأقوى عروض الأسعار وكميات المخططات، وبعدها الأدلة والمؤشرات المنشورة، وآخرها التقدير. أي بند تقديري يتغير لما يصل عرض سعره أو كميته من المخططات.", {}));
   // 3 quantity basis
   body.push(D.h2("3. أساس الكميات"));
@@ -2708,7 +2709,7 @@ function boeBlob() {
       body.push(D.table(["المستوى", "المعامل", "ما يمثله"], Y.comp, [1838, 1200, 6600], [1]));
       body.push(D.table(["مكون المعامل", "الأساس والمصدر"], Y.parts, [2638, 7000]));
     } }
-  body.push(D.li("أسعار التجهيز من قائمة أسعار التطبيق: مستوى متوسط، أجهزة بشهادة CE أو FDA، وتشمل التوريد والتركيب والتشغيل. تؤكد بعروض الموردين."));
+  body.push(D.li("أسعار التجهيز تقدير: مستوى متوسط، أجهزة بشهادة CE أو FDA، وتشمل التوريد والتركيب والتشغيل. تؤكد بعروض الموردين."));
   { const g = {}; L.filter(l => l.pb === "guide").forEach(l => { (g[l.pr] = g[l.pr] || []).push(l); });
     const gs = Object.keys(g);
     if (gs.length) body.push(D.table(["البند", "سعر الوحدة في التقدير (ر.س)", "المصدر المنشور والسعر في السعودية"], gs.flatMap(s => g[s].map(l => [l.ar, fmt(l.p), s])).slice(0, 40), [3438, 1800, 4400], [1])); }
@@ -2779,7 +2780,6 @@ function boeEduBlob(I) {
       qb: pc ? "std" : qOk(key, l.q) ? "drw" : l.ref && l.ref !== "team" ? "std" : "team", qr: pc ? "" : ref(l.ref),
       pb, pr: pb === "pub" || pb === "team" && src[l.id] ? src[l.id] : pb === "guide" ? wkPrice(rk, W.lv) : "" };
   });
-  const P = Object.assign({}, BOE_P, { pub: "سعر منشور في السوق مؤرخ (متاجر ومواقع موردين)", bld: "سعر متر المبنى الرئيسي للمشروع نفسه" });
   const tot = L.reduce((a, l) => a + l.v, 0) || 1, pcv = v => `${(v / tot * 100).toFixed(1)}%`;
   const sum = (key, map) => Object.keys(map).map(b => { const ls = L.filter(l => l[key] === b); return [b, ls.length, ls.reduce((a, l) => a + l.v, 0)]; }).filter(r => r[1]);
   const lv = A.levels[W.lv] || { name: "" }, YE = A.countries.find(c => c.id === "YE") || A.countries[0], date = todayISO();
@@ -2796,7 +2796,7 @@ function boeEduBlob(I) {
     : "التقدير بجداول كميات تشتق كمياتها من البرنامج الوظيفي وهندسة المبنى، وتسعر بندا بندا." + (R.eff === 3 ? " وفي المستوى النهائي تؤكد الكميات من المخططات والأسعار من عروض المقاولين عبر قوالب التأكيد." : "")));
   body.push(D.h2("2. من أين جاءت الكميات والأسعار"));
   body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("qb", BOE_Q).map(([b, n, v]) => [BOE_Q[b], fmt(n), fmt(v), pcv(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
-  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], sum("pb", P).map(([b, n, v]) => [P[b], fmt(n), fmt(v), pcv(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], boeSame(sum("pb", BOE_P), BOE_P).map(([b, n, v]) => [b, fmt(n), fmt(v), pcv(v)]), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.h2("3. أساس الكميات"));
   body.push(D.p(`المساحات من البرنامج الوظيفي (${E.kind === "college" ? "عدد الطلاب ونوع الكلية" : "عدد الفصول والمرحلة"}) وهندسة مبنى افتراضية من ${tbFloors(W.G.F)}، وتقاس الكميات وفق قواعد الحصر في RICS NRM2، وتستبدل بكميات المخططات المعتمدة عند رفعها.`));
   { const refs = {}; L.filter(l => l.qr).forEach(l => { refs[l.qr] = (refs[l.qr] || 0) + l.v; });
@@ -2829,7 +2829,7 @@ function boeEduBlob(I) {
   body.push(D.p("لا يشمل التقدير: قيمة الأرض، وتكاليف التمويل، والتكاليف الداخلية للمالك غير التصميم والإشراف، وتكلفة التشغيل.", { b: 1 }));
   body.push(D.h2("8. أكبر البنود قيمة"));
   body.push(D.p("هذه أكبر البنود في التكلفة. ابدأ بها في المراجعة.", { keep: 1 }));
-  body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], L.slice().sort((a, b) => b.v - a.v).slice(0, 15).map(l => [l.ar, fmt(l.v), pcv(l.v), BOE_Q[l.qb], P[l.pb]]), [3038, 1500, 900, 2000, 2200], [1, 2]));
+  body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس الكمية", "أساس السعر"], L.slice().sort((a, b) => b.v - a.v).slice(0, 15).map(l => [l.ar, fmt(l.v), pcv(l.v), BOE_Q[l.qb], BOE_P[l.pb]]), [3038, 1500, 900, 2000, 2200], [1, 2]));
   body.push(D.h2("9. المراجع"));
   ["AACE International 34R-05 أساس التقدير، و56R-08 تصنيف تقديرات المباني", "RICS NRM2 قواعد الحصر التفصيلي لجداول الكميات", "GSA P-120 جدول احتياطي الموقع والتصميم حسب مرحلة التصميم",
    ...[...new Set(L.filter(l => l.qr).map(l => l.qr))]].forEach(t => body.push(D.li(t)));

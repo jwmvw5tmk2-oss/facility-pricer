@@ -156,3 +156,9 @@ test("the title box has one size in the quotation and in the price analysis, how
   expect(css.match(/\.q-hero\{[^}]*min-height:52mm/g)).toHaveLength(1);
   expect(css).not.toMatch(/\.q-(fit|f1|f2)[^{},]*\.q-hero[^{]*\{/);
 });
+
+test("a price comes from two sources only in the words of the user: a published price or an estimate", async ({ page }) => {
+  await openApp(page); const r = await page.evaluate(() => { const A = window.HFCE_ANALYSIS; return { k: Object.keys(A.EV), pub: A.EV.pub.n[0], est: A.EV.est.n[0] }; });
+  expect(r.k.sort()).toEqual(["est", "oth", "pub", "quote", "usr"]); expect(r.pub).toBe("سعر معلن"); expect(r.est).toBe("تقدير");
+  for (const f of ["analysis", "engine", "roads", "dev", "items"]) expect(await (await page.request.get(`/js/hfce-${f}.js`)).text(), f).not.toMatch(/قائمة (أسعار )?التطبيق|سعر مرجعي لليمن/);
+});

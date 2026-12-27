@@ -29,7 +29,7 @@ test("the basis of estimate comes with each level and names its evidence", async
     expect(t).toContain("وكالة الأنباء السعودية");
     expect(t).toContain("طريقة معامل تجريبية");
     expect(t).toContain("دليل تجريبي 2024: 30 ر.س في السعودية × معامل اليمن");
-    expect(t).toContain("تكلفة الأنظمة الكهروميكانيكية في دليل منشور");
+    expect(t).toContain("سعر معلن"); expect(t).not.toMatch(/قائمة أسعار التطبيق|دليل تكلفة منشور ومؤرخ|تكلفة الأنظمة الكهروميكانيكية في دليل منشور موزعة/);
     if (cls === "pre") { expect(t).toContain("Class 5"); expect(t).toContain("سعر المتر المربع للبناء"); }
     if (cls === "det") expect(t).toContain("Class 4");
     if (cls === "fin") expect(t).toContain("في طريقه للنهائي");

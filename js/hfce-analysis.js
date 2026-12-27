@@ -4,29 +4,29 @@
 (function () {
   "use strict";
   const USD = 3.75, num = v => { const n = Number(v); return isFinite(n) ? n : 0; }, rp = v => v >= 100 ? Math.round(v) : Math.round(v * 100) / 100;
-  // the kind of evidence behind a price, from the strongest to the weakest; s: a published source or a dated quotation stands behind it
+  // where a price comes from, in the words of the user: a published price or an estimate, beside the quotations and prices entered by
+  // hand. s: a published source or a dated quotation stands behind it
   const EV = {
-    quote: { n: ["عرض مورد", "Supplier quotation"], s: 1 }, pub: { n: ["سعر معلن من المصنع أو البائع", "Price published by the maker or seller"], b: ["سعر معلن", "Published price"], s: 1 }, guide: { n: ["دليل أسعار منشور", "Published cost guide"], s: 1 },
-    drv: { n: ["محسوب من مصدر منشور", "Calculated from a published source"], s: 1 }, ref: { n: ["من قائمة أسعار التطبيق، ويؤكد بعرض مورد", "From the price list of the application, to be confirmed by a supplier"], b: ["قائمة التطبيق", "Application list"] },
-    est: { n: ["تقدير، ويؤكد بعرض مورد", "Estimate, to be confirmed by a supplier"], b: ["تقدير", "Estimate"] }, usr: { n: ["سعر مدخل بدون مصدر أو تاريخ", "Entered price without source or date"] }, oth: { n: ["احتياطي وزيادة أسعار", "Contingency and price rise"] }
+    quote: { n: ["عرض مورد", "Supplier quotation"], s: 1 }, pub: { n: ["سعر معلن", "Published price"], s: 1 }, est: { n: ["تقدير", "Estimate"] },
+    usr: { n: ["سعر مدخل بدون مصدر أو تاريخ", "Entered price without source or date"] }, oth: { n: ["احتياطي وزيادة أسعار", "Contingency and price rise"] }
   };
   const EVO = Object.keys(EV);
-  // the devices of an ambulance priced from the equipment library; the vehicle comes from a published price, the rest is estimated
-  const AMB_LIB = ["amb_spl", "amb_bvm", "amb_vent", "amb_sucf", "amb_sucp", "amb_aed", "amb_mon", "amb_spo2", "amb_glu"], RDK = { pub: "pub", est: "drv", cal: "drv", for: "drv", quote: "quote", award: "quote" };
-  const wkEv = c => [c === 1 ? "دليل تكلفة منشور" : c === 2 ? "تكلفة الأنظمة في دليل AECOM 2024 موزعة على البنود بالكميات" : "تقدير مبني على أدلة الأسعار المنشورة", c === 1 ? "Published cost guide" : c === 2 ? "System costs in the AECOM 2024 guide, distributed over the items by quantity" : "Estimate based on the published guides"];
+  // the medical devices of an ambulance, shown apart from its stretchers and supplies
+  const AMB_LIB = ["amb_spl", "amb_bvm", "amb_vent", "amb_sucf", "amb_sucp", "amb_aed", "amb_mon", "amb_spo2", "amb_glu"];
+  const wkEv = c => c === 2 ? ["محسوب من تكلفة الأنظمة في دليل AECOM 2024 موزعة على البنود بالكميات", "Calculated from the system costs in the AECOM 2024 guide, distributed over the items by quantity"] : ["مبني على أدلة الأسعار المنشورة", "Based on the published cost guides"];
 
   // evidence of one item of the catalogue: { k, n: name, src: [{ t, u, d }] }
   function evidence(c, A, D) {
-    const e = (k, n, src) => ({ k, n: n || EV[k].n, src: src || [] });
+    const e = (k, src) => ({ k, n: EV[k].n, src: src || [] });
     if (c.s === "eq") {
-      if (c.id === "amb_veh") return e("pub", null, [{ t: ["Infinity Chassis، صفحة أسعار سيارات الإسعاف، سعر تسليم المصنع", "Infinity Chassis, ambulance price page, ex-works"], u: "https://infinitychassis.com/en/toyota-land-cruiser-ambulance-price/", d: "2026" }]);
-      return e(c.id.startsWith("amb_") && !AMB_LIB.includes(c.id) ? "est" : "ref");
+      if (c.id === "amb_veh") return e("pub", [{ t: ["Infinity Chassis، صفحة أسعار سيارات الإسعاف، سعر تسليم المصنع", "Infinity Chassis, ambulance price page, ex-works"], u: "https://infinitychassis.com/en/toyota-land-cruiser-ambulance-price/", d: "2026" }]);
+      return e("est");
     }
-    if (c.s === "wk") { const W = (A && A.works) || {}, k = (W.cat || {})[c.id], s = (W.src || {})[c.id]; if (k === 1 || (!k && s)) return e("guide", null, s ? [{ t: [s, String(s).replace(/؛/g, ";").replace(/[\u0600-\u06FF].*$/, "").replace(/[،(\s]+$/, "")], u: "", d: "" }] : []);
-      const n = wkEv(k); return e(k === 2 ? "drv" : "est", [n[0], n[1]]); }
-    if (c.s === "rd") { const R = window.HFCE_ROADS, it = D.roads.rate.it[c.id], v = R.EV[it[3]]; return e(RDK[it[3]] || "ref", v ? [v.ar, v.en] : null); }
-    if (c.s === "dv") { const it = D.dev.rate.it[c.id], v = (D.dev.kind || {})[it[3]], s = it[4] != null && (D.dev.src || [])[it[4]]; return e(["pub", "drv"].includes(it[3]) ? it[3] : "ref", v, s ? [{ t: [s[0], s[1]], u: s[2], d: s[3] }] : []); }
-    return e("ref");
+    if (c.s === "wk") { const W = (A && A.works) || {}, k = (W.cat || {})[c.id], s = (W.src || {})[c.id]; if (k === 1 || (!k && s)) return e("pub", s ? [{ t: [s, String(s).replace(/؛/g, ";").replace(/[\u0600-\u06FF].*$/, "").replace(/[،(\s]+$/, "")], u: "", d: "" }] : []);
+      return e("est", [{ t: wkEv(k), u: "", d: "" }]); }
+    if (c.s === "ed") { const s = (((A && A.edu) || {}).src || {})[c.id]; return s && !/تقدير|بدل تصميمي/.test(s) ? e("pub", [{ t: [s, "Dated market prices, written in the basis of estimate"], u: "", d: "" }]) : e("est"); }
+    if (c.s === "dv") { const it = D.dev.rate.it[c.id], s = it[4] != null && (D.dev.src || [])[it[4]]; return e(it[3] === "pub" ? "pub" : "est", s ? [{ t: [s[0], s[1]], u: s[2], d: s[3] }] : []); }
+    return e("est");
   }
 
   // the build-up of the application price: rows of { t: base | mul | add | off | sum, n: name, h: how, v: value after the step or the added amount }
@@ -43,11 +43,11 @@
     } else if (c && l.p != null) {
       if (c.s === "kit") {
         const K = kit(c.id, lv, E, A, D, ixs), b = K.v - K.d, own = !(E.sp === "" || E.sp == null), s = E.sh === 0 ? 0 : own ? b * Math.min(200, Math.max(0, num(E.sp))) / 100 : K.d, fr = ["النقل والتخليص والتسليم في المحافظة", "Transport, clearance and delivery in the governorate"], w = (b + s) * (1 + K.cont);
-        const eq = num((A.levels[lv] || {}).eq) || 1, G = k => K.L.filter(x => x.c.id !== KITS[c.id].del && x.ev.k === k), V = L => L.reduce((t, x) => t + x.v, 0), veh = G("pub"), dev = G("ref"), sup = G("est"), add = (g, n, h, v) => { if (v > 0) out.push({ t: out.length ? "add" : "base", g, n, h, v: rp(v) }); };
+        const eq = num((A.levels[lv] || {}).eq) || 1, G = (k, m) => K.L.filter(x => x.c.id !== KITS[c.id].del && x.ev.k === k && (k === "pub" || AMB_LIB.includes(x.c.id) === !!m)), V = L => L.reduce((t, x) => t + x.v, 0), veh = G("pub"), dev = G("est", 1), sup = G("est"), add = (g, n, h, v) => { if (v > 0) out.push({ t: out.length ? "add" : "base", g, n, h, v: rp(v) }); };
         add("pub", ["السيارة مع التحويل الطبي", "Vehicle with the medical conversion"], [`${f2(V(veh) / USD / eq)} دولار × ${USD}، السعر المعلن في موقع المصنع Infinity Chassis${eq !== 1 ? `، × ${f2(eq)} لمستوى التسعير` : ""}`, `USD ${f2(V(veh) / USD / eq)} × ${USD}, published by the maker, Infinity Chassis${eq !== 1 ? `, × ${f2(eq)} for the price level` : ""}`], V(veh));
-        add("ref", [`الأجهزة الطبية، عددها ${dev.length}`, `Medical devices, ${dev.length}`], ["من قائمة أسعار التطبيق، ويؤكد بعرض مورد", "From the price list of the application, to be confirmed by a supplier"], V(dev));
-        add("est", [`النقالات والمستلزمات، عدد بنودها ${sup.length}`, `Stretchers and supplies, ${sup.length} items`], ["تقدير، ويؤكد بعرض مورد", "Estimate, to be confirmed by a supplier"], V(sup));
-        out.push(E.sh === 0 ? { t: "off", n: fr, h: ["غير مشمول حسب الخيار", "Left out by the option"], v: 0 } : { t: "add", g: "est", n: fr, h: own ? [`${f2(E.sp)}% من سعر السيارة وتجهيزاتها`, `${f2(E.sp)}% of the vehicle and equipment`] : ["مبلغ تقديري للسيارة، ويؤكد بعرض مورد", "Estimated sum per vehicle, to be confirmed by a supplier"], v: rp(s) });
+        add("est", [`الأجهزة الطبية، عددها ${dev.length}`, `Medical devices, ${dev.length}`], EV.est.n, V(dev));
+        add("est", [`النقالات والمستلزمات، عدد بنودها ${sup.length}`, `Stretchers and supplies, ${sup.length} items`], EV.est.n, V(sup));
+        out.push(E.sh === 0 ? { t: "off", n: fr, h: ["غير مشمول حسب الخيار", "Left out by the option"], v: 0 } : { t: "add", g: "est", n: fr, h: own ? [`${f2(E.sp)}% من سعر السيارة وتجهيزاتها`, `${f2(E.sp)}% of the vehicle and equipment`] : EV.est.n, v: rp(s) });
         add("oth", ["احتياطي", "Contingency"], [`${f2(K.cont * 100)}% من المجموع، لفروق الأسعار والطوارئ`, `${f2(K.cont * 100)}% of the sum, for price differences and surprises`], (b + s) * K.cont);
         if (Math.abs(K.k - 1) > 1e-6) { const pc = Math.round((K.k - 1) * 1000) / 10; out.push({ t: "add", g: "oth", n: yr > by ? [`تغير الأسعار حتى سنة ${yr}`, `Price change up to ${yr}`] : ["تغير الأسعار خلال السنة", "Price change during the year"], h: [`${pc}% حسب المؤشر الرسمي لأسعار الأجهزة الطبية${yr > by ? " والزيادة السنوية" : ""}`, `${pc}% by the official medical equipment price index${yr > by ? " and the yearly rise" : ""}`], v: rp(l.p - w) }); }
       }

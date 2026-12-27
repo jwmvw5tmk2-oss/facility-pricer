@@ -276,8 +276,9 @@
   function spray(D, k) { const s = ((D && D.spray) || []).find(x => x[0] === k); if (!s) return null; const lo = s[3] != null ? s[3] : s[5], hi = s[4] != null ? s[4] : s[6]; return { lo, hi, mid: Math.round((lo + hi) / 2 * 100) / 100, ar: s[1], en: s[2] }; }
 
   // the unit rate of a line: a price analysis when every row is priced, otherwise the rate entered with its evidence
+  const EST = { ar: "تقدير", en: "Estimate" };
   const EV = { quote: { ar: "عرض سعر", en: "Quotation" }, award: { ar: "عقد مرسى", en: "Awarded contract" }, anal: { ar: "تحليل سعر", en: "Price analysis" }, hist: { ar: "سعر تاريخي", en: "Historical rate" },
-    ref: { ar: "سعر مرجعي لليمن", en: "Yemen reference rate" }, one: { ar: "سعر مرجعي لليمن، مصدر واحد", en: "Yemen reference rate, single source" }, sim: { ar: "مشتق من أسعار مرجعية لليمن", en: "Derived from Yemen reference rates" }, pub: { ar: "مشتق من قيمة مشروع منشورة", en: "Derived from a published project value" }, est: { ar: "من تقديرات منشورة لمشاريع في اليمن", en: "From published estimates of projects in Yemen" }, cal: { ar: "معاير على قيم مشاريع منشورة في اليمن", en: "Calibrated on published project values in Yemen" }, for: { ar: "سعر أجنبي منشور", en: "Published foreign rate" } };
+    ref: EST, one: EST, sim: EST, pub: EST, est: EST, cal: EST, for: EST };
   const EVU = ["quote", "award", "hist"];   // the evidence types a user can enter
   // price indices (data.idx, refreshed daily from their official releases). Each work moves with its own index: earthworks and
   // granular layers with Yemen diesel in SAR and the construction cost index, asphalt with two published asphalt indices (the
@@ -322,7 +323,7 @@
     const it = r.it[k]; if (!it || !(f > 0)) return null;
     const lv = [0, 1, 2].includes(+E.lv) ? +E.lv : 1, loc = x && x.locs && x.locs[+E.loc || 0], lf = loc && r.loc > 0 ? (loc.f || 1) / r.loc : 1;
     const I = ixPin(E) || ixState(x && x.ix), ef = (I.on ? ixF(I, k, lv, (r.ib1 || []).includes(k)) : 1) * Math.pow(1 + ((x && x.esc) || 0), Math.max(0, (num(E.year) || r.base) - (I.on ? Math.max(I.y, r.base) : r.base)));
-    return { p: Math.round(it[lv] * f * lf * ef * 100) / 100, b: it[lv] * f * lf, late: (r.ib1 || []).includes(k) ? 1 : 0, k: it[3], ref: 1, src: ((r.kind || {})[it[3]] || [""])[0] + (r.at ? `، معايرة ${r.at}` : ""), d: "" };
+    return { p: Math.round(it[lv] * f * lf * ef * 100) / 100, b: it[lv] * f * lf, late: (r.ib1 || []).includes(k) ? 1 : 0, k: it[3], ref: 1, src: "", d: "" };
   }
   function rateOf(E, l, D, x) {
     const an = (E.an || {})[l.id];
@@ -338,7 +339,7 @@
     if (l.comp) {
       const rows = l.comp.map(c => ({ c, r: rateOf(E, c.l, D, x) })); if (!rows.length || rows.some(a => a.r.p == null)) return { p: null };
       const own = rows.some(a => !a.r.ref), k = rows.some(a => a.r.k === "for") ? "for" : l.comp.length > 1 ? "sim" : rows[0].r.k;
-      return { p: rows.reduce((t, a) => t + a.r.p * a.c.f, 0), b: rows.reduce((t, a) => t + (a.r.ref ? a.r.b : a.r.p) * a.c.f, 0), k: own ? "anal" : k, ref: own ? 0 : 1, src: own ? "من أسعار بنود الطريق" : ((((D || {}).rate || {}).kind || {})[k] || [""])[0], d: "",
+      return { p: rows.reduce((t, a) => t + a.r.p * a.c.f, 0), b: rows.reduce((t, a) => t + (a.r.ref ? a.r.b : a.r.p) * a.c.f, 0), k: own ? "anal" : k, ref: own ? 0 : 1, src: own ? "من أسعار بنود الطريق" : "", d: "",
         rows: l.comp.length > 1 ? rows.map(a => ({ n: a.c.l.ar, u: UNIT[a.c.l.u].ar, q: a.c.f, p: a.r.p, s: "" })) : [] };
     }
     return refRate(E, l, D, x) || { p: null };
@@ -901,7 +902,7 @@
     try {
       const X = last || PR(E, D()), R = D(), lb = L(), d = H().DX, o = docO(), b = [], A = Math.abs, Ls = X.B.lines.filter(l => l.amt > 0), tot = X.sub || 1, pc = v => `${(v / tot * 100).toFixed(1)}%`, date = new Date().toISOString().slice(0, 10);
       const c0 = RC.find(c => c[0] === rcOf(E)), px = PX(), loc = px.locs[+E.loc || 0] || {}, yr = E.year || (R.rate || {}).base || px.base, ter = ((R.rate || {}).ter || []).find(t => t.k === E.ter);
-      const title = E.name || `${c0 ? c0[1] : "طريق"} ${fmt2(E.len)} كم`, KN = l => l.r.ref ? ((R.rate.kind || {})[l.r.k] || [])[0] || (lb.EV[l.r.k] || {}).ar || l.r.src : (lb.EV[l.r.k] || {}).ar || "سعر مدخل";
+      const title = E.name || `${c0 ? c0[1] : "طريق"} ${fmt2(E.len)} كم`, KN = l => (lb.EV[l.r.k] || {}).ar || (l.r.ref ? "تقدير" : "سعر مدخل");
       const QN = l => l.ovr != null || /مدخلة/.test(l.basis[0]) ? "كمية مدخلة للمشروع" : l.scen ? "سيناريو مرجعي حسب نوع الطريق وطبيعة الأرض" : "المقطع العرضي والطول وتصميم الرصف";
       const by = f => { const m = {}; Ls.forEach(l => { const k = f(l), q = m[k] = m[k] || [0, 0]; q[0]++; q[1] += l.amt; }); return Object.keys(m).sort((x, y) => m[y][1] - m[x][1]).map(k => [k, fmt(m[k][0]), fmt(m[k][1]), pc(m[k][1])]); };
       b.push(d.band("أساس التقدير (Basis of Estimate)", title));
@@ -919,7 +920,7 @@
       b.push(d.table(["البند", "الوحدة", "الكمية", "أساس الكمية"], X.B.lines.map(l => [l.ar, lb.UNIT[l.u].ar, fmt2(l.q), l.basis[0] + (l.ovr != null ? "، كمية معدلة" + (l.ovr ? ": " + l.ovr : "") : "")]), [3738, 900, 1600, 3400], [2]));
       b.push(d.h2("4. أساس الأسعار"));
       METH.slice(0, 5).forEach(m => b.push(d.li(m[0])));
-      b.push(d.table(["البند", "سعر الوحدة (ر.س)", "الدليل"], X.B.lines.map(l => [l.ar, l.p != null ? fmt2(l.p) : "بدون سعر", l.p != null ? [KN(l), l.r.ref ? "" : l.r.src, l.r.d].filter(Boolean).join("، ") : "خارج القيمة"]), [4438, 1800, 3400], [1]));
+      b.push(d.table(["البند", "سعر الوحدة (ر.س)", "أساس السعر"], X.B.lines.map(l => [l.ar, l.p != null ? fmt2(l.p) : "بدون سعر", l.p != null ? [KN(l), l.r.ref ? "" : l.r.src, l.r.d].filter(Boolean).join("، ") : "خارج القيمة"]), [4438, 1800, 3400], [1]));
       b.push(d.h2("5. الموقع وسنة التنفيذ"));
       b.push(d.table(["البند", "القيمة", "الأساس"], [["معامل الموقع", (loc.f || 1).toFixed(2), loc.name || "اليمن"]].concat(ixBoe(px, X.B.lines.some(l => l.r && l.r.late))).concat([["التصعيد السنوي", `${fmt2((px.esc || 0) * 100)}%`, `${ixDate() ? "بعد آخر نشرة للمؤشرات" : `من سنة الأساس ${(R.rate || {}).base || px.base}`} حتى سنة التنفيذ ${yr}`]]), [2838, 1400, 5400], [1]));
       b.push(d.h2("6. الإشراف والاحتياطي"));
