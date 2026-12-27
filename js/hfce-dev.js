@@ -236,7 +236,7 @@
     if (!lines.length) warn.push(["أدخل كميات البرنامج أو أضف بندا", "Enter the quantities of the programme or add an item"]);
     return Object.assign({ B, W, lines, sub, gap, conf, est, eff, pend: est === 3 && eff === 2, cp, rng, ben, perBen: ben > 0 ? z.total / ben : 0, cats, warn }, z);
   }
-  window.HFCE_DEV = { TY, TP, GOV, CAT, CORD, UNIT, DEF, build, price, vals };
+  window.HFCE_DEV = { TY, TP, GOV, CAT, CORD, UNIT, DEF, build, price, vals, factors };
 
   // ================================================================= interface
   const KEY = "hcp-dev-v1", $ = id => document.getElementById(id), H = () => window.__eduHost;
