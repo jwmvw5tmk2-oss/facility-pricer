@@ -1,6 +1,7 @@
 // Desktop shell for the HFCE web app: opens the live app in its own window, so it always runs the latest version.
-const { app, BrowserWindow, shell, Menu, session } = require("electron");
+const { app, BrowserWindow, shell, Menu, session, ipcMain } = require("electron");
 const path = require("path");
+const fs = require("fs");
 
 const HOME = "https://facility-pricer.pages.dev/";
 const OFFLINE = require("url").pathToFileURL(path.join(__dirname, "offline.html")).href;
@@ -19,7 +20,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.setAppUserModelId("sa.walaa.hfce");   // same id as the installer shortcuts, so Windows treats every launch as one app
   app.on("second-instance", () => {
-    if (!win) return;
+    if (!win) return create();   // only a preview window is left open
     if (win.isMinimized()) win.restore();
     if (!win.isVisible()) win.show();
     win.focus();
@@ -27,14 +28,15 @@ if (!app.requestSingleInstanceLock()) {
   Menu.setApplicationMenu(null);
   app.whenReady().then(start);
   app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", () => dropTemp(TEMP));
 }
 
 function create() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 620,
     title: "Facility Pricer", icon: path.join(__dirname, "icon.png"),
-    backgroundColor: "#07130E", autoHideMenuBar: true, show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false }
+    backgroundColor: "#FFFFFF", autoHideMenuBar: true, show: false,
+    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, preload: path.join(__dirname, "preload.js") }
   });
   win.once("ready-to-show", () => { win.maximize(); win.show(); });
   win.on("closed", () => { win = null; });
@@ -60,6 +62,29 @@ function create() {
   win.loadURL(HOME);
 }
 
+// print preview: the page as a PDF in its own window, with the viewer's print and save buttons. The file is temporary and is
+// removed when the window closes or the app quits
+const TEMP = path.join(app.getPath("temp"), "facility-pricer-preview");
+const dropTemp = d => { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {} };
+const fileName = t => t.replace(/[\u0000-\u001f<>:"/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 90) || "Facility Pricer";
+async function preview(e, name) {
+  if (!win || e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame || !inApp(e.senderFrame.url)) return false;
+  let dir = null;
+  try {
+    const pdf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+    fs.mkdirSync(TEMP, { recursive: true }); dir = fs.mkdtempSync(path.join(TEMP, "p-"));
+    const file = path.join(dir, fileName(String(name)) + ".pdf"); fs.writeFileSync(file, pdf);
+    const w = new BrowserWindow({ width: 1000, height: 900, minWidth: 640, minHeight: 480, title: fileName(String(name)), icon: path.join(__dirname, "icon.png"),
+      backgroundColor: "#FFFFFF", autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true, plugins: true } });
+    w.on("page-title-updated", ev => ev.preventDefault());
+    w.on("closed", () => dropTemp(dir));
+    w.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: "deny" }; });
+    w.webContents.on("will-navigate", ev => ev.preventDefault());
+    await w.loadFile(file);
+    return true;
+  } catch (err) { if (dir) dropTemp(dir); return false; }
+}
+
 // each launch drops the browser's HTTP cache (not the saved data, the sign-in or the app's saved copy), so the newest
 // version always opens; the site's own offline copy is network-first, so it is used only when the host cannot answer
 async function start() {
@@ -68,5 +93,7 @@ async function start() {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(allow.has(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => allow.has(perm));
   try { await session.defaultSession.clearCache(); } catch (e) {}
+  dropTemp(TEMP);
+  ipcMain.handle("preview", preview);
   create();
 }

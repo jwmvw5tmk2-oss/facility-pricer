@@ -1,6 +1,6 @@
 {
   "name": "hfce-desktop",
-  "version": "1.2.6",
+  "version": "1.3.0",
   "description": "HFCE Healthcare Facility Cost Estimator",
   "main": "main.js",
   "author": "WALAA",
@@ -20,6 +20,7 @@
     },
     "files": [
       "main.js",
+      "preload.js",
       "icon.png",
       "offline.html"
     ],

@@ -64,3 +64,14 @@ test("license.rtf is plain ASCII RTF with right-to-left Arabic paragraphs", () =
   expect(cps.filter(c => c >= 0x600 && c <= 0x6ff).length).toBeGreaterThan(200);
   expect(cps.filter(c => c === 0x2014 || c === 0x2015 || (c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069))).toEqual([]);
 });
+
+test("printing opens a preview window, only for the app's own page, and leaves no file behind", () => {
+  const main = fs.readFileSync(path.join(DESK, "main.js"), "utf8"), pre = fs.readFileSync(path.join(DESK, "preload.js"), "utf8");
+  expect(pkg.build.files).toContain("preload.js");
+  expect(main).toContain('ipcMain.handle("preview", preview)');
+  expect(main).toMatch(/e\.senderFrame !== win\.webContents\.mainFrame \|\| !inApp\(e\.senderFrame\.url\)/);
+  expect(main).toContain('w.on("closed", () => dropTemp(dir))');
+  expect(main).toContain('app.on("will-quit", () => dropTemp(TEMP))');
+  expect(main).not.toMatch(/nodeIntegration:\s*true|sandbox:\s*false|contextIsolation:\s*false/);
+  expect((pre.match(/ipcRenderer\./g) || []).length).toBe(1);
+});

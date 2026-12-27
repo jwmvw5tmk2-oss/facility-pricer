@@ -4807,7 +4807,8 @@ $("btn-export").addEventListener("click", async () => {
 });
 $("btn-print").addEventListener("click", () => {
   const d = document.querySelector("details.params"); const was = d.open; d.open = true;
-  window.print(); d.open = was;
+  // closed again when printing ends: the desktop app prints without blocking the page
+  window.addEventListener("afterprint", () => { d.open = was; }, { once: true }); window.print();
 });
 
 /* ---------------- my projects ----------------
