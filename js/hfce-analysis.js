@@ -92,10 +92,34 @@
   function verdict(a) {
     const lim = d => Math.abs(d) <= 0.15 ? "ok" : Math.abs(d) <= 0.3 ? "mid" : "bad";
     if (a.q) { const d = a.q.d, t = lim(d); return { t, st: t === "ok" ? "in" : "rev", n: t === "ok" ? ["السعر معقول، قريب من عروض الموردين", "Reasonable, close to the quotations"] : d > 0 ? [`أعلى من عروض الموردين بنسبة ${pcAr(d)}`, `${pcAr(d)} above the quotations`] : [`أقل من عروض الموردين بنسبة ${pcAr(d)}`, `${pcAr(d)} below the quotations`] }; }
-    if (a.pub && a.pub.d != null) { const d = a.pub.d, t = lim(d); return { t, st: t === "ok" ? "in" : "rev", n: d === 0 ? ["السعر معقول، داخل أسعار السوق", "Reasonable, within market prices"] : t === "ok" ? ["السعر معقول، قريب من أسعار السوق", "Reasonable, close to market prices"] : d > 0 ? [`أعلى من السوق بنسبة ${pcAr(d)}، يراجع`, `${pcAr(d)} above the market, to be reviewed`] : [`أقل من السوق بنسبة ${pcAr(d)}، يراجع`, `${pcAr(d)} below the market, to be reviewed`] }; }
+    if (a.pub && a.pub.d != null) { const d = a.pub.d, t = lim(d); return { t, st: t === "ok" ? "in" : "rev", n: d === 0 && a.pub.hi > 5 * a.pub.lo ? ["داخل أسعار السوق، لكنها متباعدة حسب المنشأ", "Within market prices, which vary widely by origin"] : d === 0 ? ["السعر معقول، داخل أسعار السوق", "Reasonable, within market prices"] : t === "ok" ? ["السعر معقول، قريب من أسعار السوق", "Reasonable, close to market prices"] : d > 0 ? [`أعلى من السوق بنسبة ${pcAr(d)}، يراجع`, `${pcAr(d)} above the market, to be reviewed`] : [`أقل من السوق بنسبة ${pcAr(d)}، يراجع`, `${pcAr(d)} below the market, to be reviewed`] }; }
     if (a.l.p == null) return { t: "bad", st: "need", n: ["بدون سعر", "No price"] };
     if (EV[a.ev.k].s) return { t: "ok", st: "src", n: ["له مصدر منشور، ولا يوجد سعر آخر للمقارنة", "Has a published source, no other price to compare"] };
     return { t: "na", st: "need", n: ["يحتاج عرض مورد", "Needs a supplier quotation"] };
+  }
+
+  // how far a set can be trusted: every item beside its published price as it is sold, so transport is left out. cov: the value compared,
+  // ok: the value within the market prices or up to 15% from them, adj: the change if the items outside went to the nearest market price
+  function accuracy(K, D) {
+    const id = l => l.c.id, B = K.v - K.d, r = { base: B, cov: 0, n: 0, ok: 0, nok: 0, adj: 0, off: [], wide: [] };
+    K.L.forEach(l => { l.pub = published(id(l), l.p, D); if (!l.pub || l.pub.d == null) { l.pub = null; return; }
+      const p = l.pub; l.vd = verdict({ l: { p: l.p }, pub: p, ev: l.ev }); r.n++; r.cov += l.v; r.adj += (Math.min(Math.max(l.p, p.lo), p.hi) - l.p) * l.q;
+      if (l.vd.t === "ok") { r.ok += l.v; r.nok++; } else r.off.push(l); if (p.hi > 5 * p.lo) r.wide.push(l); });
+    return r.n && B > 0 ? r : null;
+  }
+  // the judgement in a few words, for a column of a table
+  const brief = l => { const p = l.pub, d = p ? p.d : null; if (d == null) return ["", ""]; const w = p.hi > 5 * p.lo;
+    return d === 0 ? (w ? ["داخل السوق حسب المنشأ", "In range, by origin"] : ["داخل السوق", "In range"]) : [`${d > 0 ? "أعلى" : "أقل"} ${pcAr(d)}`, `${pcAr(d)} ${d > 0 ? "above" : "below"}`]; };
+  // the same in words, for the page, the print and the Word document. f: number format
+  function trust(a, f) {
+    const r = a.acc; if (!r) return []; const pc = v => `${Math.round(v * 1000) / 10}%`, n = l => l.map(x => x.ar).join("، "), ne = l => l.map(x => x.en).join(", "), ch = r.adj / r.base;
+    return [["وضعنا لكل بند سعرا تقديريا لمواصفة متوسطة، وبعدها قارناه بسعر معلن لنفس البند أو لبند مشابه، بالرابط والتاريخ.", "Each item was given an estimated price for a medium specification, then compared with a published price of the same or a similar item, with its link and date."],
+      [`قارنا ${r.n} بندا قيمتها ${f(r.cov)} ريال من أصل ${f(r.base)} ريال، يعني ${pc(r.cov / r.base)} من سعر السيارة المجهزة بدون النقل.`, `${r.n} items worth SAR ${f(r.cov)} of SAR ${f(r.base)} were compared, ${pc(r.cov / r.base)} of the equipped vehicle without transport.`],
+      [`بنود قيمتها ${pc(r.ok / r.base)} سعرها داخل أسعار السوق أو بفرق حتى 15%.`, `Items worth ${pc(r.ok / r.base)} are within market prices or up to 15% from them.`]]
+      .concat(r.off.length ? [[`بنود سعرها أبعد من ذلك وتحتاج عرض مورد: ${n(r.off)}.`, `Items further away, which need a quotation: ${ne(r.off)}.`]] : [])
+      .concat(Math.abs(r.adj) >= 1 ? [[`لو نقلنا كل بند خارج السوق إلى أقرب سعر معلن ${r.adj < 0 ? "ينقص" : "يزيد"} سعر السيارة ${f(Math.abs(r.adj))} ريال، يعني ${pc(Math.abs(ch))} من سعرها.`, `Moving every item outside the market to the nearest published price ${r.adj < 0 ? "lowers" : "raises"} the vehicle by SAR ${f(Math.abs(r.adj))}, ${pc(Math.abs(ch))}.`]] : [])
+      .concat(r.wide.length ? [[`أسعار السوق متباعدة حسب بلد الصنع في: ${n(r.wide)}. يحدد المنشأ في المواصفة.`, `Market prices vary widely by country of origin for: ${ne(r.wide)}. The origin is to be set in the specification.`]] : [])
+      .concat([["النقل والتسليم تقدير ولم يدخل في هذه المقارنة، ويؤكد بعرض شحن.", "Transport and delivery is an estimate outside this comparison, to be confirmed by a freight quotation."]]);
   }
 
   // the analysis of a priced list (the result of HFCE_ITEMS.price)
@@ -106,7 +130,7 @@
       const off = Object.assign({}, E, { sh: 0, ins: 0, sp: "" }), on = Object.assign({}, E, { sh: 1, ins: 1, sp: "" }), full = l.usr ? (l.nt ? (I.options(num(l.o.p), l.sh, on, 1) || {}).p : num(l.o.p)) : c && l.ref != null ? (I.options(l.full, l.sh, on) || {}).p : null, bare = l.usr && l.nt ? num(l.o.p) : full > 0 ? (l.sh ? I.options(full, l.sh, off).p : full) : null;
       const cmp = K ? { full: K.v, bare: K.v - K.d } : { full, bare };   // the set is compared before its contingency and update
       const a = { l, K, ev, steps: steps(l, E, A, D, ixs), full: cmp.full, bare: cmp.bare, pub: c && c.s !== "wk" && c.s !== "rd" ? published(c.s === "kit" ? "kit_" + c.id : c.id, cmp.bare, D) : null, q: null };
-      if (K) { const s = {}; a.steps.forEach(x => { if (x.g) s[x.g] = (s[x.g] || 0) + x.v; }); a.mix = EVO.filter(k => s[k]).map(k => ({ k, r: l.p > 0 ? s[k] / l.p : 0 })); const w = a.mix.slice().sort((p, q) => q.r - p.r)[0]; a.ev = { k: w.k, n: EV[w.k].n, src: K.L.filter(x => x.ev.src.length).flatMap(x => x.ev.src) }; }
+      if (K) { a.acc = accuracy(K, D); const s = {}; a.steps.forEach(x => { if (x.g) s[x.g] = (s[x.g] || 0) + x.v; }); a.mix = EVO.filter(k => s[k]).map(k => ({ k, r: l.p > 0 ? s[k] / l.p : 0 })); const w = a.mix.slice().sort((p, q) => q.r - p.r)[0]; a.ev = { k: w.k, n: EV[w.k].n, src: K.L.filter(x => x.ev.src.length).flatMap(x => x.ev.src) }; }
       const Q = (Array.isArray(l.o.v) ? l.o.v : []).map((q, i) => { const p = num(q.p), n = !!(q.b === "n" && l.sh), m = n ? cmp.bare : cmp.full; return { i, s: q.s || "", d: q.d || "", b: q.b || "", p: q.p, net: n, dv: p > 0 && m > 0 ? m / p - 1 : null }; }), G = Q.filter(q => q.dv != null); a.quotes = Q;
       if (G.length) { const mean = G.reduce((s, q) => s + 1 / (1 + q.dv), 0) / G.length; a.q = { n: G.length, d: 1 / mean - 1 }; }
       a.v = verdict(a); (a.mix || [{ k: a.ev.k, r: 1 }]).forEach(m => { const b = by[m.k] = by[m.k] || { n: 0, v: 0 }; b.n++; b.v += (l.amt || 0) * m.r; }); return a; });
@@ -126,5 +150,5 @@
     ["السعر معقول إذا كان داخل أسعار السوق أو الفرق حتى 15%، ويراجع إذا زاد الفرق على ذلك. هذا الحد معتمد في التطبيق.", "A price is reasonable within the market prices or up to 15% from them, and is reviewed beyond that. The limit is set by the application."],
     ["أسعار السوق للاسترشاد، والتأكيد النهائي بعرض مورد بنفس المواصفات.", "Market prices are for guidance; the final confirmation is a supplier quotation for the same specification."]];
 
-  window.HFCE_ANALYSIS = { EV, KITS, METH, market, TAG, kit, evidence, steps, published, verdict, analyse };
+  window.HFCE_ANALYSIS = { EV, KITS, METH, market, TAG, kit, evidence, steps, published, verdict, accuracy, trust, brief, analyse };
 })();

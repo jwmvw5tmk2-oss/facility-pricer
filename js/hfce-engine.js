@@ -2580,12 +2580,12 @@ const AMB_PB = Object.assign({}, AMB_PS, { inc: "داخل سعر السيارة�
 const rgWords = RG => `أقل بنسبة ${Math.round((1 - RG[0]) * 100)}% وأعلى بنسبة ${Math.round((RG[1] - 1) * 100)}%`;
 // equipment prices beside the published ones: the price without freight and installation, the published range, the judgement and the
 // source. rows: [{ id, ar, up: unit price }]; an item without a published price is left out
-function boePub(D, rows) {
+function boePub(D, rows, raw) {
   const AN = window.HFCE_ANALYSIS, I = window.HFCE_ITEMS; if (!AN || !I) return "";
-  const seen = new Set(), T = rows.filter(r => r.up > 0 && !seen.has(r.id) && seen.add(r.id)).map(r => { const sh = r.set ? null : I.shares({ s: "eq", id: r.id, g: "eq." + (r.id.startsWith("amb_") ? "amb" : BQ.I[r.id][2]), f: "" }), bare = sh ? (I.options(r.up, sh, { sh: 0, ins: 0, sp: "" }) || {}).p : r.up, P = AN.published(r.set ? "kit_" + r.id : r.id, bare, DEFAULTS); return P ? { r, P } : null; }).filter(Boolean);
+  const seen = new Set(), T = rows.filter(r => r.up > 0 && !seen.has(r.id) && seen.add(r.id)).map(r => { const sh = r.set || raw ? null : I.shares({ s: "eq", id: r.id, g: "eq." + (r.id.startsWith("amb_") ? "amb" : BQ.I[r.id][2]), f: "" }), bare = sh ? (I.options(r.up, sh, { sh: 0, ins: 0, sp: "" }) || {}).p : r.up, P = AN.published(r.set ? "kit_" + r.id : r.id, bare, DEFAULTS); return P ? { r, P } : null; }).filter(Boolean);
   if (!T.length) return "";
   const rg = P => P.lo === P.hi ? fmt(P.lo) : `من ${fmt(P.lo)} إلى ${fmt(P.hi)}`;
-  return D.p("مقارنة أسعار الأجهزة بأسعار السوق المعلنة:", { b: 1, keep: 1, after: 40 }) + D.table(["البند", "سعر التقدير بدون الشحن والتركيب (ر.س)", "سعر السوق المعلن (ر.س)", "النتيجة", "المصدر"], T.map(({ r, P }) => [r.ar, fmt(P.bare), rg(P), AN.verdict({ l: { p: r.up }, pub: P, ev: { k: "ref" } }).n[0], P.r.map(x => x.t).join("، ")]), [2638, 1600, 1900, 1700, 1800], [1, 2]) +
+  return D.p("مقارنة أسعار الأجهزة بأسعار السوق المعلنة:", { b: 1, keep: 1, after: 40 }) + D.table(["البند", raw ? "سعر التقدير بدون النقل (ر.س)" : "سعر التقدير بدون الشحن والتركيب (ر.س)", "سعر السوق المعلن (ر.س)", "النتيجة", "المصدر"], T.map(({ r, P }) => [r.ar, fmt(P.bare), rg(P), AN.verdict({ l: { p: r.up }, pub: P, ev: { k: "est" } }).n[0], P.r.map(x => x.t).join("، ")]), [2638, 1600, 1900, 1700, 1800], [1, 2]) +
     D.note(`أسعار السوق للاسترشاد، وتاريخها ${T[0].P.r[0].d}. السعر معقول داخل أسعار السوق أو بفرق حتى 15%، وغير ذلك يراجع بعرض مورد.`);
 }
 function boeVehBlob(M) {
@@ -2621,7 +2621,10 @@ function boeVehBlob(M) {
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear}، لمستوى التسعير ${R.lvl.name}، شاملة التوريد وتركيب التجهيزات داخل السيارة وتشغيلها.`));
   body.push(D.li(`سعر السيارة 55,000 دولار، وهو السعر المعلن في موقع المصنع Infinity Chassis لسنة 2026 لسيارة إسعاف لاندكروزر 79 دفع رباعي. الدولار محسوب ${A.fx} ريال، والسعر من المصنع بدون شحن.`));
   body.push(D.li("بقية البنود، وهي الأجهزة والنقالات والمستلزمات والنقل والتسليم وتركيب الهوية: أسعارها تقدير إلى أن تصل عروض الموردين."));
-  if (n > 0) body.push(boePub(D, [{ id: "amb", set: 1, ar: "سيارة إسعاف مجهزة، بدون النقل", up: L.filter(l => l.id !== "amb_del").reduce((a, l) => a + l.v, 0) / n }].concat(L.map(l => ({ id: l.id, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, up: l.p })))));
+  if (n > 0) body.push(boePub(D, [{ id: "amb", set: 1, ar: "سيارة إسعاف مجهزة، بدون النقل", up: L.filter(l => l.id !== "amb_del").reduce((a, l) => a + l.v, 0) / n }].concat(L.map(l => ({ id: l.id, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, up: l.p }))), 1));
+  { const AN = window.HFCE_ANALYSIS, k = n > 0 ? L.filter(l => l.p > 0).map(l => ({ c: { id: l.id }, ar: l.id === "amb_veh" ? "سيارة الإسعاف مع التحويل الطبي" : l.ar, en: "", q: l.q / n, p: l.p, v: l.v / n, ev: { k: "est" } })) : [],
+      acc = AN && AN.accuracy({ L: k.filter(l => l.c.id !== "amb_del"), v: k.reduce((a, l) => a + l.v, 0), d: k.filter(l => l.c.id === "amb_del").reduce((a, l) => a + l.v, 0) }, DEFAULTS), t = acc ? AN.trust({ acc }, fmt) : [];
+    if (t.length) { body.push(D.p("كيف قدرنا السعر وكم هو دقيق:", { b: 1, keep: 1, after: 40 })); t.forEach(x => body.push(D.li(x[0]))); } }
   body.push(D.h2("5. التحديث والاحتياطي"));
   const X = A.idx || {}, med = X.med;
   body.push(D.table(["البيان", "القيمة", "الأساس"], [
