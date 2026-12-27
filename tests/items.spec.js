@@ -141,10 +141,10 @@ test("the equipped ambulance has one price in the item list and in the calculato
 test("the analysis step judges against published prices and supplier quotations, and goes out in Word, PDF and Excel", async ({ page, browserName }) => {
   const errors = await openItems(page); await add(page, "طاولة عمليات", "eq:ortab"); await add(page, "كشاف عمليات", "eq:orlight"); const p0 = (await st(page)).total;
   await page.locator("#it-lines [data-it-an]").first().click(); const b = page.locator("#it-an-b"), one = b.locator('[data-ita="0"]');
-  await expect(one).toContainText("كيف جاء السعر"); await expect(one).toContainText("داخل نطاق الأسعار المنشورة"); await expect(one.locator('a[href="https://example.com/a"]')).toBeVisible(); await expect(b.locator('[data-ita="1"]')).toContainText("أعلى من المنشور");
+  await expect(one).toContainText("كيف جاء السعر"); await expect(one).toContainText("السعر معقول، داخل أسعار السوق"); await expect(one.locator('a[href="https://example.com/a"]')).toBeVisible(); await expect(b.locator('[data-ita="1"]')).toContainText("أعلى من السوق");
   await one.locator("[data-it-qadd]").click(); for (const [k, v] of [["s", "مورد تجريبي"], ["p", "100000"], ["d", "2026-02-01"]]) { const e = one.locator(`[data-itv="${k}"]`); await e.fill(v); await e.dispatchEvent("change"); await page.waitForTimeout(40); }
   await expect(one).toContainText("أعلى من عروض الموردين بنسبة 31%"); expect((await st(page)).total).toBe(p0);
-  await one.locator("[data-it-use]").click(); await expect(one).toContainText("متسق مع عروض الموردين"); const X = await st(page); expect(X.l[0].p).toBe(100000); expect(X.l[0].usr).toBe(true);
+  await one.locator("[data-it-use]").click(); await expect(one).toContainText("قريب من عروض الموردين"); const X = await st(page); expect(X.l[0].p).toBe(100000); expect(X.l[0].usr).toBe(true);
   const [w] = await Promise.all([page.waitForEvent("download"), page.click('#it-p-an [data-itout="word"]')]), x = files(readFileSync(await w.path()))["word/document.xml"]; expect(w.suggestedFilename()).toMatch(/^تحليل السعر .*\.docx$/); for (const t of ["مورد تجريبي", "Test source A", "15.404-1"]) expect(x).toContain(t); expect(x).not.toMatch(/undefined|NaN/);
   await page.click('#itp [data-itab="doc"]'); await expect(page.locator("#it-an-sheet")).toHaveCount(0); if (browserName === "chromium") expect(await pages(page)).toBe(1);
   await page.check("#it-an-add"); await expect(page.locator("#it-an-sheet")).toContainText("كيف جاء"); if (browserName === "chromium") expect(await pages(page)).toBeGreaterThan(1);

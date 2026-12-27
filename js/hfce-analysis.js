@@ -6,9 +6,9 @@
   const USD = 3.75, num = v => { const n = Number(v); return isFinite(n) ? n : 0; }, rp = v => v >= 100 ? Math.round(v) : Math.round(v * 100) / 100;
   // the kind of evidence behind a price, from the strongest to the weakest; s: a published source or a dated quotation stands behind it
   const EV = {
-    quote: { n: ["عرض مورد بمصدره وتاريخه", "Supplier quotation with source and date"], b: ["عرض مورد", "Quotation"], s: 1 }, pub: { n: ["سعر منشور", "Published price"], b: ["سعر منشور", "Published price"], s: 1 }, guide: { n: ["دليل تكلفة منشور", "Published cost guide"], s: 1 },
-    drv: { n: ["مشتق من مصدر منشور", "Derived from a published source"], s: 1 }, ref: { n: ["سعر مرجعي يؤكد بعرض سعر", "Reference price, to be confirmed with a quotation"], b: ["سعر مرجعي", "Reference price"] },
-    est: { n: ["تقدير الفريق، يستبدل بعرض مورد", "Team estimate, to be replaced by a quotation"], b: ["تقدير الفريق", "Team estimate"] }, usr: { n: ["سعر مدخل بدون مصدر أو تاريخ", "Entered price without source or date"] }
+    quote: { n: ["عرض مورد", "Supplier quotation"], s: 1 }, pub: { n: ["سعر معلن من المصنع أو البائع", "Price published by the maker or seller"], b: ["سعر معلن", "Published price"], s: 1 }, guide: { n: ["دليل أسعار منشور", "Published cost guide"], s: 1 },
+    drv: { n: ["محسوب من مصدر منشور", "Calculated from a published source"], s: 1 }, ref: { n: ["من قائمة أسعار التطبيق، ويؤكد بعرض مورد", "From the price list of the application, to be confirmed by a supplier"], b: ["قائمة التطبيق", "Application list"] },
+    est: { n: ["تقدير، ويؤكد بعرض مورد", "Estimate, to be confirmed by a supplier"], b: ["تقدير", "Estimate"] }, usr: { n: ["سعر مدخل بدون مصدر أو تاريخ", "Entered price without source or date"] }, oth: { n: ["احتياطي وزيادة أسعار", "Contingency and price rise"] }
   };
   const EVO = Object.keys(EV);
   // the devices of an ambulance priced from the equipment library; the vehicle comes from a published price, the rest is estimated
@@ -42,11 +42,14 @@
       const so = [l.o.s, l.o.d].filter(Boolean).join("، "); base(l.nt ? ["سعر المعدة المدخل", "Entered equipment price"] : ["السعر المدخل", "Entered price"], so ? [so, so] : ["بدون مصدر أو تاريخ", "No source or date"], num(l.o.p)); if (l.nt && l.br) parts(l.br);
     } else if (c && l.p != null) {
       if (c.s === "kit") {
-        const K = kit(c.id, lv, E, A, D, ixs), n = K.L.length - 1, b = K.v - K.d, own = !(E.sp === "" || E.sp == null), s = E.sh === 0 ? 0 : own ? b * Math.min(200, Math.max(0, num(E.sp))) / 100 : K.d, fr = ["النقل والتأمين والتخليص والتسليم في المحافظة", "Transport, insurance, clearance and delivery in the governorate"], w = (b + s) * (1 + K.cont);
-        base(["المركبة والتجهيزات حسب القائمة", "Vehicle and equipment, as listed"], [`مجموع ${n} بندا، مستوى ${LV[0]}، أسعار ${by}`, `Sum of ${n} items, ${LV[1]} level, ${by} prices`], rp(b));
-        out.push(E.sh === 0 ? { t: "off", n: fr, h: ["غير مشمول حسب الخيار", "Left out by the option"], v: 0 } : { t: "add", n: fr, h: own ? [`${f2(E.sp)}% من سعر المركبة والتجهيزات`, `${f2(E.sp)}% of the vehicle and equipment`] : ["مبلغ مقطوع للسيارة", "Lump sum per vehicle"], v: rp(s) });
-        if (K.cont > 0) out.push({ t: "add", n: ["احتياطي التوريد", "Supply contingency"], h: [`${f2(K.cont * 100)}% من المجموع`, `${f2(K.cont * 100)}% of the sum`], v: rp((b + s) * K.cont) });
-        if (Math.abs(K.k - 1) > 1e-6) out.push({ t: "add", n: yr > by ? yearN : ["تحديث الأسعار بالمؤشر الرسمي", "Update by the official index"], h: [`× ${K.k.toLocaleString("en-US", { maximumFractionDigits: 4 })}، مؤشر أسعار الأجهزة الطبية${yr > by ? " والتصعيد السنوي" : ""}`, `× ${K.k.toLocaleString("en-US", { maximumFractionDigits: 4 })}, medical equipment price index${yr > by ? " and yearly escalation" : ""}`], v: rp(l.p - w) });
+        const K = kit(c.id, lv, E, A, D, ixs), b = K.v - K.d, own = !(E.sp === "" || E.sp == null), s = E.sh === 0 ? 0 : own ? b * Math.min(200, Math.max(0, num(E.sp))) / 100 : K.d, fr = ["النقل والتخليص والتسليم في المحافظة", "Transport, clearance and delivery in the governorate"], w = (b + s) * (1 + K.cont);
+        const eq = num((A.levels[lv] || {}).eq) || 1, G = k => K.L.filter(x => x.c.id !== KITS[c.id].del && x.ev.k === k), V = L => L.reduce((t, x) => t + x.v, 0), veh = G("pub"), dev = G("ref"), sup = G("est"), add = (g, n, h, v) => { if (v > 0) out.push({ t: out.length ? "add" : "base", g, n, h, v: rp(v) }); };
+        add("pub", ["السيارة مع التحويل الطبي", "Vehicle with the medical conversion"], [`${f2(V(veh) / USD / eq)} دولار × ${USD}، السعر المعلن في موقع المصنع Infinity Chassis${eq !== 1 ? `، × ${f2(eq)} لمستوى التسعير` : ""}`, `USD ${f2(V(veh) / USD / eq)} × ${USD}, published by the maker, Infinity Chassis${eq !== 1 ? `, × ${f2(eq)} for the price level` : ""}`], V(veh));
+        add("ref", [`الأجهزة الطبية، عددها ${dev.length}`, `Medical devices, ${dev.length}`], ["من قائمة أسعار التطبيق، ويؤكد بعرض مورد", "From the price list of the application, to be confirmed by a supplier"], V(dev));
+        add("est", [`النقالات والمستلزمات، عدد بنودها ${sup.length}`, `Stretchers and supplies, ${sup.length} items`], ["تقدير، ويؤكد بعرض مورد", "Estimate, to be confirmed by a supplier"], V(sup));
+        out.push(E.sh === 0 ? { t: "off", n: fr, h: ["غير مشمول حسب الخيار", "Left out by the option"], v: 0 } : { t: "add", g: "est", n: fr, h: own ? [`${f2(E.sp)}% من سعر السيارة وتجهيزاتها`, `${f2(E.sp)}% of the vehicle and equipment`] : ["مبلغ تقديري للسيارة، ويؤكد بعرض مورد", "Estimated sum per vehicle, to be confirmed by a supplier"], v: rp(s) });
+        add("oth", ["احتياطي", "Contingency"], [`${f2(K.cont * 100)}% من المجموع، لفروق الأسعار والطوارئ`, `${f2(K.cont * 100)}% of the sum, for price differences and surprises`], (b + s) * K.cont);
+        if (Math.abs(K.k - 1) > 1e-6) { const pc = Math.round((K.k - 1) * 1000) / 10; out.push({ t: "add", g: "oth", n: yr > by ? [`تغير الأسعار حتى سنة ${yr}`, `Price change up to ${yr}`] : ["تغير الأسعار خلال السنة", "Price change during the year"], h: [`${pc}% حسب المؤشر الرسمي لأسعار الأجهزة الطبية${yr > by ? " والزيادة السنوية" : ""}`, `${pc}% by the official medical equipment price index${yr > by ? " and the yearly rise" : ""}`], v: rp(l.p - w) }); }
       }
       else if (c.s === "eq" || c.s === "ed") {
         const m = I.unit(c, 1, Object.assign({}, E, { year: "" }), A, D, ixs), k = l.sh ? 1 + (l.sh.s + l.sh.i) / 100 : 1, a = I.unit(c, lv, Object.assign({}, E, { year: "" }), A, D, ixs), b = I.unit(c, lv, E, A, D, ixs);
@@ -54,7 +57,7 @@
         mul(lvN, a / m, rp(a / k)); mul(yearN, b / a, rp(b / k)); if (l.br && l.sh) parts(l.br);
       } else if (c.s === "wk") {
         const W = A.works || {}, g = num((W.gs || {})[c.id]), r = num(W.rates[c.id][lv]), b = I.unit(c, lv, E, A, D, ixs);
-        if (g > 0) { base(["السعر في السعودية", "Price in Saudi Arabia"], [`أدلة التكلفة، أسعار ${W.baseYear || by}`, `Cost guides, ${W.baseYear || by} prices`], g); const yf = num(((W.yf || {}).f || [])[lv]), rg = r / g; mul([`معامل اليمن، مستوى ${LV[0]}`, `Yemen factor, ${LV[1]} level`], yf > 0 && Math.abs(rg / yf - 1) < 0.01 ? yf : rg, rp(r), ["منهجية AACE لمعاملات المواقع", "AACE location factor method"]); }
+        if (g > 0) { base(["السعر في السعودية", "Price in Saudi Arabia"], [`أدلة التكلفة، أسعار ${W.baseYear || by}`, `Cost guides, ${W.baseYear || by} prices`], g); const yf = num(((W.yf || {}).f || [])[lv]), rg = r / g; mul([`معامل اليمن، مستوى ${LV[0]}`, `Yemen factor, ${LV[1]} level`], yf > 0 && Math.abs(rg / yf - 1) < 0.01 ? yf : rg, rp(r), ["لتحويل السعر من السعودية إلى اليمن حسب منهجية AACE", "from Saudi to Yemen prices, AACE location factor method"]); }
         else base(["السعر المرجعي للوحدة", "Reference unit price"], [`مستوى ${LV[0]}، أسعار ${by}`, `${LV[1]} level, ${by} prices`], rp(r));
         mul(["معامل موقع المشروع", "Location factor of the project"], lf, rp(r * lf), [loc.name || "", (window.__trText || (x => x))(loc.name || "")]); mul(yearN, b / (r * lf), b);
       } else if (c.s === "rd") {
@@ -88,10 +91,10 @@
   // the judgement: supplier quotations first, then the published range, then the source of the price itself
   function verdict(a) {
     const lim = d => Math.abs(d) <= 0.15 ? "ok" : Math.abs(d) <= 0.3 ? "mid" : "bad";
-    if (a.q) { const d = a.q.d, t = lim(d); return { t, st: t === "ok" ? "in" : "rev", n: t === "ok" ? ["متسق مع عروض الموردين", "Consistent with the quotations"] : d > 0 ? [`أعلى من عروض الموردين بنسبة ${pcAr(d)}`, `${pcAr(d)} above the quotations`] : [`أقل من عروض الموردين بنسبة ${pcAr(d)}`, `${pcAr(d)} below the quotations`] }; }
-    if (a.pub && a.pub.d != null) { const d = a.pub.d, t = lim(d); return { t, st: t === "ok" ? "in" : "rev", n: d === 0 ? ["داخل نطاق الأسعار المنشورة", "Within the published prices"] : t === "ok" ? ["قريب من نطاق الأسعار المنشورة", "Close to the published prices"] : d > 0 ? [`أعلى من المنشور بنسبة ${pcAr(d)}`, `${pcAr(d)} above the published prices`] : [`أقل من المنشور بنسبة ${pcAr(d)}`, `${pcAr(d)} below the published prices`] }; }
+    if (a.q) { const d = a.q.d, t = lim(d); return { t, st: t === "ok" ? "in" : "rev", n: t === "ok" ? ["السعر معقول، قريب من عروض الموردين", "Reasonable, close to the quotations"] : d > 0 ? [`أعلى من عروض الموردين بنسبة ${pcAr(d)}`, `${pcAr(d)} above the quotations`] : [`أقل من عروض الموردين بنسبة ${pcAr(d)}`, `${pcAr(d)} below the quotations`] }; }
+    if (a.pub && a.pub.d != null) { const d = a.pub.d, t = lim(d); return { t, st: t === "ok" ? "in" : "rev", n: d === 0 ? ["السعر معقول، داخل أسعار السوق", "Reasonable, within market prices"] : t === "ok" ? ["السعر معقول، قريب من أسعار السوق", "Reasonable, close to market prices"] : d > 0 ? [`أعلى من السوق بنسبة ${pcAr(d)}، يراجع`, `${pcAr(d)} above the market, to be reviewed`] : [`أقل من السوق بنسبة ${pcAr(d)}، يراجع`, `${pcAr(d)} below the market, to be reviewed`] }; }
     if (a.l.p == null) return { t: "bad", st: "need", n: ["بدون سعر", "No price"] };
-    if (EV[a.ev.k].s) return { t: "ok", st: "src", n: ["له مصدر، ولا توجد مقارنة مستقلة", "Has a source, no independent comparison"] };
+    if (EV[a.ev.k].s) return { t: "ok", st: "src", n: ["له مصدر منشور، ولا يوجد سعر آخر للمقارنة", "Has a published source, no other price to compare"] };
     return { t: "na", st: "need", n: ["يحتاج عرض مورد", "Needs a supplier quotation"] };
   }
 
@@ -103,21 +106,25 @@
       const off = Object.assign({}, E, { sh: 0, ins: 0, sp: "" }), on = Object.assign({}, E, { sh: 1, ins: 1, sp: "" }), full = l.usr ? (l.nt ? (I.options(num(l.o.p), l.sh, on, 1) || {}).p : num(l.o.p)) : c && l.ref != null ? (I.options(l.full, l.sh, on) || {}).p : null, bare = l.usr && l.nt ? num(l.o.p) : full > 0 ? (l.sh ? I.options(full, l.sh, off).p : full) : null;
       const cmp = K ? { full: K.v, bare: K.v - K.d } : { full, bare };   // the set is compared before its contingency and update
       const a = { l, K, ev, steps: steps(l, E, A, D, ixs), full: cmp.full, bare: cmp.bare, pub: c && c.s !== "wk" && c.s !== "rd" ? published(c.s === "kit" ? "kit_" + c.id : c.id, cmp.bare, D) : null, q: null };
-      if (K) { const s = {}; K.L.forEach(x => { s[x.ev.k] = (s[x.ev.k] || 0) + (x.c.id === KITS[c.id].del && E.sh === 0 ? 0 : x.v); }); const t = Object.values(s).reduce((p, v) => p + v, 0) || 1; a.mix = EVO.filter(k => s[k] > 0).map(k => ({ k, r: s[k] / t })); const w = a.mix.slice().sort((p, q) => q.r - p.r)[0]; a.ev = { k: w.k, n: ["حسب بنود القائمة", "By the listed items"], src: K.L.filter(x => x.ev.src.length).flatMap(x => x.ev.src) }; }
+      if (K) { const s = {}; a.steps.forEach(x => { if (x.g) s[x.g] = (s[x.g] || 0) + x.v; }); a.mix = EVO.filter(k => s[k]).map(k => ({ k, r: l.p > 0 ? s[k] / l.p : 0 })); const w = a.mix.slice().sort((p, q) => q.r - p.r)[0]; a.ev = { k: w.k, n: EV[w.k].n, src: K.L.filter(x => x.ev.src.length).flatMap(x => x.ev.src) }; }
       const Q = (Array.isArray(l.o.v) ? l.o.v : []).map((q, i) => { const p = num(q.p), n = !!(q.b === "n" && l.sh), m = n ? cmp.bare : cmp.full; return { i, s: q.s || "", d: q.d || "", b: q.b || "", p: q.p, net: n, dv: p > 0 && m > 0 ? m / p - 1 : null }; }), G = Q.filter(q => q.dv != null); a.quotes = Q;
       if (G.length) { const mean = G.reduce((s, q) => s + 1 / (1 + q.dv), 0) / G.length; a.q = { n: G.length, d: 1 / mean - 1 }; }
       a.v = verdict(a); (a.mix || [{ k: a.ev.k, r: 1 }]).forEach(m => { const b = by[m.k] = by[m.k] || { n: 0, v: 0 }; b.n++; b.v += (l.amt || 0) * m.r; }); return a; });
     const tot = lines.reduce((s, a) => s + (a.l.amt || 0), 0) || 0, ev = EVO.filter(k => by[k]).map(k => ({ k, n: EV[k].n, c: by[k].n, v: by[k].v, r: tot > 0 ? by[k].v / tot : 0 }));
-    return { lines, ev, strong: ev.filter(e => EV[e.k].s).reduce((s, e) => s + e.r, 0), n: { in: lines.filter(a => a.v.st === "in").length, rev: lines.filter(a => a.v.st === "rev").length, need: lines.filter(a => a.v.st === "need").length, src: lines.filter(a => a.v.st === "src").length },
+    return { lines, ev, tot, strong: ev.filter(e => EV[e.k].s).reduce((s, e) => s + e.v, 0), n: { in: lines.filter(a => a.v.st === "in").length, rev: lines.filter(a => a.v.st === "rev").length, need: lines.filter(a => a.v.st === "need").length, src: lines.filter(a => a.v.st === "src").length },
       // what to ask suppliers for first: the largest values without a published source, a quotation or a price inside the published range
       ask: lines.filter(a => a.v.st === "need" || a.v.st === "rev").sort((a, b) => (b.l.amt || 0) - (a.l.amt || 0)) };
   }
 
-  // how the analysis is made, for the page and the documents
-  const METH = [["تحليل السعر يقارن السعر بعروض أسعار أخرى وبقوائم الأسعار المنشورة، وفق أساليب تحليل السعر في لوائح المشتريات الفيدرالية الأمريكية، المادة FAR 15.404-1.", "Price analysis compares the price with other quotations and with published price lists, following the price analysis techniques of FAR 15.404-1."],
-    ["المقارنة بالمنشور على سعر المعدة وحدها، قبل الشحن والتركيب، لأن الأسعار المنشورة لا تشملهما ما لم يذكر غير ذلك.", "The comparison with published prices is on the equipment alone, before freight and installation, because the published prices exclude both unless stated."],
-    ["السعر مقبول إذا كان داخل النطاق أو قريبا منه في حدود 15%، ويراجع إذا زاد الفرق على ذلك، وما فوق 30% فرق كبير. هذه حدود معتمدة في التطبيق.", "A price is accepted within the range or up to 15% from it, reviewed beyond that, and above 30% the difference is large. These limits are set by the application."],
-    ["المنشور للاسترشاد ولا يغني عن عرض مورد بنفس المواصفة، والمواصفة المختلفة تغير السعر.", "Published prices are for guidance and do not replace a supplier quotation for the same specification; a different specification changes the price."]];
+  // the comparison with the market in one sentence
+  const market = (a, f) => { const P = a.pub, K = !!a.K, r = P.lo === P.hi ? [`بسعر ${f(P.lo)}`, `at SAR ${f(P.lo)}`] : [`من ${f(P.lo)} إلى ${f(P.hi)}`, `from SAR ${f(P.lo)} to ${f(P.hi)}`];
+    return [`${K ? "سيارة مشابهة معروضة في السوق" : "الجهاز معروض في السوق"} ${r[0]} ريال ${K ? "بدون النقل" : "بدون الشحن والتركيب"}. سعرنا بنفس الأساس ${f(a.bare)} ريال.`, `${K ? "A similar vehicle is on the market" : "The item is on the market"} ${r[1]}, ${K ? "without transport" : "without freight and installation"}. Ours on the same basis is SAR ${f(a.bare)}.`]; };
 
-  window.HFCE_ANALYSIS = { EV, KITS, METH, TAG, kit, evidence, steps, published, verdict, analyse };
+  // how the analysis is made, for the page and the documents
+  const METH = [["نقارن سعر كل بند بأسعار معلنة في السوق وبعروض الموردين، وهي طريقة تحليل السعر المعتمدة في المشتريات الحكومية الأمريكية، المادة FAR 15.404-1.", "The price of each item is compared with published market prices and supplier quotations, the price analysis method of FAR 15.404-1."],
+    ["المقارنة على سعر الجهاز وحده بدون الشحن والتركيب، لأن أسعار السوق المعلنة لا تشملهما.", "The comparison is on the equipment alone, without freight and installation, because published market prices exclude both."],
+    ["السعر معقول إذا كان داخل أسعار السوق أو الفرق حتى 15%، ويراجع إذا زاد الفرق على ذلك. هذا الحد معتمد في التطبيق.", "A price is reasonable within the market prices or up to 15% from them, and is reviewed beyond that. The limit is set by the application."],
+    ["أسعار السوق للاسترشاد، والتأكيد النهائي بعرض مورد بنفس المواصفات.", "Market prices are for guidance; the final confirmation is a supplier quotation for the same specification."]];
+
+  window.HFCE_ANALYSIS = { EV, KITS, METH, market, TAG, kit, evidence, steps, published, verdict, analyse };
 })();

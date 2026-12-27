@@ -2581,8 +2581,8 @@ function boePub(D, rows) {
   const seen = new Set(), T = rows.filter(r => r.up > 0 && !seen.has(r.id) && seen.add(r.id)).map(r => { const sh = r.set ? null : I.shares({ s: "eq", id: r.id, g: "eq." + (r.id.startsWith("amb_") ? "amb" : BQ.I[r.id][2]), f: "" }), bare = sh ? (I.options(r.up, sh, { sh: 0, ins: 0, sp: "" }) || {}).p : r.up, P = AN.published(r.set ? "kit_" + r.id : r.id, bare, DEFAULTS); return P ? { r, P } : null; }).filter(Boolean);
   if (!T.length) return "";
   const rg = P => P.lo === P.hi ? fmt(P.lo) : `من ${fmt(P.lo)} إلى ${fmt(P.hi)}`;
-  return D.p("مقارنة أسعار الأجهزة بالأسعار المنشورة:", { b: 1, keep: 1, after: 40 }) + D.table(["البند", "سعر التقدير بدون الشحن والتركيب (ر.س)", "المنشور (ر.س)", "الحكم", "المصدر"], T.map(({ r, P }) => [r.ar, fmt(P.bare), rg(P), AN.verdict({ l: { p: r.up }, pub: P, ev: { k: "ref" } }).n[0], P.r.map(x => x.t).join("، ")]), [2638, 1600, 1900, 1700, 1800], [1, 2]) +
-    D.note(`الأسعار المنشورة للاسترشاد، وتاريخ الاطلاع عليها ${T[0].P.r[0].d}. السعر مقبول داخل النطاق أو قريبا منه في حدود 15%، وغير ذلك يراجع بعرض مورد.`);
+  return D.p("مقارنة أسعار الأجهزة بأسعار السوق المعلنة:", { b: 1, keep: 1, after: 40 }) + D.table(["البند", "سعر التقدير بدون الشحن والتركيب (ر.س)", "سعر السوق المعلن (ر.س)", "النتيجة", "المصدر"], T.map(({ r, P }) => [r.ar, fmt(P.bare), rg(P), AN.verdict({ l: { p: r.up }, pub: P, ev: { k: "ref" } }).n[0], P.r.map(x => x.t).join("، ")]), [2638, 1600, 1900, 1700, 1800], [1, 2]) +
+    D.note(`أسعار السوق للاسترشاد، وتاريخها ${T[0].P.r[0].d}. السعر معقول داخل أسعار السوق أو بفرق حتى 15%، وغير ذلك يراجع بعرض مورد.`);
 }
 function boeVehBlob(M) {
   const o = M.o, R = M.R, S = A.scope, t = R.t, n = R.n, D = DX, body = [], date = todayISO();
