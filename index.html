@@ -1872,15 +1872,15 @@ html[dir="rtl"] .dv-bar,#dvp[dir="rtl"] .dv-bar{background-position:right}#dvp[d
 @media print,(min-width:561px){.q-sheet .it-qg{grid-template-columns:repeat(6,minmax(0,1fr))}.q-sheet .it-qg>div{grid-column:span 2!important}.q-sheet .it-qg>.w3{grid-column:span 3!important}.q-sheet .it-qg>.w6{grid-column:1/-1!important}}
 #it-q-sheet .q-sign b{min-height:22px;line-height:22px}
 /* print layout of the quotation (js/hfce-items.js adds these classes before printing): q-fit is the page width, q-f1 and q-f2 are closer spacings, q-one fills a single page so the symbol strip closes it */
-.q-fit .q-hero{padding-block:10px 9px}.q-fit .q-sec{margin-top:9px}.q-fit .q-sign{margin-top:10px}.q-fit .q-sign i{height:22px;margin-top:0}.q-fit .q-total{padding-block:9px}
+.q-fit .q-hero{padding-block:16px 13px;min-height:52mm}.q-fit .q-hero .q-logo{height:18mm}.q-fit .q-sec{margin-top:9px}.q-fit .q-sign{margin-top:10px}.q-fit .q-sign i{height:22px;margin-top:0}.q-fit .q-total{padding-block:9px}
 .q-fit .it-qg{grid-template-columns:repeat(6,minmax(0,1fr))}.q-fit .it-qg>div{grid-column:span 2!important}.q-fit .it-qg>.w3{grid-column:span 3!important}.q-fit .it-qg>.w6{grid-column:1/-1!important}
 .q-fit .it-qs{break-inside:auto;overflow:visible}.q-fit .it-qs h2,.q-fit .q-table .grp{break-after:avoid}.q-fit .q-table tfoot{display:table-row-group;break-before:avoid}
-.q-f1 .q-hero{min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:26px;align-items:center;padding-block:12px}
-.q-f1 .q-hero-top{grid-row:1/4}.q-f1 .q-hero h1{margin:0;font-size:19pt!important}.q-f1 .q-dia{margin-top:5px}.q-f1 .q-hero p{margin-top:5px}
+.q-f1 .q-hero{min-height:31.3mm;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:26px;align-items:center;align-content:center;padding-block:10px}
+.q-f1 .q-hero-top{grid-row:1/4}.q-f1 .q-hero h1{margin:0;font-size:21pt!important}.q-f1 .q-dia{margin-top:5px}.q-f1 .q-hero p{margin-top:5px}
 .q-f1 .q-meta{margin:10px 0 2px}.q-f1 .q-foot{margin-top:10px}
 .q-f2 .q-table td{padding-block:2px}.q-f2 .q-meta div,.q-f2 .q-grid div{padding-block:3px}.q-f2 .q-sec h2{margin-bottom:4px}.q-f2 .q-total{margin-top:8px;padding-block:6px}.q-f2 .q-total strong{font-size:18pt!important}.q-f2 .q-basis{line-height:1.45}.q-f2 .q-sign i{height:14px}
 .q-lt{white-space:nowrap}
-.q-one{display:flex;flex-direction:column;min-height:271mm}.q-one>*{flex:none}.q-one>.q-foot{margin-top:auto;padding-top:10px}
+.q-one{display:flex;flex-direction:column;min-height:277mm}.q-one>*{flex:none}.q-one>.q-foot{margin-top:auto;padding-top:10px}
 .q-sheet .it-x{display:block;font-size:8.5pt;color:var(--qm);line-height:1.5}
 .q-table .it-u{width:auto;white-space:nowrap;color:inherit}
 #it-q-sheet .q-total ul{columns:2;column-gap:26px}#it-q-sheet .q-total li{break-inside:avoid}
@@ -3347,7 +3347,7 @@ if (/\.github\.io$/.test(location.hostname) && !/Electron\//.test(navigator.user
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.68.3";
+  const APP_VER = "2.68.4";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -4041,13 +4041,13 @@ boot();
   }).catch(() => {});
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.68.3"></script>
-<script defer src="js/hfce-works.js?v=2.68.3"></script>
-<script defer src="js/hfce-dxf.js?v=2.68.3"></script>
-<script defer src="js/hfce-edu.js?v=2.68.3"></script>
-<script defer src="js/hfce-roads.js?v=2.68.3"></script>
-<script defer src="js/hfce-dev.js?v=2.68.3"></script>
-<script defer src="js/hfce-items.js?v=2.68.3"></script>
-<script defer src="js/hfce-engine.js?v=2.68.3"></script>
+<script defer src="js/hfce-equipment.js?v=2.68.4"></script>
+<script defer src="js/hfce-works.js?v=2.68.4"></script>
+<script defer src="js/hfce-dxf.js?v=2.68.4"></script>
+<script defer src="js/hfce-edu.js?v=2.68.4"></script>
+<script defer src="js/hfce-roads.js?v=2.68.4"></script>
+<script defer src="js/hfce-dev.js?v=2.68.4"></script>
+<script defer src="js/hfce-items.js?v=2.68.4"></script>
+<script defer src="js/hfce-engine.js?v=2.68.4"></script>
 </body>
 </html>

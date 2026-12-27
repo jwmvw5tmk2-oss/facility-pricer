@@ -189,7 +189,7 @@
   }
   // the quotation takes the widest spacing that fits on one A4 page; a longer one runs on, with page numbers, and the basis, the
   // signatures and the symbol strip always stay together so the last page is never the strip alone
-  const FITS = ["q-fit", "q-fit q-f1", "q-fit q-f1 q-f2"], PAGE = 275 * 96 / 25.4 - 14;
+  const FITS = ["q-fit", "q-fit q-f1", "q-fit q-f1 q-f2"], PAGE = 281 * 96 / 25.4 - 14;
   function fitQuote(q) {
     const st = q.getAttribute("style"), c0 = q.className; q.style.cssText = "width:186mm;max-width:none;border:0;padding:0 2mm;margin:0";
     const i = FITS.findIndex(c => { q.className = `${c0} ${c}`; return q.offsetHeight <= PAGE; });
@@ -198,7 +198,7 @@
   }
   function printQuote() {
     const f = fitQuote($("it-q-sheet")), s = document.createElement("style"), t0 = document.title;
-    s.textContent = `@page{size:A4 portrait;margin:11mm 12mm${f.one ? "" : `;@bottom-center{content:"${T("صفحة", "Page")} " counter(page) " ${T("من", "of")} " counter(pages);font:8.5pt "IBM Plex Sans Arabic",sans-serif;color:#5C6F6D;direction:${EN() ? "ltr" : "rtl"}}`}}`;
+    s.textContent = `@page{size:A4 portrait;margin:11mm 12mm${f.one ? "" : `;@bottom-center{content:"${T("صفحة", "Page")} " counter(page) " ${T("من", "of")} " counter(pages);font:8.5pt "IBM Plex Sans Arabic",sans-serif;color:#5C6F6D;direction:${EN() ? "ltr" : "rtl"}}`}}@page:first{margin-top:5mm}`;
     document.head.appendChild(s); document.body.classList.add("print-iquote"); document.title = `${T("عرض سعر", "Quotation")} ${docRef(last)}`;
     const done = () => { document.body.classList.remove("print-iquote"); f.undo(); s.remove(); document.title = t0; window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
   }

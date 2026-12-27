@@ -82,6 +82,8 @@ test("a quotation of a few items is one full page, and a longer one never leaves
   const q = page.locator("#it-q-sheet");
   for (const n of [1, 4]) { await fill(n); expect(await pages(page), `${n} items`).toBe(1); }
   await expect(q).toHaveClass("q-sheet");   // the print spacing does not stay on the screen
+  // the banner starts 5 mm from the top edge of the first page only
+  await page.click('#itp [data-itout="quote"]'); expect(await page.evaluate(() => [...document.head.querySelectorAll("style")].some(e => /@page:first\{margin-top:5mm\}/.test(e.textContent)))).toBe(true); await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   for (const n of [11, 14, 20]) {
     await fill(n); expect(await pages(page), `${n} items`).toBe(2);
     // without the strip the number of pages is the same, so the strip never takes a page of its own
