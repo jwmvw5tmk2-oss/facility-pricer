@@ -1071,7 +1071,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
 .q-total strong{font-size:23pt;font-weight:700;line-height:1.15;display:block}
 .q-total strong small{font-size:10pt;font-weight:500;color:#E9D3A8}
 .q-total ul{list-style:none;margin:0;padding:0;padding-inline-start:14px;border-inline-start:1px solid rgba(255,255,255,.25);font-size:9pt;color:#E4EFED}
-@media screen and (max-width:560px){.q-total{grid-template-columns:minmax(0,1fr)}.q-total ul{padding:8px 0 0;border-inline-start:0;border-top:1px solid rgba(255,255,255,.25)}.q-meta{grid-auto-flow:row}}
+@media screen and (max-width:560px){.q-sheet:not(.q-fit) .q-total{grid-template-columns:minmax(0,1fr)}.q-sheet:not(.q-fit) .q-total ul{padding:8px 0 0;border-inline-start:0;border-top:1px solid rgba(255,255,255,.25)}.q-sheet:not(.q-fit) .q-meta{grid-auto-flow:row}}
 .q-table{width:100%;border-collapse:collapse;font-size:9.5pt}
 .q-table th{background:var(--q2);color:#fff;font-weight:600;padding:5px 8px;text-align:start}
 .q-table td{padding:4px 8px;border-bottom:1px solid var(--ql)}
@@ -1120,6 +1120,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--panel-2) 60%,tran
   .q-sec{break-inside:avoid-page}
   .q-table tr{break-inside:avoid}
   .q-total{break-inside:avoid}
+  .q-sign,.q-foot{break-before:avoid-page}
 }
 .wk-risk{padding:14px 16px;margin-bottom:12px}
 .wk-risk h3{margin:0 0 4px;font-size:.98rem}
@@ -1870,7 +1871,16 @@ html[dir="rtl"] .dv-bar,#dvp[dir="rtl"] .dv-bar{background-position:right}#dvp[d
 #itp .it-chk{display:flex;gap:8px;align-items:center;font-size:.88rem}
 @media print,(min-width:561px){.q-sheet .it-qg{grid-template-columns:repeat(6,minmax(0,1fr))}.q-sheet .it-qg>div{grid-column:span 2!important}.q-sheet .it-qg>.w3{grid-column:span 3!important}.q-sheet .it-qg>.w6{grid-column:1/-1!important}}
 #it-q-sheet .q-sign b{min-height:22px;line-height:22px}
-@media print{#it-q-sheet .q-hero{padding-block:10px 9px}#it-q-sheet .q-sec{margin-top:9px}#it-q-sheet .q-sign{margin-top:10px}#it-q-sheet .q-sign i{height:22px;margin-top:0}#it-q-sheet .q-total{padding-block:9px}}
+/* print layout of the quotation (js/hfce-items.js adds these classes before printing): q-fit is the page width, q-f1 and q-f2 are closer spacings, q-one fills a single page so the symbol strip closes it */
+.q-fit .q-hero{padding-block:10px 9px}.q-fit .q-sec{margin-top:9px}.q-fit .q-sign{margin-top:10px}.q-fit .q-sign i{height:22px;margin-top:0}.q-fit .q-total{padding-block:9px}
+.q-fit .it-qg{grid-template-columns:repeat(6,minmax(0,1fr))}.q-fit .it-qg>div{grid-column:span 2!important}.q-fit .it-qg>.w3{grid-column:span 3!important}.q-fit .it-qg>.w6{grid-column:1/-1!important}
+.q-fit .it-qs{break-inside:auto;overflow:visible}.q-fit .it-qs h2,.q-fit .q-table .grp{break-after:avoid}.q-fit .q-table tfoot{display:table-row-group;break-before:avoid}
+.q-f1 .q-hero{min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:26px;align-items:center;padding-block:12px}
+.q-f1 .q-hero-top{grid-row:1/4}.q-f1 .q-hero h1{margin:0;font-size:19pt!important}.q-f1 .q-dia{margin-top:5px}.q-f1 .q-hero p{margin-top:5px}
+.q-f1 .q-meta{margin:10px 0 2px}.q-f1 .q-foot{margin-top:10px}
+.q-f2 .q-table td{padding-block:2px}.q-f2 .q-meta div,.q-f2 .q-grid div{padding-block:3px}.q-f2 .q-sec h2{margin-bottom:4px}.q-f2 .q-total{margin-top:8px;padding-block:6px}.q-f2 .q-total strong{font-size:18pt!important}.q-f2 .q-basis{line-height:1.45}.q-f2 .q-sign i{height:14px}
+.q-lt{white-space:nowrap}
+.q-one{display:flex;flex-direction:column;min-height:271mm}.q-one>*{flex:none}.q-one>.q-foot{margin-top:auto;padding-top:10px}
 .q-sheet .it-x{display:block;font-size:8.5pt;color:var(--qm);line-height:1.5}
 .q-table .it-u{width:auto;white-space:nowrap;color:inherit}
 #it-q-sheet .q-total ul{columns:2;column-gap:26px}#it-q-sheet .q-total li{break-inside:avoid}
@@ -3337,7 +3347,7 @@ if (/\.github\.io$/.test(location.hostname) && !/Electron\//.test(navigator.user
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.68.2";
+  const APP_VER = "2.68.3";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -4031,13 +4041,13 @@ boot();
   }).catch(() => {});
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.68.2"></script>
-<script defer src="js/hfce-works.js?v=2.68.2"></script>
-<script defer src="js/hfce-dxf.js?v=2.68.2"></script>
-<script defer src="js/hfce-edu.js?v=2.68.2"></script>
-<script defer src="js/hfce-roads.js?v=2.68.2"></script>
-<script defer src="js/hfce-dev.js?v=2.68.2"></script>
-<script defer src="js/hfce-items.js?v=2.68.2"></script>
-<script defer src="js/hfce-engine.js?v=2.68.2"></script>
+<script defer src="js/hfce-equipment.js?v=2.68.3"></script>
+<script defer src="js/hfce-works.js?v=2.68.3"></script>
+<script defer src="js/hfce-dxf.js?v=2.68.3"></script>
+<script defer src="js/hfce-edu.js?v=2.68.3"></script>
+<script defer src="js/hfce-roads.js?v=2.68.3"></script>
+<script defer src="js/hfce-dev.js?v=2.68.3"></script>
+<script defer src="js/hfce-items.js?v=2.68.3"></script>
+<script defer src="js/hfce-engine.js?v=2.68.3"></script>
 </body>
 </html>

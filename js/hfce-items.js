@@ -183,13 +183,24 @@
     <section class="q-sec"><h2>${T("بيانات الطلب", "Request details")}</h2><div class="q-grid it-qg">${E.name ? row(T("المشروع أو الطلب", "Project or request"), esc(E.name), o.to ? 3 : 6) : ""}${o.to ? row(T("مقدم إلى", "Submitted to"), esc(o.to), E.name ? 3 : 6) : ""}${row(T("موقع التسليم", "Delivery location"), esc([T("اليمن", "Yemen"), tr((locs()[+E.loc || 0] || {}).name || "")].filter(Boolean).join(SEP())))}${row(T("مستوى التسعير", "Price level"), esc(lvN()[X.lv]))}${row(T("سنة الأسعار", "Price year"), `<span class="num">${X.yr}</span>`)}</div></section>
     <section class="q-sec it-qs"><h2>${T("البنود والأسعار", "Items and prices")}</h2><table class="q-table"><thead><tr><th class="c">${T("م", "No.")}</th><th>${T("البند", "Item")}</th><th class="c it-u">${T("الوحدة", "Unit")}</th><th class="n">${T("الكمية", "Quantity")}</th><th class="n">${T("سعر الوحدة (ر.س)", "Unit price (SAR)")}</th><th class="n">${T("الإجمالي (ر.س)", "Total (SAR)")}</th></tr></thead><tbody>${gs.map(g => (gs.length > 1 ? `<tr class="grp"><td></td><td colspan="5">${esc(g.n)}</td></tr>` : "") + g.L.map(line).join("")).join("")}</tbody><tfoot>${X.cp > 0 ? ft(T("مجموع البنود", "Items subtotal"), X.sub) + ft(`${T("احتياطي", "Contingency")} ${fmt2(X.cp)}%`, X.cont) : ""}${ft(T("الإجمالي بدون ضرائب", "Total, excluding taxes"), X.total)}</tfoot></table></section>
     <section class="q-total"><div><span>${T("القيمة الإجمالية", "Total value")}</span><strong><span class="num">${fmt(X.total)}</span> <small>${T("ريال سعودي", "SAR")}</small></strong></div><ul>${parts(X).length > 1 ? parts(X).map(a => `<li>${esc(a[0])} <span class="num">${fmt2(a[1])}</span></li>`).join("") : ""}<li>${T("ما يعادل", "Equivalent to")} <span class="num">${fmt(X.total / USD)}</span> ${T("دولار أمريكي", "USD")}</li></ul></section>
-    <section class="q-sec"><h2>${T("الأسس والافتراضات", "Basis and assumptions")}</h2><ol class="q-basis">${basis(X).map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
+    <section class="q-sec"><h2>${T("الأسس والافتراضات", "Basis and assumptions")}</h2><ol class="q-basis">${basis(X).map(b => `<li>${en ? esc(b) : esc(b).replace(/\(([A-Za-z][A-Za-z0-9 ,.]{0,40})\)/g, `(<bdi class="q-lt">$1</bdi>)`)}</li>`).join("")}</ol></section>
     <footer class="q-sign"><div><span>${T("إعداد", "Prepared by")}</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>${T("مراجعة", "Reviewed by")}</span><b></b><i></i></div><div><span>${T("اعتماد", "Approved by")}</span><b></b><i></i></div></footer>
     <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org"><span lang="ar" dir="rtl">البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></footer></article>`;
   }
+  // the quotation takes the widest spacing that fits on one A4 page; a longer one runs on, with page numbers, and the basis, the
+  // signatures and the symbol strip always stay together so the last page is never the strip alone
+  const FITS = ["q-fit", "q-fit q-f1", "q-fit q-f1 q-f2"], PAGE = 275 * 96 / 25.4 - 14;
+  function fitQuote(q) {
+    const st = q.getAttribute("style"), c0 = q.className; q.style.cssText = "width:186mm;max-width:none;border:0;padding:0 2mm;margin:0";
+    const i = FITS.findIndex(c => { q.className = `${c0} ${c}`; return q.offsetHeight <= PAGE; });
+    if (st == null) q.removeAttribute("style"); else q.setAttribute("style", st);
+    q.className = `${c0} ${i < 0 ? FITS[1] : FITS[i] + " q-one"}`; return { one: i >= 0, undo: () => { q.className = c0; } };
+  }
   function printQuote() {
-    const s = document.createElement("style"), t0 = document.title; s.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(s); document.body.classList.add("print-iquote"); document.title = `${T("عرض سعر", "Quotation")} ${docRef(last)}`;
-    const done = () => { document.body.classList.remove("print-iquote"); s.remove(); document.title = t0; window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
+    const f = fitQuote($("it-q-sheet")), s = document.createElement("style"), t0 = document.title;
+    s.textContent = `@page{size:A4 portrait;margin:11mm 12mm${f.one ? "" : `;@bottom-center{content:"${T("صفحة", "Page")} " counter(page) " ${T("من", "of")} " counter(pages);font:8.5pt "IBM Plex Sans Arabic",sans-serif;color:#5C6F6D;direction:${EN() ? "ltr" : "rtl"}}`}}`;
+    document.head.appendChild(s); document.body.classList.add("print-iquote"); document.title = `${T("عرض سعر", "Quotation")} ${docRef(last)}`;
+    const done = () => { document.body.classList.remove("print-iquote"); f.undo(); s.remove(); document.title = t0; window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
   }
   const say = (t, ms) => { const el = $("it-st"); el.textContent = t; if (ms) setTimeout(() => { el.textContent = ""; }, ms); };
   function exportXlsx() {

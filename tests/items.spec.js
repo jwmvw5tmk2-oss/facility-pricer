@@ -18,6 +18,9 @@ const st = page => page.evaluate(() => { const X = window.__itemsState().X; retu
 const add = async (page, q, k) => { await page.fill("#it-q", q); const b = page.locator(`#it-list [data-it-add="${k}"]`); await b.click(); };
 const line = async (page, i, k, v) => { const e = page.locator(`#it-lines [data-itl="${k}"][data-i="${i}"]`); await e.fill(String(v)); await e.dispatchEvent("change"); await page.waitForTimeout(30); };
 
+// prints through the button, as the user does, and counts the pages of the PDF
+const pages = async page => { await page.evaluate(() => { window.print = () => {}; }); await page.click('#itp [data-itout="quote"]'); const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1"); await page.evaluate(() => window.dispatchEvent(new Event("afterprint"))); return (pdf.match(/\/Type\s*\/Page\b/g) || []).length; };
+
 test("two items are priced from the first page with everyday words, and the unit price is the one of the equipment bill", async ({ page }) => {
   const errors = await openItems(page);
   await add(page, "طاولة العمليات", "eq:ortab"); await add(page, "لمبة العملية", "eq:orlight");
@@ -69,7 +72,26 @@ test("the quotation carries the programme logo, the items and what the prices co
   for (const [k, v] of [["name", "طلب تجريبي"], ["to", "جهة تجريبية"], ["valid", "30"]]) { const e = page.locator(`[data-ito="${k}"]`); await e.fill(v); await e.dispatchEvent("change"); }
   for (const t of ["عرض سعر استرشادي", "طلب تجريبي", "جهة تجريبية", "سطح شفاف للأشعة", "231,500", "الشحن والتأمين والتوصيل إلى الموقع", "سعر الوحدة ثابت", "بدون ضرائب"]) await expect(q).toContainText(t);
   await page.click('#itp [data-itab="calc"]'); await page.locator('[data-itop="ins"]').uncheck(); await page.click('#itp [data-itab="doc"]'); await expect(q).toContainText("ولا تشمل التركيب");
-  if (browserName === "chromium") { await page.evaluate(() => { const s = document.createElement("style"); s.textContent = "@page{size:A4 portrait;margin:11mm 12mm}"; document.head.appendChild(s); document.body.classList.add("print-iquote"); }); const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1"); expect((pdf.match(/\/Type\s*\/Page\b/g) || []).length).toBe(1); }
+  if (browserName === "chromium") expect(await pages(page)).toBe(1);
+});
+
+test("a quotation of a few items is one full page, and a longer one never leaves the symbol strip alone on the last page", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "PDF output is Chromium only");
+  await openItems(page); const K = await page.evaluate(() => window.__itemsState().CT.filter(c => c.s === "eq" && c.k !== "eq:amb_veh").map(c => c.k));
+  const fill = async n => { await page.click('#itp [data-itab="calc"]'); await page.evaluate(L => { window.__itemsState().E.L = L; }, [...Array(n)].map((_, i) => ({ k: K[(i * 7) % K.length], q: 2 }))); await page.click('#itp [data-itab="doc"]'); };
+  const q = page.locator("#it-q-sheet");
+  for (const n of [1, 4]) { await fill(n); expect(await pages(page), `${n} items`).toBe(1); }
+  await expect(q).toHaveClass("q-sheet");   // the print spacing does not stay on the screen
+  for (const n of [11, 14, 20]) {
+    await fill(n); expect(await pages(page), `${n} items`).toBe(2);
+    // without the strip the number of pages is the same, so the strip never takes a page of its own
+    await page.addStyleTag({ content: "@media print{#it-q-sheet .q-foot{display:none!important}}" }).then(async h => { expect(await pages(page), `${n} items, no strip`).toBe(2); await h.evaluate(e => e.remove()); });
+  }
+});
+
+test("the signatures and the symbol strip stay with the basis in every printed quotation", async ({ page }) => {
+  await openItems(page); await page.emulateMedia({ media: "print" });
+  expect(await page.evaluate(() => { const d = document.createElement("article"); d.className = "q-sheet"; d.innerHTML = '<footer class="q-sign"></footer><footer class="q-foot"></footer>'; document.body.append(d); return [...d.children].map(e => getComputedStyle(e).breakBefore); })).toEqual(["avoid-page", "avoid-page"]);
 });
 
 test("Excel carries live formulas, and the supplier copy has no prices", async ({ page }) => {
