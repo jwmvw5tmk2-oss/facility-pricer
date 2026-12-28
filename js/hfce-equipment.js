@@ -490,7 +490,7 @@
     const ward = mx(0, N - icu);
     const ors = o.or === 0 ? 0 : mx(o.orMin || 2, R(N / (o.or || 25)));
     const d = {
-      beds: N, ward: o.psy || o.iso || o.tfc ? 0 : ward, psy: o.psy ? N : 0, iso: o.iso ? N : 0, tfc: o.tfc ? N : 0,
+      beds: N, ward: o.psy || o.iso || o.tfc ? 0 : ward, psy: o.psy ? N : 0, iso: o.iso ? mx(0, N - icu) : 0, tfc: o.tfc ? N : 0,
       nu: C((o.psy || o.iso || o.tfc ? N : ward) / (o.nuSize || 32)),
       icu, icuU: icu ? C(icu / 12) : 0, nicu, nur: o.obs ? mx(4, R(N * 0.12)) : 0,
       or: ors, pacu: ors * 2, ldr: o.obs ? mx(2, R(N / (o.ldr || 25))) : 0,
@@ -514,13 +514,13 @@
     referral: { std: 1, d: N => hosp(N, { obs: 1, icu: 0.1, or: 20, mri: 1 }) },
     teaching: { std: 1, d: N => hosp(N, { obs: 1, icu: 0.12, or: 18, mri: 1, teach: 1, staff: 0.45, x: (n, d) => ({ cath: 1, endo: 2 }) }) },
     city: { std: 1, d: N => hosp(N, { obs: 1, icu: 0.12, or: 18, mri: 1, staff: 0.45, teach: 1, x: (n, d) => ({ cath: mx(1, R(n / 400)), endo: mx(2, R(n / 150)), chemo: R(n / 25), burn: R(n / 100) }) }) },
-    district: { std: 1, d: N => hosp(N, { obs: 1, icu: 0.06, icuMin: 2, ctAt: 50, dial: N >= 40 ? 5 : 0, endo: 0, card: 0, dental: 1, physio: 3, erMin: 6, opdMin: 4 }) },
-    field: { std: 1, d: N => hosp(N, { obs: 1, icu: 0.08, icuMin: 2, ctAt: 999, dial: 0, endo: 0, card: 0, dental: 0, physio: 0, opd: 10, opdMin: 3, x: (n, d) => ({ mort: 2, bb: 1 }) }) },
+    district: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.abg", "or.pocus", "nicu.abg", "nicu.cms", "lab.immuno", "img.us_gen", "pacu.defib", "ldr.defib", "dental.opg", "ict.his_base"], d: N => hosp(N, { obs: 1, icu: 0.06, icuMin: 2, ctAt: 50, dial: N >= 40 ? 5 : 0, endo: 0, card: 0, dental: 1, physio: 3, erMin: 6, opdMin: 4 }) },
+    field: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.abg", "or.pocus", "nicu.abg", "nicu.cms", "lab.immuno", "img.us_gen", "pacu.defib", "ldr.defib", "lab.idast", "lab.bact", "lab.frz80", "ict.his_base", "supp.biomed"], d: N => hosp(N, { obs: 1, icu: 0.08, icuMin: 2, ctAt: 999, dial: 0, endo: 0, card: 0, dental: 0, physio: 0, opd: 10, opdMin: 3, x: (n, d) => ({ mort: 2, bb: 1 }) }) },
     special: { std: 1, d: N => hosp(N, { icu: 0.12, or: 15, mri: 1, dial: R(N / 15) }) },
     mch: { std: 1, d: N => hosp(N, { obs: 1, nicu: 0.15, ldr: 8, icu: 0.06, or: 30, dial: 0, endo: 0, card: 0, physio: 3, noMammo: 1, x: (n, d) => ({ dexa: 0, fluoro: 0 }) }) },
     child: { std: 1, d: N => hosp(N, { nicuOnly: 0.15, icu: 0.1, or: 30, dial: R(N / 25), endo: 1, card: 1, noMammo: 1, x: (n, d) => ({ dexa: 0, ldr: 0 }) }) },
     mat: { std: 1, d: N => hosp(N, { obs: 1, nicu: 0.15, ldr: 6, icu: 0.06, or: 25, dial: 0, endo: 0, card: 0, physio: 2, x: (n, d) => ({ dexa: 0, fluoro: 0 }) }) },
-    eyeh: { std: 1, d: N => hosp(N, { icu: 0, or: 0, er: 0.1, erMin: 4, opd: 2, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, noMammo: 1,
+    eyeh: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.tourn", "or.abg", "img.xr_mob", "img.us_gen"], d: N => hosp(N, { icu: 0, or: 0, er: 0.1, erMin: 4, opd: 2, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, noMammo: 1,
       x: (n, d) => ({ eye: d.opd, eyeor: mx(2, R(n / 8)), or: mx(2, R(n / 8)), pacu: mx(4, R(n / 4)), cssd: 1, ct: 0, fluoro: 0, dexa: 0, echo: 0, mort: 2, bb: 0 }) }) },
     ortho: { std: 1, d: N => hosp(N, { icu: 0.08, or: 15, mri: 1, dial: 0, endo: 0, physio: mx(10, R(N / 6)), card: 0, x: (n, d) => ({ dexa: 1 }) }) },
     psych: { std: 1, d: N => hosp(N, { psy: 1, icu: 0, or: 0, er: 0.05, erMin: 4, opd: 4, dial: 0, endo: 0, card: 0, physio: 2, dental: 1, nuSize: 20, ctAt: 999, noMammo: 1,
@@ -530,10 +530,10 @@
       x: (n, d) => ({ fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 0, mort: 2 }) }) },
     cardiac: { std: 1, d: N => hosp(N, { icu: 0.3, or: 20, orMin: 2, dial: R(N / 20), endo: 0, physio: 3, dental: 0, noMammo: 1,
       x: (n, d) => ({ cath: mx(1, R(n / 25)), cts: d.or, card: mx(2, R(n / 25)), echo: 0, fluoro: 0, dexa: 0 }) }) },
-    onco: { std: 1, d: N => hosp(N, { icu: 0.08, or: 30, orMin: 1, dial: 0, physio: 2, card: 0, x: (n, d) => ({ chemo: mx(8, R(n * 0.5)), mammo: 1, endo: 1 }) }) },
+    onco: { std: 1, d: N => hosp(N, { icu: 0, or: 0, dial: 0, physio: 2, card: 0, x: (n, d) => ({ chemo: mx(8, R(n * 0.5)), mammo: 1, endo: 0, cssds: 1, xmob: 0, amb: 1 }) }) },
     oncort: { std: 1, d: N => hosp(N, { icu: 0.08, or: 30, orMin: 1, dial: 0, physio: 2, card: 0, mri: 1, x: (n, d) => ({ chemo: mx(10, R(n * 0.5)), mammo: 1, endo: 1, linac: mx(1, R(n / 40)) }) }) },
-    burnc: { std: 1, d: N => hosp(N, { icu: 0.3, or: 10, orMin: 1, dial: 0, endo: 0, card: 0, physio: 3, noMammo: 1, x: (n, d) => ({ burn: n, fluoro: 0, dexa: 0 }) }) },
-    rehab: { std: 1, d: N => hosp(N, { icu: 0, or: 0, er: 0.05, erMin: 2, opd: 8, opdMin: 3, dial: 0, endo: 0, card: 0, physio: mx(12, R(N / 2)), dental: 0, ctAt: 999, noMammo: 1,
+    burnc: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.abg", "or.pocus", "dental.opg", "lab.immuno", "img.us_gen", "pacu.defib"], d: N => hosp(N, { icu: 0.3, or: 10, orMin: 1, dial: 0, endo: 0, card: 0, physio: 3, noMammo: 1, x: (n, d) => ({ burn: n, ward: mx(0, n - d.icu - R(n * 0.5)), fluoro: 0, dexa: 0 }) }) },
+    rehab: { std: 1, no: ["img.xr_mob", "img.us_gen", "lab.immuno"], d: N => hosp(N, { icu: 0, or: 0, er: 0.05, erMin: 2, opd: 8, opdMin: 3, dial: 0, endo: 0, card: 0, physio: mx(12, R(N / 2)), dental: 0, ctAt: 999, noMammo: 1,
       x: (n, d) => ({ fluoro: 0, dexa: 1, echo: 0, lab: 1, bb: 0, mort: 2, burn: 0 }) }) },
     ertc: { std: 1, d: N => hosp(N, { icu: 0, or: 0, opd: 0, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, er: 1, noMammo: 1,
       x: (n, d) => ({ ward: 0, nu: 0, er: n, resus: mx(2, R(n / 6)), or: mx(1, R(n / 15)), pacu: mx(2, R(n / 8)), cssd: 1, icu: mx(2, R(n / 5)), icuU: 1, ct: 1, xray: 1, xmob: 1, us: 1, fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 1, mort: 2, staff: R(n * 0.8) + 10, ictb: n }) }) },
@@ -541,7 +541,7 @@
       x: (n, d) => ({ fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 0, mort: 2, pharm: 1 }) }) },
     tfcc: { std: 1, d: N => hosp(N, { tfc: 1, icu: 0, or: 0, opd: 0, er: 0, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, nuSize: 30, ctAt: 999, noMammo: 1,
       x: (n, d) => ({ img: 0, lab: 0, labb: 1, pharm: 1, bb: 0, mort: 0, amb: 0, staff: R(n * 0.5) + 4 }) }) },
-    emonc: { std: 1, d: N => hosp(N, { obs: 1, nicu: 0.1, ldr: 5, icu: 0, or: 20, orMin: 1, opd: 4, opdMin: 3, er: 0.15, erMin: 3, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, ctAt: 999, noMammo: 1,
+    emonc: { std: 1, no: ["img.xr_dr", "or.lapa", "or.carm", "or.abg", "or.pocus", "nicu.cms", "lab.immuno", "lab.hba1c", "img.us_gen", "pacu.defib", "ldr.defib"], d: N => hosp(N, { obs: 1, nicu: 0.1, ldr: 5, icu: 0, or: 20, orMin: 1, opd: 4, opdMin: 3, er: 0.15, erMin: 3, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, ctAt: 999, noMammo: 1,
       x: (n, d) => ({ xray: 1, xmob: 0, fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 1, mort: 1 }) }) },
     // centres: N = chairs / rooms / clinics / centres
     dialc: { std: 1, d: N => ({ dial: N, labb: 1, pharm: 1, staff: R(N * 0.4) + 6, opd: mx(2, R(N / 10)), ictb: R(N / 2) }) },
@@ -608,13 +608,13 @@
   // builds the bill of quantities; ov = project edits {drv, q, p, off, add}
   function build(t, n, ov) {
     const p = P[TYPE[t.en]]; if (!p) return null;
-    ov = ov || {};
+    ov = ov || {}; const NO = p.no || [];
     const base = p.d(Math.max(0, Number(n) || 0)), dv = Object.assign({}, base, ov.drv || {});
     const lines = [];
     ord.forEach(dk => {
       const dep = D[dk], main = Number(dv[dep[2]]) || 0;
       if (main <= 0) return;
-      dep[3].forEach((r, ix) => {
+      dep[3].forEach((r, ix) => { if (NO.includes(dk + "." + r[0])) return;
         const [id, per, fix, min, other] = r, it = I[id]; if (!it) return;
         const v = other ? (Number(dv[other]) || 0) : main;
         if (other && v <= 0 && !fix) return;

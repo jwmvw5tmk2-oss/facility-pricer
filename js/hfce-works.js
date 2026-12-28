@@ -89,16 +89,17 @@
     o = o || {};
     const B = window.HFCE_BOQ;
     const d = (B && B.drivers(t, n)) || {};
-    const small = (t.cat === 4) || area < 1500;
+    const small = (t.cat === 4) || area < 3000;
     const G = { d, lv };
     G.gfa = max(50, Number(area) || 0);
-    G.F = Math.max(1, Math.min(12, Math.round(o.floors || Math.max(2, Math.ceil(G.gfa / 15000)))));   // default ground + first floor (more only when a floor would exceed 15,000 m2), editable
+    G.F = Math.max(1, Math.min(12, Math.round(o.floors || Math.max(G.gfa < 3000 ? 1 : 2, Math.ceil(G.gfa / 15000)))));   // default one floor under 3,000 m2, then ground + first (more only when a floor would exceed 15,000 m2), editable
     G.fh = o.fh || (small ? 3.8 : 4.5);                            // floor to floor height (m)
     G.A0 = G.gfa / G.F;                                             // footprint
     const asp = 1.6, art = small ? 1.0 : 1.15;                      // aspect ratio, articulation (wings, courts)
     G.W = sqrt(G.A0 / asp); G.L = G.W * asp;
     G.Pm = 2 * (G.L + G.W) * art;                                   // perimeter
     G.grid = small ? 6.0 : 7.2;
+    G.lt = G.gfa < 3000; G.xs = G.gfa < 1500;                       // small buildings: lighter structure and systems, short runs
     G.nx = ceil(G.L / G.grid) + 1; G.ny = ceil(G.W / G.grid) + 1;
     G.cols = G.nx * G.ny;
     G.gridLen = G.nx * G.W + G.ny * G.L;                            // length of beam lines per floor
@@ -112,15 +113,17 @@
     // planning drivers (equipment library); fall back to area for non-bed types
     const z = k => Number(d[k]) || 0;
     G.beds = z("beds"); G.ward = z("ward") + z("psy") + z("iso") + z("tfc") + z("burn"); G.iso = z("iso");
-    G.icu = z("icu"); G.icuU = max(z("icuU"), G.icu ? 1 : 0); G.nicu = z("nicu"); G.nur = z("nur");
-    G.or = z("or") + z("eyeor") + z("cts"); G.pacu = z("pacu"); G.ldr = z("ldr"); G.er = z("er"); G.resus = z("resus");
-    G.opd = max(z("opd") + z("eye") + z("dental"), small ? ceil(G.gfa / 120) : 0);
+    G.icu = z("icu"); if (G.beds) G.ward = min(G.ward, max(0, G.beds - G.icu));   // ward and intensive care beds within the total
+    G.icuU = max(z("icuU"), G.icu ? 1 : 0); G.nicu = z("nicu"); G.nur = z("nur");
+    G.or = max(z("or"), z("eyeor"), z("cts"));                       // eye and cardiac theatres are part of the theatre count
+    G.pacu = z("pacu"); G.ldr = z("ldr"); G.er = z("er"); G.resus = z("resus");
+    G.opd = max(z("opd") + z("eye") + z("dental"), (t.cat === 4) || area < 1500 ? ceil(G.gfa / 120) : 0);
     G.dial = z("dial"); G.endo = z("endo"); G.cath = z("cath"); G.chemo = z("chemo");
     G.xray = z("xray") + z("fluoro") + z("mammo") + z("dexa"); G.ct = z("ct"); G.mri = z("mri"); G.linac = z("linac");
     G.nu = max(z("nu"), G.ward ? ceil(G.ward / 32) : 0);
     G.staffW = z("staff");
     G.lab = z("lab") + z("labb");
-    G.isHosp = G.beds > 0;
+    G.isHosp = G.beds > 0; G.nosp = G.xs && !G.isHosp && !G.or && !G.dial && !G.endo;   // small outpatient centres: hose reels and alarm, no sprinklers
     G.wardRooms = ceil(G.ward / 1.6);                                // mix of single and double rooms
     G.rooms = ceil(G.gfa / 22);                                       // average room (all spaces)
     G.toilets = G.wardRooms + G.F * 6 + ceil(G.opd / 4) + ceil((G.staffW + G.beds) / 15) + (G.icu ? 2 : 0);
@@ -168,12 +171,12 @@
     S.B = max(1.4, Math.sqrt(P / q)); S.tf = 0.5 + 0.1 * G.F;
     S.ftg = G.cols * S.B * S.B * S.tf;
     S.ftgArea = G.cols * (S.B + 0.2) ** 2;
-    S.neck = G.cols * 0.5 * 0.6 * max(0.6, G.depth - S.tf - 0.1);
-    S.tb = G.gridLen * 0.4 * 0.7;
+    S.neck = G.cols * (G.lt ? 0.4 * 0.5 : 0.5 * 0.6) * max(0.6, G.depth - S.tf - 0.1);
+    S.tb = G.gridLen * (G.lt ? 0.3 * 0.6 : 0.4 * 0.7);
     S.gs = G.A0 * 0.15;
-    const cs = G.F <= 2 ? 0.4 * 0.6 : G.F <= 4 ? 0.5 * 0.7 : 0.6 * 0.8;
+    const cs = G.lt && G.F === 1 ? 0.3 * 0.5 : G.F <= 2 ? 0.4 * 0.6 : G.F <= 4 ? 0.5 * 0.7 : 0.6 * 0.8;
     S.col = G.cols * G.F * cs * G.fh;
-    S.bm = G.gridLen * G.F * 0.4 * 0.55;
+    S.bm = G.gridLen * G.F * (G.lt ? 0.3 * 0.5 : 0.4 * 0.55);
     S.slab = G.A0 * G.F * 0.22;
     S.stair = G.stairs * G.F * 4.0;
     S.lint = (G.doors + G.win / 2.4) * 0.2 * 0.25 * 1.6;
@@ -248,8 +251,8 @@
   add("arc_ddbl", "arc", "الأبواب", "أبواب مزدوجة غير متساوية لعبور الأسرة بعرض 1.4 م مع نافذة رؤية", "Double unequal-leaf bed-passage doors 1.4 m", "عدد", (G) => ceil(G.doors * 0.25), "25% من الأبواب (غرف المرضى والممرات)", "fgi");
   add("arc_dfire", "arc", "الأبواب", "أبواب مقاومة للحريق 90 دقيقة للسلالم وفواصل الدخان", "Fire-rated doors 90 min, stairs and smoke barriers", "عدد", (G) => G.stairs * G.F * 2 + G.comp * G.F * 2 + G.F * 4, "مداخل السلالم + فواصل الدخان + غرف الخدمات", "sbc801");
   add("arc_dherm", "arc", "الأبواب", "أبواب منزلقة محكمة الإغلاق آلية لغرف العمليات والعزل", "Hermetic automatic sliding doors", "عدد", (G) => G.or + G.iso + G.cath + (G.icu ? G.icuU * 2 : 0), "باب لكل غرفة عمليات وعزل ومدخل عناية", "fgi");
-  add("arc_dauto", "arc", "الأبواب", "أبواب زجاجية منزلقة آلية للمداخل الرئيسية والطوارئ", "Automatic glass sliding entrance doors", "عدد", (G) => G.isHosp ? 4 : 1, "المدخل الرئيسي والطوارئ والعيادات", "fgi");
-  add("arc_dsteel", "arc", "الأبواب", "أبواب حديدية لغرف المعدات والخدمات", "Steel doors, plant rooms", "عدد", (G) => G.F * 4 + 6, "غرف الكهرباء والميكانيكا", "sbc801");
+  add("arc_dauto", "arc", "الأبواب", "أبواب زجاجية منزلقة آلية للمداخل الرئيسية والطوارئ", "Automatic glass sliding entrance doors", "عدد", (G) => G.xs ? 1 : G.lt && G.isHosp ? 2 : (G.isHosp ? 4 : 1), "المدخل الرئيسي والطوارئ والعيادات", "fgi");
+  add("arc_dsteel", "arc", "الأبواب", "أبواب حديدية لغرف المعدات والخدمات", "Steel doors, plant rooms", "عدد", (G) => G.xs ? 4 : (G.F * 4 + 6), "غرف الكهرباء والميكانيكا", "sbc801");
   add("arc_win", "arc", "النوافذ والواجهات", "نوافذ ألمنيوم معزولة حراريا بزجاج مزدوج", "Thermally broken aluminium windows, double glazed", "م²", (G) => G.win * 0.88, "الواجهات × نسبة الزجاج 25%", "sbc201");
   add("arc_cw", "arc", "النوافذ والواجهات", "واجهات زجاجية (Curtain Wall) للمدخل الرئيسي", "Curtain wall glazing at main entrance", "م²", (G) => G.win * 0.12, "12% من الزجاج", "sbc201");
   add("arc_wproof", "arc", "العزل", "عزل مائي للسطح بالأغشية البيتومينية على طبقتين مع الحماية", "Roof waterproofing membrane, two layers", "م²", (G) => G.A0 * 1.1, "مساحة السطح مع الرفرف", "sbc201");
@@ -259,10 +262,10 @@
   add("arc_hand", "arc", "الحماية والمتفرقات", "درابزين يد على جانبي ممرات المرضى", "Corridor handrails", "م.ط", (G) => G.corr * 2 * 0.6, "ممرات المرضى × الجانبين", "fgi");
   add("arc_corner", "arc", "الحماية والمتفرقات", "واقيات زوايا الجدران", "Corner guards", "عدد", (G) => ceil(G.doors * 0.6), "زاويتان لكل تقاطع وفتحة", "fgi");
   add("arc_strail", "arc", "الحماية والمتفرقات", "درابزين السلالم من الستانلس ستيل", "Stainless steel stair balustrades", "م.ط", (G) => G.stairs * G.F * 12, "عدد السلالم × الأدوار × 12 م", "sbc201");
-  add("arc_cub", "arc", "الحماية والمتفرقات", "قواطع دورات مياه عامة من ألواح HPL", "HPL toilet cubicle partitions", "عدد", (G) => G.F * 6 + ceil(G.opd / 4), "دورات المياه العامة", "moh");
+  add("arc_cub", "arc", "الحماية والمتفرقات", "قواطع دورات مياه عامة من ألواح HPL", "HPL toilet cubicle partitions", "عدد", (G) => G.xs ? 3 + ceil(G.opd / 4) : (G.F * 6 + ceil(G.opd / 4)), "دورات المياه العامة", "moh");
   add("arc_tacc", "arc", "الحماية والمتفرقات", "إكسسوارات دورات المياه ومقابض ذوي الإعاقة", "Toilet accessories and grab bars", "طقم", (G) => G.toilets, "طقم لكل دورة مياه", "sbc201");
   add("arc_sign", "arc", "الحماية والمتفرقات", "لوحات إرشادية داخلية وخارجية وأرقام الغرف", "Wayfinding and room signage", "عدد", (G) => G.rooms + G.F * 12, "لوحة لكل غرفة + لوحات توجيه", "moh");
-  add("arc_fit", "arc", "التجهيزات الثابتة", "أعمال نجارة ثابتة: كاونترات التمريض والاستقبال وخزائن الغرف ومناضد المغاسل", "Fixed joinery: nurse stations, reception counters, built-in casework", "م.ط", (G) => G.nu * 14 + G.opd * 2.5 + G.lab * 12 + ceil(G.beds * 0.4) + 30, "محطة تمريض 14 م لكل وحدة + خزائن العيادات والمختبرات", "fgi");
+  add("arc_fit", "arc", "التجهيزات الثابتة", "أعمال نجارة ثابتة: كاونترات التمريض والاستقبال وخزائن الغرف ومناضد المغاسل", "Fixed joinery: nurse stations, reception counters, built-in casework", "م.ط", (G) => G.nu * 14 + G.opd * 2.5 + G.lab * 12 + ceil(G.beds * 0.4) + 30 * min(1, G.gfa / 1500), "محطة تمريض 14 م لكل وحدة + خزائن العيادات والمختبرات", "fgi");
   add("arc_orwall", "arc", "التجهيزات الثابتة", "ألواح جدران معيارية معقمة لغرف العمليات والعزل", "Modular clean-room wall panels, theatres and isolation", "م²", (G) => G.or * 95 + G.iso * 0 + G.cath * 80, "محيط غرفة العمليات × ارتفاعها", "fgi", "orpan");
   add("arc_glz", "arc", "التجهيزات الثابتة", "حواجز زجاجية داخلية ونوافذ رؤية مقاومة للكسر", "Internal glazed screens and vision panels", "م²", (G) => ceil(G.gfa * 0.02), "2% من المساحة", "fgi");
   add("arc_cold", "arc", "التجهيزات الثابتة", "غرف تبريد وتجميد للمطبخ والصيدلية وبنك الدم والثلاجة", "Cold and freezer rooms", "م²", (G) => G.isHosp ? ceil(20 + G.beds * 0.25) : 0, "المطبخ والصيدلية والمشرحة", "ihfg");
@@ -272,14 +275,14 @@
   // ---- electrical
   add("ele_rmu", "ele", "التغذية والتوزيع الرئيسي", "لوحة جهد متوسط حلقية RMU", "MV ring main unit", "عدد", (G) => G.kva > 250 ? 1 : 0, "مصدر التغذية من الشبكة العامة", "sbc401");
   add("ele_tx", "ele", "التغذية والتوزيع الرئيسي", "محولات توزيع زيتية 11/0.4 ك.ف", "Oil-immersed distribution transformers 11/0.4 kV", "ك.ف.أ", (G) => G.kva > 250 ? G.txKva : 0, "الحمل الطلبي من المساحة (VA EDM)، ومحولان إذا تجاوز 800 ك.ف.أ", "vae");
-  add("ele_mdb", "ele", "التغذية والتوزيع الرئيسي", "لوحة توزيع رئيسية MDB مع قواطع هوائية", "Main LV switchboard", "طقم", (G) => R1(G.tx * G.sf), "لوحة لكل محول", "sbc401");
-  add("ele_smdb", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع فرعية رئيسية SMDB (عادية وطوارئ)", "Sub-main distribution boards", "عدد", (G) => G.F * (G.gfa < 3000 ? 1 : max(2, G.comp)) * 2, "لكل دور ومنطقة (عادية وطوارئ)", "sbc401");
+  add("ele_mdb", "ele", "التغذية والتوزيع الرئيسي", "لوحة توزيع رئيسية MDB مع قواطع هوائية", "Main LV switchboard", "طقم", (G) => G.tx, "لوحة لكل محول", "sbc401");
+  add("ele_smdb", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع فرعية رئيسية SMDB (عادية وطوارئ)", "Sub-main distribution boards", "عدد", (G) => G.gfa < 1000 ? 0 : (G.F * (G.gfa < 3000 ? 1 : max(2, G.comp)) * 2), "لكل دور ومنطقة (عادية وطوارئ)", "sbc401");
   add("ele_db", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع نهائية DB", "Final distribution boards", "عدد", (G) => ceil(G.gfa / 250), "لوحة لكل 250 م²", "sbc401");
   add("ele_edb", "ele", "التغذية والتوزيع الرئيسي", "لوحات توزيع للأحمال الأساسية EDB", "Essential distribution boards", "عدد", (G) => ceil(G.gfa / 250 * 0.4), "40% من اللوحات (أحمال سلامة الحياة والحرجة)", "nfpa99");
   add("ele_ips", "ele", "التغذية والتوزيع الرئيسي", "لوحات عزل طبي IPS لغرف العمليات والعناية", "Isolated power panels (medical IT)", "عدد", (G) => G.or + ceil(G.icu / 4) + ceil(G.nicu / 6) + G.cath, "لوحة لكل غرفة عمليات ولكل 4 أسرة عناية", "nfpa99", "ips");
   add("ele_pfc", "ele", "التغذية والتوزيع الرئيسي", "مكثفات تحسين معامل القدرة", "Power factor correction", "ك.ف.أ.ر", (G) => G.kva > 250 ? R1(G.kva * 0.25) : 0, "25% من الحمل", "sbc401");
   add("ele_cmv", "ele", "الكابلات", "كابلات جهد متوسط من الشبكة إلى المحولات", "MV cables", "م.ط", (G) => G.kva > 250 ? 150 : 0, "من نقطة التغذية حتى المحطة", "sbc401");
-  add("ele_cmain", "ele", "الكابلات", "كابلات رئيسية نحاسية XLPE من اللوحة الرئيسية إلى اللوحات الفرعية", "Main LV feeders XLPE/Cu", "م.ط", (G) => G.F * max(2, G.comp) * 2 * (45 + G.F * G.fh) * 4, "عدد اللوحات الفرعية × المسافة × 4 موصلات", "sbc401");
+  add("ele_cmain", "ele", "الكابلات", "كابلات رئيسية نحاسية XLPE من اللوحة الرئيسية إلى اللوحات الفرعية", "Main LV feeders XLPE/Cu", "م.ط", (G) => G.F * (G.lt ? 1 : max(2, G.comp)) * 2 * ((G.lt ? min(45, G.L * 0.6 + 10) : 45) + G.F * G.fh) * 4, "عدد اللوحات الفرعية × المسافة × 4 موصلات", "sbc401");
   add("ele_csub", "ele", "الكابلات", "كابلات فرعية من اللوحات الفرعية إلى اللوحات النهائية", "Sub-main cables to DBs", "م.ط", (G) => ceil(G.gfa / 250 * 1.4) * 30, "عدد اللوحات × 30 م", "sbc401");
   add("ele_tray", "ele", "الكابلات", "مجاري كابلات معدنية (Cable Tray) مع الحوامل", "Cable trays with supports", "م.ط", (G) => G.corr * 1.6 + G.F * G.fh * G.stairs * 2, "طول الممرات + الصواعد", "sbc401");
   add("ele_lfix", "ele", "الإنارة", "وحدات إنارة LED بأنواعها للمناطق السريرية والعامة والإدارية", "LED luminaires, all types", "عدد", (G) => ceil(G.gfa * 400 / (3600 * 0.5)), "شدة إضاءة 400 لوكس في المتوسط (IES RP-29 و FGI) ووحدة 3600 لومن", "fgi");
@@ -293,14 +296,14 @@
   add("ele_pac", "ele", "النقاط والمآخذ", "نقاط تغذية المكيفات ومفاتيح العزل", "AC power points and isolators", "نقطة", (G, S, O) => on(O, "chill") ? ceil(G.idu * 0.4) : G.idu + ceil(G.trGen / 30), "نقطة لكل وحدة داخلية وخارجية", "sbc401");
   add("ele_pwh", "ele", "النقاط والمآخذ", "نقاط تغذية سخانات المياه", "Water heater points", "نقطة", (G, S, O) => on(O, "solarhw") ? 2 : G.showers + G.nu, "نقطة لكل سخان", "sbc401");
   add("ele_pdp", "ele", "النقاط والمآخذ", "نقاط قوى مخصصة ثلاثية الطور للأجهزة والمطبخ والمغسلة", "Dedicated three-phase power points", "نقطة", (G) => G.xray + G.ct * 2 + G.mri * 3 + G.cath * 3 + G.ahu + (G.isHosp ? 24 : 4), "الأجهزة الكبرى ووحدات التكييف والمطبخ", "pim");
-  add("ele_earth", "ele", "التأريض والصواعق", "نظام تأريض كامل بحفر أرضية وشبكة نحاسية وقضبان توزيع", "Earthing system complete", "عدد", (G) => 6 + G.F * 2 + G.tx * 2, "حفر تأريض للمحولات واللوحات والمعدات الطبية", "sbc401");
+  add("ele_earth", "ele", "التأريض والصواعق", "نظام تأريض كامل بحفر أرضية وشبكة نحاسية وقضبان توزيع", "Earthing system complete", "عدد", (G) => G.xs ? 4 : (6 + G.F * 2 + G.tx * 2), "حفر تأريض للمحولات واللوحات والمعدات الطبية", "sbc401");
   add("ele_lps", "ele", "التأريض والصواعق", "نظام حماية من الصواعق للسطح", "Lightning protection system", "م²", (G) => G.A0, "مساحة السطح", "sbc401");
   add("ele_gen", "ele", "الطاقة الاحتياطية", "مولد ديزل احتياطي مع لوحة التحكم وكاتم الصوت", "Standby diesel generator set", "ك.ف.أ", (G, S, O) => O.power === "solar" ? 0 : G.gens, "45% من الحمل لأحمال السلامة والحرجة (NFPA 99) مقربا لقدرة قياسية", "nfpa99");
   add("ele_ats", "ele", "الطاقة الاحتياطية", "مفاتيح تحويل آلي ATS", "Automatic transfer switches", "عدد", (G, S, O) => O.power === "solar" ? 0 : (G.gfa < 3000 ? 1 : 3), "سلامة الحياة والحرجة والمعدات", "nfpa99");
   add("ele_fuel", "ele", "الطاقة الاحتياطية", "خزان وقود يومي ورئيسي مع التمديدات لتشغيل 72 ساعة", "Fuel storage for 72 h with piping", "لتر", (G, S, O) => O.power === "solar" ? 0 : rnd(G.gens * 0.8 * 0.27 * 72 * 0.6 / 100) * 100, "استهلاك 0.27 لتر لكل ك.واط ساعة × 72 ساعة × 60% تحميل", "nfpa99");
   add("ele_pv", "ele", "الطاقة الاحتياطية", "منظومة طاقة شمسية للأحمال الهامة شاملة الألواح والعاكسات والهياكل", "Solar PV for essential loads", "ك.واط ذروة", (G, S, O) => O.power === "gen" ? 0 : R1(G.essKva * 0.8 * 24 * 0.45 / (5.5 * 0.75)), "استهلاك الأحمال الهامة اليومي ÷ (5.5 ساعات سطوع × 0.75)", "team");
   add("ele_bess", "ele", "الطاقة الاحتياطية", "بطاريات تخزين ليثيوم للطاقة الشمسية لتشغيل الليل", "Lithium battery storage", "ك.واط ساعة", (G, S, O) => O.power === "gen" ? 0 : R1(G.essKva * 0.8 * 12 * 0.45 / 0.8), "الأحمال الهامة × 12 ساعة ÷ عمق التفريغ", "team");
-  add("ele_ups", "ele", "الطاقة الاحتياطية", "أنظمة UPS أونلاين للأحمال الحرجة مع البطاريات", "Online UPS with batteries", "ك.ف.أ", (G) => R1(G.or * 10 + G.icu * 1.5 + G.nicu * 1 + G.cath * 20 + G.ct * 0 + 20 + G.F * 3), "10 ك.ف.أ للعمليات و1.5 للسرير في العناية وغرفة الخوادم", "ihfg", "ups");
+  add("ele_ups", "ele", "الطاقة الاحتياطية", "أنظمة UPS أونلاين للأحمال الحرجة مع البطاريات", "Online UPS with batteries", "ك.ف.أ", (G) => R1(G.or * 10 + G.icu * 1.5 + G.nicu * 1 + G.cath * 20 + (G.xs ? 5 : 20) + G.F * 3), "10 ك.ف.أ للعمليات و1.5 للسرير في العناية وغرفة الخوادم", "ihfg", "ups");
 
   // ---- low current and safety
   add("lc_facp", "lc", "إنذار الحريق", "لوحة تحكم إنذار حريق معنونة مع الشاشة المكررة", "Addressable fire alarm control panel with repeater", "عدد", (G) => 1 + (G.gfa > 15000 ? 1 : 0), "لوحة رئيسية ولوحة مكررة", "sbc801", "fa");
@@ -319,12 +322,12 @@
   add("lc_dpt", "lc", "الشبكات", "نقاط بيانات Cat6 مع اللوحات والتوصيل", "Cat6 data points", "نقطة", (G) => G.ward * 2 + G.icu * 4 + G.nicu * 2 + G.or * 8 + G.opd * 4 + G.staffW * 2 + ceil(G.gfa / 100) + ceil(G.gfa / 250), "FGI و iHFG: نقطتان للسرير، 4 للعناية، 8 للعمليات + نقاط الشبكة اللاسلكية", "ihfg", "net");
   add("lc_fib", "lc", "الشبكات", "كابلات ألياف ضوئية للعمود الفقري بين غرف الاتصالات", "Fibre optic backbone", "م.ط", (G) => G.F * max(1, ceil(G.A0 / 2500)) * (60 + G.F * G.fh), "من غرفة الخوادم إلى غرف الاتصالات", "ihfg", "net");
   add("lc_sw", "lc", "الشبكات", "مبدلات شبكة 48 منفذ PoE", "48-port PoE access switches", "عدد", (G) => ceil((G.ward * 2 + G.icu * 4 + G.or * 8 + G.opd * 4 + G.staffW * 2 + G.gfa / 80) / 40), "منفذ لكل نقطة مع احتياطي 20%", "ihfg", "net");
-  add("lc_core", "lc", "الشبكات", "مبدلات رئيسية Core مزدوجة", "Redundant core switches", "عدد", (G) => G.gfa > 3000 ? 2 : 1, "مبدلان للاعتمادية", "ihfg", "net");
-  add("lc_rack", "lc", "الشبكات", "خزائن اتصالات 42U مع لوحات التوزيع", "42U data racks", "عدد", (G) => G.F * max(1, ceil(G.A0 / 2500)) + 2, "خزانة لكل غرفة اتصالات + غرفة الخوادم", "ihfg", "net");
+  add("lc_core", "lc", "الشبكات", "مبدلات رئيسية Core مزدوجة", "Redundant core switches", "عدد", (G) => G.xs ? 0 : (G.gfa > 3000 ? 2 : 1), "مبدلان للاعتمادية", "ihfg", "net");
+  add("lc_rack", "lc", "الشبكات", "خزائن اتصالات 42U مع لوحات التوزيع", "42U data racks", "عدد", (G) => G.xs ? 1 : (G.F * max(1, ceil(G.A0 / 2500)) + 2), "خزانة لكل غرفة اتصالات + غرفة الخوادم", "ihfg", "net");
   add("lc_ap", "lc", "الشبكات", "نقاط وصول لاسلكية Wi-Fi", "Wi-Fi access points", "عدد", (G) => ceil(G.gfa / 250), "نقطة لكل 250 م²", "ihfg", "net");
   add("lc_cam", "lc", "كاميرات المراقبة", "كاميرات مراقبة IP داخلية وخارجية", "IP CCTV cameras", "عدد", (G) => 8 + ceil(G.corr / 30) + ceil(G.sitePer / 45) + ceil(G.park / 40) + G.F * 2, "المداخل والممرات والمحيط والمواقف", "cbahi", "cctv");
   add("lc_nvr", "lc", "كاميرات المراقبة", "مسجلات شبكية NVR 32 قناة مع أقراص لتخزين 30 يوما", "32-ch NVR with 30-day storage", "عدد", (G) => ceil((8 + G.corr / 30 + G.sitePer / 45 + G.park / 40 + G.F * 2) / 32), "مسجل لكل 32 كاميرا", "cbahi", "cctv");
-  add("lc_mon", "lc", "كاميرات المراقبة", "شاشات غرفة المراقبة ومحطة التشغيل", "Monitoring room screens and workstation", "طقم", () => 1, "غرفة الأمن", "cbahi", "cctv");
+  add("lc_mon", "lc", "كاميرات المراقبة", "شاشات غرفة المراقبة ومحطة التشغيل", "Monitoring room screens and workstation", "طقم", (G) => G.xs ? 0 : 1, "غرفة الأمن", "cbahi", "cctv");
   add("lc_acd", "lc", "التحكم في الدخول", "أبواب تحكم في الدخول بالبطاقات مع الأقفال الكهرومغناطيسية", "Card access controlled doors", "باب", (G) => 8 + G.or + G.icuU * 2 + (G.nicu ? 2 : 0) + (G.lab ? 2 : 0) + ceil(G.gfa / 1500), "الصيدلية والعمليات والعناية والحضانة والسجلات والخوادم", "cbahi", "acs");
   add("lc_spk", "lc", "النداء العام", "سماعات نداء عام سقفية", "PA ceiling speakers", "عدد", (G) => ceil(G.gfa / 60), "سماعة لكل 60 م²", "ihfg", "pa");
   add("lc_paamp", "lc", "النداء العام", "مضخمات ووحدة تحكم النداء العام", "PA amplifiers and controller", "طقم", (G) => 1 + ceil(G.F / 4), "طقم رئيسي", "ihfg", "pa");
@@ -336,18 +339,18 @@
   add("hv_fcu", "hvac", "معدات التكييف", "وحدات ملف ومروحة FCU", "Fan coil units", "عدد", (G, S, O) => on(O, "chill") ? G.idu : 0, "وحدة لكل 1.8 طن", "vah", "chill");
   add("hv_chwp", "hvac", "معدات التكييف", "تمديدات مياه مبردة معزولة", "Insulated chilled water piping", "م.ط", (G, S, O) => on(O, "chill") ? ceil(G.tr * 6) : 0, "6 م لكل طن", "vah", "chill");
   add("hv_chwv", "hvac", "معدات التكييف", "صمامات وملحقات شبكة المياه المبردة (صمامات موازنة وعزل ومصافي وعدادات حرارة)", "Chilled water valves and accessories (balancing, isolation, strainers, energy meters)", "طقم", (G, S, O) => on(O, "chill") ? G.idu + G.ahu : 0, "طقم لكل وحدة ملف ومروحة ووحدة مناولة هواء", "ashrae", "chill");
-  add("hv_chwt", "hvac", "معدات التكييف", "خزان تمدد ومنظومة معالجة كيميائية لشبكة المياه المبردة", "Chilled water expansion tank and chemical dosing", "طقم", (G, S, O) => on(O, "chill") ? R1(G.sf) : 0, "طقم لكل محطة تبريد", "ashrae", "chill");
+  add("hv_chwt", "hvac", "معدات التكييف", "خزان تمدد ومنظومة معالجة كيميائية لشبكة المياه المبردة", "Chilled water expansion tank and chemical dosing", "طقم", (G, S, O) => on(O, "chill") ? 1 : 0, "طقم لكل محطة تبريد", "ashrae", "chill");
   add("hv_ahu", "hvac", "معدات التكييف", "وحدات مناولة هواء خارجي 100% مع فلاتر HEPA للعمليات والعناية والعزل", "100% outdoor-air AHUs with HEPA", "لتر/ث", (G) => G.or * 1000 + G.cath * 900 + G.icu * 100 + G.nicu * 80 + G.iso * 150 + G.pacu * 60 + G.ldr * 250, "تدفق الهواء: 20 تغييرا في الساعة لغرفة العمليات، و6 للعناية والإفاقة، و12 للعزل (ASHRAE 170)", "ashrae");
   add("hv_ahutr", "hvac", "معدات التكييف", "سعة تبريد وحدات المناطق الحرجة", "Critical area cooling capacity", "طن تبريد", (G) => R1(G.trCrit), "8 م² لكل طن للمناطق ذات الهواء الخارجي الكامل", "ashrae");
-  add("hv_fau", "hvac", "معدات التكييف", "وحدات هواء نقي مع استرجاع الطاقة للمناطق العامة", "Fresh air units with energy recovery", "عدد", (G) => G.F * max(1, G.comp), "وحدة لكل دور ومنطقة", "sbc501");
+  add("hv_fau", "hvac", "معدات التكييف", "وحدات هواء نقي مع استرجاع الطاقة للمناطق العامة", "Fresh air units with energy recovery", "عدد", (G) => G.gfa < 1000 && !G.isHosp ? 0 : (G.F * max(1, G.comp)), "وحدة لكل دور ومنطقة", "sbc501");
   add("hv_duct", "hvac", "مجاري الهواء", "مجاري هواء من الصاج المجلفن مع الحوامل", "Galvanised steel ductwork", "م²", (G) => ceil(G.tr * 7), "7 م² لكل طن تبريد", "vah");
   add("hv_dins", "hvac", "مجاري الهواء", "عزل حراري لمجاري الهواء", "Duct insulation", "م²", (G) => ceil(G.tr * 7 * 0.85), "85% من المجاري", "sbc501");
   add("hv_diff", "hvac", "مجاري الهواء", "فتحات تكييف وشبكات تهوية", "Diffusers and grilles", "عدد", (G) => ceil(G.gfa / 14), "فتحة لكل 14 م²", "sbc501");
   add("hv_hepa", "hvac", "مجاري الهواء", "فتحات تزويد بفلاتر HEPA طرفية للعمليات والعزل", "Terminal HEPA supply diffusers", "عدد", (G) => G.or * 6 + G.iso * 2 + G.cath * 4 + (G.icu ? G.icuU * 2 : 0), "6 لكل غرفة عمليات (ASHRAE 170)", "ashrae");
-  add("hv_dmp", "hvac", "مجاري الهواء", "بوابات حريق ودخان", "Fire and smoke dampers", "عدد", (G) => G.comp * G.F * 4 + G.F * 4, "عند فواصل الحريق والدخان", "sbc801");
-  add("hv_exf", "hvac", "التهوية", "مراوح شفط لدورات المياه والغرف المتسخة والعزل", "Exhaust fans", "عدد", (G) => ceil(G.toilets / 6) + G.iso + G.nu * 2 + 6, "دورات المياه والعزل والغرف المتسخة", "ashrae");
-  add("hv_kexh", "hvac", "التهوية", "نظام شفط مطبخ مع الهود ووحدة الهواء البديل", "Kitchen hood exhaust and make-up air", "طقم", (G) => R1((G.isHosp ? 1 : 0) * G.sf), "المطبخ المركزي", "sbc501");
-  add("hv_plant", "hvac", "التهوية", "مراوح تهوية غرف المولدات والمحولات والمضخات والضواغط", "Plant room ventilation fans (generators, transformers, pumps, compressors)", "عدد", (G) => 6 + G.tx * 2, "مروحة تزويد وأخرى شفط لكل غرفة معدات رئيسية", "sbc501");
+  add("hv_dmp", "hvac", "مجاري الهواء", "بوابات حريق ودخان", "Fire and smoke dampers", "عدد", (G) => G.xs ? 2 : (G.comp * G.F * 4 + G.F * 4), "عند فواصل الحريق والدخان", "sbc801");
+  add("hv_exf", "hvac", "التهوية", "مراوح شفط لدورات المياه والغرف المتسخة والعزل", "Exhaust fans", "عدد", (G) => (ceil(G.toilets / 6) + G.iso + G.nu * 2 + 6) - (G.xs ? 4 : 0), "دورات المياه والعزل والغرف المتسخة", "ashrae");
+  add("hv_kexh", "hvac", "التهوية", "نظام شفط مطبخ مع الهود ووحدة الهواء البديل", "Kitchen hood exhaust and make-up air", "طقم", (G) => G.isHosp ? 1 : 0, "المطبخ المركزي", "sbc501");
+  add("hv_plant", "hvac", "التهوية", "مراوح تهوية غرف المولدات والمحولات والمضخات والضواغط", "Plant room ventilation fans (generators, transformers, pumps, compressors)", "عدد", (G) => G.xs ? 3 : (6 + G.tx * 2), "مروحة تزويد وأخرى شفط لكل غرفة معدات رئيسية", "sbc501");
   add("hv_stair", "hvac", "التهوية", "مراوح ضغط السلالم مع مجاري الهواء ولوحات التحكم", "Stair pressurisation fans with ductwork and controls", "عدد", (G) => G.F > 3 ? G.stairs : 0, "مروحة لكل سلم هروب في المباني فوق ثلاثة أدوار", "sbc801");
   add("hv_cond", "hvac", "التهوية", "تمديدات صرف التكثيف", "Condensate drain piping", "م.ط", (G) => G.idu * 8, "8 م لكل وحدة داخلية", "sbc501");
   add("hv_ctrl", "hvac", "التحكم", "منظمات حرارة وحساسات وضغط فرقي للغرف الحرجة", "Thermostats, sensors and room pressure monitors", "عدد", (G) => G.idu + G.or + G.iso + G.icuU * 2, "منظم لكل منطقة ومراقب ضغط للعمليات والعزل", "ashrae");
@@ -373,12 +376,12 @@
   add("pl_neut", "plb", "التمديدات", "خزان تعادل كيميائي لصرف المختبرات", "Laboratory waste neutralisation tank", "عدد", (G) => G.lab ? 1 : 0, "عند وجود مختبر", "sbc701");
   add("pl_whtr", "plb", "المياه الساخنة", "سخانات مياه كهربائية 80 لتر", "Electric water heaters 80 L", "عدد", (G, S, O) => on(O, "solarhw") ? 0 : G.showers + G.nu, "سخان لكل دش ومطبخ قسم", "sbc701");
   add("pl_solhw", "plb", "المياه الساخنة", "سخانات مياه شمسية مركزية مع خزانات التخزين والمضخات", "Central solar water heating", "لتر", (G, S, O) => on(O, "solarhw") ? ceil((G.beds * 26.7 * 3 + G.staff * 10) / 100) * 100 : 0, "26.7 لتر لكل سرير في الساعة × 3 ساعات ذروة", "who", "solarhw");
-  add("pl_hwr", "plb", "المياه الساخنة", "مضخات إرجاع المياه الساخنة مع خط الإرجاع المعزول", "Hot water return pumps and insulated return line", "طقم", (G, S, O) => on(O, "solarhw") ? R1(G.sf) : 0, "يحافظ على حرارة المياه عند المخارج البعيدة", "sbc701", "solarhw");
-  add("pl_boost", "plb", "المضخات والخزانات", "مجموعة مضخات رفع ضغط بسرعات متغيرة (عاملة واحتياطية)", "Variable speed booster pump set (duty/standby)", "طقم", (G) => R1((1 + (G.F > 3 ? 1 : 0)) * G.sf), "طقم لكل منطقة ضغط", "sbc701");
-  add("pl_trans", "plb", "المضخات والخزانات", "مضخات نقل من الخزان الأرضي إلى العلوي", "Transfer pumps", "طقم", (G) => R1((1) * G.sf), "عاملة واحتياطية", "sbc701");
+  add("pl_hwr", "plb", "المياه الساخنة", "مضخات إرجاع المياه الساخنة مع خط الإرجاع المعزول", "Hot water return pumps and insulated return line", "طقم", (G, S, O) => on(O, "solarhw") ? 1 : 0, "يحافظ على حرارة المياه عند المخارج البعيدة", "sbc701", "solarhw");
+  add("pl_boost", "plb", "المضخات والخزانات", "مجموعة مضخات رفع ضغط بسرعات متغيرة (عاملة واحتياطية)", "Variable speed booster pump set (duty/standby)", "طقم", (G) => 1 + (G.F > 3 ? 1 : 0), "طقم لكل منطقة ضغط", "sbc701");
+  add("pl_trans", "plb", "المضخات والخزانات", "مضخات نقل من الخزان الأرضي إلى العلوي", "Transfer pumps", "طقم", (G) => 1, "عاملة واحتياطية", "sbc701");
   add("pl_rtank", "plb", "المضخات والخزانات", "خزانات مياه علوية من البولي إيثيلين أو الألياف الزجاجية", "Roof water tanks", "لتر", (G) => ceil(G.water * 0.5) * 1000, "نصف الاستهلاك اليومي", "who");
   add("pl_treat", "plb", "المضخات والخزانات", "منظومة معالجة مياه (ترشيح وتيسير وتعقيم بالأشعة فوق البنفسجية)", "Water treatment (filtration, softening, UV)", "م³ يوميا", (G) => ceil(G.water), "سعة الاستهلاك اليومي", "who");
-  add("pl_ro", "plb", "المضخات والخزانات", "منظومة تحلية بالتناضح العكسي لغسيل الكلى مع الحلقة", "RO plant and loop for haemodialysis", "طقم", (G) => R1((G.dial ? 1 : 0) * G.sf), "مطلوبة عند وجود غسيل كلوي", "ihfg");
+  add("pl_ro", "plb", "المضخات والخزانات", "منظومة تحلية بالتناضح العكسي لغسيل الكلى مع الحلقة", "RO plant and loop for haemodialysis", "طقم", (G) => G.dial ? 1 : 0, "مطلوبة عند وجود غسيل كلوي", "ihfg");
 
   // ---- medical gases (FGI Table 2.1-3, NFPA 99)
   const o2 = G => G.ward + G.icu * 3 + G.nicu * 3 + G.or * 2 + G.pacu + G.er + G.resus * 2 + G.ldr * 2 + G.endo * 2 + G.dial + G.cath * 2 + G.ct + G.mri + G.nur;
@@ -392,22 +395,22 @@
   add("mg_bhu", "mgs", "المخارج", "وحدات رأس السرير الأفقية مع الإنارة والمآخذ", "Horizontal bedhead units", "م.ط", (G) => (G.ward + G.pacu + G.er) * 1.8, "1.8 م لكل سرير", "ihfg");
   add("mg_o2src", "mgs", "مصادر الغازات", "مولد أكسجين PSA طبي مع الضاغط والمجفف والخزان", "Medical PSA oxygen generator", "م³/ساعة", (G, S, O) => on(O, "psa") && G.beds >= 30 ? R1(max(10, o2(G) * 10 * 0.2 * 60 / 1000)) : 0, "مخارج الأكسجين × 10 لتر/د × معامل التزامن 20% (HTM 02-01)", "nfpa99", "psa");
   add("mg_man", "mgs", "مصادر الغازات", "مشعب أسطوانات آلي مزدوج للأكسجين والنيتروز", "Automatic duplex cylinder manifolds", "عدد", (G) => (o2(G) > 0 ? 1 : 0) + (G.or ? 1 : 0), "مصدر احتياطي (NFPA 99)", "nfpa99");
-  add("mg_comp", "mgs", "مصادر الغازات", "محطة ضواغط هواء طبي مزدوجة مع المجففات والفلاتر", "Duplex medical air compressor plant", "طقم", (G) => R1((ma(G) > 0 ? 1 : 0) * G.sf), "عاملة واحتياطية، بسعة مكافئة لحجم المبنى", "nfpa99");
-  add("mg_vacp", "mgs", "مصادر الغازات", "محطة مضخات شفط طبي مزدوجة", "Duplex medical vacuum plant", "طقم", (G) => R1((vac(G) > 0 ? 1 : 0) * G.sf), "عاملة واحتياطية، بسعة مكافئة لحجم المبنى", "nfpa99");
-  add("mg_agssp", "mgs", "مصادر الغازات", "وحدة سحب الغازات المخدرة المركزية", "AGSS plant", "طقم", (G) => R1((G.or ? 1 : 0) * G.sf), "عند وجود غرف عمليات", "nfpa99");
+  add("mg_comp", "mgs", "مصادر الغازات", "محطة ضواغط هواء طبي مزدوجة مع المجففات والفلاتر", "Duplex medical air compressor plant", "طقم", (G) => ma(G) > 0 ? 1 : 0, "عاملة واحتياطية", "nfpa99");
+  add("mg_vacp", "mgs", "مصادر الغازات", "محطة مضخات شفط طبي مزدوجة", "Duplex medical vacuum plant", "طقم", (G) => vac(G) > 0 ? 1 : 0, "عاملة واحتياطية", "nfpa99");
+  add("mg_agssp", "mgs", "مصادر الغازات", "وحدة سحب الغازات المخدرة المركزية", "AGSS plant", "طقم", (G) => G.or ? 1 : 0, "عند وجود غرف عمليات", "nfpa99");
   add("mg_zvb", "mgs", "التحكم والإنذار", "صناديق صمامات المناطق", "Zone valve boxes", "عدد", (G) => G.nu + G.icuU + G.or + (G.er ? 1 : 0) + (G.ldr ? 1 : 0) + (G.pacu ? 1 : 0) + (G.nicu ? 1 : 0), "صندوق لكل منطقة وغرفة عمليات", "nfpa99");
   add("mg_alm", "mgs", "التحكم والإنذار", "لوحات إنذار المناطق والإنذار الرئيسي", "Area and master alarm panels", "عدد", (G) => G.nu + G.icuU + (G.or ? 1 : 0) + (G.er ? 1 : 0) + (G.nicu ? 1 : 0) + 2, "إنذار لكل منطقة ولوحتان رئيسيتان", "nfpa99");
   add("mg_pipe", "mgs", "التمديدات", "تمديدات نحاس طبي منظف للأكسجين مع اللحام بالنيتروجين", "Medical-grade copper piping", "م.ط", (G) => (o2(G) + vac(G) + ma(G)) * 9, "9 م لكل مخرج", "nfpa99");
 
   // ---- fire fighting
-  add("ff_spk", "ff", "الرشاشات", "رشاشات مياه آلية (مخفية في المناطق السريرية)", "Automatic sprinklers (concealed in clinical areas)", "عدد", (G) => ceil(G.gfa / 12), "رشاش لكل 12 م² (خطر خفيف NFPA 13)", "sbc801");
-  add("ff_spipe", "ff", "الرشاشات", "تمديدات رشاشات من الحديد الأسود مع الدهان", "Black steel sprinkler piping", "م.ط", (G) => ceil(G.gfa / 12 * 3.2), "3.2 م لكل رشاش", "sbc801");
-  add("ff_zcv", "ff", "الرشاشات", "محطات تحكم المناطق مع حساس التدفق", "Zone control valve stations", "عدد", (G) => G.F * G.comp, "محطة لكل منطقة دخان لكل دور", "sbc801");
+  add("ff_spk", "ff", "الرشاشات", "رشاشات مياه آلية (مخفية في المناطق السريرية)", "Automatic sprinklers (concealed in clinical areas)", "عدد", (G) => G.nosp ? 0 : ceil(G.gfa / 12), "رشاش لكل 12 م² (خطر خفيف NFPA 13)", "sbc801");
+  add("ff_spipe", "ff", "الرشاشات", "تمديدات رشاشات من الحديد الأسود مع الدهان", "Black steel sprinkler piping", "م.ط", (G) => G.nosp ? 0 : ceil(G.gfa / 12 * 3.2), "3.2 م لكل رشاش", "sbc801");
+  add("ff_zcv", "ff", "الرشاشات", "محطات تحكم المناطق مع حساس التدفق", "Zone control valve stations", "عدد", (G) => G.nosp ? 0 : (G.F * G.comp), "محطة لكل منطقة دخان لكل دور", "sbc801");
   add("ff_hose", "ff", "الخراطيم", "صناديق خراطيم حريق كاملة", "Fire hose cabinets", "عدد", (G) => ceil(G.gfa / 700) + G.F, "تغطية 30 م", "sbc801");
   add("ff_lv", "ff", "الخراطيم", "صمامات الدفاع المدني في السلالم", "Landing valves in stairs", "عدد", (G) => G.F > 1 ? G.stairs * G.F : 0, "صمام لكل سلم في كل دور (NFPA 14)", "sbc801");
-  add("ff_fdc", "ff", "الخراطيم", "وصلة الدفاع المدني ومحبس الحريق الخارجي", "Fire department connection and hydrants", "عدد", (G) => 1 + ceil(G.sitePer / 150), "وصلة + حنفيات خارجية", "sbc801");
-  add("ff_pump", "ff", "المضخات", "مجموعة مضخات حريق (كهربائية وديزل ومضخة ضغط) مع اللوحات", "Fire pump set (electric, diesel, jockey)", "طقم", (G) => R1((1) * G.sf), "NFPA 20", "sbc801");
-  add("ff_pipe", "ff", "المضخات", "الخطوط الرئيسية والصواعد لشبكة الحريق", "Fire mains and risers", "م.ط", (G) => ceil(G.Pm * 1.3 + G.F * G.fh * G.stairs + 80), "الخط الحلقي والصواعد", "sbc801");
+  add("ff_fdc", "ff", "الخراطيم", "وصلة الدفاع المدني ومحبس الحريق الخارجي", "Fire department connection and hydrants", "عدد", (G) => G.nosp ? 0 : (1 + ceil(G.sitePer / 150)), "وصلة + حنفيات خارجية", "sbc801");
+  add("ff_pump", "ff", "المضخات", "مجموعة مضخات حريق (كهربائية وديزل ومضخة ضغط) مع اللوحات", "Fire pump set (electric, diesel, jockey)", "طقم", (G) => 1, "NFPA 20", "sbc801");
+  add("ff_pipe", "ff", "المضخات", "الخطوط الرئيسية والصواعد لشبكة الحريق", "Fire mains and risers", "م.ط", (G) => G.xs ? ceil(G.Pm * 1.1 + 30) : (ceil(G.Pm * 1.3 + G.F * G.fh * G.stairs + 80)), "الخط الحلقي والصواعد", "sbc801");
   add("ff_ext", "ff", "الطفايات", "طفايات يدوية (بودرة وثاني أكسيد الكربون)", "Portable extinguishers", "عدد", (G) => ceil(G.gfa / 150) + 10, "طفاية لكل 150 م²", "sbc801");
   add("ff_kitch", "ff", "الطفايات", "نظام إطفاء بالكيماويات الرطبة لهود المطبخ", "Wet chemical kitchen hood system", "طقم", (G) => G.isHosp ? 1 : 0, "المطبخ المركزي", "sbc801");
   add("ff_clean", "ff", "الطفايات", "نظام إطفاء بالغاز النظيف لغرف الخوادم والكهرباء", "Clean agent system for server and electrical rooms", "م³", (G) => R1(80 + G.F * 30), "حجم غرف الخوادم والكهرباء الرئيسية", "sbc801", "clean");
@@ -437,7 +440,7 @@
   add("ex_land", "ext", "التشجير", "تشجير وتنسيق حدائق مع شبكة الري بالتنقيط", "Landscaping with drip irrigation", "م²", (G) => ceil(G.site * 0.15), "15% من الموقع", "team");
   add("ex_storm", "ext", "الشبكات الخارجية", "تصريف مياه الأمطار بالقنوات والمصافي", "Storm water drainage", "م.ط", (G) => ceil(G.sitePer * 0.6), "قنوات حول الطرق", "sbc701");
   add("ex_wnet", "ext", "الشبكات الخارجية", "شبكة مياه خارجية وحنفيات حريق", "External water network", "م.ط", (G) => ceil(G.sitePer * 0.6), "من الخزان إلى المبنى والحدائق", "sbc701");
-  add("ex_conn", "ext", "الشبكات الخارجية", "توصيل الخدمات العامة (كهرباء ومياه وصرف واتصالات)", "Utility connections", "طقم", (G) => R1((4) * G.sf), "أربع توصيلات", "team");
+  add("ex_conn", "ext", "الشبكات الخارجية", "توصيل الخدمات العامة (كهرباء ومياه وصرف واتصالات)", "Utility connections", "طقم", (G) => 4, "أربع توصيلات", "team");
   add("ex_waste", "ext", "المباني الخدمية", "غرفة تخزين النفايات الطبية المؤقتة المبردة", "Refrigerated medical waste store", "م²", (G) => G.isHosp ? ceil(20 + G.beds * 0.1) : 8, "منظمة الصحة العالمية: الإدارة الآمنة للنفايات", "who");
   add("ex_sub", "ext", "المباني الخدمية", "مبنى المحطة الكهربائية والمولدات والخزانات", "Substation, generator and tank building", "م²", (G) => ceil(60 + G.kva / 25), "حسب عدد المحولات والمولدات", "sbc401");
 
@@ -476,6 +479,8 @@
   add("pre_bwic", "pre", "متطلبات عامة", "أعمال الإنشاءات المرتبطة بالأنظمة (فتحات وقواعد معدات وتنسيق)", "Builders work in connection with services", "%", (G) => [1, 1.5, 1.5][G.lv], "1% و1.5% من قيمة الأعمال", "team");
   add("pre_doc", "pre", "متطلبات عامة", "مخططات التنفيذ وكما نفذ وأدلة التشغيل والتدريب", "Shop drawings, as-builts, O&M manuals and training", "%", (G) => [0.8, 1, 1.5][G.lv], "0.8% و1% و1.5% من قيمة الأعمال حسب المستوى", "team");
 
+  // central plant: the set is counted whole and its price follows the capacity factor of the building (G.sf)
+  const SIZED = ["ele_mdb", "hv_chwt", "hv_kexh", "pl_hwr", "pl_boost", "pl_trans", "pl_ro", "mg_comp", "mg_vacp", "mg_agssp", "ff_pump", "ex_conn"];
   const ITEM = Object.fromEntries(IT.map(i => [i.id, i]));
 
   // ---------------------------------------------------------------- build
@@ -497,6 +502,8 @@
     if (!(ov.opt && ov.opt.chill != null) && G.gfa > 20000) O.chill = 1;   // large hospitals: central chilled water plant
     if (!(ov.opt && ov.opt.stp != null) && G.beds < 50) O.stp = 0;          // small facilities: septic tank and soakaway
     if (!(ov.opt && ov.opt.wtu != null) && G.beds < 50) O.wtu = 0;
+    // small buildings leave out the large hospital systems, and small outpatient centres take water from the network; every option can be switched on
+    if (G.lt) ["bms", "acs", "clean", "orpan", "pa"].concat(G.xs && !G.isHosp ? ["well", "bwro"] : []).forEach(k => { if (!(ov.opt && ov.opt[k] != null)) O[k] = 0; });
     G.gens = stdGen(G.essKva);
     const S = struct(G);
     const rates = (A && A.works && A.works.rates) || {};
@@ -511,12 +518,12 @@
       q0 = it.u === "طن" || it.u.startsWith("م") || it.u.startsWith("ك") || it.u === "لتر" ? Math.round(q0 * 10) / 10 : Math.round(q0);
       if (!(q0 > 0)) return;
       const r = rates[it.id];
-      const p0 = r ? Number(r[lv]) || 0 : 0;
+      const sized = G.sf < 1 && SIZED.includes(it.id), p0 = (r ? Number(r[lv]) || 0 : 0) * (sized ? G.sf : 1);
       const q = ov.q && ov.q[it.id] != null ? Number(ov.q[it.id]) : q0;
       const pOv = ov.p && ov.p[it.id] != null ? Number(ov.p[it.id]) : null;
       const p = pOv != null ? pOv : p0;
       const off = !!(ov.off && ov.off.includes(it.id));
-      lines.push({ id: it.id, d: it.d, s: it.s, ar: it.ar, en: it.en, u: it.u, q0, q, p0, p, amt: off ? 0 : q * p, off, edited: q !== q0 || pOv != null, basis: it.basis, ref: it.ref, missing: !r });
+      lines.push({ id: it.id, d: it.d, s: it.s, ar: it.ar, en: it.en, u: it.u, q0, q, p0, p, amt: off ? 0 : q * p, off, edited: q !== q0 || pOv != null, basis: it.basis + (sized ? "، بسعة مكافئة لحجم المبنى" : ""), ref: it.ref, missing: !r });
     });
     // preliminaries as a percentage of all other works
     const base = lines.reduce((s, l) => s + l.amt, 0);

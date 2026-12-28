@@ -83,7 +83,7 @@ test("the uncertainty card answers in plain words and its bars can be tapped to 
 test("a final estimate below the works bill area keeps the building per m2 value unconfirmed", async ({ page }) => {
   test.setTimeout(90000);
   const errors = await openApp(page, { works: true });
-  await page.fill("#in-units", "10"); await page.locator("#in-units").dispatchEvent("input"); await page.locator("#in-units").dispatchEvent("change");
+  await page.fill("#in-units", "7"); await page.locator("#in-units").dispatchEvent("input"); await page.locator("#in-units").dispatchEvent("change");
   await page.locator("#in-cls .chip").nth(1).click();
   await expect(page.locator("#cls-note")).toContainText("بسعر المتر المربع");
   await page.locator("#in-cls .chip").nth(2).click();

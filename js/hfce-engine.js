@@ -67,7 +67,7 @@ function computeProject(inp, A) {
   // detailed bills at the typical capacity) times the quantity, adjusted for size. Building per m2: RSMeans Square Foot
   // Project Size Modifier; equipment and furniture from the equipment bill at the entered capacity. The detailed level prices the bills.
   const SM = sizeMod(t, n, area, gfaC), lv = Number(inp.level) | 0;
-  const rbq = /سرير|كرسي|عيادة|غرفة/.test(t.unit) && !t.eqByArea && !capU(t) ? null : refBoq(t, C, lv, A), rwk = cls === 1 && gfaC > 0 && worksOn(A, C) && worksFits(t, area) ? (refWorks(t, C, lv, A) || refWorks(t, C, lv, A, Math.ceil(1500 / gfaC))) : null;
+  const rbq = /سرير|كرسي|عيادة|غرفة/.test(t.unit) && !t.eqByArea && !capU(t) ? null : refBoq(t, C, lv, A), rwk = cls === 1 && gfaC > 0 && worksOn(A, C) && worksFits(t, area) ? (refWorks(t, C, lv, A) || refWorks(t, C, lv, A, Math.ceil(WK_MIN / gfaC))) : null;
   // equipment at the entered capacity: the equipment bill itself (items per bed, chair or room, fixed items and a minimum
   // count per item), the same bill the detailed level prices; the capacity exponent stays only for types without a bill
   const pbq = rbq && capU(t) && eqUnits > 0 ? boqOf(t, eqUnits, null, A, C, lvl) : null, CFE = pbq ? 1 : capF(t, eqUnits);
@@ -148,7 +148,7 @@ function rangeOf(R) {
 }
 // the bills stay open for review in a preliminary estimate: the review pages compute them at the detailed level
 const detR = () => computeProject(+inp.cls === 1 ? Object.assign({}, inp, { cls: 2 }) : inp, A);
-const WK_PM = "الأعمال الإنشائية هنا بسعر المتر المربع، لأن جدول الأعمال التفصيلي يعمل في اليمن للمستشفيات والمراكز من مساحة 1,500 م².";
+const WK_PM = "الأعمال الإنشائية هنا بسعر المتر المربع، لأن جدول الأعمال التفصيلي يعمل في اليمن للمستشفيات والمراكز من مساحة 800 م².";
 const CLS_NOTE = ["", "التقدير الحالي مبدئي بسعر المتر المربع وتكلفة التجهيز للوحدة، والجدول التفصيلي هنا للمراجعة ولا يدخل في الإجمالي.",
   "جداول كميات تفصيلية تشتق كمياتها من البرنامج الوظيفي، لمرحلة التصميم المبدئي.", "الكميات من المخططات والأسعار من العروض تدخل في البنود فتصبح مؤكدة، ويضيق المدى كلما زادت."];
 // the estimate level selector, the same on the calculator, the bills, the works and the deliverables
@@ -171,10 +171,10 @@ document.addEventListener("change", ev => {
 const clsTxt = R => { const c = CLS[R && (R.eff || R.cls) || 2]; return `تقدير ${c.ar} (${c.aace})` + (R && R.pend ? `، في طريقه للنهائي، المؤكد ${Math.floor(R.conf * 100 + 1e-9)}%` : ""); };
 // works bill of quantities: applies where the server has unit rates for the country (Yemen for now)
 function worksOn(A, C) { return !!(window.HFCE_WORKS && A.works && A.works.rates && (A.works.countries || ["YE"]).includes(C.id)); }
-// detailed works apply to hospitals and medical centres with a planning programme, from 1,500 m2;
-// relief, prefabricated and mobile facilities and smaller buildings keep the rate per m2
-const WK_SKIP = ["Field / Prefabricated Hospital", "Ambulance Station", "Mobile Clinic", "Isolation / Epidemic Treatment Centre", "Therapeutic Feeding Centre"];
-function worksFits(t, area) { const B = window.HFCE_BOQ; return !!(B && B.TYPE[t.en]) && !WK_SKIP.includes(t.en) && area >= 1500; }
+// detailed works apply to hospitals and medical centres with a planning programme, from WK_MIN m2 (small buildings take a lighter bill);
+// relief, prefabricated and mobile facilities, primary care and smaller buildings keep the rate per m2
+const WK_SKIP = ["Field / Prefabricated Hospital", "Ambulance Station", "Health Unit (PHC)", "Comprehensive Health Center (PHC)", "Mobile Clinic", "Isolation / Epidemic Treatment Centre", "Therapeutic Feeding Centre"], WK_MIN = 800;
+function worksFits(t, area) { const B = window.HFCE_BOQ; return !!(B && B.TYPE[t.en]) && !WK_SKIP.includes(t.en) && area >= WK_MIN; }
 function worksOf(t, n, area, inp, A, C, lv) {
   if (!worksOn(A, C) || !(area > 0) || !worksFits(t, area)) return null;
   const ov = inp && inp.works && inp.works.t === t.en ? inp.works : null;
@@ -1582,7 +1582,7 @@ const WK_GRP = { "@b": "أعمال المبنى", "@m": "الأعمال المي
 // a line belongs to a review group: building or site works by group, mechanical works by parent discipline
 const wkInGrp = (l, g) => g === "@m" ? WK.DISC[l.d].par === "mech" : WK.DISC[l.d].grp === g.slice(1);
 const WK_GEO = [
-  ["floors", "عدد الأدوار", 1, 1, "الافتراضي دوران: أرضي وأول"],
+  ["floors", "عدد الأدوار", 1, 1, "الافتراضي دور واحد لأقل من 3,000 م²، ودوران لما فوقها"],
   ["fh", "ارتفاع الدور (م)", 0.1, 3, "من منسوب البلاطة إلى البلاطة"],
   ["rock", "نسبة الحفر الصخري (%)", 1, 0, "من تقرير التربة"],
   ["soilrep", "سماكة إحلال التربة (م)", 0.1, 0, "صفر إذا لم يطلبها تقرير التربة"],
@@ -1637,7 +1637,7 @@ function renderWorks() {
   if (!W) {
     $("wk-none-why").textContent = !worksOn(A, R.C) ? "تفصيل الأعمال الإنشائية متاح حاليا لمشاريع اليمن، وتسعر بقية الدول بسعر المتر المربع كما في السابق."
       : !(R.area > 0) ? "أدخل عدد الوحدات أو المساحة في الحاسبة ليظهر الجدول."
-      : "التفصيل متاح للمستشفيات والمراكز الطبية من 1,500 م² فأكثر. هذا النوع أو هذا الحجم يسعر بسعر المتر المربع كما في السابق.";
+      : "التفصيل متاح للمستشفيات والمراكز الطبية من 800 م² فأكثر. هذا النوع أو هذا الحجم يسعر بسعر المتر المربع كما في السابق.";
     return;
   }
   const lf = R.loc.f, col = R.cols[inp.scope] || R.cols[0], tot = (W.b + W.x) * lf, area = R.area;
