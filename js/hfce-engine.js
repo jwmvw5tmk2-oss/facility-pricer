@@ -4825,6 +4825,10 @@ $("btn-export").addEventListener("click", async () => {
   }
   btn.disabled = false;
 });
+// a page of the application prints in the white theme whatever the theme on the screen; the documents keep their own sheets
+{ let was = ""; const root = document.documentElement;
+  window.addEventListener("beforeprint", () => { const t = root.dataset.theme; if (t && t !== "light" && !/print/.test(document.body.className)) { was = t; root.dataset.theme = "light"; } });
+  window.addEventListener("afterprint", () => { if (was) { root.dataset.theme = was; was = ""; } }); }
 $("btn-print").addEventListener("click", () => {
   const d = document.querySelector("details.params"); const was = d.open; d.open = true;
   // closed again when printing ends: the desktop app prints without blocking the page
