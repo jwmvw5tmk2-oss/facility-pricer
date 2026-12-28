@@ -265,7 +265,7 @@
   add("arc_cub", "arc", "الحماية والمتفرقات", "قواطع دورات مياه عامة من ألواح HPL", "HPL toilet cubicle partitions", "عدد", (G) => G.xs ? 3 + ceil(G.opd / 4) : (G.F * 6 + ceil(G.opd / 4)), "دورات المياه العامة", "moh");
   add("arc_tacc", "arc", "الحماية والمتفرقات", "إكسسوارات دورات المياه ومقابض ذوي الإعاقة", "Toilet accessories and grab bars", "طقم", (G) => G.toilets, "طقم لكل دورة مياه", "sbc201");
   add("arc_sign", "arc", "الحماية والمتفرقات", "لوحات إرشادية داخلية وخارجية وأرقام الغرف", "Wayfinding and room signage", "عدد", (G) => G.rooms + G.F * 12, "لوحة لكل غرفة + لوحات توجيه", "moh");
-  add("arc_fit", "arc", "التجهيزات الثابتة", "أعمال نجارة ثابتة: كاونترات التمريض والاستقبال وخزائن الغرف ومناضد المغاسل", "Fixed joinery: nurse stations, reception counters, built-in casework", "م.ط", (G) => G.nu * 14 + G.opd * 2.5 + G.lab * 12 + ceil(G.beds * 0.4) + 30 * min(1, G.gfa / 1500), "محطة تمريض 14 م لكل وحدة + خزائن العيادات والمختبرات", "fgi");
+  add("arc_fit", "arc", "التجهيزات الثابتة", "أعمال نجارة ثابتة: كاونترات التمريض والاستقبال وخزائن الغرف ومناضد المغاسل", "Fixed joinery: nurse stations, reception counters, built-in casework", "م.ط", (G) => (G.eqCount ? 0 : G.nu * 14) + G.opd * 2.5 + G.lab * 12 + ceil(G.beds * 0.4) + (G.eqRecep ? 0 : 30 * min(1, G.gfa / 1500)), "محطة تمريض 14 م لكل وحدة + خزائن العيادات والمختبرات", "fgi");
   add("arc_orwall", "arc", "التجهيزات الثابتة", "ألواح جدران معيارية معقمة لغرف العمليات والعزل", "Modular clean-room wall panels, theatres and isolation", "م²", (G) => G.or * 95 + G.iso * 0 + G.cath * 80, "محيط غرفة العمليات × ارتفاعها", "fgi", "orpan");
   add("arc_glz", "arc", "التجهيزات الثابتة", "حواجز زجاجية داخلية ونوافذ رؤية مقاومة للكسر", "Internal glazed screens and vision panels", "م²", (G) => ceil(G.gfa * 0.02), "2% من المساحة", "fgi");
   add("arc_cold", "arc", "التجهيزات الثابتة", "غرف تبريد وتجميد للمطبخ والصيدلية وبنك الدم والثلاجة", "Cold and freezer rooms", "م²", (G) => G.isHosp ? ceil(20 + G.beds * 0.25) : 0, "المطبخ والصيدلية والمشرحة", "ihfg");
@@ -479,6 +479,9 @@
   add("pre_bwic", "pre", "متطلبات عامة", "أعمال الإنشاءات المرتبطة بالأنظمة (فتحات وقواعد معدات وتنسيق)", "Builders work in connection with services", "%", (G) => [1, 1.5, 1.5][G.lv], "1% و1.5% من قيمة الأعمال", "team");
   add("pre_doc", "pre", "متطلبات عامة", "مخططات التنفيذ وكما نفذ وأدلة التشغيل والتدريب", "Shop drawings, as-builts, O&M manuals and training", "%", (G) => [0.8, 1, 1.5][G.lv], "0.8% و1% و1.5% من قيمة الأعمال حسب المستوى", "team");
 
+  // systems priced in the equipment bill: the works bill leaves them out when the facility has them there (works item: equipment item)
+  const IN_EQ = { pl_ro: "ro", lc_ncbed: "ncall", lc_ncpull: "ncall", lc_ncdome: "ncall", lc_ncmst: "ncall", lc_ncblue: "ncall", lc_sw: "net", lc_core: "net", lc_ap: "net" };
+  const FIT = ["أعمال نجارة ثابتة: خزائن الغرف والعيادات ومناضد المغاسل والمختبرات", "Fixed joinery: room and clinic cabinets, wash and laboratory benches", "خزائن الغرف والعيادات والمختبرات، والكاونترات في جدول التجهيز"];
   // central plant: the set is counted whole and its price follows the capacity factor of the building (G.sf)
   const SIZED = ["ele_mdb", "hv_chwt", "hv_kexh", "pl_hwr", "pl_boost", "pl_trans", "pl_ro", "mg_comp", "mg_vacp", "mg_agssp", "ff_pump", "ex_conn"];
   const ITEM = Object.fromEntries(IT.map(i => [i.id, i]));
@@ -507,13 +510,15 @@
     G.gens = stdGen(G.essKva);
     const S = struct(G);
     const rates = (A && A.works && A.works.rates) || {};
-    const lines = [];
+    const lines = [], bq = window.HFCE_BOQ ? window.HFCE_BOQ.build(t, n, null) : null, eq = new Set(bq ? bq.lines.map(l => l.id) : []);
+    G.eqCount = eq.has("nstat"); G.eqRecep = eq.has("recep");          // counters of nurse stations and reception come with the furniture
     // lifts first: other quantities depend on the count
     ["vt_bed", "vt_pass", "vt_serv"].forEach(id => { G.lifts += Math.max(0, Math.round(ITEM[id].q(G, S, O))); });
     IT.forEach(it => {
       if (it.u === "%") return;
       if (it.opt && !O[it.opt]) return;
       if (lv < it.tmin) return;
+      if (IN_EQ[it.id] && eq.has(IN_EQ[it.id])) return;
       let q0 = it.q(G, S, O);
       q0 = it.u === "طن" || it.u.startsWith("م") || it.u.startsWith("ك") || it.u === "لتر" ? Math.round(q0 * 10) / 10 : Math.round(q0);
       if (!(q0 > 0)) return;
@@ -523,7 +528,8 @@
       const pOv = ov.p && ov.p[it.id] != null ? Number(ov.p[it.id]) : null;
       const p = pOv != null ? pOv : p0;
       const off = !!(ov.off && ov.off.includes(it.id));
-      lines.push({ id: it.id, d: it.d, s: it.s, ar: it.ar, en: it.en, u: it.u, q0, q, p0, p, amt: off ? 0 : q * p, off, edited: q !== q0 || pOv != null, basis: it.basis + (sized ? "، بسعة مكافئة لحجم المبنى" : ""), ref: it.ref, missing: !r });
+      const fit = it.id === "arc_fit" && G.eqCount && G.eqRecep;
+      lines.push({ id: it.id, d: it.d, s: it.s, ar: fit ? FIT[0] : it.ar, en: fit ? FIT[1] : it.en, u: it.u, q0, q, p0, p, amt: off ? 0 : q * p, off, edited: q !== q0 || pOv != null, basis: (fit ? FIT[2] : it.basis) + (sized ? "، بسعة مكافئة لحجم المبنى" : ""), ref: it.ref, missing: !r });
     });
     // preliminaries as a percentage of all other works
     const base = lines.reduce((s, l) => s + l.amt, 0);

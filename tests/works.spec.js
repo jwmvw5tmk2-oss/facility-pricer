@@ -89,3 +89,25 @@ test("the works bill prices buildings from 800 m2 and the note says so", async (
   await set(7); await expect(page.locator("#cls-note")).toContainText("800 م²");
   expect(errors).toEqual([]);
 });
+
+test("a system in the equipment bill is not counted again in the works bill", async ({ page }) => {
+  await openApp(page);
+  const DUP = { ro: ["pl_ro"], ncall: ["lc_ncbed", "lc_ncpull", "lc_ncdome", "lc_ncmst", "lc_ncblue"], net: ["lc_sw", "lc_core", "lc_ap"] };
+  const has = (page, t, n) => page.evaluate(([t, n]) => { const b = window.HFCE_BOQ.build(t, n, null); return b ? b.lines.map(l => l.id) : []; }, [t, n]);
+  for (const [en, n, a] of [["General Hospital", 100, 10000], ["Rural / District Hospital", 35, 2800], ["Specialty Polyclinic", 40, 2400], ["Hemodialysis Center", 40, 1200]]) {
+    const e = await has(page, T(en, 100), n), b = await bill(page, T(en, 100), n, a);
+    for (const [k, ids] of Object.entries(DUP)) if (e.includes(k)) for (const id of ids) expect(b.q[id] || 0, `${en} ${id}`).toBe(0);
+    // cabling, data points and racks stay with the building
+    for (const id of ["lc_dpt", "lc_rack"]) expect(b.q[id], `${en} ${id}`).toBeGreaterThan(0);
+  }
+  // a facility whose equipment bill has no nurse call keeps it in the works bill
+  const x = await page.evaluate(() => {
+    const W = window.HFCE_WORKS, B = window.HFCE_BOQ, A = { works: { rates: Object.fromEntries(W.IT.map(i => [i.id, [1, 1, 1]])) } }, o = B.build, t = { en: "General Hospital", gfa: 100, cat: 0, unit: "سرير" };
+    const q = r => Object.fromEntries(r.lines.map(l => [l.id, l.q])), a = q(W.build(t, 100, 10000, 1, A, null));
+    B.build = (...z) => { const r = o(...z); r.lines = r.lines.filter(l => !["ncall", "nstat", "recep"].includes(l.id)); return r; };
+    const b = q(W.build(t, 100, 10000, 1, A, null)); B.build = o; return { a, b };
+  });
+  expect(x.a.lc_ncbed || 0).toBe(0); expect(x.b.lc_ncbed).toBeGreaterThan(0);
+  // counters of nurse stations and reception leave the joinery, the room cabinets stay
+  expect(x.a.arc_fit).toBeGreaterThan(0); expect(x.b.arc_fit).toBeGreaterThan(x.a.arc_fit + 30);
+});
