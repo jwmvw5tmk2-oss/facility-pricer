@@ -2,11 +2,12 @@
 const cfg = require("./fake-config.js");
 
 // works: true adds an invented flat rate to every works item, so the detailed works bill is built (these numbers are not prices)
-async function openApp(page, { en = false, cfg: c0 = cfg, works = false } = {}) {
+async function openApp(page, { en = false, cfg: c0 = cfg, works = false, block = true } = {}) {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   // only the local test server is reachable: the database, fonts and every other host are blocked
-  await page.route(url => !/^http:\/\/127\.0\.0\.1:8765\//.test(url.href), r => r.abort());
+  // (block: false leaves the requests alone, because a routed page never reaches its service worker)
+  if (block) await page.route(url => !/^http:\/\/127\.0\.0\.1:8765\//.test(url.href), r => r.abort());
   await page.addInitScript(lang => { try { localStorage.clear(); localStorage.setItem("hcp-lang", lang); } catch (e) {} }, en ? "en" : "ar");
   await page.goto("/index.html");
   await page.waitForFunction(() => typeof window.__startApp === "function" && !!window.__i18n);
