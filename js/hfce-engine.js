@@ -2775,10 +2775,10 @@ function boeEduBlob(I) {
   const R = I.R, W = R.W, E = I.E, M = I.M, Lb = I.Lb, D = DX, body = [], S = A.scope || { soft: [0.1], cont: [0.1] };
   const CF = I.cfS && typeof I.cfS === "object" ? I.cfS : null, live = CF ? cfPriceMap(CF) : {};
   const qOk = (key, q) => !!(CF && CF.qs[key] && Math.abs(Number(CF.qs[key].v) - q) < 1e-6), pOk = (key, p) => live[key] != null && Math.abs(live[key] - p) < 0.005;
-  const src = (A.edu && A.edu.src) || {}, ref = r => (Lb.REFS[r] || [r])[0];
+  const src = (A.edu && A.edu.src) || {}, own = W.lv < 2 && A.edu && A.edu.rates || {}, ref = r => (Lb.REFS[r] || [r])[0];   // own: the low and medium tiers have their own school and college rates
   const L = W.lines.filter(l => !l.off && l.amt > 0 && (l.d === "ffe" ? R.pk.f : R.pk.w)).map(l => {
     const it = Lb.ITEM[l.id] || {}, rk = it.rk, key = "d:" + l.id, pc = l.u === "%";
-    const pb = pc ? "pct" : pOk(key, l.p) ? "quote" : rk === "@bld" ? "bld" : src[l.id] ? (/تقدير|بدل تصميمي/.test(src[l.id]) ? "team" : "pub") : (A.works && A.works.cat && A.works.cat[rk]) ? wkCat(rk) : "team";
+    const pb = pc ? "pct" : pOk(key, l.p) ? "quote" : rk === "@bld" ? "bld" : src[l.id] ? (/تقدير|بدل تصميمي/.test(src[l.id]) ? "team" : "pub") : own[rk] ? "team" : (A.works && A.works.cat && A.works.cat[rk]) ? wkCat(rk) : "team";
     return { ar: l.ar, d: Lb.DISC[l.d] ? Lb.DISC[l.d].ar : "", v: l.amt, p: l.p,
       qb: pc ? "std" : qOk(key, l.q) ? "drw" : l.ref && l.ref !== "team" ? "std" : "team", qr: pc ? "" : ref(l.ref),
       pb, pr: pb === "pub" || pb === "team" && src[l.id] ? src[l.id] : pb === "guide" ? wkPrice(rk, W.lv) : "" };
@@ -2806,10 +2806,12 @@ function boeEduBlob(I) {
     const rr = Object.keys(refs).sort((a, b) => refs[b] - refs[a]);
     if (rr.length) body.push(D.table(["المعيار أو الدليل المستخدم في الكميات", "قيمة البنود (ر.س)", "النسبة"], rr.map(r => [r, fmt(refs[r]), pcv(refs[r])]), [6038, 2200, 1400], [1, 2])); }
   body.push(D.h2("4. أساس الأسعار"));
-  body.push(D.li(`أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير"}، وهي نفس أسعار بنود المنشآت الصحية للبنود المشتركة.`));
+  const ownN = Object.keys(own).length;
+  body.push(D.li(ownN ? `أسعار الأعمال: ${A.edu.rsrc || "تقدير"}. البنود التي ليس لها سعر خاص بالمدارس والكليات تأخذ سعر بنود المنشآت الصحية.` : `أسعار الأعمال: ${A.works && A.works.srcDefault || "تقدير"}، وهي نفس أسعار بنود المنشآت الصحية للبنود المشتركة.`));
   body.push(D.li("أسعار الأثاث والتجهيزات التعليمية: أسعار منشورة مؤرخة في السوق السعودي، والبنود التي لا سعر منشورا لها تقدير يستبدل بعروض الموردين."));
+  if (ownN && E.kind !== "college" && (A.edu.refs || []).length) body.push(D.table(["مدارس منشورة قورن بها الإجمالي", "القيمة (دولار)", "المصدر والتاريخ"], A.edu.refs.map(r => [r[0], fmt(r[1]), r[2]]), [4238, 1600, 3800], [1]));
   { const Y = A.works && A.works.yf;
-    if (Y && Y.f) { body.push(D.p(`${Y.method}. معامل المستوى المختار (${lv.name}) هو ${Y.f[W.lv]}.`));
+    if (Y && Y.f && !ownN) { body.push(D.p(`${Y.method}. معامل المستوى المختار (${lv.name}) هو ${Y.f[W.lv]}.`));
       body.push(D.table(["المستوى", "المعامل", "ما يمثله"], Y.comp, [1838, 1200, 6600], [1]));
       body.push(D.table(["مكون المعامل", "الأساس والمصدر"], Y.parts, [2638, 7000])); } }
   { const g = L.filter(l => (l.pb === "guide" || l.pb === "pub") && l.pr).sort((a, b) => b.v - a.v).slice(0, 40);

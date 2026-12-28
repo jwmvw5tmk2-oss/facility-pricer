@@ -239,3 +239,27 @@ test("printing the education quotation shows the sheet alone", async ({ page }) 
   await expect(page.locator("#edu-q-sheet")).toBeVisible(); await expect(page.locator("#edu-out-f")).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("schools and colleges: own rates come first, shared rates complete them, and the hospital structure is unchanged", async ({ page }) => {
+  await openEdu(page, "schools");
+  const r = await page.evaluate(() => {
+    const L = window.HFCE_EDU, A = JSON.parse(JSON.stringify(window.__eduHost.A())); A.edu = Object.assign({}, A.edu, { rates: { str_slab: [111, 222, 333] } });
+    const run = (kind, lv, o) => L.build(Object.assign({ kind, stage: "basic", ctype: "sci", students: 1000, classes: 12, spc: "", gender: "boys", lv, cls: 2, loc: 0, floors: "", year: 2026, opt: {}, q: {}, p: {}, off: [], sx: [], scope: 0, cs: {}, rh: {} }, o || {}), A);
+    const p = (W, id) => (W.lines.find(l => l.id === id) || {}).p, q = (W, id) => (W.lines.find(l => l.id === id) || {}).q || 0;
+    const lo = run("school", 0), me = run("school", 1), hi = run("school", 2), co = run("college", 1), G = { F: 2, grid: 7, cols: 20, gridLen: 200, A0: 500, fh: 3.6, gfa: 1000, stairs: 2, doors: 20, win: 50, depth: 1.6, S: 100 };
+    const a = window.HFCE_WORKS.struct(Object.assign({}, G)), b = window.HFCE_WORKS.struct(Object.assign({ load: 13, slabT: 0.22, trib: 49 }, G));
+    return { slab: [p(lo, "str_slab"), p(me, "str_slab"), p(hi, "str_slab")], bm: p(me, "str_bm"), shared: A.works.rates.str_bm[1], same: a.slab === b.slab && a.ftg === b.ftg && a.slab === 500 * 2 * 0.22,
+      t: q(me, "str_slab") / me.G.gfa, tc: q(co, "str_slab") / co.G.gfa,
+      low: ["ed_canb", "ed_court", "ex_canopy", "ex_asph", "ex_land", "arc_stone", "ed_apps"].map(k => q(lo, k)), low1: ["ex_fence", "ed_guardb", "lc_facp", "ed_desk"].map(k => q(lo, k) > 0),
+      med: ["ed_canb", "ed_court", "ex_canopy", "ex_asph", "ex_land", "arc_stone", "ed_apps", "ed_hlth", "ed_cant"].map(k => q(me, k) > 0), appu: q(co, "ed_appu"), caf: co.P.sp.find(x => x.k === "caf").area };
+  });
+  expect(r.slab).toEqual([111, 222, 333]);
+  expect(r.bm).toBe(r.shared);
+  expect(r.same).toBe(true);
+  expect(r.t).toBeCloseTo(0.16, 2); expect(r.tc).toBeCloseTo(0.2, 2);
+  expect(r.low).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  expect(r.low1).toEqual([true, true, true, true]);
+  expect(r.med.every(Boolean)).toBe(true);
+  expect(r.appu).toBeGreaterThan(0);
+  expect(r.caf).toBe(300);
+});

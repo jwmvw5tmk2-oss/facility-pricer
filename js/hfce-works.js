@@ -166,7 +166,7 @@
   // structural sizing from the planning geometry (preliminary, SBC 301/304 typical loads)
   function struct(G) {
     const S = {};
-    const trib = G.grid * G.grid, P = G.F * trib * 13 + trib * 6;   // kN per column (13 kPa per floor incl. hospital live load, roof 6)
+    const trib = G.trib || G.grid * G.grid, P = G.F * trib * (G.load || 13) + trib * 6;   // kN per column (13 kPa per floor incl. hospital live load, roof 6)
     const q = 150;                                                    // allowable bearing (kPa), replace by the soil report
     S.B = max(1.4, Math.sqrt(P / q)); S.tf = 0.5 + 0.1 * G.F;
     S.ftg = G.cols * S.B * S.B * S.tf;
@@ -177,7 +177,7 @@
     const cs = G.lt && G.F === 1 ? 0.3 * 0.5 : G.F <= 2 ? 0.4 * 0.6 : G.F <= 4 ? 0.5 * 0.7 : 0.6 * 0.8;
     S.col = G.cols * G.F * cs * G.fh;
     S.bm = G.gridLen * G.F * (G.lt ? 0.3 * 0.5 : 0.4 * 0.55);
-    S.slab = G.A0 * G.F * 0.22;
+    S.slab = G.A0 * G.F * (G.slabT || 0.22);
     S.stair = G.stairs * G.F * 4.0;
     S.lint = (G.doors + G.win / 2.4) * 0.2 * 0.25 * 1.6;
     S.screed = G.A0 * 0.08;
