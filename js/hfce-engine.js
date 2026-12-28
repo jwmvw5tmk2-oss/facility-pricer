@@ -1673,7 +1673,7 @@ function renderWorks() {
     return dTile("@m", EN ? "Mechanical works" : "الأعمال الميكانيكية", mT, " grp", EN ? "Review all mechanical lines" : "مراجعة كل بنود الأعمال الميكانيكية", "") + one;
   }).join("");
   $("wk-basis").innerHTML = EN ? `<span>${esc(tiers.desc || "")}</span>. Quantities are calculated from the functional programme (beds, rooms and departments) and from an assumed building geometry that can be edited, using ratios from the Saudi Building Code SBC, FGI, ASHRAE 170, NFPA and WHO. ` +
-    `Prices are in Saudi riyals at ${A.works.baseYear || A.baseYear} prices, supply and installation included, for the main cities${lf !== 1 ? `, multiplied by the location factor ${lf.toFixed(2)}` : ""}. Each rate comes from a published cost guide for the Saudi market (Currie &amp; Brown 2024, AECOM 2024 and Turner &amp; Townsend 2025) or from its system costs, multiplied by the Yemen factor of the level, which follows the AACE location factor method. Items without a published rate carry an estimate based on the guides.` +
+    `Prices are in Saudi riyals at ${A.works.baseYear || A.baseYear} prices, supply and installation included, for the main cities${lf !== 1 ? `, multiplied by the location factor ${lf.toFixed(2)}` : ""}. Each rate starts from a published cost guide for the Saudi market (Currie &amp; Brown 2024, AECOM 2024 and Turner &amp; Townsend 2025) multiplied by the Yemen factor of the level, which follows the AACE location factor method. It is then compared with a price built from supply, freight, installation and margin and with published prices, and the lower is taken where the guide price is above them.` +
     (md ? `<br><b>${esc(SCN[md])}:</b> each item of the new build of the same facility at a renewal share set by the rehabilitation level and at the same unit rate. The structure stays apart from repairs; removal, structural repairs and working inside an existing building are added, and preliminaries are calculated on the rehabilitation value. The renewal shares are estimates, edited per item in the quantity column after the technical survey of the building.` : "")
     : `المستوى ${esc(R.lvl.name)}: ${esc(tiers.desc || "")}. الكميات محسوبة من البرنامج الوظيفي (الأسرة والغرف والأقسام) ومن هندسة مبنى افتراضية قابلة للتعديل، بنسب كود البناء السعودي SBC و FGI و ASHRAE 170 و NFPA ومنظمة الصحة العالمية. ` +
     `الأسعار بالريال السعودي بأسعار ${A.works.baseYear || A.baseYear} شاملة التوريد والتركيب للمدن الرئيسية${lf !== 1 ? `، ومضروبة في معامل الموقع ${lf.toFixed(2)}` : ""}. ${esc(A.works.note || "")}` +
@@ -1746,7 +1746,7 @@ function renderWorks() {
       if (l.s !== sec) { html += subRow(); sec = l.s; secT = 0; secN = 0; html += `<tr class="wk-sec"><td></td><td colspan="7">${esc(sec)}</td></tr>`; }
       secN++; if (!l.off) secT += l.amt;
       const pc = l.u === "%", cls = (l.off ? "off " : "") + (l.edited ? "ed " : "");
-      html += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(EN ? l.en : l.ar)}${!EN ? `<span class="en">${esc(l.en)}</span>` : ""}${l.missing ? `<small class="bq-was" style="text-decoration:none">لا يوجد سعر معتمد لهذا البند</small>` : ""}</td>
+      html += `<tr class="${cls}"><td class="n">${no}</td><td>${esc(EN ? l.en : l.ar)}${!EN ? `<span class="en">${esc(l.en)}</span>` : ""}${l.missing ? `<small class="bq-was" style="text-decoration:none">لا يوجد سعر معتمد لهذا البند</small>` : ""}${pc ? "" : cfTag(cfOf(l.id))}</td>
         <td>${esc(EN && l.u === "م" ? "m" : l.u)}</td>
         <td class="n">${md && (l.sh != null || l.rhx) ? (l.rhx
           ? `<input type="number" min="0" max="50" step="0.5" value="${l.q}" data-k="${l.id}" data-f="rh" aria-label="النسبة" ${l.off ? "disabled" : ""}>${l.q !== l.q0 ? `<small class="bq-was">${l.q0}</small>` : ""}`
@@ -1754,7 +1754,7 @@ function renderWorks() {
           : `<input type="number" min="0" step="${pc ? 0.1 : "any"}" value="${l.q}" data-k="${l.id}" data-f="q" aria-label="الكمية" ${l.off ? "disabled" : ""}>${l.q !== l.q0 ? `<small class="bq-was">${l.q0}</small>` : ""}`}</td>
         <td class="n">${pc ? `<span class="hint">${l.rhx ? esc(l.basis) : "من قيمة الأعمال"}</span>` : `<input type="number" min="0" step="any" value="${Math.round(l.p * 100) / 100}" data-k="${l.id}" data-f="p" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>${l.p !== l.p0 ? `<small class="bq-was">${fmt(l.p0)}</small>` : ""}`}</td>
         <td class="n">${fmt(l.amt)}</td>
-        <td><span class="wk-src">${esc(l.basis)}<br>${esc(wkRef(l.ref))}<br>السعر: ${esc(wkPrice(l.id, W.lv))}</span></td>
+        <td><span class="wk-src">${esc(l.basis)}<br>${esc(wkRef(l.ref))}<br>${TT("السعر", "Price")}: ${esc(wkPrice(l.id, W.lv))}</span>${pc ? "" : cfSrc(cfOf(l.id))}</td>
         <td>${l.off ? `<button type="button" class="linkbtn" data-act="on" data-key="${l.id}">استعادة</button>` : `<button type="button" class="linkbtn danger" data-act="off" data-key="${l.id}">حذف</button>`}${l.edited ? ` <button type="button" class="linkbtn" data-act="undo" data-key="${l.id}" title="القيمة القياسية">↺</button>` : ""}</td></tr>`;
     });
     html += subRow();
@@ -2533,8 +2533,15 @@ const DX = (() => {
 // cost guide, calibrated equipment library, team estimate); values at base prices before the location factor
 const BOE_Q = { drw: "من مخططات المشروع (قالب الكميات)", std: "معيار أو دليل تصميم منشور", team: "تقدير" };
 // price source of a works item: published guide, system cost in a guide, or team estimate calibrated on guides; the Saudi price and the Yemen factor of the level
+// class 4: a price built from supply, freight, installation and margin. A tier still at the guide price keeps the class of the guide (cat0)
+function wkCls(id, lv) {
+  const W = A.works || {}, c = W.cat && W.cat[id]; if (c !== 4 || lv == null) return c;
+  const g = W.gs && W.gs[id], f = W.yf && W.yf.f ? W.yf.f[lv] : null, r = W.rates && W.rates[id] && W.rates[id][lv];
+  return W.cat0 && W.cat0[id] && g > 0 && f > 0 && Math.abs(r / (g * f) - 1) < 0.01 ? W.cat0[id] : 4;
+}
 function wkPrice(id, lv) {
-  const W = A.works || {}, c = W.cat && W.cat[id], g = W.gs && W.gs[id], f = W.yf && W.yf.f ? W.yf.f[lv] : null;
+  const W = A.works || {}, c = wkCls(id, lv), g = W.gs && W.gs[id], f = W.yf && W.yf.f ? W.yf.f[lv] : null;
+  if (c === 4) return bqEN() ? "Estimate built from supply, freight, installation and margin in Aden, compared with prices published up to December 2026, for the item or one of its kind" : (W.catTxt && W.catTxt[4]) || "تقدير";
   if (!c) return W.src && W.src[id] ? W.src[id] : (W.srcDefault || "");
   const name = c === 1 && W.src && W.src[id] ? W.src[id] : (W.catTxt && W.catTxt[c]) || "";
   return `${name}: ${fmt(g)} ر.س في السعودية${f != null ? ` × معامل اليمن ${f}` : ""}`;
@@ -2544,7 +2551,14 @@ const BOE_P = { quote: "عرض مورد", guide: "سعر معلن", pub: "سعر
 // the rows of [class, count, value] put together when they read the same
 const boeSame = (rows, map) => { const m = {}; rows.forEach(([b, n, v]) => { const q = m[map[b]] = m[map[b]] || [0, 0]; q[0] += n; q[1] += v; }); return Object.keys(m).map(k => [k, m[k][0], m[k][1]]); };
 // evidence class of a works item price: 1 guide, 2 system cost in a guide, 3 team estimate calibrated on guides
-function wkCat(id) { const W = A.works || {}, c = W.cat && W.cat[id]; return c === 1 ? "guide" : c === 2 ? "sys" : c === 3 ? "teamg" : W.src && W.src[id] ? "guide" : "team"; }
+function wkCat(id, lv) { const W = A.works || {}, c = wkCls(id, lv); return c === 1 ? "guide" : c === 2 ? "sys" : c === 3 ? "teamg" : c === 4 ? "team" : W.src && W.src[id] ? "guide" : "team"; }
+// confidence of a works item price (data.works.conf): its review code, class, confidence and the published prices it was compared with.
+// A weak one is marked beside the item with its reason; a price kept apart (alt) is shown and never enters the total
+const cfOf = id => ((A.works || {}).conf || {})[id] || null;
+const cfTag = c => c && c.cf === "low" ? `<small class="cf-weak" data-no-tr><b>${bqEN() ? "Low confidence" : "ثقة ضعيفة"}</b> ${esc(bqEN() ? c.whyEn || c.why : c.why)}</small>` : "";
+const cfLinks = src => (src || []).filter(x => /^https:\/\//.test(x[1] || "")).map(x => `<a href="${esc(x[1])}" target="_blank" rel="noopener noreferrer">${esc(bqEN() && x[3] ? x[3] : x[0])}</a>${x[2] ? "" : bqEN() ? " (not opened)" : " (لم يفتح)"}`).join(bqEN() ? ", " : "، ");
+const cfSrc = c => { if (!c) return ""; const lk = cfLinks(c.src), lv = { low: ["ضعيفة", "low"], mid: ["متوسطة", "medium"] }[c.cf] || ["", ""];
+  return `<span class="cf-src" data-no-tr>${esc(c.z)}${bqEN() ? `, estimate, ${lv[1]} confidence.` : `، تقدير، الثقة ${lv[0]}.`}${lk ? ` ${bqEN() ? "Compared with" : "قورن مع"}: ${lk}` : ""}${(c.alt || []).map(a => `<br>${esc(bqEN() ? a.en : a.ar)}: <span class="num">${a.v.map(fmt).join(" / ")}</span> ${bqEN() ? "SAR (low / medium / high), priced apart and outside the total" : "ر.س (أدنى / متوسط / أعلى)، سعر منفصل خارج الإجمالي"}`).join("")}</span>`; };
 function boeLines(RB, k) {
   const CF = inp.cf && inp.cf.t === RB.t.en ? inp.cf : null, live = CF ? cfPriceMap(CF) : {}, out = [];
   const qOk = (key, q) => !!(CF && CF.qs[key] && Math.abs(Number(CF.qs[key].v) - q) < 1e-6), pOk = (key, p) => live[key] != null && Math.abs(live[key] - p) < 0.005;
@@ -2553,7 +2567,7 @@ function boeLines(RB, k) {
     const key = pre + l.id, pc = l.u === "%";
     out.push({ g: "w", ar: l.ar, d: WK.DISC[l.d] ? WK.DISC[l.d].ar : "", u: l.u, q: l.q, p: l.p, v: l.amt,
       qb: pc ? "std" : qOk(key, l.q) ? "drw" : l.ref && l.ref !== "team" ? "std" : "team", qr: pc ? "" : wkRef(l.ref),
-      pb: pc ? "pct" : pOk(key, l.p) ? "quote" : wkCat(l.id), pr: pc ? "" : wkPrice(l.id, W.lv) }); });
+      pb: pc ? "pct" : pOk(key, l.p) ? "quote" : wkCat(l.id, W.lv), pr: pc ? "" : wkPrice(l.id, W.lv) }); });
   if (RB.bq && (RB.pk.e || RB.pk.f)) RB.bq.r.lines.forEach(l => { const g = BQ.CATS[l.cat].grp; if (l.off || !(l.tot > 0) || !((RB.pk.e && g === "e") || (RB.pk.f && g === "f"))) return;
     const key = "e:" + l.key;
     out.push({ g, id: l.id, ar: l.ar, d: BQ.D[l.dep] ? BQ.D[l.dep][0] : "", u: "عدد", q: l.q, p: l.up, v: l.tot,
@@ -2775,10 +2789,10 @@ function boeEduBlob(I) {
   const R = I.R, W = R.W, E = I.E, M = I.M, Lb = I.Lb, D = DX, body = [], S = A.scope || { soft: [0.1], cont: [0.1] };
   const CF = I.cfS && typeof I.cfS === "object" ? I.cfS : null, live = CF ? cfPriceMap(CF) : {};
   const qOk = (key, q) => !!(CF && CF.qs[key] && Math.abs(Number(CF.qs[key].v) - q) < 1e-6), pOk = (key, p) => live[key] != null && Math.abs(live[key] - p) < 0.005;
-  const src = (A.edu && A.edu.src) || {}, own = W.lv < 2 && A.edu && A.edu.rates || {}, ref = r => (Lb.REFS[r] || [r])[0];   // own: the low and medium tiers have their own school and college rates
+  const src = (A.edu && A.edu.src) || {}, own = A.edu && A.edu.rates || {}, ref = r => (Lb.REFS[r] || [r])[0];   // own: schools and colleges have their own rates in every tier
   const L = W.lines.filter(l => !l.off && l.amt > 0 && (l.d === "ffe" ? R.pk.f : R.pk.w)).map(l => {
     const it = Lb.ITEM[l.id] || {}, rk = it.rk, key = "d:" + l.id, pc = l.u === "%";
-    const pb = pc ? "pct" : pOk(key, l.p) ? "quote" : rk === "@bld" ? "bld" : src[l.id] ? (/تقدير|بدل تصميمي/.test(src[l.id]) ? "team" : "pub") : own[rk] ? "team" : (A.works && A.works.cat && A.works.cat[rk]) ? wkCat(rk) : "team";
+    const pb = pc ? "pct" : pOk(key, l.p) ? "quote" : rk === "@bld" ? "bld" : src[l.id] ? (/تقدير|بدل تصميمي/.test(src[l.id]) ? "team" : "pub") : own[rk] ? "team" : (A.works && A.works.cat && A.works.cat[rk]) ? wkCat(rk, W.lv) : "team";
     return { ar: l.ar, d: Lb.DISC[l.d] ? Lb.DISC[l.d].ar : "", v: l.amt, p: l.p,
       qb: pc ? "std" : qOk(key, l.q) ? "drw" : l.ref && l.ref !== "team" ? "std" : "team", qr: pc ? "" : ref(l.ref),
       pb, pr: pb === "pub" || pb === "team" && src[l.id] ? src[l.id] : pb === "guide" ? wkPrice(rk, W.lv) : "" };
@@ -5310,7 +5324,7 @@ window.addEventListener("offline", () => { if (!$("p-prj").hidden) prjOff(prjErr
 
 // shared helpers for the education pricer page (js/hfce-edu.js)
 window.__eduHost = { A: () => A, D: DEFAULTS, idxState, idxRefresh, XL, sheetBuilder, saveBlob, tbGetTpl, tbFill, tbDocx, tbFloors, todayISO, boe: boeEduBlob, DX, bkGen, CS_TXT, prjErr, prjNote, prjDiff, prjBadge, xlBrand, xlFoot, ART,
-  wkPrice, cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
+  wkPrice, conf: { of: cfOf, tag: cfTag, src: cfSrc, links: cfLinks }, cf: { book: cfBook, read: cfReadXlsx, parse: cfParse, price: cfPriceMap, share: cfShare, live: cfLive, meth: CF_METH, status: cfStatusHtml, result: cfResultHtml } };
 /* ---------------- boot ---------------- */
 document.documentElement.setAttribute("dir", "rtl");
 buildInputs(); syncInputs(); renderCalc(); renderRef(); renderBrk(); renderAssumptions();

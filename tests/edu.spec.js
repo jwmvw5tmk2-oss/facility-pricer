@@ -263,3 +263,34 @@ test("schools and colleges: own rates come first, shared rates complete them, an
   expect(r.appu).toBeGreaterThan(0);
   expect(r.caf).toBe(300);
 });
+
+test("reference ratios sit beside the estimate, a ratio on hold shows no number, and the price never moves", async ({ page }) => {
+  const errors = await openEdu(page, "schools");
+  await expect(page.locator("#edu-rat")).toBeHidden();
+  const before = await page.locator("#edu-total").textContent();
+  await page.evaluate(() => {
+    const D = window.__eduHost.A(); D.edu = Object.assign({}, D.edu, { conf: { pre_ins: { z: "N12", cf: "low", why: "سبب تجريبي", whyEn: "test reason" } }, ratios: [
+      { c: "N01", k: "S01", ar: "مساحة تجريبية", en: "Area", u: "m2", lo: 0.1, ref: 1, hi: 90, cf: "mid", src: [["مصدر", "https://example.org/a", 1], ["آخر", "https://example.org/b", 0], ["خطر", "javascript:alert(1)", 1]] },
+      { c: "N01", k: "S05", ar: "مدرسة أخرى", en: "Other", u: "m2", lo: 1, ref: 2, hi: 3, cf: "mid", src: [] },
+      { c: "N11", k: "", ar: "تجهيز الموقع", en: "Site", u: "%", lo: 0.5, ref: 0.6, hi: 0.7, cf: "mid", src: [] },
+      { c: "N17", k: "ce", ar: "أسمنت", en: "Cement", u: "x", lo: null, ref: null, hi: null, cf: "low", why: "بلا مصدر", whyEn: "no source", src: [], hold: 1 }] });
+    if (window.__eduHost.D) window.__eduHost.D.edu = D.edu;
+    window.__eduOpen("schools");
+  });
+  await page.fill('[data-k="classes"]', "24"); await page.locator('[data-k="classes"]').dispatchEvent("change");
+  const stage = page.locator('[data-k="stage"]'); if (await stage.count()) await stage.selectOption("basic");
+  await page.click("#edu-rat summary");
+  const rows = page.locator("#edu-rat-b tbody tr");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("داخل المدى");
+  await expect(rows.nth(0).locator("a")).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("لم يفتح");
+  await expect(rows.nth(1)).toContainText("خارج المدى");
+  await expect(rows.nth(2)).toContainText("معلقة");
+  await expect(rows.nth(2)).not.toContainText("0");
+  await page.click('[data-etab="boq"]');
+  await expect(page.locator("#edu-bq .cf-weak")).toHaveCount(1);
+  await expect(page.locator("#edu-bq tr", { hasText: "التأمينات والضمانات" })).toContainText("ثقة ضعيفة سبب تجريبي");
+  expect((await page.locator("#edu-total").textContent()).length).toBe(before.length);
+  expect(errors).toEqual([]);
+});

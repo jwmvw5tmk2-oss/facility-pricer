@@ -111,3 +111,24 @@ test("a system in the equipment bill is not counted again in the works bill", as
   // counters of nurse stations and reception leave the joinery, the room cabinets stay
   expect(x.a.arc_fit).toBeGreaterThan(0); expect(x.b.arc_fit).toBeGreaterThan(x.a.arc_fit + 30);
 });
+
+test("a weak price is marked beside its item, a separate price stays outside the total, and a built-up price does not claim the guide", async ({ page }) => {
+  const errors = await openApp(page, { works: true });
+  const r = await page.evaluate(() => {
+    const H = window.__eduHost, W = H.A().works, t = { hv_ahu: 1, str_exc: 1, hv_ctrl: 1 };
+    W.gs = { hv_ahu: 100, str_exc: 100, hv_ctrl: 100 }; W.yf = Object.assign({}, W.yf, { f: [0.5, 0.6, 0.7] });
+    W.rates.hv_ahu = [50, 20, 70]; W.rates.str_exc = [50, 60, 70];
+    W.cat = { hv_ahu: 4, str_exc: 2, hv_ctrl: 2 }; W.cat0 = { hv_ahu: 2 }; W.catTxt = { 2: "تكلفة الأنظمة", 4: "تحليل السعر" };
+    W.conf = { hv_ahu: { z: "Z02", cf: "low", why: "<b>سبب</b>", whyEn: "reason", src: [["مصدر", "https://example.org/a", 1]] }, hv_ctrl: { z: "Z06", cf: "mid", src: [], alt: [{ ar: "سعر منفصل تجريبي", en: "apart", v: [1111, 2222, 3333] }] } };
+    return { lo: H.wkPrice("hv_ahu", 0), mid: H.wkPrice("hv_ahu", 1), other: H.wkPrice("str_exc", 1), tag: H.conf.tag(H.conf.of("hv_ahu")), none: H.conf.tag(H.conf.of("hv_ctrl")), alt: H.conf.src(H.conf.of("hv_ctrl")) };
+  });
+  expect(r.mid).toBe("تحليل السعر");
+  expect(r.lo).toContain("100 ر.س في السعودية × معامل اليمن 0.5");
+  expect(r.other).toContain("معامل اليمن 0.6");
+  expect(r.tag).toContain("ثقة ضعيفة");
+  expect(r.tag).not.toContain("<b>سبب");
+  expect(r.none).toBe("");
+  expect(r.alt).toContain("2,222");
+  expect(r.alt).toContain("خارج الإجمالي");
+  expect(errors).toEqual([]);
+});

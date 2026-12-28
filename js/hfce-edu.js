@@ -640,7 +640,7 @@
       [T("التصميم والإشراف", "Design and supervision"), R.soft], [T("الاحتياطي", "Contingency"), R.cont],
       [T("تحديث الأسعار بالمؤشر والتصعيد حتى سنة التنفيذ", "Index update and escalation to the execution year"), R.total - R.base]].map(([a, v]) => `<tr><td data-no-tr>${esc(a)}</td><td class="n num">${fmt(v)}</td></tr>`).join("") +
       `<tr class="total"><td data-no-tr>${T("الإجمالي التقديري", "Estimated total")}</td><td class="n num">${fmt(R.total)}</td></tr>`;
-    renderVal(R); renderProg(R); renderBoq(R); renderCs(R); eclsBars(R); renderOut();
+    renderVal(R); renderRat(R); renderProg(R); renderBoq(R); renderCs(R); eclsBars(R); renderOut();
     document.querySelectorAll("#edu select[data-ebqp]").forEach(x => {
       if (!x.options.length) x.innerHTML = [["p", T("مسعر (نسخة داخلية)", "Priced (internal copy)")], ["u", T("غير مسعر (للمقاولين)", "Unpriced (for contractors)")]].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
       x.value = E.bqp === "u" ? "u" : "p"; });
@@ -906,6 +906,39 @@
       ${miss.length ? `<p class="cf-exp" data-no-tr>${T("اكتب نسبة الجزء الأقل من B للتخصصات بدرجة C أو D: ", "Enter the share below B for the C or D disciplines: ")}${esc(miss.map(d => nm(Lb.DISC[d])).join("، "))}</p>` : ""}
       ${cs.x ? `<p class="cf-exp" data-no-tr>${T("قرر المقيم أن المبنى لا يصلح إلا بإعادة البناء أو النقل. قارن بتكلفة البناء الجديد قبل اعتماد التأهيل.", "The surveyor found that only a rebuild or relocation will do. Compare with the new-build cost before approving the rehabilitation.")}</p>` : ""}`;
   }
+  // mark of a weak price or percentage: the percentages of schools and colleges (data.edu.conf), and the works prices used where they have no rate of their own
+  function weak(l, pc, own, rk, ED) {
+    const C = H().conf, c = pc ? (ED.conf || {})[l.id] : own != null ? null : C && C.of(rk);
+    return C && c ? C.tag(c) : "";
+  }
+  // reference ratios (data.edu.ratios): the value of this estimate beside the published or estimated band of each one. They check the estimate
+  // and never change it; a ratio held back for lack of a source that supports it shows no number
+  function ratios(R) {
+    const Lb = L(), A = R.A, W = R.W, WN = R.sk ? W.N : W, sc = E.kind === "school", n = WN.P.n, pm = w => w.b / w.G.gfa, lv = WN.lv;
+    const alone = o => Lb.build(Object.assign({}, E, { scope: 0, q: {}, p: {}, off: [], cs: {}, rh: {} }, o), A), pct = id => { const l = W.lines.find(x => x.id === id && !x.off); return l ? l.q / 100 : null; };
+    const key = sc ? (E.stage === "sec" ? "S02" : E.stage === "all" ? "S03" : n <= 8 ? "S05" : n <= 16 ? "S04" : "S01") : { th: "K01", sci: "K02", eng: "K03", hlt: "K04" }[E.ctype] || "K01";
+    const val = r => {
+      if (r.c === "N01" || r.c === "N02") return WN.G.gfa / WN.P.S;
+      if (r.c === "N03") return WN.x / WN.b;
+      if (r.c === "N04" || r.c === "N05") return WN.f / WN.b;
+      if (r.c === "N06") return n <= 8 ? pm(alone({})) / pm(alone({ stage: "basic", classes: 24, spc: "", floors: "" })) - 1 : null;
+      if (r.c === "N07") return lv === (r.k === "hi" ? 2 : 0) ? pm(alone({})) / pm(alone({ lv: 1 })) : null;
+      if (r.c === "N08" || r.c === "N09" || r.c === "N10") return R.sk === +r.c.slice(1) - 7 ? W.fci : null;
+      return { N11: "pre_site", N12: "pre_ins", N13: "pre_hse", N14: "pre_test", N15: "pre_doc" }[r.c] ? pct({ N11: "pre_site", N12: "pre_ins", N13: "pre_hse", N14: "pre_test", N15: "pre_doc" }[r.c]) : null;
+    };
+    return (((A.edu || {}).ratios) || []).filter(r => /^[SK]0/.test(r.k || "") ? r.k === key : !r.on || r.on === E.kind).map(r => ({ r, v: r.hold ? null : val(r) }));
+  }
+  function renderRat(R) {
+    const d = $("edu-rat"), C = H().conf, list = ((R.A.edu || {}).ratios) || []; d.hidden = !list.length || !C; if (d.hidden || !d.open) return;
+    const f = (r, v) => v == null ? "" : r.u === "%" ? `${v < 0.03 ? Math.round(v * 1e4) / 100 : Math.round(v * 1000) / 10}%` : r.u === "YER" ? fmt(v) : String(Math.round(v * 100) / 100);
+    const un = { "%": "", m2: T("م² لكل طالب", "m² per student"), x: T("مرة", "times"), YER: T("ريال يمني في اليوم", "YER per day"), USD: T("دولار في اليوم", "USD per day") }, cf = { low: ["ضعيفة", "Low"], mid: ["متوسطة", "Medium"] };
+    $("edu-rat-b").innerHTML = `<p class="hint">${T("نسب للتحقق من التقدير فقط، ولا تغير السعر. المدى تقدير يجمع بين المراجع المفتوحة، والنسبة المعلقة تبقى بدون رقم حتى يتوفر مصدر يدعمها.", "Ratios that check the estimate and never change the price. The band is an estimate built on the open references, and a ratio on hold shows no number until a source supports it.")}</p>
+      <div class="tablewrap"><table class="bq-table edu-rt" data-no-tr><thead><tr><th scope="col">${T("الرمز", "Code")}</th><th scope="col">${T("النسبة", "Ratio")}</th><th scope="col" class="n">${T("هذا التقدير", "This estimate")}</th><th scope="col" class="n">${T("المدى المرجعي", "Reference band")}</th><th scope="col" class="n">${T("الرقم المرجعي", "Reference")}</th><th scope="col">${T("الحكم", "Result")}</th><th scope="col">${T("الثقة والمصادر", "Confidence and sources")}</th></tr></thead><tbody>` +
+      ratios(R).map(({ r, v }) => {
+        const t = r.hold ? ["bad", T("معلقة", "On hold")] : v == null ? ["na", T("مرجع فقط", "Reference only")] : v >= r.lo * 0.97 && v <= r.hi * 1.03 ? ["ok", T("داخل المدى", "Within the band")] : ["mid", T("خارج المدى", "Outside the band")];
+        return `<tr><td class="num">${esc(r.c)}</td><td>${esc(EN() ? r.en : r.ar)}${un[r.u] ? `<small class="hint"> ${un[r.u]}</small>` : ""}${C.tag(r)}</td><td class="n num">${f(r, v)}</td><td class="n">${r.hold ? "" : `<span class="num">${f(r, r.lo)}</span> ${T("إلى", "to")} <span class="num">${f(r, r.hi)}</span>`}</td><td class="n num">${r.hold ? "" : f(r, r.ref)}</td><td><span class="tag ${t[0]}">${t[1]}</span></td><td class="hint">${T("تقدير", "Estimate")}، ${T(cf[r.cf][0], cf[r.cf][1])}${r.src && r.src.length ? `<br>${C.links(r.src)}` : ""}</td></tr>`;
+      }).join("") + `</tbody></table></div>`;
+  }
   function renderProg(R) {
     const W = R.W, en = EN();
     const fix = s => s.k === "cls" || s.k === "lec";
@@ -918,7 +951,7 @@
          `${fmt(W.P.wc)} WCs and ${fmt(W.P.uri)} urinals by the WHO school standards, an estimated site of ${fmt(W.G.site)} m² with a perimeter of ${fmt(W.G.sitePer)} m, and an electrical load of ${fmt(W.G.kva)} kVA.`)}</p>`;
   }
   function renderBoq(R) {
-    const Lb = L(), W = R.W, en = EN(), ED = (H().D && H().D.edu) || {}, src = ED.src || {}, own = W.lv < 2 && ED.rates || {}, ndl = F.q.trim().toLowerCase();
+    const Lb = L(), W = R.W, en = EN(), ED = (H().D && H().D.edu) || {}, src = ED.src || {}, own = ED.rates || {}, ndl = F.q.trim().toLowerCase();
     const inD = l => !F.d || (F.d === "@m" ? Lb.DISC[l.d].par === "mech" : l.d === F.d);
     const pass = l => inD(l) && (!F.ed || l.edited || l.off) && (!ndl || (l.ar + " " + l.en).toLowerCase().includes(ndl));
     let h = `<thead><tr><th scope="col">م</th><th scope="col">البند</th><th scope="col">الوحدة</th><th scope="col" class="n">الكمية</th><th scope="col" class="n">سعر الوحدة (ر.س)</th><th scope="col" class="n">الإجمالي (ر.س)</th><th scope="col">أساس الكمية</th><th scope="col">إجراء</th></tr></thead><tbody>`;
@@ -929,7 +962,7 @@
       ls.forEach(l => {
         shown++; const pc = l.u === "%", rk = (Lb.ITEM[l.id] || {}).rk, s = src[l.id] || (own[rk] ? ED.rsrc || "" : "") || (!pc && rk && rk[0] !== "@" && H().wkPrice && H().D && H().D.works && H().D.works.cat && H().D.works.cat[rk] ? H().wkPrice(rk, W.lv) : "");
         h += `<tr class="${(l.off ? "off " : "") + (l.edited ? "ed" : "")}"><td class="num">${++no}</td>
-          <td data-no-tr>${esc(en ? l.en : l.ar)}${s ? ` <span class="edu-src" title="${esc(s)}">${T("مصدر السعر", "Price source")}</span>` : ""}</td><td>${esc(pc ? "%" : l.u)}</td>
+          <td data-no-tr>${esc(en ? l.en : l.ar)}${s ? ` <span class="edu-src" title="${esc(s)}">${T("مصدر السعر", "Price source")}</span>` : ""}${weak(l, pc, own[rk], rk, ED)}</td><td>${esc(pc ? "%" : l.u)}</td>
           <td class="n"><input type="number" class="edu-in" data-q="${l.id}" value="${pc ? l.q : fmt1(l.q).replace(/,/g, "")}" step="any" min="0" aria-label="الكمية" ${l.off ? "disabled" : ""}></td>
           <td class="n">${pc ? `<span class="num">${fmt(l.p)}</span>` : `<input type="number" class="edu-in" data-p="${l.id}" value="${Math.round(l.p * 100) / 100}" step="any" min="0" aria-label="سعر الوحدة" ${l.off ? "disabled" : ""}>`}</td>
           <td class="n num">${fmt(l.amt)}</td><td class="hint" data-no-tr>${l.qn != null && l.sh != null ? esc(T(`تجديد ${Math.round(l.sh * 100)}% من ${fmt1(l.qn)}${l.cs ? " حسب تقييم الحالة" : ""}. `, `Renewal of ${Math.round(l.sh * 100)}% of ${fmt1(l.qn)}${l.cs ? " by the condition survey" : ""}. `)) : ""}${esc(en ? l.ben : l.basis)}</td>
@@ -1126,6 +1159,7 @@
         return changed();
       }
     });
+    $("edu-rat").addEventListener("toggle", () => { if (last) renderRat(last); });
     root.addEventListener("input", e => {
       if (e.target.id === "edu-q") { F.q = e.target.value; renderBoq(last); return; }
       const k = e.target.dataset && e.target.dataset.eo;

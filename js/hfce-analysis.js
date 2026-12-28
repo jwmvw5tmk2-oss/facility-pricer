@@ -13,7 +13,7 @@
   const EVO = Object.keys(EV);
   // the medical devices of an ambulance, shown apart from its stretchers and supplies
   const AMB_LIB = ["amb_spl", "amb_bvm", "amb_vent", "amb_sucf", "amb_sucp", "amb_aed", "amb_mon", "amb_spo2", "amb_glu"];
-  const wkEv = c => c === 2 ? ["محسوب من تكلفة الأنظمة في دليل AECOM 2024 موزعة على البنود بالكميات", "Calculated from the system costs in the AECOM 2024 guide, distributed over the items by quantity"] : ["مبني على أدلة الأسعار المنشورة", "Based on the published cost guides"];
+  const wkEv = c => c === 4 ? ["تحليل سعر من التوريد والشحن والتركيب والربح، مقارن بأسعار منشورة", "Built from supply, freight, installation and margin, and compared with published prices"] : c === 2 ? ["محسوب من تكلفة الأنظمة في دليل AECOM 2024 موزعة على البنود بالكميات", "Calculated from the system costs in the AECOM 2024 guide, distributed over the items by quantity"] : ["مبني على أدلة الأسعار المنشورة", "Based on the published cost guides"];
 
   // evidence of one item of the catalogue: { k, n: name, src: [{ t, u, d }] }
   function evidence(c, A, D) {
@@ -56,7 +56,7 @@
         base(l.sh ? ["السعر المرجعي للمعدة", "Reference price of the equipment"] : c.id === "amb_veh" ? ["سعر المركبة مع التحويل الطبي", "Vehicle with the medical conversion"] : ["السعر المرجعي للوحدة", "Reference unit price"], c.id === "amb_veh" ? [`${f2(m / USD)} دولار × ${USD}، تسليم المصنع`, `USD ${f2(m / USD)} × ${USD}, ex-works`] : at, rp(m / k));
         mul(lvN, a / m, rp(a / k)); mul(yearN, b / a, rp(b / k)); if (l.br && l.sh) parts(l.br);
       } else if (c.s === "wk") {
-        const W = A.works || {}, g = num((W.gs || {})[c.id]), r = num(W.rates[c.id][lv]), b = I.unit(c, lv, E, A, D, ixs);
+        const W = A.works || {}, r = num(W.rates[c.id][lv]), g0 = num((W.gs || {})[c.id]), g = (W.cat || {})[c.id] === 4 && !(Math.abs(r / (g0 * num(((W.yf || {}).f || [])[lv])) - 1) < 0.01) ? 0 : g0, b = I.unit(c, lv, E, A, D, ixs);
         if (g > 0) { base(["السعر في السعودية", "Price in Saudi Arabia"], [`أدلة التكلفة، أسعار ${W.baseYear || by}`, `Cost guides, ${W.baseYear || by} prices`], g); const yf = num(((W.yf || {}).f || [])[lv]), rg = r / g; mul([`معامل اليمن، مستوى ${LV[0]}`, `Yemen factor, ${LV[1]} level`], yf > 0 && Math.abs(rg / yf - 1) < 0.01 ? yf : rg, rp(r), ["لتحويل السعر من السعودية إلى اليمن حسب منهجية AACE", "from Saudi to Yemen prices, AACE location factor method"]); }
         else base(["السعر المرجعي للوحدة", "Reference unit price"], [`مستوى ${LV[0]}، أسعار ${by}`, `${LV[1]} level, ${by} prices`], rp(r));
         mul(["معامل موقع المشروع", "Location factor of the project"], lf, rp(r * lf), [loc.name || "", (window.__trText || (x => x))(loc.name || "")]); mul(yearN, b / (r * lf), b);
