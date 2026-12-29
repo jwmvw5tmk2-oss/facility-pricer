@@ -6,7 +6,7 @@ const { openApp, cfg } = require("./helpers");
 const code = readFileSync(require("path").join(__dirname, "..", "js", "hfce-dev.js"), "utf8");
 // every rate key named in the module gets the same invented price
 const keys = new Set([...code.matchAll(/"[a-z0-9]+", "([a-z_0-9]+)", /g)].map(m => m[1]));
-["bus13", "kit_h", "h_door", "pump_s", "pump_d", "pay_a", "pay_b", "r_stab", "r_full", "s_mgr", "s_off", "s_fld", "t_day", "venue", "t_mat", "t_prac", "allow"].concat(["c8", "c12", "c15", "c18", "t3", "t5", "t12", "lm", "ld", "ex", "bz", "bc", "bn", "b3", "fg"].map(k => "q_" + k)).forEach(k => keys.add(k));
+["bus13", "kit_h", "h_door", "pump_s", "pump_d", "pay_a", "pay_b", "r_stab", "r_full", "s_mgr", "s_off", "s_fld", "t_day", "venue", "t_mat", "t_prac", "allow"].concat(["c8", "c12", "c15", "c18", "t3", "t5", "t12", "lm", "ld", "ex", "bz", "bw", "bc", "bn", "b3", "fg"].map(k => "q_" + k)).forEach(k => keys.add(k));
 const dev = { v: 1, rate: { base: 2026, it: Object.fromEntries([...keys].map(k => [k, [10, 20, 30, "ref"]])) }, kind: { ref: ["مرجع تجريبي", "Test reference"], pub: ["منشور تجريبي", "Test published"] },
   src: [["مصدر تجريبي", "Test source", "https://example.com/a", "2026"]], ov: { me: 5, ind: 7, cont: [10, 5, 5] },
   cmp: [{ ar: "برنامج تجريبي منشور", en: "Test published programme", url: "https://example.com/b", src: ["جهة تجريبية", "Test body"], v: 1000, y: "2025", n: ["وصف تجريبي", "Test note"], e: { type: "voc", V: { voc: { n: 40 } } } }, { ar: "مشروع تجريبي آخر", en: "Test other project", url: "https://example.com/c", src: ["جهة تجريبية", "Test body"], y: "", n: ["وصف تجريبي", "Test note"], e: { type: "sport" }, o: 1 }] };

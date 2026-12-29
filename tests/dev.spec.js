@@ -108,3 +108,10 @@ test("Socotra takes its own location class when the settings have one, and the r
   await openDev(page, {}); const g = await page.evaluate(() => { const L = window.HFCE_DEV, z = L.GOV.find(x => x[0] === "socotra"), l = n => Array.from({ length: n }, () => ({})); return [L.govLoc(z, l(3)), L.govLoc(z, l(4)), L.govLoc(L.GOV.find(x => x[0] === "saada"), l(4)), L.govLoc(L.GOV.find(x => x[0] === "aden"), l(4))]; });
   expect(g).toEqual([2, 3, 2, 0]);
 });
+
+test("a bulldozer is priced by its origin, the Chinese one apart from the Japanese or Western one", async ({ page }) => {
+  await openDev(page); await set(page, 'data-dvk="type"', "clean"); const a = await st(page);
+  await set(page, 'data-dvf="bw"', 2); const b = await st(page);
+  expect(b.l.bw.q).toBe(2); expect(b.l.bz ? b.l.bz.q : 0).toBe(0); expect(b.gap).toBe(0); expect(b.sub).toBeGreaterThan(a.sub);
+  expect(await page.evaluate(() => { const t = window.HFCE_DEV.TY.find(x => x.id === "clean"), v = Object.fromEntries(t.f.map(f => [f.k, 0])); v.bw = 2; return t.ben[2](v); })).toBe(2);
+});
