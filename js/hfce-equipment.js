@@ -474,7 +474,7 @@
       ["dine", 0.06, 0, 2], ["wait3", 0.08, 0, 4], ["classr", 0.25, 0, 0, "teach"], ["projtr", 0.02, 0, 0, "teach"], ["recep", 0, 1]
     ]],
     ict: ["أنظمة المعلومات والشبكات", "Information systems and networks", "ictb", [
-      ["his", 1], ["net", 1], ["his_base", 1, 0, 0, "hisB"], ["srv", 1, 0, 0, "hisB"]
+      ["his", 1], ["net", 1], ["his_base", 1, 0, 0, "hisC"], ["srv", 1, 0, 0, "hisB"]
     ]]
   };
   const ord = ["er", "opd", "ward", "psy", "iso", "tfc", "icu", "nicu", "nur", "or", "pacu", "ldr", "cts", "cath", "card", "endo", "eyeor", "eye", "dial", "onc", "rt", "burn",
@@ -503,7 +503,7 @@
       dial: o.dial != null ? o.dial : (N >= 100 ? R(N / 10) : 0), endo: o.endo != null ? o.endo : (N >= 75 ? (N >= 250 ? 2 : 1) : 0),
       physio: o.physio != null ? o.physio : mx(4, R(N / 15)), dental: o.dental != null ? o.dental : mx(1, R(N / 60)),
       card: o.card != null ? o.card : (N >= 100 ? 1 : 0), mort: mx(4, R(N / 20)), amb: N >= 50 ? 2 : 1,
-      staff: R(N * (o.staff || 0.35)) + 15, teach: o.teach ? R(N * 0.3) : 0, ictb: N, hisB: N >= 30 ? 1 : 0
+      staff: R(N * (o.staff || 0.35)) + 15, teach: o.teach ? R(N * 0.3) : 0, ictb: N, hisB: N >= 30 ? 1 : 0, hisC: N >= 30 ? 1 : 0
     };
     if (o.x) Object.assign(d, o.x(N, d));
     return d;
@@ -520,8 +520,8 @@
     mch: { std: 1, d: N => hosp(N, { obs: 1, nicu: 0.15, ldr: 8, icu: 0.06, or: 30, dial: 0, endo: 0, card: 0, physio: 3, noMammo: 1, x: (n, d) => ({ dexa: 0, fluoro: 0 }) }) },
     child: { std: 1, d: N => hosp(N, { nicuOnly: 0.15, icu: 0.1, or: 30, dial: R(N / 25), endo: 1, card: 1, noMammo: 1, x: (n, d) => ({ dexa: 0, ldr: 0 }) }) },
     mat: { std: 1, d: N => hosp(N, { obs: 1, nicu: 0.15, ldr: 6, icu: 0.06, or: 25, dial: 0, endo: 0, card: 0, physio: 2, x: (n, d) => ({ dexa: 0, fluoro: 0 }) }) },
-    eyeh: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.tourn", "or.abg", "img.xr_mob", "img.us_gen"], d: N => hosp(N, { icu: 0, or: 0, er: 0.1, erMin: 4, opd: 2, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, noMammo: 1,
-      x: (n, d) => ({ eye: d.opd, eyeor: mx(2, R(n / 8)), or: mx(2, R(n / 8)), pacu: mx(4, R(n / 4)), cssd: 1, ct: 0, fluoro: 0, dexa: 0, echo: 0, mort: 2, bb: 0 }) }) },
+    eyeh: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.tourn", "or.abg", "img.xr_mob", "img.us_gen"], d: N => hosp(N, { icu: 0, or: 0, er: 0.1, erMin: 4, opd: 3.3, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, noMammo: 1,
+      x: (n, d) => ({ hisC: n > 50 ? 1 : 0, eye: d.opd, eyeor: mx(2, R(n / 8)), or: mx(2, R(n / 8)), pacu: mx(4, R(n / 4)), cssd: 1, ct: 0, fluoro: 0, dexa: 0, echo: 0, mort: 2, bb: 0 }) }) },
     ortho: { std: 1, d: N => hosp(N, { icu: 0.08, or: 15, mri: 1, dial: 0, endo: 0, physio: mx(10, R(N / 6)), card: 0, x: (n, d) => ({ dexa: 1 }) }) },
     psych: { std: 1, d: N => hosp(N, { psy: 1, icu: 0, or: 0, er: 0.05, erMin: 4, opd: 4, dial: 0, endo: 0, card: 0, physio: 2, dental: 1, nuSize: 20, ctAt: 999, noMammo: 1,
       x: (n, d) => ({ xmob: 0, fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 0, mort: 2 }) }) },
@@ -530,11 +530,11 @@
       x: (n, d) => ({ fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 0, mort: 2 }) }) },
     cardiac: { std: 1, d: N => hosp(N, { icu: 0.3, or: 20, orMin: 2, dial: R(N / 20), endo: 0, physio: 3, dental: 0, noMammo: 1,
       x: (n, d) => ({ cath: mx(1, R(n / 25)), cts: d.or, card: mx(2, R(n / 25)), echo: 0, fluoro: 0, dexa: 0 }) }) },
-    onco: { std: 1, d: N => hosp(N, { icu: 0, or: 0, dial: 0, physio: 2, card: 0, x: (n, d) => ({ chemo: mx(8, R(n * 0.5)), mammo: 1, endo: 0, cssds: 1, xmob: 0, amb: 1 }) }) },
+    onco: { std: 1, no: ["dental.opg"], d: N => hosp(N, { icu: 0, or: 0, dial: 0, physio: 2, card: 0, x: (n, d) => ({ hisC: n > 50 ? 1 : 0, chemo: mx(8, R(n * 0.5)), ward: mx(0, n - mx(8, R(n * 0.5))), mammo: 1, endo: 0, cssds: 1, xmob: 0, amb: 1 }) }) },
     oncort: { std: 1, d: N => hosp(N, { icu: 0.08, or: 30, orMin: 1, dial: 0, physio: 2, card: 0, mri: 1, x: (n, d) => ({ chemo: mx(10, R(n * 0.5)), mammo: 1, endo: 1, linac: mx(1, R(n / 40)) }) }) },
     burnc: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.abg", "or.pocus", "dental.opg", "lab.immuno", "img.us_gen", "pacu.defib"], d: N => hosp(N, { icu: 0.3, or: 10, orMin: 1, dial: 0, endo: 0, card: 0, physio: 3, noMammo: 1, x: (n, d) => ({ burn: n, ward: mx(0, n - d.icu - R(n * 0.5)), fluoro: 0, dexa: 0 }) }) },
-    rehab: { std: 1, no: ["img.xr_mob", "img.us_gen", "lab.immuno"], d: N => hosp(N, { icu: 0, or: 0, er: 0.05, erMin: 2, opd: 8, opdMin: 3, dial: 0, endo: 0, card: 0, physio: mx(12, R(N / 2)), dental: 0, ctAt: 999, noMammo: 1,
-      x: (n, d) => ({ fluoro: 0, dexa: 1, echo: 0, lab: 1, bb: 0, mort: 2, burn: 0 }) }) },
+    rehab: { std: 1, no: ["img.xr_mob", "img.us_gen", "lab.immuno"], d: N => hosp(N, { icu: 0, or: 0, er: 0.05, erMin: 2, opd: 8, opdMin: 3, dial: 0, endo: 0, card: 0, physio: mx(12, R(N * 0.36)), dental: 0, ctAt: 999, noMammo: 1,
+      x: (n, d) => ({ hisC: n > 50 ? 1 : 0, fluoro: 0, dexa: 1, echo: 0, lab: 1, bb: 0, mort: 2, burn: 0 }) }) },
     ertc: { std: 1, d: N => hosp(N, { icu: 0, or: 0, opd: 0, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, er: 1, noMammo: 1,
       x: (n, d) => ({ ward: 0, nu: 0, er: n, resus: mx(2, R(n / 6)), or: mx(1, R(n / 15)), pacu: mx(2, R(n / 8)), cssd: 1, icu: mx(2, R(n / 5)), icuU: 1, ct: 1, xray: 1, xmob: 1, us: 1, fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 1, mort: 2, staff: R(n * 0.8) + 10, ictb: n }) }) },
     epid: { std: 1, d: N => hosp(N, { iso: 1, icu: 0.15, icuMin: 2, or: 0, opd: 0, er: 0.1, erMin: 4, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, nuSize: 24, ctAt: 999, noMammo: 1,
@@ -589,7 +589,7 @@
     ldr: ["غرف الولادة", "Delivery rooms"], cssd: ["خطوط التعقيم", "CSSD lines"], er: ["أسرة الطوارئ", "Emergency bays"], resus: ["غرف الإنعاش", "Resuscitation bays"],
     opd: ["العيادات", "Clinic rooms"], xray: ["غرف الأشعة السينية", "X-ray rooms"], xmob: ["أجهزة الأشعة المتنقلة", "Mobile X-ray units"], us: ["أجهزة الموجات الصوتية", "Ultrasound units"],
     ct: ["أجهزة الأشعة المقطعية", "CT scanners"], mri: ["أجهزة الرنين المغناطيسي", "MRI scanners"], mammo: ["أجهزة الماموجرام", "Mammography units"], fluoro: ["أجهزة الفلوروسكوبي", "Fluoroscopy units"],
-    dexa: ["أجهزة كثافة العظام", "DEXA units"], echo: ["أجهزة الإيكو", "Echo units"], lab: ["مستوى المختبر (1 إلى 4)", "Laboratory tier (1-4)"], labb: ["المختبرات الأساسية", "Basic laboratories"], img: ["أقسام الأشعة", "Imaging departments"], phc: ["الوحدات الصحية", "Health units"], cssds: ["غرف التعقيم", "Sterilisation rooms"], hisB: ["نظام معلومات متكامل (1 نعم، 0 لا)", "Full HIS (1 yes, 0 no)"], bb: ["مستوى بنك الدم", "Blood bank tier"],
+    dexa: ["أجهزة كثافة العظام", "DEXA units"], echo: ["أجهزة الإيكو", "Echo units"], lab: ["مستوى المختبر (1 إلى 4)", "Laboratory tier (1-4)"], labb: ["المختبرات الأساسية", "Basic laboratories"], img: ["أقسام الأشعة", "Imaging departments"], phc: ["الوحدات الصحية", "Health units"], cssds: ["غرف التعقيم", "Sterilisation rooms"], hisB: ["نظام معلومات متكامل (1 نعم، 0 لا)", "Full HIS (1 yes, 0 no)"], hisC: ["ترخيص أساسي منفصل لنظام المعلومات (1 نعم، 0 لا)", "Separate HIS core licence (1 yes, 0 no)"], bb: ["مستوى بنك الدم", "Blood bank tier"],
     pharm: ["مستوى الصيدلية", "Pharmacy tier"], dial: ["كراسي الغسيل الكلوي", "Dialysis stations"], endo: ["غرف المناظير", "Endoscopy rooms"], physio: ["مواقع العلاج الطبيعي", "Physiotherapy stations"],
     dental: ["كراسي الأسنان", "Dental chairs"], card: ["عيادات تشخيص القلب", "Cardiology diagnostic suites"], cath: ["معامل القسطرة", "Cath labs"], cts: ["غرف جراحة القلب", "Cardiac surgery theatres"],
     chemo: ["كراسي العلاج الكيميائي", "Chemotherapy chairs"], linac: ["أجهزة المعجل الخطي", "Linear accelerators"], burn: ["أسرة الحروق", "Burns beds"], eye: ["عيادات العيون", "Eye clinics"],

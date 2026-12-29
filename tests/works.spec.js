@@ -81,6 +81,18 @@ test("equipment outside the scope of a facility stays out of its bill and stays 
   expect(await eq(page, T("MCH Center / EmONC", 90), 20)).toContain("or.xr_mob");
 });
 
+test("day chemotherapy, eye and rehabilitation centres are equipped for their capacity, with one hospital information system", async ({ page }) => {
+  await openApp(page);
+  const O = T("Oncology Center (without Radiotherapy)", 70), Y = T("Eye Hospital", 130), M = T("Medical Rehabilitation Center", 110);
+  const o = await drv(page, O, 50), y = await drv(page, Y, 40), m = await drv(page, M, 50);
+  expect(o.ward + o.chemo).toBe(50);            // beds and chairs together are the capacity
+  expect(y.eye).toBe(12); expect(m.physio).toBe(18);
+  const L = await eq(page, O, 50); expect(L).not.toContain("dental.opg"); expect(L).toContain("onc.chemochair"); expect(L).toContain("ward.bed_e");
+  for (const [t, n] of [[O, 50], [Y, 40], [M, 50]]) { const k = await eq(page, t, n); expect(k, t.en).not.toContain("ict.his_base"); expect(k, t.en).toContain("ict.his"); expect(k, t.en).toContain("ict.srv"); }
+  // larger centres and general hospitals keep the separate core licence
+  expect(await eq(page, O, 80)).toContain("ict.his_base"); expect(await eq(page, T("General Hospital", 100), 100)).toContain("ict.his_base");
+});
+
 test("the works bill prices buildings from 800 m2 and the note says so", async ({ page }) => {
   const errors = await openApp(page, { works: true });
   const set = async n => { await page.fill("#in-units", String(n)); await page.locator("#in-units").dispatchEvent("input"); await page.locator("#in-units").dispatchEvent("change"); };
