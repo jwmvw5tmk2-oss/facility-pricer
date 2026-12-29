@@ -36,3 +36,20 @@ test("the basis of estimate comes with each level and names its evidence", async
   }
   expect(errors).toEqual([]);
 });
+
+test("the basis of estimate compares the area of the facility with published ones", async ({ page }) => {
+  const cfg = require("./fake-config"), c = JSON.parse(JSON.stringify(cfg));
+  const t = c.types.find(x => x.unit === "سرير");
+  c.arefs = { [t.en]: [["مستشفى تجريبي منشور", "40 سريرا", 5574, "صحيفة تجريبية، يناير 2026"]] };
+  const errors = await openApp(page, { cfg: c });
+  const run = async i => {
+    await page.click("#t-calc"); await page.selectOption("#in-type", String(i)); await page.click("#t-out");
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#out-boe")]);
+    const f = path.join(tmp, "area" + i + ".docx"); await dl.saveAs(f); return text(f);
+  };
+  const i = c.types.indexOf(t), a = await run(i);
+  expect(a).toContain("مساحات منشورة لمنشآت من نفس النوع");
+  expect(a).toContain("مستشفى تجريبي منشور"); expect(a).toContain("5,574"); expect(a).toContain("صحيفة تجريبية، يناير 2026");
+  expect(await run(i ? 0 : 1)).not.toContain("مساحات منشورة");
+  expect(errors).toEqual([]);
+});

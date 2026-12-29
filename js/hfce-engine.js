@@ -2716,6 +2716,10 @@ function boeBlob() {
   { const refs = {}; L.filter(l => l.g === "w" && l.qr).forEach(l => { refs[l.qr] = (refs[l.qr] || 0) + l.v; });
     const rr = Object.keys(refs).sort((a, b) => refs[b] - refs[a]);
     if (rr.length) body.push(D.table(["المعيار أو الدليل المستخدم في الكميات", "قيمة البنود (ر.س)", "النسبة"], rr.map(r => [r, fmt(refs[r]), pc(refs[r])]), [6038, 2200, 1400], [1, 2])); }
+  // the area against published ones of the same type, for reading only: nothing here changes a figure
+  { const ar = !k && Number(t.gfa) > 0 && ((A.arefs || {})[t.en] || []);
+    if (ar && ar.length) body.push(D.p(`مساحات منشورة لمنشآت من نفس النوع، تقارن بمساحة التقدير وهي ${fmt(R.area)} م² (${fmt(R.n)} ${t.unit}). النطاق يختلف بين المشاريع، فالمقارنة للاسترشاد.`, { keep: 1 }),
+      D.table(["المنشأة أو الدليل", "السعة", "المساحة (م²)", "المصدر والتاريخ"], ar.map(r => [r[0], r[1], fmt(r[2]), r[3]]), [3438, 2200, 1200, 2800], [2])); }
   // 4 cost basis
   body.push(D.h2("4. أساس الأسعار"));
   body.push(D.li(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.works && A.works.baseYear || A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل.`));
