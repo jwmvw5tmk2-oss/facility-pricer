@@ -14,6 +14,7 @@
   // protected data loaded from the server after sign-in (data.eqlib) and set by the engine before any pricing
   const I = {
     // ---- beds and patient furniture
+    bed_m: ["سرير مريض يدوي بحركتين مع مرتبة", "Manual two-crank hospital bed with mattress", "mf", 0],
     bed_e: ["سرير مريض كهربائي ثلاثي الحركة مع مرتبة", "Electric hospital bed, 3-function, with mattress", "mf", 0],
     bed_icu: ["سرير عناية مركزة كهربائي مع مرتبة هوائية", "ICU electric bed with air mattress", "mf", 0],
     bed_ped: ["سرير أطفال بحواجز جانبية", "Paediatric cot bed with side rails", "mf", 0],
@@ -93,6 +94,7 @@
     esu: ["جهاز كي كهربائي جراحي", "Electrosurgical unit", "me", 0],
     mon_or: ["جهاز مراقبة للتخدير", "Anaesthesia patient monitor", "me", 0],
     lapa: ["برج مناظير جراحية متكامل 4K", "Laparoscopy tower, 4K", "me", 0],
+    instset_b: ["أطقم أدوات جراحية أساسية (فتح بطن وقيصرية وجراحة صغرى، 8 أطقم)", "Basic surgical instrument sets (laparotomy, caesarean, minor surgery, 8 sets)", "mm", 0],
     instset: ["أطقم أدوات جراحية عامة وتخصصية", "General and specialty surgical instrument sets", "mm", 0],
     tourn: ["جهاز رباط ضاغط (تورنيكيه)", "Pneumatic tourniquet", "mm", 0],
     carm: ["جهاز أشعة سي آرم", "Mobile C-arm", "me", 0],
@@ -173,6 +175,7 @@
     apher: ["جهاز فصل مكونات الدم", "Apheresis machine", "me", 0],
     labbench: ["طاولات ورفوف المختبر", "Laboratory benches and shelving", "gf", 0],
     // ---- sterile services
+    ster_m: ["معقم بخاري أفقي متوسط (نحو 300 لتر)", "Horizontal steam steriliser, about 300 L", "mm", 0],
     ster_l: ["معقم بخاري كبير", "Large steam steriliser", "me", 0],
     ster_lt: ["معقم بلازما بدرجة حرارة منخفضة", "Low-temperature plasma steriliser", "me", 0],
     wd: ["جهاز غسيل وتطهير الأدوات", "Washer-disinfector", "me", 0],
@@ -515,6 +518,13 @@
     teaching: { std: 1, d: N => hosp(N, { obs: 1, icu: 0.12, or: 18, mri: 1, teach: 1, staff: 0.45, x: (n, d) => ({ cath: 1, endo: 2 }) }) },
     city: { std: 1, d: N => hosp(N, { obs: 1, icu: 0.12, or: 18, mri: 1, staff: 0.45, teach: 1, x: (n, d) => ({ cath: mx(1, R(n / 400)), endo: mx(2, R(n / 150)), chemo: R(n / 25), burn: R(n / 100) }) }) },
     district: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.abg", "or.pocus", "nicu.abg", "nicu.cms", "lab.immuno", "img.us_gen", "pacu.defib", "ldr.defib", "dental.opg", "ict.his_base"], d: N => hosp(N, { obs: 1, icu: 0.06, icuMin: 2, ctAt: 50, dial: N >= 40 ? 5 : 0, endo: 0, card: 0, dental: 1, physio: 3, erMin: 6, opdMin: 4 }) },
+    // basic rural hospital: one theatre, delivery, basic laboratory and sterilising room, mobile digital X-ray, no intensive care
+    basicr: { std: 1, sw: { "ward.bed_e": "bed_m", "ldr.delbed": "delbed_m", "or.instset": "instset_b", "cssds.ster_s": "ster_m" },
+      no: ["or.pend_or", "or.lapa", "or.carm", "or.xr_mob", "or.abg", "or.pocus", "or.warmcab", "or.vlaryn", "or.tourn", "or.oncall", "er.vent_tr", "er.mon_tr", "er.pocus", "er.vlaryn", "er.blwarm", "er.warmer_pt",
+        "ward.bed_iso", "ward.bladder", "ward.vein", "ward.lift", "ward.tv", "ward.syr", "opd.queue", "opd.us_mid", "nicu.vent_neo", "nicu.incu_tr", "nicu.abg", "nicu.cms", "nicu.defib", "nicu.bili",
+        "ldr.us_mid", "ldr.defib", "ldr.resusc", "pacu.defib", "img.xr_dr", "img.us_gen", "dental.opg", "bb.plfr", "bb.plag", "bb.bbcent", "supp.biomed", "ict.his", "ict.his_base", "ict.srv"],
+      d: N => hosp(N, { obs: 1, icu: 0, or: 40, orMin: 1, opd: 5, opdMin: 4, er: 0.15, erMin: 3, ldr: 12, dial: 0, endo: 0, card: 0, physio: 0, dental: 1, ctAt: 999, noMammo: 1,
+        x: (n, d) => ({ nicu: 2, cssd: 0, cssds: 1, lab: 0, labb: 1, bb: 1, fluoro: 0, dexa: 0, echo: 0, mort: 2, hisB: 0, hisC: 0 }) }) },
     field: { std: 1, no: ["or.lapa", "or.carm", "or.xr_mob", "or.abg", "or.pocus", "nicu.abg", "nicu.cms", "lab.immuno", "img.us_gen", "pacu.defib", "ldr.defib", "lab.idast", "lab.bact", "lab.frz80", "ict.his_base", "supp.biomed"], d: N => hosp(N, { obs: 1, icu: 0.08, icuMin: 2, ctAt: 999, dial: 0, endo: 0, card: 0, dental: 0, physio: 0, opd: 10, opdMin: 3, x: (n, d) => ({ mort: 2, bb: 1 }) }) },
     special: { std: 1, d: N => hosp(N, { icu: 0.12, or: 15, mri: 1, dial: R(N / 15) }) },
     mch: { std: 1, d: N => hosp(N, { obs: 1, nicu: 0.15, ldr: 8, icu: 0.06, or: 30, dial: 0, endo: 0, card: 0, physio: 3, noMammo: 1, x: (n, d) => ({ dexa: 0, fluoro: 0 }) }) },
@@ -541,8 +551,8 @@
       x: (n, d) => ({ fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 0, mort: 2, pharm: 1 }) }) },
     tfcc: { std: 1, d: N => hosp(N, { tfc: 1, icu: 0, or: 0, opd: 0, er: 0, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, nuSize: 30, ctAt: 999, noMammo: 1,
       x: (n, d) => ({ img: 0, lab: 0, labb: 1, pharm: 1, bb: 0, mort: 0, amb: 0, staff: R(n * 0.5) + 4 }) }) },
-    emonc: { std: 1, no: ["img.xr_dr", "or.lapa", "or.carm", "or.abg", "or.pocus", "nicu.cms", "lab.immuno", "lab.hba1c", "img.us_gen", "pacu.defib", "ldr.defib"], d: N => hosp(N, { obs: 1, nicu: 0.1, ldr: 5, icu: 0, or: 20, orMin: 1, opd: 4, opdMin: 3, er: 0.15, erMin: 3, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, ctAt: 999, noMammo: 1,
-      x: (n, d) => ({ xray: 1, xmob: 0, fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 1, mort: 1 }) }) },
+    emonc: { std: 1, sw: { "cssds.ster_s": "ster_m" }, no: ["ldr.us_mid", "er.pocus", "bb.bbcent", "bb.plag", "bb.plfr", "supp.biomed", "img.xr_dr", "or.lapa", "or.carm", "or.abg", "or.pocus", "nicu.cms", "lab.immuno", "lab.hba1c", "img.us_gen", "pacu.defib", "ldr.defib"], d: N => hosp(N, { obs: 1, nicu: 0.1, ldr: 5, icu: 0, or: 20, orMin: 1, opd: 4, opdMin: 3, er: 0.15, erMin: 3, dial: 0, endo: 0, card: 0, physio: 0, dental: 0, ctAt: 999, noMammo: 1,
+      x: (n, d) => ({ xray: 1, xmob: 0, fluoro: 0, dexa: 0, echo: 0, lab: 1, bb: 1, mort: 1, cssd: N > 20 ? d.cssd : 0, cssds: N > 20 ? 0 : 1 }) }) },
     // centres: N = chairs / rooms / clinics / centres
     dialc: { std: 1, d: N => ({ dial: N, labb: 1, pharm: 1, staff: R(N * 0.4) + 6, opd: mx(2, R(N / 10)), ictb: R(N / 2) }) },
     phcu: { std: 1, d: N => ({ phc: N, staff: 2 * N }) },
@@ -560,7 +570,7 @@
   };
   const TYPE = {
     "Medical City": "city", "University / Teaching Hospital": "teaching", "Referral General Hospital": "referral", "General Hospital": "general",
-    "Rural / District Hospital": "district", "Specialized Hospital": "special", "Maternity & Children Hospital": "mch", "Children's Hospital": "child",
+    "Rural / District Hospital": "district", "Basic Rural Hospital": "basicr", "Specialized Hospital": "special", "Maternity & Children Hospital": "mch", "Children's Hospital": "child",
     "Maternity Hospital": "mat", "Eye Hospital": "eyeh", "Orthopaedic & Trauma Hospital": "ortho", "Psychiatric Hospital": "psych",
     "Chest & Infectious Diseases Hospital": "chest", "Long-term Care Hospital": "ltc", "Cardiac Center": "cardiac",
     "Oncology Center (without Radiotherapy)": "onco", "Comprehensive Cancer Center (with Radiotherapy)": "oncort", "Burns Centre": "burnc",
@@ -615,7 +625,7 @@
       const dep = D[dk], main = Number(dv[dep[2]]) || 0;
       if (main <= 0) return;
       dep[3].forEach((r, ix) => { if (NO.includes(dk + "." + r[0])) return;
-        const [id, per, fix, min, other] = r, it = I[id]; if (!it) return;
+        const [id0, per, fix, min, other] = r, id = (p.sw && p.sw[dk + "." + id0]) || id0, it = I[id]; if (!it) return;
         const v = other ? (Number(dv[other]) || 0) : main;
         if (other && v <= 0 && !fix) return;
         let q = (per || 0) * v + (fix || 0);

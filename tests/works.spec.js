@@ -144,3 +144,32 @@ test("a weak price is marked beside its item, a separate price stays outside the
   expect(r.alt).toContain("خارج الإجمالي");
   expect(errors).toEqual([]);
 });
+
+test("the basic rural hospital has one theatre, basic laboratory and sterilising, and leaves out the systems of a full hospital", async ({ page }) => {
+  await openApp(page);
+  const B = T("Basic Rural Hospital", 55), R = T("Rural / District Hospital", 80), d = await drv(page, B, 20), L = await eq(page, B, 20);
+  expect([d.or, d.icu || 0, d.dial || 0, d.lab || 0]).toEqual([1, 0, 0, 0]);
+  for (const k of ["ward.bed_m", "or.anes", "or.instset_b", "cssds.ster_m", "ldr.delbed_m", "labb.hema_s", "img.xr_mob", "bb.bbfr", "dental.dunit", "amb.amb"]) expect(L, k).toContain(k);
+  for (const k of ["ward.bed_e", "or.instset", "or.pend_or", "img.xr_dr", "nicu.vent_neo", "supp.biomed", "ict.his", "ldr.delbed"]) expect(L, k).not.toContain(k);
+  const b = await bill(page, B, 20, 1100), r = await bill(page, R, 20, 1100);
+  for (const k of ["ex_boll", "arc_dherm", "ele_ips"]) { expect(b.q[k] || 0, k).toBe(0); expect(r.q[k], k).toBeGreaterThan(0); }
+  expect(b.O.sec).toBe(0); expect((await bill(page, B, 20, 1100, { opt: { sec: 1 } })).q.ex_rblk).toBeGreaterThan(0);
+  expect(await eq(page, R, 20)).toContain("ward.bed_e");
+});
+
+test("a small mother and child centre has one ultrasound, a sterilising room, stored blood only and no workshop", async ({ page }) => {
+  await openApp(page);
+  const M = T("MCH Center / EmONC", 90), s = await eq(page, M, 20), l = await eq(page, M, 40);
+  for (const k of ["ldr.us_mid", "er.pocus", "bb.bbcent", "bb.plag", "bb.plfr", "supp.biomed", "cssd.ster_l"]) expect(s, k).not.toContain(k);
+  for (const k of ["opd.us_mid", "bb.bbfr", "cssds.ster_m", "or.anes", "nicu.incu"]) expect(s, k).toContain(k);
+  expect(l).toContain("cssd.ster_l"); expect(l).not.toContain("cssds.ster_m");
+});
+
+test("hydraulic road blockers belong to sites from 3000 m2, or where security works are chosen by hand", async ({ page }) => {
+  await openApp(page);
+  const R = T("Rural / District Hospital", 80);
+  expect((await bill(page, R, 20, 1600)).q.ex_rblk || 0).toBe(0);
+  expect((await bill(page, R, 20, 1600)).q.ex_boll).toBeGreaterThan(0);
+  expect((await bill(page, R, 20, 1600, { opt: { sec: 1 } })).q.ex_rblk).toBe(4);
+  expect((await bill(page, T("General Hospital", 120), 100, 12000)).q.ex_rblk).toBe(4);
+});

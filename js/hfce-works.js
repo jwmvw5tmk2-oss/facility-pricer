@@ -462,7 +462,7 @@
   add("img_ctsim", "img", "العلاج الإشعاعي", "غرفة جهاز المحاكاة المقطعية (CT Simulator) مع الليزر والتبطين", "CT simulator room with lasers and shielding", "غرفة", (G) => G.linac ? 1 : 0, "غرفة لكل قسم علاج إشعاعي", "pim");
   add("img_brachy", "img", "العلاج الإشعاعي", "غرفة العلاج الإشعاعي الموضعي (Brachytherapy) مع التدريع", "HDR brachytherapy treatment room", "غرفة", (G) => G.linac >= 2 ? 1 : 0, "غرفة عند وجود جهازين فأكثر", "pim");
   // ---- site security (Yemen)
-  add("ex_rblk", "ext", "الحماية الأمنية", "حواجز طرق هيدروليكية مضادة لاقتحام المركبات عند البوابات", "Hydraulic anti-ram road blockers at gates", "عدد", (G, S, O) => O.sec ? (G.isHosp ? 4 : 2) : 0, "حاجزان لكل بوابة رئيسية", "team", "sec");
+  add("ex_rblk", "ext", "الحماية الأمنية", "حواجز طرق هيدروليكية مضادة لاقتحام المركبات عند البوابات", "Hydraulic anti-ram road blockers at gates", "عدد", (G, S, O) => O.sec && O.rblk ? (G.isHosp ? 4 : 2) : 0, "حاجزان لكل بوابة رئيسية", "team", "sec");
   add("ex_boll", "ext", "الحماية الأمنية", "أعمدة حماية ثابتة أمام المداخل والواجهات المكشوفة", "Fixed security bollards", "عدد", (G, S, O) => O.sec ? ceil(G.isHosp ? 40 + G.Pm / 20 : 12) : 0, "كل 1.5 م أمام المداخل والمظلات", "team", "sec");
   add("ex_razor", "ext", "الحماية الأمنية", "أسلاك شائكة حلزونية أعلى السور", "Razor wire topping on boundary wall", "م.ط", (G, S, O) => O.sec ? ceil(G.sitePer) : 0, "محيط الموقع", "team", "sec");
   add("ex_xray", "ext", "الحماية الأمنية", "بوابة كشف معادن وجهاز فحص حقائب عند المدخل الرئيسي", "Walk-through metal detector and baggage X-ray at main entrance", "طقم", (G, S, O) => O.sec && G.beds >= 50 ? 1 : 0, "المدخل الرئيسي للزوار", "team", "sec");
@@ -494,6 +494,7 @@
     Object.keys(OPTS).forEach(k => { O[k] = ov && ov.opt && ov.opt[k] != null ? ov.opt[k] : OPTS[k].def[lv]; });
     return O;
   }
+  const BASIC_OUT = ["arc_dherm", "arc_cold", "mg_ma", "mg_n2o", "hv_kexh", "ff_kitch", "pl_grease"];   // parts of a full hospital that the basic rural model does not have
   function build(t, n, area, lv, A, ov) {
     ov = ov || {};
     lv = Math.max(0, Math.min(2, lv | 0));
@@ -507,6 +508,9 @@
     if (!(ov.opt && ov.opt.wtu != null) && G.beds < 50) O.wtu = 0;
     // small buildings leave out the large hospital systems, and small outpatient centres take water from the network; every option can be switched on
     if (G.lt) ["bms", "acs", "clean", "orpan", "pa"].concat(G.xs && !G.isHosp ? ["well", "bwro"] : []).forEach(k => { if (!(ov.opt && ov.opt[k] != null)) O[k] = 0; });
+    O.rblk = !G.lt || (ov.opt && ov.opt.sec) ? 1 : 0;   // hydraulic blockers from 3000 m2, or when security works are chosen by hand
+    // basic rural hospital: no site security works, medical IT panels or reverse osmosis unless switched on
+    if (t.en === "Basic Rural Hospital") ["sec", "ips", "bwro", "stone"].forEach(k => { if (!(ov.opt && ov.opt[k] != null)) O[k] = 0; });
     G.gens = stdGen(G.essKva);
     const S = struct(G);
     const rates = (A && A.works && A.works.rates) || {};
@@ -519,6 +523,7 @@
       if (it.opt && !O[it.opt]) return;
       if (lv < it.tmin) return;
       if (IN_EQ[it.id] && eq.has(IN_EQ[it.id])) return;
+      if (t.en === "Basic Rural Hospital" && BASIC_OUT.includes(it.id)) return;
       let q0 = it.q(G, S, O);
       q0 = it.u === "طن" || it.u.startsWith("م") || it.u.startsWith("ك") || it.u === "لتر" ? Math.round(q0 * 10) / 10 : Math.round(q0);
       if (!(q0 > 0)) return;
