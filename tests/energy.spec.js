@@ -4,9 +4,9 @@ const { readFileSync } = require("fs");
 const { openApp } = require("./helpers");
 const { conf: base } = require("./dev-fake");
 
-const { energy } = require("./energy-fake");
+const { energy, en: ixEn } = require("./energy-fake");
 
-const conf = () => { const c = base(); c.energy = JSON.parse(JSON.stringify(energy)); return c; };
+const conf = () => { const c = base(); c.energy = JSON.parse(JSON.stringify(energy)); c.idx = Object.assign({}, c.idx, { en: JSON.parse(JSON.stringify(ixEn)) }); return c; };
 async function open(page, o = {}) {
   const errors = await openApp(page, { cfg: conf(), ...o });
   await page.evaluate(() => { const c = window.__eduHost.D; window.__hub(c); window.__hubShow(c); });
@@ -37,6 +37,17 @@ test("the technology, voltage and circuits choose the rate, and the link adds a 
   await set(page, 'data-egf="sp"', 2); X = await st(page); expect(X.l.spare.amt).toBeCloseTo(X.l.plant.amt * 0.02, 0);
   await set(page, 'data-egk="type"', "sub"); await set(page, 'data-egf="nb"', 7); X = await st(page); expect(X.l.bay.q).toBe(3); expect(X.l.trf).toMatchObject({ q: 2, k: "tr132" });
   await set(page, 'data-egf="vs"', "33"); X = await st(page); expect(X.l.trf).toMatchObject({ q: 126, k: "tr33" });
+});
+
+test("a diesel plant is priced as generator sets and balance of plant", async ({ page }) => {
+  await open(page); await set(page, 'data-egf="tc"', "d"); await set(page, 'data-egf="cap"', 20); const X = await st(page); expect(X.l.plant).toMatchObject({ q: 20, k: "g_dg" }); expect(X.l.bop).toMatchObject({ q: 20, k: "g_db" });
+  await set(page, 'data-egk="type"', "rehab"); await set(page, 'data-egf="as"', "gd"); const Y = await st(page); expect([Y.l.rh0.k, Y.l.rh1.k]).toEqual(["g_dg", "g_db"]);
+});
+
+test("an official index moves the rates it is linked to, and no others, and is listed with its releases", async ({ page }) => {
+  await open(page); await set(page, 'data-egf="tc"', "d"); const X = await st(page), it = energy.rate.it; expect(X.l.plant.p).toBeCloseTo(it.g_dg[1] * 3.75 * 1.1, 2); expect(X.l.bop.p).toBeCloseTo(it.g_db[1] * 3.75, 2);
+  await expect(page.locator("#eg-ix")).toContainText("+10.0%"); await expect(page.locator("#eg-ix tbody tr.on")).toHaveCount(1);
+  const names = await page.evaluate(() => JSON.stringify(window.HFCE_ENERGY.TP)); expect(names).not.toMatch(/إسعافية|محطة[^"]*متوسطة|تأهيل متوسط|Emergency|Medium (heavy|plant|rehab)/);
 });
 
 test("rehabilitation is the chosen share of a new asset", async ({ page }) => {

@@ -1743,6 +1743,7 @@ html[dir="rtl"] .dv-bar,:is(#dvp,#egp)[dir="rtl"] .dv-bar{background-position:ri
 #dvp .row2{align-items:end}#dvp .dv-sc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#dvp .dv-sc .chip span{display:flex;align-items:center;justify-content:center}#dvp .dv-sc .chip:last-child:nth-child(odd){grid-column:1/-1}#dv-pub td .btn{white-space:nowrap}#dvp tr.tot td{font-weight:700}#dv-bq input[data-dvl="p"]{width:120px}#dv-bq input[data-dvl="n"]{width:min(100%,320px)}#dv-bq .rd-src select{max-width:260px}
 #egp .row2{align-items:end}#egp .dv-sc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#egp .dv-sc .chip span{display:flex;align-items:center;justify-content:center}#egp .dv-sc .chip:last-child:nth-child(odd){grid-column:1/-1}#eg-pub td .btn{white-space:nowrap}@media (max-width:560px){:is(#dv-pub,#eg-pub) td .btn{white-space:normal;max-width:100%}}#egp tr.tot td{font-weight:700}#eg-bq input[data-egl="p"]{width:120px}#eg-bq input[data-egl="n"]{width:min(100%,320px)}#eg-bq .rd-src select{max-width:260px}
 #dvp .card>ol{margin:0;padding-inline-start:1.4em;line-height:1.8;font-size:.9rem}
+#egp #eg-ix h2{font-size:1rem;margin:0 0 8px}#egp #eg-ix tr.on td{background:var(--pine-soft)}#egp #eg-ix a{color:var(--pine);text-decoration:underline;text-underline-offset:3px}
 #egp .card>ol{margin:0;padding-inline-start:1.4em;line-height:1.8;font-size:.9rem}
 :is(#rd-form,#dv-form,#eg-form,#it-form) .rd-opt{border:1px dashed var(--line-2);border-radius:var(--r-field);padding:8px 12px}
 :is(#rd-form,#dv-form,#eg-form,#it-form) .rd-optb{display:grid;gap:12px;padding-top:12px}
@@ -2538,6 +2539,7 @@ html[dir="rtl"] .dv-bar,:is(#dvp,#egp)[dir="rtl"] .dv-bar{background-position:ri
           <div class="card rd-cmpc"><h2>توزيع التكلفة على مكونات المشروع</h2>
             <div class="tablewrap"><table class="cmp rd-ct" id="eg-cats" data-no-tr></table></div>
           </div>
+          <div class="card rd-cmpc" id="eg-ix" data-no-tr hidden></div>
           <p class="hint" id="eg-unsaved" role="status" data-no-tr hidden></p>
         </div>
       </div>
@@ -3494,7 +3496,7 @@ if (/(\.github\.io|^facility-pricer\.pages\.dev)$/.test(location.hostname) && !/
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.85.0";
+  const APP_VER = "2.86.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -3771,9 +3773,12 @@ function hubEnergy(d) {
   const R = d.energy || {}, L = window.HFCE_ENERGY, it = (R.rate || {}).it || {};
   const stats = [[L ? L.TY.length - 1 : 0, "أنواع من مشاريع الطاقة"], [Object.keys(it).length, "سعرا مرجعيا"], [(R.src || []).length, "مصدرا منشورا"], [(R.cmp || []).length, "مشروعا منشورا للمقارنة"]];
   const does = ["محطات التوليد بالمازوت والديزل والغاز", "المحطات الشمسية والبطاريات", "محطات التحويل وخطوط النقل حتى 400 ك.ف", "شبكات التوزيع وتوصيلات المشتركين", "خزانات الوقود", "تأهيل المحطات والشبكات القائمة", "مشاريع المياه قيد الإعداد", "عرض سعر استرشادي وجداول كميات Excel وأساس التقدير Word"];
-  const idx = ["ثلاثة مستويات للأسعار والمدى بينها", "لكل سعر مصدره وتاريخه بجانب البند", "معامل الموقع والتصعيد السنوي حتى سنة التنفيذ", "سعرك بمصدره وتاريخه يحل محل السعر المرجعي", "الأسعار لا تشمل الضرائب"];
+  // the indices linked to the energy rates, with their latest release
+  const en = !!(window.__i18n && window.__i18n.EN), ex = ((d.idx || {}).en || {}).s, HM = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], mon = m => { const [y, k] = String(m).split("-"); return `${(en ? HM : HUB_MON)[+k - 1] || ""} ${y}`; };
+  const lk = ex ? ["eng", "trb", "trf", "swg", "wir", "tnk"].filter(k => ex[k]).map(k => en ? ex[k].en : ex[k].ar).concat(`${en ? "Latest release of the indices: " : "آخر نشرة للمؤشرات: "}${mon(d.idx.en.asOf)}`, "تفحص المؤشرات يوميا وتعتمد النشرة الجديدة يوم صدورها") : [];
+  const idx = lk.concat(["ثلاثة مستويات للأسعار والمدى بينها", "لكل سعر مصدره وتاريخه بجانب البند", "معامل الموقع والتصعيد السنوي حتى سنة التنفيذ", "سعرك بمصدره وتاريخه يحل محل السعر المرجعي", "الأسعار لا تشمل الضرائب"]);
   const std = ["أربعة مستويات للدقة من الفكرة إلى التصميم التفصيلي", "تكاليف IRENA للطاقة المتجددة", "دراسة البنك الدولي و ESMAP لتكلفة خطوط النقل", "مؤشرات ACER ودليل MISO لمحطات التحويل", "API 650 لخزانات الوقود"];
-  return { stats, cols: [["ما يقدمه", does], ["الأسعار والتحديث", idx], ["المعايير المعتمدة", std]] };
+  return { stats, cols: [["ما يقدمه", does], [ex ? "المؤشرات المرتبطة" : "الأسعار والتحديث", idx], ["المعايير المعتمدة", std]] };
 }
 const HUB_MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 function hubRender(d) {
@@ -4198,15 +4203,15 @@ boot();
   }).catch(() => {});
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.85.0"></script>
-<script defer src="js/hfce-works.js?v=2.85.0"></script>
-<script defer src="js/hfce-dxf.js?v=2.85.0"></script>
-<script defer src="js/hfce-edu.js?v=2.85.0"></script>
-<script defer src="js/hfce-roads.js?v=2.85.0"></script>
-<script defer src="js/hfce-dev.js?v=2.85.0"></script>
-<script defer src="js/hfce-energy.js?v=2.85.0"></script>
-<script defer src="js/hfce-analysis.js?v=2.85.0"></script>
-<script defer src="js/hfce-items.js?v=2.85.0"></script>
-<script defer src="js/hfce-engine.js?v=2.85.0"></script>
+<script defer src="js/hfce-equipment.js?v=2.86.0"></script>
+<script defer src="js/hfce-works.js?v=2.86.0"></script>
+<script defer src="js/hfce-dxf.js?v=2.86.0"></script>
+<script defer src="js/hfce-edu.js?v=2.86.0"></script>
+<script defer src="js/hfce-roads.js?v=2.86.0"></script>
+<script defer src="js/hfce-dev.js?v=2.86.0"></script>
+<script defer src="js/hfce-energy.js?v=2.86.0"></script>
+<script defer src="js/hfce-analysis.js?v=2.86.0"></script>
+<script defer src="js/hfce-items.js?v=2.86.0"></script>
+<script defer src="js/hfce-engine.js?v=2.86.0"></script>
 </body>
 </html>

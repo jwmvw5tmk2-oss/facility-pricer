@@ -31,13 +31,18 @@
   }
   const TEC = { h: ["محركات ديزل على المازوت", "Heavy fuel oil engines"], d: ["مولدات ديزل في حاويات", "Containerised diesel generators"], s: ["توربينات غازية دورة بسيطة", "Simple cycle gas turbines"], c: ["توربينات غازية دورة مركبة", "Combined cycle gas turbines"] };
   // assets that can be rehabilitated: rate key, unit and the default size
-  const AST = { g_h: ["محطة مازوت", "Heavy fuel oil plant", "mw"], g_d: ["محطة ديزل", "Diesel plant", "mw"], g_s: ["محطة غازية دورة بسيطة", "Simple cycle gas plant", "mw"], g_c: ["محطة غازية دورة مركبة", "Combined cycle gas plant", "mw"], pv: ["محطة شمسية", "Solar plant", "mwp"], mv: ["خطوط جهد متوسط", "Medium voltage lines", "km"], lv: ["شبكة جهد منخفض", "Low voltage network", "km"], tk_s: ["خزانات وقود", "Fuel tanks", "m3"] };
-  const PVK = ["pv_eq", "pv_bos", "pv_sc"];
+  const AST = { g_h: ["محطة مازوت", "Heavy fuel oil plant", "mw"], gd: ["محطة ديزل", "Diesel plant", "mw"], g_s: ["محطة غازية دورة بسيطة", "Simple cycle gas plant", "mw"], g_c: ["محطة غازية دورة مركبة", "Combined cycle gas plant", "mw"], pv: ["محطة شمسية", "Solar plant", "mwp"], mv: ["خطوط جهد متوسط", "Medium voltage lines", "km"], lv: ["شبكة جهد منخفض", "Low voltage network", "km"], tk_s: ["خزانات وقود", "Fuel tanks", "m3"] };
+  // assets priced in more than one line: the parts and their names
+  const PART = { pv: [["pv_eq", "، الألواح والعواكس", ", modules and inverters"], ["pv_bos", "، الهياكل والكابلات والتركيب", ", structures, cables and installation"], ["pv_sc", "، الهندسة والإدارة", ", engineering and management"]], gd: [["g_dg", "، المولدات", ", generator sets"], ["g_db", "، الملحقات والتركيب", ", balance of plant and installation"]] };
   // types: fields, bill, main unit, execution period in months, technical indicators
   const TY = [
     { id: "gen", ar: "محطة توليد تقليدية", en: "Conventional power plant", mo: 18, ben: ["ميجاواط", "MW", v => v.cap],
       f: [F("cap", "القدرة (ميجاواط)", "Capacity (MW)", 100, 5), F("tc", "تقنية التوليد", "Technology", "h", 0, 0, Object.keys(TEC).map(k => [k, ...TEC[k]])), ...lkF(5), F("fs", "تخزين وقود إضافي (م³)", "Additional fuel storage (m3)", 0, 500, 1), F("sp", "قطع غيار إضافية (% من المحطة)", "Additional spare parts (% of the plant)", 0, 0.5, 1)],
-      b: (A, v) => { A("plant", "pl", `محطة توليد بنظام تسليم المفتاح: ${TEC[v.tc][0]}`, `Turnkey power plant: ${TEC[v.tc][1]}`, "mw", "g_" + v.tc, v.cap, [`القدرة ${v.cap} ميجاواط، والسعر يشمل المعدات والأعمال المدنية ونظام الوقود والتركيب والتشغيل`, `${v.cap} MW; the rate covers equipment, civil works, fuel system, erection and commissioning`], "l e");
+      b: (A, v) => {
+        if (v.tc === "d") { const b = [`القدرة ${v.cap} ميجاواط`, `${v.cap} MW`];
+          A("plant", "pl", "مولدات ديزل في حاويات", "Containerised diesel generator sets", "mw", "g_dg", v.cap, b, "l e");
+          A("bop", "pl", "ملحقات المحطة: محولات الرفع ولوحات الربط والتزامن والكابلات والقواعد وخزان الوقود اليومي والتركيب والتشغيل", "Balance of plant: step-up transformers, synchronising switchgear, cables, foundations, day tank, erection and commissioning", "mw", "g_db", v.cap, b, "l e");
+        } else A("plant", "pl", `محطة توليد بنظام تسليم المفتاح: ${TEC[v.tc][0]}`, `Turnkey power plant: ${TEC[v.tc][1]}`, "mw", "g_" + v.tc, v.cap, [`القدرة ${v.cap} ميجاواط، والسعر يشمل المعدات والأعمال المدنية ونظام الوقود والتركيب والتشغيل`, `${v.cap} MW; the rate covers equipment, civil works, fuel system, erection and commissioning`], "l e");
         A("fst", "st", "خزانات وقود إضافية", "Additional fuel tanks", "m3", v.fs >= 10000 ? "tk_l" : "tk_s", v.fs, [`السعة ${v.fs} م³`, `${v.fs} m3`], "l"); link(A, v); A("spare", "op", "قطع غيار إضافية", "Additional spare parts", "pct", "%e", v.sp, ["نسبة من قيمة المحطة", "Share of the plant value"]); } },
     { id: "pv", ar: "محطة طاقة شمسية", en: "Solar power plant", mo: 12, ben: ["ميجاواط ذروة", "MWp", v => v.cap],
       ti: v => [[`نحو ${up(v.cap * 1e6 / 619).toLocaleString("en-US")} لوحا بقدرة 619 واط`, `about ${up(v.cap * 1e6 / 619).toLocaleString("en-US")} panels of 619 W`], [`مساحة أرض نحو ${Math.round(v.cap * 1.333)} هكتارا`, `about ${Math.round(v.cap * 1.333)} ha of land`]],
@@ -75,19 +80,19 @@
     { id: "rehab", ar: "تأهيل وصيانة محطة أو شبكة قائمة", en: "Rehabilitation of an existing plant or network", mo: 9, ben: ["وحدة قدرة", "unit of capacity", v => v.sz],
       f: [F("as", "الأصل القائم", "Existing asset", "g_h", 0, 0, Object.keys(AST).map(k => [k, AST[k][0], AST[k][1]])), F("sz", "حجم الأصل (ميجاواط أو كم أو م³)", "Asset size (MW, km or m3)", 60, 1), F("pc", "نسبة التأهيل من قيمة أصل جديد (%)", "Rehabilitation share of a new asset (%)", 30, 5)],
       b: (A, v) => { const a = AST[v.as], q = v.sz * v.pc / 100, b = [`حجم الأصل ${v.sz}، نسبة التأهيل ${v.pc}% من سعر أصل جديد`, `Asset size ${v.sz}, ${v.pc}% of the price of a new asset`];
-        (v.as === "pv" ? PVK : [v.as]).forEach((k, i) => A("rh" + i, "rh", `تأهيل ${a[0]}${v.as === "pv" ? ["، الألواح والعواكس", "، الهياكل والكابلات والتركيب", "، الهندسة والإدارة"][i] : ""}`, `Rehabilitation of: ${a[1].toLowerCase()}${v.as === "pv" ? [", modules and inverters", ", structures, cables and installation", ", engineering and management"][i] : ""}`, a[2], k, q, b, "l")); } },
+        (PART[v.as] || [[v.as, "", ""]]).forEach(([k, x, y], i) => A("rh" + i, "rh", `تأهيل ${a[0]}${x}`, `Rehabilitation of: ${a[1].toLowerCase()}${y}`, a[2], k, q, b, "l")); } },
     { id: "own", ar: "مشروع طاقة آخر ببنود تضيفها", en: "Other energy project, items you add", mo: 12, ben: ["", "", () => 0], f: [], b: () => {} }
   ];
   // the models of each type; a cell left blank takes the value of the model
   const TP = {
-    gen: [["محطة مازوت متوسطة", "Medium heavy fuel oil plant", {}], ["محطة إسعافية بمولدات ديزل", "Emergency diesel plant", { cap: 40, tc: "d", ln: 2 }, { mo: 8 }], ["محطة غازية دورة بسيطة", "Simple cycle gas plant", { cap: 120, tc: "s" }], ["محطة غازية دورة مركبة", "Combined cycle gas plant", { cap: 250, tc: "c", ln: 20, lv: "132", lc: "2" }, { mo: 30 }]],
-    pv: [["محطة متوسطة مع بطاريات", "Medium plant with batteries", {}], ["محطة كبيرة بدون بطاريات", "Large plant without batteries", { cap: 120, bs: 0, ln: 10, lv: "132", lc: "2" }], ["محطة لمدينة صغيرة", "Small town plant", { cap: 10, bs: 5, ln: 5 }, { mo: 9 }]],
+    gen: [["محطة مازوت", "Heavy fuel oil plant", {}], ["محطة بمولدات ديزل", "Diesel generator plant", { cap: 40, tc: "d", ln: 2 }, { mo: 8 }], ["محطة غازية دورة بسيطة", "Simple cycle gas plant", { cap: 120, tc: "s" }], ["محطة غازية دورة مركبة", "Combined cycle gas plant", { cap: 250, tc: "c", ln: 20, lv: "132", lc: "2" }, { mo: 30 }]],
+    pv: [["محطة مع بطاريات", "Plant with batteries", {}], ["محطة بدون بطاريات", "Plant without batteries", { cap: 120, bs: 0, ln: 10, lv: "132", lc: "2" }], ["محطة لمدينة صغيرة", "Small town plant", { cap: 10, bs: 5, ln: 5 }, { mo: 9 }]],
     sub: [["محطة 132/33 بمحولين", "132/33 kV with two transformers", {}], ["محطة 33/11 بمحولين", "33/11 kV with two transformers", { vs: "33", mva: 20 }, { mo: 12 }], ["محطة 220/132", "220/132 kV", { vs: "220", mva: 300, nb: 6 }, { mo: 24 }]],
     tl: [["خط 132 دائرتان", "132 kV double circuit", {}], ["خط 132 دائرة واحدة", "132 kV single circuit", { ck: "1", nb: 2 }], ["خط 400 دائرتان", "400 kV double circuit", { vt: "400", km: 150 }, { mo: 30 }]],
     dist: [["شبكة مدينة صغيرة", "Small town network", {}], ["كهربة قرى", "Village electrification", { mv: 30, lo: 20, nt: 12, kv: "t100", cn: 600 }], ["توسعة شبكة مدينة", "City network extension", { mv: 10, lo: 60, nt: 60, cn: 5000, uc: 15 }, { mo: 18 }]],
     bess: [["4 ساعات", "Four hours", {}], ["ساعتان", "Two hours", { mwh: 20, hr: 2 }]],
     tank: [["خزانات محطة توليد", "Power plant tanks", {}], ["مستودع وقود كبير", "Large fuel depot", { n: 5, m3: 20000 }, { mo: 24 }], ["خزان ديزل صغير", "Small diesel tank", { n: 1, m3: 1000 }, { mo: 6 }]],
-    rehab: [["تأهيل متوسط", "Medium rehabilitation", {}], ["صيانة خفيفة", "Light maintenance", { pc: 15 }, { mo: 4 }], ["تأهيل شامل", "Full rehabilitation", { pc: 60 }, { mo: 14 }], ["تأهيل شبكة جهد متوسط", "Medium voltage network", { as: "mv", sz: 50, pc: 40 }]]
+    rehab: [["تأهيل جزئي", "Partial rehabilitation", {}], ["صيانة خفيفة", "Light maintenance", { pc: 15 }, { mo: 4 }], ["تأهيل شامل", "Full rehabilitation", { pc: 60 }, { mo: 14 }], ["تأهيل شبكة جهد متوسط", "Medium voltage network", { as: "mv", sz: 50, pc: 40 }]]
   };
   const TYK = {}; TY.forEach(t => { TYK[t.id] = t; });
   const tpl = (E, t) => { const a = TP[t.id] || [["", "", {}]]; return a[(E.P || {})[t.id]] || a[0]; }, dfl = (E, t, f) => { const v = tpl(E, t)[2][f.k]; return v == null ? f.d : v; };
@@ -117,7 +122,10 @@
     lines.sort((a, b) => CORD.indexOf(a.g) - CORD.indexOf(b.g));
     return { t, v, c, lines, R };
   }
-  // the factors behind a reference rate: location and the yearly escalation; the rates are already at the price level of the base year
+  // the factors behind a reference rate: location and the yearly escalation; the official index is applied item by item
+  // the official index of a rate: its latest release over its value when the rate was set; a rate with no monthly index stays as set
+  const ixRow = (k, D, X) => { const o = ((X && X.en && X.en.s) || {})[k] || ((X && X.rd && X.rd.s) || {})[k], b = (((D && D.rate) || {}).ib || {})[k] || (o && o.base); return o && o.now && b && num(b.v) > 0 && num(o.now.v) > 0 ? { k, o, b, f: o.now.v / b.v } : null; };
+  const ixOf = (rk, D, X) => { const k = (((D && D.rate) || {}).ix || {})[rk]; return k ? ixRow(k, D, X) : null; };
   function factors(E, D, x) {
     const base = num(((D && D.rate) || {}).base), yr = E.year === "" || E.year == null ? base : Math.max(base, num(E.year)), loc = (x.locs || [])[+E.loc || 0] || {};
     return { yr, base, lf: num(loc.f) || 1, esc: Math.pow(1 + num(x.esc), Math.max(0, yr - base)) };
@@ -131,7 +139,7 @@
         if (l.own == null && qo && num(qo.q) >= 0) { l.q = num(qo.q); l.ovr = qo.r || ""; }
         l.p = null; l.ref = 0; l.usr = 0;
         if (u.p !== "" && u.p != null && isFinite(+u.p)) { l.p = +u.p; l.usr = 1; l.s = u.s || ""; l.d = u.d || ""; l.ok = !!(l.s && l.d); }
-        else if (l.rk[0] !== "%" && Array.isArray(it[l.rk])) { const r = it[l.rk]; l.p = r2(num(r[l0]) * USD * (l.fl.includes("l") ? W.lf : 1) * W.esc); l.ref = 1; l.k = r[3]; l.src = r[4]; if (!(l.p > 0)) l.p = null; }
+        else if (l.rk[0] !== "%" && Array.isArray(it[l.rk])) { const r = it[l.rk]; l.p = r2(num(r[l0]) * USD * (l.fl.includes("l") ? W.lf : 1) * (l.ix = ixOf(l.rk, D, (x || {}).ix), l.ix ? l.ix.f : 1) * W.esc); l.ref = 1; l.k = r[3]; l.src = r[4]; if (!(l.p > 0)) l.p = null; }
       });
       Ls.filter(l => l.rk[0] === "%" && !l.usr).forEach(l => { const s = Ls.filter(z => z.fl.includes("e") && z.p != null).reduce((a, z) => a + r2(z.q * z.p), 0); l.p = r2(s / 100); l.ref = 1; l.k = "pct"; });
       Ls.forEach(l => { l.amt = l.p != null ? r2(l.q * l.p) : null; });
@@ -149,7 +157,7 @@
     if (B.t.id === "gen" && B.v.cap > 250 && B.v.tc !== "c") warn.push(["قدرة كبيرة على هذه التقنية، قارنها بالدورة المركبة", "Large capacity for this technology; compare with combined cycle"]);
     return Object.assign({ B, W, lines, sub, gap, conf, est, eff, acc, pend: est === 4 && eff === 3, cp, rng, ben, perBen: ben > 0 ? sub / ben : 0, cats, warn, ti: B.t.ti ? B.t.ti(B.v) : [] }, z);
   }
-  window.HFCE_ENERGY = { TY, TP, GOV, CAT, CORD, UNIT, DEF, ACC, build, price, vals, factors };
+  window.HFCE_ENERGY = { TY, TP, GOV, CAT, CORD, UNIT, DEF, ACC, build, price, vals, factors, ixRow };
 
   // ================================================================= interface
   const KEY = "hcp-energy-v1", $ = id => document.getElementById(id), H = () => window.__eduHost;
@@ -192,6 +200,12 @@
       <p class="hint">${T("الخانة الفارغة تأخذ القيمة الظاهرة فيها بلون باهت، وصفر يلغي البند. الأسعار لا تشمل الضرائب.", "A blank cell takes the value shown faintly in it; zero removes the item. Prices exclude taxes.")}</p></div></details>`;
   }
   const parts = X => [[T("تكلفة الأعمال والمعدات", "Works and equipment"), X.sub], [`${T("الدراسات والتصميم", "Studies and design")} ${fmt2(X.B.c.st)}%`, X.st], [`${T("الإشراف الهندسي", "Engineering supervision")} ${fmt2(X.B.c.sv)}%`, X.sv], [`${T("مخصص المخاطر", "Risk allowance")} ${fmt2(X.cp)}%`, X.cont]].filter(p => p[1] > 0);
+  // the linked indices: publisher, value when the rates were set, latest release and what each one moves
+  const IXU = { eng: ["محطات المازوت ومولدات الديزل", "Heavy fuel oil plants and diesel generators"], trb: ["المحطات الغازية", "Gas plants"], trf: ["المحولات", "Transformers"], swg: ["محطات التحويل والخلايا ولوحات الربط", "Substations, bays and switchgear"], wir: ["شبكات التوزيع والكابلات", "Distribution networks and cables"], tnk: ["خزانات الوقود", "Fuel tanks"], civ: ["خطوط النقل وأعمال المحطات الشمسية", "Transmission lines and solar plant works"] };
+  const ixAll = () => { const X = PX().ix; return Object.keys(IXU).map(k => ixRow(k, D(), X)).filter(Boolean); };
+  const ixTab = u => { const a = ixAll(), nf = v => Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 }), pc = f => { const d = Math.round((f - 1) * 1000) / 10; return `${d > 0 ? "+" : d < 0 ? "-" : ""}${Math.abs(d).toFixed(1)}%`; }; if (!a.length) return "";
+    return `<h2>${T("المؤشرات المرتبطة بالأسعار", "Indices linked to the rates")}</h2><div class="tablewrap"><table class="cmp rd-ct"><thead><tr><th>${T("المؤشر", "Index")}</th><th>${T("يحرك", "Moves")}</th><th class="n">${T("عند وضع السعر", "When set")}</th><th class="n">${T("آخر نشرة", "Latest")}</th><th class="n">${T("التغير", "Change")}</th></tr></thead><tbody>${a.map(r => `<tr class="${u.has(r.k) ? "on" : ""}"><td><a href="${esc(r.o.src)}" target="_blank" rel="noopener noreferrer">${esc(T(r.o.ar, r.o.en))}</a><div class="hint">${esc(P(r.o.by))}</div></td><td>${esc(P(IXU[r.k]))}</td><td class="n">${nf(r.b.v)}<div class="hint">${esc(r.b.m)}</div></td><td class="n">${nf(r.o.now.v)}<div class="hint">${esc(r.o.now.m)}</div></td><td class="n">${pc(r.f)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="hint">${T("تفحص المؤشرات يوميا وتعتمد النشرة الجديدة يوم صدورها. ألواح الطاقة الشمسية والبطاريات بلا مؤشر شهري رسمي، فتبقى على آخر سعر سنوي منشور.", "The indices are checked daily and a new release is used on the day it is published. Solar modules and batteries have no official monthly index, so they stay at the last published yearly price.")}</p>`; };
   const mdl = () => { const m = tpl(E, cur()); return m[0] ? T(m[0], m[1]) : ""; }, plN = () => { const g = GOV.find(z => z[0] === E.pl); return g ? T(g[1], g[2]) : ""; };
   const desc = X => [N(X.B.t), mdl(), plN()].filter(Boolean).concat(X.B.t.f.filter(f => !f.o && (f.c || X.B.v[f.k] > 0)).slice(0, 3).map(f => f.c ? T(...f.c.find(c => c[0] === X.B.v[f.k]).slice(1)) : `${N(f)}: ${fmt2(X.B.v[f.k])}`), [T(`المدة بالأشهر ${fmt2(X.B.c.mo)}`, `${fmt2(X.B.c.mo)} months`)]);
   function render() {
@@ -204,6 +218,7 @@
     $("eg-cats").innerHTML = `<thead><tr><th>${T("مكون المشروع", "Project component")}</th><th class="n">${T("القيمة (ر.س)", "Value (SAR)")}</th><th class="n">${T("من الإجمالي", "Of the total")}</th></tr></thead><tbody>` +
       X.cats.map(c => `<tr><td>${esc(P(CAT[c.g]))}<i class="eg-bar" style="--w:${(c.v / mx * 100).toFixed(1)}%"></i></td><td class="n">${fmt(c.v)}</td><td class="n">${(X.total > 0 ? c.v / X.total * 100 : 0).toFixed(1)}%</td></tr>`).join("") +
       parts(X).slice(1).map(p => `<tr><td>${esc(p[0])}</td><td class="n">${fmt(p[1])}</td><td class="n">${(X.total > 0 ? p[1] / X.total * 100 : 0).toFixed(1)}%</td></tr>`).join("") + `<tr class="tot"><td>${T("الإجمالي بدون ضرائب", "Total, excluding taxes")}</td><td class="n">${fmt(X.total)}</td><td class="n">100%</td></tr></tbody>`;
+    { const bx = $("eg-ix"), h = ixTab(new Set(X.lines.filter(l => l.ref && l.ix).map(l => l.ix.k))); bx.hidden = !h; bx.innerHTML = h; }
     const cp = document.querySelector('#eg-form [data-egk="cpct"]'); if (cp) cp.placeholder = String(E.cpct === "" || E.cpct == null ? X.cp : "");
     const N0 = [null, ["من نوع المشروع وقدرته فقط، لميزانية أولية.", "From the type and capacity only, for an initial budget."], ["دراسة أولية ومعاينة موقع، بمدخلاتك وتعديلاتك.", "Preliminary study and site survey, with your inputs and edits."], ["تصميم أولي وكميات تقريبية، لميزانية تنفيذية.", "Preliminary design and approximate quantities, for an execution budget."], [`قرب مرحلة الطرح، ويثبت عند تأكيد ${CONF * 100}% من القيمة بأسعار لها مصدر وتاريخ.`, `Close to tender; it holds when ${CONF * 100}% of the value has rates with a source and date.`]];
     document.querySelectorAll("#egp [data-egbar]").forEach((el, j) => { el.innerHTML = `<span class="cls-l">${T("مستوى الدقة", "Accuracy level")}</span>${seg("eg-estb" + j, "data-egest", [1, 2, 3, 4].map(i => [i, P(ESTS[i])]), X.est)}<span class="cls-n">${esc(P(N0[X.est]))}${X.est === 4 ? ` ${esc(T(`المؤكد ${cfP(X)}%.`, `${cfP(X)}% confirmed.`))}` : ""} ${T("مخصص المخاطر", "Risk allowance")} <span class="num">${fmt2(X.cp)}%</span></span>`; el.classList.toggle("pre", X.est === 1); });
@@ -230,7 +245,9 @@
   const METH = [["خمس خطوات: تحديد نطاق المشروع، ثم الكميات والمؤشرات الفنية، ثم التكلفة المرجعية للوحدة، ثم التكاليف غير المباشرة والمخاطر، ثم مستوى الدقة والافتراضات.", "Five steps: project scope, technical quantities and indicators, reference unit costs, indirect costs and risks, then the accuracy level and assumptions."],
     ["وحدات القياس: الميجاواط لمحطات التوليد والمحطات الشمسية، والميجاواط ساعة للبطاريات، والكيلومتر للخطوط والشبكات، والعدد و م.ف.أ لمحطات التحويل والمحولات، والمتر المكعب لخزانات الوقود.", "Units: MW for power and solar plants, MWh for batteries, km for lines and networks, number and MVA for substations and transformers, and m3 for fuel tanks."],
     ["سعر محطة التوليد شامل المعدات والأعمال المدنية ونظام الوقود والنقل والتركيب والتشغيل. سعر المحطة الشمسية مقسوم إلى معدات وأعمال وهندسة بنسب IRENA المنشورة.", "The power plant rate covers equipment, civil works, fuel system, transport, erection and commissioning. The solar plant rate is split into equipment, works and engineering by the published IRENA shares."],
-    ["أسعار الخطوط من مشاريع ممولة من البنك الدولي في الدول النامية، محدثة من أسعار 2010 بالرقم القياسي TP02 للهندسة المدنية. وأسعار محطات التحويل من دليل MISO بعد استبعاد احتياطي 30%، ومن مؤشرات ACER باليورو بسعر 1.15 دولار.", "Line rates come from World Bank financed projects in developing countries, updated from 2010 prices by the TP02 civil engineering index. Substation rates come from the MISO guide after removing its 30% contingency, and from ACER indicators in euro at USD 1.15."],
+    ["محطة الديزل من سعر المولدات في السوق مع الشحن، والملحقات والتركيب بنسبتها إلى سعر المولدات في دراسة ESMAP. ومحطة المازوت من عقدين منشورين في مالي وبنغلاديش بعد استبعاد 15% تمويلا وأرضا من الثاني.", "The diesel plant uses market prices of generator sets with freight, and the balance of plant by its ratio to the sets in the ESMAP study. The heavy fuel oil plant uses two published projects in Mali and Bangladesh, after removing 15% for financing and land from the second."],
+    ["أسعار الخطوط من مشاريع ممولة من البنك الدولي في الدول النامية، محدثة من أسعار 2010 بالرقم القياسي TP02. ومحطات التحويل من مؤشرات ACER باليورو بسعر 1.15 دولار، ومن دليل MISO بعد استبعاد احتياطي 30%.", "Line rates come from World Bank financed projects in developing countries, updated from 2010 prices by the TP02 index. Substation rates come from ACER indicators in euro at USD 1.15 and from the MISO guide after removing its 30% contingency."],
+    ["كل سعر له مؤشر رسمي شهري يتحرك معه: محركات الاحتراق والتوربينات والمحولات ولوحات الربط والأسلاك والخزانات المعدنية من مكتب إحصاءات العمل الأمريكي، والأعمال المدنية من INSEE.", "Each rate moves with an official monthly index: engines, turbines, transformers, switchgear, wire and metal tanks from the US Bureau of Labor Statistics, and civil works from INSEE."],
     ["التأهيل نسبة من سعر أصل جديد بنفس الحجم، وتحدد النسبة من فحص حالة الأصل.", "Rehabilitation is a share of the price of a new asset of the same size, set from the condition survey."],
     ["لكل بند سعر أدنى ومتوسط وأعلى ومصدر بجانبه. السعر المأخوذ مباشرة من مصدره سعر معلن، والمحسوب من مصدره أو من أكثر من مصدر تقدير، ويؤكد بعروض أسعار قبل الاعتماد.", "Each item has a low, medium and high rate with its source beside it. A rate taken directly from its source is a published price; one calculated from its sources is an estimate, to be confirmed with quotations before approval."],
     ["معامل الموقع يطبق على كل البنود، ثم تصعيد سنوي حتى سنة التنفيذ. الدراسات والإشراف نسب تخطيطية، ومخصص المخاطر يقل مع ارتفاع مستوى الدقة، وكلها قابلة للتعديل.", "The location factor applies to all items, followed by yearly escalation to the execution year. Studies and supervision are planning shares, and the risk allowance falls as the accuracy level rises. All can be edited."],
@@ -324,6 +341,7 @@
       b.push(d.h2("2. مدخلات المشروع")); b.push(d.table(["المدخل", "القيمة"], X.B.t.f.map(f => [f.ar, val(f)]).concat(X.ti.map(a => ["مؤشر فني", a[0]])), [6638, 3000], [1]));
       b.push(d.h2("3. جدول الكميات وأساسها")); b.push(d.table(["البند", "الوحدة", "الكمية", "سعر الوحدة (ر.س)", "الإجمالي (ر.س)", "أساس الكمية"], X.lines.map(l => [l.ar, l.ut || UNIT[l.u][0], fmt2(l.q), l.p != null ? fmt2(l.p) : "بدون سعر", l.amt != null ? fmt(l.amt) : "", l.basis[0] + (l.ovr != null ? "، كمية معدلة" + (l.ovr ? ": " + l.ovr : "") : "")]), [2938, 1000, 1100, 1300, 1400, 1900], [2, 3, 4]));
       b.push(d.h2("4. من أين جاءت الأسعار")); b.push(d.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], Object.keys(by).map(k => [k, fmt(by[k][0]), fmt(by[k][1]), pc(by[k][1])]), [4438, 1400, 2200, 1600], [1, 2, 3]));
+      { const a = ixAll(); if (a.length) { b.push(d.p("المؤشرات المرتبطة بالأسعار", { b: 1 })); b.push(d.table(["المؤشر", "يحرك", "عند وضع السعر", "آخر نشرة"], a.map(r => [`${r.o.ar}، ${r.o.by[0]}`, IXU[r.k][0], `${r.b.v} (${r.b.m})`, `${r.o.now.v} (${r.o.now.m})`]), [3838, 2600, 1600, 1600], [2, 3])); } }
       b.push(d.h2("5. طريقة الحساب")); METH.forEach(m => b.push(d.li(m[0])));
       b.push(d.h2("6. الافتراضات والاستثناءات")); X.warn.forEach(w => b.push(d.li(w[0]))); b.push(d.p("لا يشمل التقدير الضرائب والرسوم الجمركية وتكاليف التمويل، وأي شيء غير مكتوب في جدول الكميات غير محسوب.", { b: 1 }));
       b.push(d.h2("7. المراجع")); const us = new Set(X.lines.filter(l => l.ref && srcOf(l)).map(l => l.src)); [].concat((R.src || []).filter((s, i) => us.has(i)).map(s => `${s[0]}${s[3] ? "، " + s[3] : ""}: ${s[2]}`)).forEach(x => b.push(d.li(x)));
