@@ -1,4 +1,4 @@
-// Sector picker: the first page after sign-in lists the sectors, opens health facilities, schools, colleges and roads, and shows the others as coming soon.
+// Sector picker: the first page after sign-in lists the sectors, all open.
 // Fake configuration only.
 const { test, expect } = require("@playwright/test");
 const { openApp, cfg } = require("./helpers");
@@ -10,11 +10,11 @@ async function openHub(page, en) {
   return errors;
 }
 
-test("six sectors: energy and water shows coming soon, the others open", async ({ page }) => {
+test("six sectors, all open", async ({ page }) => {
   const errors = await openHub(page);
   const tiles = page.locator("#hub-grid .hub-t");
   await expect(tiles).toHaveCount(6);
-  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(1);
+  await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(0);
   await expect(page.locator(".hub-hero h1")).toContainText("مسعر المشاريع");
   await expect(page.locator(".hub-hero h1")).toContainText("Project Cost Estimator");
   // health facilities: the description, the figures, the linked indices and the standards
@@ -35,10 +35,10 @@ test("six sectors: energy and water shows coming soon, the others open", async (
   await page.click('#hub-grid [data-sec="dev"]');
   await expect(d).toContainText("GAO-20-195G");
   await expect(d.locator(".hub-go")).toBeEnabled();
-  // a coming-soon sector shows its planned scope and a disabled button
+  // energy and water: its accuracy levels and sources and an enabled button
   await page.click('#hub-grid [data-sec="energy"]');
-  await expect(d).toContainText("النطاق المخطط");
-  await expect(d.locator(".hub-go")).toBeDisabled();
+  await expect(d).toContainText("أربعة مستويات للدقة");
+  await expect(d.locator(".hub-go")).toBeEnabled();
   // health facilities opens the app and is remembered for the session; the header button brings the page back
   await page.click('#hub-grid [data-sec="health"]');
   await page.click("[data-hub-go]");
@@ -55,7 +55,7 @@ test("the sector page is fully translated and left to right in English", async (
   await expect(page.locator("#hub")).toHaveAttribute("dir", "ltr");
   const txt = await page.locator("#hub").innerText();
   expect(txt.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);   // only the language button keeps its Arabic label
-  for (const sec of ["roads", "dev"]) {
+  for (const sec of ["roads", "dev", "energy"]) {
     await page.click(`#hub-grid [data-sec="${sec}"]`);
     const t2 = await page.locator("#hub").innerText();
     expect(t2.match(/[\u0600-\u06FF]+/g) || []).toEqual(["عربي"]);

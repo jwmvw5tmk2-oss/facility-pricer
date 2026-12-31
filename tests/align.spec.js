@@ -1,12 +1,12 @@
 // The inputs card and the results column of every calculator start and end on the same lines, with nothing wider than its column. Fake configuration only.
 const { test, expect } = require("@playwright/test");
 const { openApp } = require("./helpers");
-const { priced } = require("./roads-fake"), { dev } = require("./dev-fake"), both = () => Object.assign(priced(), { dev });
+const { priced } = require("./roads-fake"), { dev } = require("./dev-fake"), { energy } = require("./energy-fake"), both = () => Object.assign(priced(), { dev, energy });
 const edges = page => page.evaluate(() => {
   const g = [...document.querySelectorAll(".calc-grid,.edu-grid")].find(e => e.offsetParent || e.getClientRects().length);
   return [...g.children].map(e => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), over: e.scrollWidth - e.clientWidth }; });
 });
-for (const theme of ["neon", "light", "dark"]) for (const [w, h] of [[1366, 768], [1920, 1040]]) for (const sec of ["health", "schools", "colleges", "roads", "dev"])
+for (const theme of ["neon", "light", "dark"]) for (const [w, h] of [[1366, 768], [1920, 1040]]) for (const sec of ["health", "schools", "colleges", "roads", "dev", "energy"])
   test(`${sec}: the two columns line up (${theme}, ${w}x${h})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await openApp(page, { cfg: both() });
