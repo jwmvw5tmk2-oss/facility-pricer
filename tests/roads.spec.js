@@ -107,7 +107,7 @@ test("the export is a priced bill of quantities that marks unpriced items and ex
 
 test("the roads page reads in English", async ({ page }) => {
   const errors = await openRoads(page, { en: true });
-  await expect(page.locator("#roads h1")).toHaveText("Roads Pricer");
+  await expect(page.locator("#roads h1")).toHaveText("Roads Cost Estimator");
   await expect(page.locator('#roads [data-rtab="boq"]')).toHaveText("Bill of quantities");
   await expect(page.locator("#rd-form")).toContainText("Lane width (m)");
   await expect(page.locator("#rd-build")).toContainText("Total, excluding taxes");

@@ -1,6 +1,6 @@
 {
-  "name": "Facility Pricer",
-  "short_name": "Facility Pricer",
+  "name": "Project Cost Estimator",
+  "short_name": "Cost Estimator",
   "description": "تقدير تكلفة المشاريع في مرحلة التخطيط بجداول كميات ومؤشرات أسعار رسمية، يبدأ بالمنشآت الصحية",
   "lang": "ar",
   "dir": "rtl",

@@ -15,8 +15,8 @@ test("six sectors: energy and water shows coming soon, the others open", async (
   const tiles = page.locator("#hub-grid .hub-t");
   await expect(tiles).toHaveCount(6);
   await expect(page.locator("#hub-grid .hub-t.soon")).toHaveCount(1);
-  await expect(page.locator(".hub-hero h1")).toContainText("مسعر المنشآت");
-  await expect(page.locator(".hub-hero h1")).toContainText("Facility Pricer");
+  await expect(page.locator(".hub-hero h1")).toContainText("مسعر المشاريع");
+  await expect(page.locator(".hub-hero h1")).toContainText("Project Cost Estimator");
   // health facilities: the description, the figures, the linked indices and the standards
   const d = page.locator("#hub-d");
   await expect(d).toContainText("المؤشرات المرتبطة");

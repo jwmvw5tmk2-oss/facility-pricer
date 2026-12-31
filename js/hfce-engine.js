@@ -2509,7 +2509,7 @@ const DX = (() => {
     const files = {
       "[Content_Types].xml": `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>${hdr ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ""}<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
       "_rels/.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
-      "docProps/core.xml": `${H}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(title)}</dc:title><dc:creator>Facility Pricer</dc:creator></cp:coreProperties>`,
+      "docProps/core.xml": `${H}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(title)}</dc:title><dc:creator>Project Cost Estimator</dc:creator></cp:coreProperties>`,
       "word/_rels/document.xml.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${hdr ? rel("rIdH", "header", "header1.xml") : ""}${relsOf("doc")}</Relationships>`,
       "word/footer1.xml": ftr,
       "word/numbering.xml": numbering,
@@ -3724,7 +3724,7 @@ function eqBuild(T, M, priced) {
   ["xl/styles.xml", "xl/theme/theme1.xml", "xl/tables/table1.xml"].forEach(k => put(k, F[k]));
   Object.keys(F).filter(k => k.startsWith("xl/media/")).forEach(k => put(k, F[k]));
   const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-  put("docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x("جدول الكميات والمواصفات الفنية للتجهيز")}</dc:title><dc:creator>HFCE</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
+  put("docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x("جدول الكميات والمواصفات الفنية للتجهيز")}</dc:title><dc:creator>Project Cost Estimator</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
   put("docProps/app.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Excel</Application></Properties>');
   put("_rels/.rels", rels(`<Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${REL}/extended-properties" Target="docProps/app.xml"/>`));
   put("[Content_Types].xml", ct.join("") + "</Types>");
@@ -4565,7 +4565,7 @@ function buildReport() {
     ["قيمة الأجهزة الكبرى الإضافية (ر.س)", R.addTotal, "num"]
   ].forEach(([l, v, st]) => s1.kv(l, v, "lbl", st));
   s1.blank();
-  s1.full("أعد هذا التقدير ببرنامج Medical Facility Pricer. الأسعار استرشادية لمرحلة دراسة الاحتياج والجدوى، ولا تشمل قيمة الأرض وتكاليف التشغيل، ولا تغني عن التقدير التفصيلي بجداول الكميات بعد اكتمال التصميم.", "note", 34);
+  s1.full("أعد هذا التقدير ببرنامج Healthcare Cost Estimator. الأسعار استرشادية لمرحلة دراسة الاحتياج والجدوى، ولا تشمل قيمة الأرض وتكاليف التشغيل، ولا تغني عن التقدير التفصيلي بجداول الكميات بعد اكتمال التصميم.", "note", 34);
 
   // ---- sheet 2: reference table with the current assumptions
   const s2 = sheetBuilder("جدول سعر السرير", [5, 40, 11, 24, 11, 14, 15, 14, 13, 13, 13]);
@@ -4780,7 +4780,7 @@ const XL = (() => {
         sh.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("") +
         `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
       { name: "_rels/.rels", body: `${head}<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>` },
-      { name: "docProps/core.xml", body: `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(rep.title || "")}</dc:title><dc:creator>Facility Pricer</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created></cp:coreProperties>` },
+      { name: "docProps/core.xml", body: `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(rep.title || "")}</dc:title><dc:creator>Project Cost Estimator</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created></cp:coreProperties>` },
       { name: "xl/workbook.xml", body: `${head}<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sh.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}"${s.hiddenSheet ? ' state="hidden"' : ""} r:id="rId${i + 1}"/>`).join("")}</sheets>` +
         (sh.some(s => s.freeze) ? `<definedNames>${sh.map((s, i) => s.freeze ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${x(s.name.slice(0, 31).replace(/'/g, "''"))}'!$${s.freeze}:$${s.freeze}</definedName>` : "").join("")}</definedNames>` : "") +
         `<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
@@ -5228,7 +5228,7 @@ function prjCmpDraw(a, b) {
   $("prj-cmp").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 const PRJ_FOOT = "الفرق هو قيمة المشروع الثاني ناقص قيمة المشروع الأول، والنسبة منسوبة إلى المشروع الأول. التكاليف لنطاق العمل المختار في كل مشروع عند حفظه.";
-const prjSub = () => prjEN() ? `Medical Facility Pricer, issued ${todayISO()}, amounts in Saudi riyals` : `Medical Facility Pricer، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
+const prjSub = () => prjEN() ? `Healthcare Cost Estimator, issued ${todayISO()}, amounts in Saudi riyals` : `Healthcare Cost Estimator، تاريخ الإخراج ${todayISO()}، المبالغ بالريال السعودي`;
 const prjFile = (M, ext) => ((prjEN() ? `Comparison ${M.a.name} vs ${M.b.name} ` : `مقارنة ${M.a.name} مع ${M.b.name} `) + todayISO())
   .replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 140) + ext;
 // Excel: built in the browser from the two saved records only
