@@ -41,6 +41,7 @@ test("the technology, voltage and circuits choose the rate, and the link adds a 
 
 test("a diesel plant is priced as generator sets and balance of plant", async ({ page }) => {
   await open(page); await set(page, 'data-egf="tc"', "d"); await set(page, 'data-egf="cap"', 20); const X = await st(page); expect(X.l.plant).toMatchObject({ q: 20, k: "g_dg" }); expect(X.l.bop).toMatchObject({ q: 20, k: "g_db" });
+  await set(page, 'data-egk="type"', "gen"); await set(page, 'data-egf="tc"', "p"); const Z = await st(page); expect(Z.l.plant).toMatchObject({ q: 20, k: "g_p" }); expect(Z.l.bop).toBeUndefined();
   await set(page, 'data-egk="type"', "rehab"); await set(page, 'data-egf="as"', "gd"); const Y = await st(page); expect([Y.l.rh0.k, Y.l.rh1.k]).toEqual(["g_dg", "g_db"]);
 });
 
