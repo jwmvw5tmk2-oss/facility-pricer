@@ -25,26 +25,10 @@ DEEP, TEAL, PINE, GOLD, GOLD2, PAPER = "#1B4644", "#2E6B68", "#0B4D38", "#C79B57
 
 
 def glyph_png():
-    """Logo glyph (bed and gold cross) on a transparent background, keyed out of the icon tile."""
-    im = Image.open(BUILD / "icon.png").convert("RGB")
-    w, h = im.size
-    bg = im.getpixel((w // 2, int(h * 0.82)))
-    out = Image.new("RGBA", im.size)
-    src, dst = im.load(), out.load()
-    for y in range(h):
-        for x in range(w):
-            r, g, b = src[x, y]
-            d = ((r - bg[0]) ** 2 + (g - bg[1]) ** 2 + (b - bg[2]) ** 2) ** 0.5
-            gold = r > g + 25 and r > b + 60
-            full = 150.0 if gold else 300.0
-            a = max(0.0, min(1.0, (d - 18) / full))
-            if gold:
-                dst[x, y] = (0xC7, 0x9B, 0x57, int(255 * a))
-            else:
-                dst[x, y] = (255, 255, 255, int(255 * a))
-    out = out.crop(out.getbbox())
-    buf = io.BytesIO(); out.save(buf, "PNG")
-    return base64.b64encode(buf.getvalue()).decode()
+    """The app logo with its own transparent background."""
+    out = io.BytesIO()
+    Image.open(BUILD / "icon.png").convert("RGBA").resize((256, 256), Image.LANCZOS).save(out, "PNG")
+    return base64.b64encode(out.getvalue()).decode()
 
 
 def font_css():
@@ -78,14 +62,11 @@ body{{width:164px;height:314px;overflow:hidden;font-family:Plex,sans-serif;
  radial-gradient(160px 160px at 0% 100%,rgba(46,107,104,.55),transparent 70%),
  linear-gradient(170deg,{TEAL} 0%,{DEEP} 46%,#122E2D 100%)}}
 .grid{{position:absolute;inset:0;{GRID}}}
-.card{{position:absolute;left:30px;top:34px;width:104px;height:104px;border-radius:24px;
- background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
- border:1px solid rgba(255,255,255,.26);box-shadow:0 14px 26px -12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25);
- display:flex;align-items:center;justify-content:center}}
-.card img{{width:68px}}
+.card{{position:absolute;left:24px;top:26px;width:116px;height:116px}}
+.card img{{width:116px;filter:drop-shadow(0 10px 14px rgba(0,0,0,.45))}}
 .t{{position:absolute;right:0;left:0;top:158px;text-align:center;color:#fff;font-weight:700;font-size:15.5px;line-height:1.35;direction:rtl}}
 .rule{{position:absolute;left:62px;width:40px;top:192px;height:2px;border-radius:2px;background:{GOLD}}}
-.l{{position:absolute;left:0;right:0;top:202px;text-align:center;color:{GOLD2};font-weight:600;font-size:12px;letter-spacing:3px;font-family:Plex,'DejaVu Sans',sans-serif}}
+.l{{position:absolute;left:0;right:0;top:202px;text-align:center;color:{GOLD2};font-weight:600;font-size:11.5px;font-family:Plex,'DejaVu Sans',sans-serif}}
 .s{{position:absolute;left:0;right:0;top:220px;text-align:center;color:rgba(255,255,255,.62);font-size:8.5px;letter-spacing:.2px;font-family:Plex,'DejaVu Sans',sans-serif}}
 .ruler{{position:absolute;left:22px;top:272px;width:120px;height:12px}}
 .ruler b{{position:absolute;left:0;right:0;top:0;height:1px;background:rgba(255,255,255,.45)}}
@@ -94,8 +75,8 @@ body{{width:164px;height:314px;overflow:hidden;font-family:Plex,sans-serif;
 .dot{{position:absolute;left:56px;top:-5px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px {GOLD}}}
 </style></head><body><div class="grid"></div>
 <div class="card"><img src="data:image/png;base64,{g}"></div>
-<div class="t">مسعر المنشآت الصحية</div><div class="rule"></div>
-<div class="l">HFCE</div><div class="s">Healthcare Facility Cost Estimator</div>
+<div class="t">مسعر المشاريع</div><div class="rule"></div>
+<div class="l">Project Cost Estimator</div>
 <div class="ruler"><b></b>{ticks}<div class="band"></div><div class="dot"></div></div>
 </body></html>"""
 
@@ -105,15 +86,13 @@ def header_html(g, fcss):
 *{{margin:0;box-sizing:border-box}}
 body{{width:150px;height:57px;overflow:hidden;background:#fff;font-family:Plex,'DejaVu Sans',sans-serif}}
 .wash{{position:absolute;inset:0;background:linear-gradient(90deg,#fff 0%,{PAPER} 100%)}}
-.tile{{position:absolute;right:10px;top:8px;width:41px;height:41px;border-radius:11px;
- background:linear-gradient(160deg,{TEAL},{DEEP});box-shadow:0 6px 12px -7px rgba(11,77,56,.7),inset 0 1px 0 rgba(255,255,255,.25);
- display:flex;align-items:center;justify-content:center}}
-.tile img{{width:27px}}
-.l{{position:absolute;right:60px;top:13px;color:{DEEP};font-weight:700;font-size:15px;letter-spacing:2.5px}}
+.tile{{position:absolute;right:8px;top:5px;width:46px;height:46px}}
+.tile img{{width:46px}}
+.l{{position:absolute;right:60px;top:13px;color:{DEEP};font-weight:700;font-size:15px}}
 .rule{{position:absolute;right:61px;top:34px;width:26px;height:2px;border-radius:2px;background:{GOLD}}}
 .s{{position:absolute;right:60px;top:38px;color:{TEAL};font-size:8px;font-weight:600}}
 </style></head><body><div class="wash"></div><div class="tile"><img src="data:image/png;base64,{g}"></div>
-<div class="l">HFCE</div><div class="rule"></div><div class="s">Cost Estimator</div></body></html>"""
+<div class="l">Project</div><div class="rule"></div><div class="s">Cost Estimator</div></body></html>"""
 
 
 def shoot(page, html, w, h, path):

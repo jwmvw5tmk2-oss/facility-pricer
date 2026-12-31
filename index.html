@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://yregpsppdlqdtictwofo.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script>/* the earlier addresses of the app: a signed-out visitor goes straight to the current one */if(/\.github\.io$/.test(location.hostname)&&!/Electron\//.test(navigator.userAgent)){var s=null;try{s=localStorage.getItem("hcp-auth-v1")}catch(e){}if(!s)location.replace("https://facility-pricer.pages.dev/")}</script>
+<script>/* the earlier addresses of the app: a signed-out visitor goes straight to the current one */if(/(\.github\.io|^facility-pricer\.pages\.dev)$/.test(location.hostname)&&!/Electron\//.test(navigator.userAgent)){var s=null;try{s=localStorage.getItem("hcp-auth-v1")}catch(e){}if(!s)location.replace("https://project-cost-estimator.pages.dev/")}</script>
 <script>try{var t=localStorage.getItem("hcp-theme3");if(t!=="light"&&t!=="dark"&&t!=="neon")t="light";document.documentElement.setAttribute("data-theme",t)}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
 <script>try{var l=localStorage.getItem("hcp-lite");if(l===null)l=(matchMedia("(pointer:coarse)").matches||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)?"1":"0";if(l==="1")document.documentElement.classList.add("lite")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3276,7 +3276,7 @@ function applyDir() {
   const d = EN ? "ltr" : "rtl", l = EN ? "en" : "ar";
   document.documentElement.lang = l; document.documentElement.dir = d;
   document.querySelectorAll("#gate, #hub, #edu, #roads, #dvp, #itp, .app").forEach(e => { e.setAttribute("dir", d); e.setAttribute("lang", l); });
-  document.title = EN ? NAME.en + " | " + NAME.abbrEn : NAME.ar + " | " + NAME.abbr;
+  document.title = EN ? "Project Cost Estimator" : "Project Cost Estimator | مسعر المشاريع";
   document.querySelectorAll("[data-lang-toggle]").forEach(b => {
     b.setAttribute("data-no-tr", "");
     b.textContent = EN ? "عربي" : "EN";
@@ -3351,7 +3351,7 @@ if (EN) { trTree(document.body); observe(); }
 <script>
 (() => {
 "use strict";
-const SB_URL = "https://yregpsppdlqdtictwofo.supabase.co", SB_KEY = "sb_publishable_RJgjIlr9zRyNZBpuBLjG6w_e4B5zoKp", APP_URL = "https://facility-pricer.pages.dev/";
+const SB_URL = "https://yregpsppdlqdtictwofo.supabase.co", SB_KEY = "sb_publishable_RJgjIlr9zRyNZBpuBLjG6w_e4B5zoKp", APP_URL = "https://project-cost-estimator.pages.dev/";
 const K_SES = "hcp-auth-v1", K_CFG = "hcp-cfg-v1";
 const WIPE = [K_SES, K_CFG, "hcp-yemen-assumptions-v1", "hcp-yemen-inputs-v1", "hcp-yemen-tracker-v1", "hcp-edu-v1", "hcp-edu-v1-school", "hcp-edu-v1-college", "hcp-dxf-map-v1", "hcp-roads-v1", "hcp-dev-v1"];
 try { localStorage.removeItem(K_CFG); } catch (e) {}   // the configuration with its prices is held in memory only; a copy left by an older version is removed
@@ -3388,7 +3388,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   }, 4000));
 })();
 // the earlier addresses of the app: someone signed in there keeps the page, so open work can be saved, and gets the way to the current address
-if (/\.github\.io$/.test(location.hostname) && !/Electron\//.test(navigator.userAgent)) {
+if (/(\.github\.io|^facility-pricer\.pages\.dev)$/.test(location.hostname) && !/Electron\//.test(navigator.userAgent)) {
   const bar = document.createElement("div"); bar.className = "upd-bar"; bar.id = "moved"; bar.setAttribute("role", "status");
   bar.innerHTML = `<span>انتقل التطبيق إلى رابط جديد. احفظ المشروع المفتوح، ثم افتح الرابط الجديد وسجل الدخول مرة واحدة.</span><button type="button" class="btn">فتح الرابط الجديد</button><button type="button" class="btn ghost">لاحقا</button>`;
   const [go, later] = bar.querySelectorAll("button");
@@ -3399,7 +3399,7 @@ if (/\.github\.io$/.test(location.hostname) && !/Electron\//.test(navigator.user
 // update notice: an open copy checks the published version and offers to reload when a newer one is out
 (() => {
   if (location.protocol === "file:") return;
-  const APP_VER = "2.83.0";
+  const APP_VER = "2.84.0";
   let shown = false, last = 0;
   const show = v => {
     if (shown) return; shown = true;
@@ -4093,14 +4093,14 @@ boot();
   }).catch(() => {});
 })();
 </script>
-<script defer src="js/hfce-equipment.js?v=2.83.0"></script>
-<script defer src="js/hfce-works.js?v=2.83.0"></script>
-<script defer src="js/hfce-dxf.js?v=2.83.0"></script>
-<script defer src="js/hfce-edu.js?v=2.83.0"></script>
-<script defer src="js/hfce-roads.js?v=2.83.0"></script>
-<script defer src="js/hfce-dev.js?v=2.83.0"></script>
-<script defer src="js/hfce-analysis.js?v=2.83.0"></script>
-<script defer src="js/hfce-items.js?v=2.83.0"></script>
-<script defer src="js/hfce-engine.js?v=2.83.0"></script>
+<script defer src="js/hfce-equipment.js?v=2.84.0"></script>
+<script defer src="js/hfce-works.js?v=2.84.0"></script>
+<script defer src="js/hfce-dxf.js?v=2.84.0"></script>
+<script defer src="js/hfce-edu.js?v=2.84.0"></script>
+<script defer src="js/hfce-roads.js?v=2.84.0"></script>
+<script defer src="js/hfce-dev.js?v=2.84.0"></script>
+<script defer src="js/hfce-analysis.js?v=2.84.0"></script>
+<script defer src="js/hfce-items.js?v=2.84.0"></script>
+<script defer src="js/hfce-engine.js?v=2.84.0"></script>
 </body>
 </html>

@@ -12,10 +12,10 @@ const SRC = ["index.html", "js/hfce-engine.js", "js/hfce-works.js", "js/hfce-equ
 test("the general name is Project Cost Estimator and the old factor name is gone", async ({ page }) => {
   expect(SRC).not.toMatch(/معامل التعقيد|[Cc]omplexity factor/);
   expect(JSON.parse(read("manifest.webmanifest")).name).toBe("Project Cost Estimator");
-  for (const f of ["index.html", "404.html", "manifest.webmanifest", "js/hfce-engine.js", "js/hfce-edu.js", "js/hfce-roads.js", "js/hfce-dev.js", "js/hfce-items.js"]) expect(read(f), f).not.toMatch(/\bPricer\b|مسعر المنشآت(?! الصحية)/);
+  for (const f of ["index.html", "404.html", "manifest.webmanifest", "js/hfce-engine.js", "js/hfce-edu.js", "js/hfce-roads.js", "js/hfce-dev.js", "js/hfce-items.js", "desktop/main.js", "desktop/offline.html", "desktop/package.json"]) expect(read(f), f).not.toMatch(/\bPricer\b|مسعر المنشآت(?! الصحية)/);
   const errors = await openApp(page);
   await expect(page.locator(".app h1").first()).toContainText("Healthcare Cost Estimator");
-  await expect(page).toHaveTitle(/Healthcare Cost Estimator/);
+  await expect(page).toHaveTitle(/^Project Cost Estimator \| مسعر المشاريع$/);
   await page.click("#t-as");
   await expect(page.locator("#p-as")).toContainText("معامل نوع المنشأة");
   expect(errors).toEqual([]);

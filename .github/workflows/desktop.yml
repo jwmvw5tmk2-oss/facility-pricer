@@ -32,4 +32,4 @@ jobs:
         run: |
           V=$(node -p "require('./package.json').version")
           gh release delete "desktop-v$V" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "desktop-v$V" dist/*.exe --target "${GITHUB_SHA}" --title "HFCE desktop $V" --notes "Windows installer for HFCE (مسعر المنشآت الصحية)."
+          gh release create "desktop-v$V" dist/*.exe --target "${GITHUB_SHA}" --title "Project Cost Estimator desktop $V" --notes "Windows installer for Project Cost Estimator (مسعر المشاريع)."

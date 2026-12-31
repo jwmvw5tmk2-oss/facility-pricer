@@ -3,7 +3,7 @@ const { app, BrowserWindow, shell, Menu, session, ipcMain } = require("electron"
 const path = require("path");
 const fs = require("fs");
 
-const HOME = "https://facility-pricer.pages.dev/";
+const HOME = "https://project-cost-estimator.pages.dev/";
 const OFFLINE = require("url").pathToFileURL(path.join(__dirname, "offline.html")).href;
 let win = null;
 
@@ -34,7 +34,7 @@ if (!app.requestSingleInstanceLock()) {
 function create() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 620,
-    title: "Facility Pricer", icon: path.join(__dirname, "icon.png"),
+    title: "Project Cost Estimator", icon: path.join(__dirname, "icon.png"),
     backgroundColor: "#FFFFFF", autoHideMenuBar: true, show: false,
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, preload: path.join(__dirname, "preload.js") }
   });
@@ -66,7 +66,7 @@ function create() {
 // removed when the window closes or the app quits
 const TEMP = path.join(app.getPath("temp"), "facility-pricer-preview");
 const dropTemp = d => { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {} };
-const fileName = t => t.replace(/[\u0000-\u001f<>:"/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 90) || "Facility Pricer";
+const fileName = t => t.replace(/[\u0000-\u001f<>:"/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 90) || "Project Cost Estimator";
 async function preview(e, name) {
   if (!win || e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame || !inApp(e.senderFrame.url)) return false;
   let dir = null;
