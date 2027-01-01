@@ -1974,7 +1974,7 @@ function boqHead(sh, R, k, title, K) {
     return;
   }
   sh.full(`${R.C.full}، ${R.loc.name}، مستوى ${R.lvl.name}${k ? "، " + A.scopes[k] : ""}، التاريخ ${todayISO()}`, "subtitle", 22);
-  if (isVeh(R.t)) sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear}، شاملة التوريد والتحويل الطبي والتركيب والتسليم، وقبل الاحتياطي وتحديث الأسعار، وتسوية ذلك في ملخص الجدول. الكميات لكل سيارة من نموذج كراسة الإسعاف في البرنامج.`, "note", 30);
+  if (isVeh(R.t)) sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear}، شاملة التوريد والتحويل الطبي والتركيب والتسليم، وقبل الاحتياطي وتحديث الأسعار، وتسوية ذلك في ملخص الجدول. ${IDN.x("الكميات لكل سيارة من جدول كميات قياسي لسيارات الإسعاف.")}`, "note", 30);
   else sh.full(`أسعار الوحدات بالريال السعودي بأسعار سنة ${A.baseYear} للمدن الرئيسية، شاملة التوريد والتركيب والتشغيل، وقبل معامل الموقع ونسبة نطاق العمل والتصميم والإشراف والاحتياطي، وتسوية ذلك في ملخص الجدول. مرجع كميات التجهيز: ${EN ? std[2] : std[0]}.`, "note", 30);
   sh.blank();
   const H = { code: "الرمز", name: "البند", en: "Description", u: "الوحدة", q: "الكمية", p: "سعر الوحدة (ر.س)", amt: "الإجمالي (ر.س)", basis: "أساس الكمية", ref: "الفئة والمرجع" };
@@ -2346,15 +2346,15 @@ function rvBook(R) {
    quotations and published cost guides, and the team's calibrated estimates stated plainly as such. */
 // the title box has one size in every output: 52 mm high on the 182 mm of the printed quotation
 const BNW = 1740, BNH = 497;
-// ---- programme identity art for the Excel and Word outputs: the banner (gradient, motifs, white logo, gold diamonds),
-// the strip of programme symbols for the footer, and a faint motif for the page background. Images load once; the
+// ---- optional art for the Excel and Word outputs: the banner (gradient, motifs, white logo, gold diamonds),
+// the strip of symbols for the footer, and a faint motif for the page background. Images load once; the
 // drawing is synchronous so the file builders stay synchronous, and they fall back to plain coloured cells if not ready.
 const ART = (() => {
-  const SRC = { logo: "brand/logo-w.png", oct: "brand/m-oct-w.png", flw: "brand/m-flower-w.png", dfl: "brand/m-dflower-w.png", octT: "brand/m-oct-t.png",
-    arch: "brand/f-arch.png", star: "brand/f-star.png", najdi: "brand/f-najdi.png", sadu: "brand/f-sadu.png", grid: "brand/f-grid.png" };
+  const SRC = { logo: "logo-w", oct: "m-oct-w", flw: "m-flower-w", dfl: "m-dflower-w", octT: "m-oct-t", arch: "f-arch", star: "f-star", najdi: "f-najdi", sadu: "f-sadu", grid: "f-grid" };
   const I = {}; let ok = false;
   const FONT = '"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif';
-  const ready = Promise.all(Object.keys(SRC).map(k => new Promise(res => { const im = new Image(); im.onload = () => { I[k] = im; res(); }; im.onerror = () => res(); im.src = SRC[k]; })))
+  let ready = Promise.resolve();
+  const load = src => ready = Promise.all(Object.keys(SRC).map(k => new Promise(res => { const im = new Image(); im.onload = () => { I[k] = im; res(); }; im.onerror = () => res(); im.src = src[SRC[k]] || "data:,"; })))
     .then(() => document.fonts && document.fonts.load ? Promise.all([document.fonts.load(`600 40px ${FONT}`), document.fonts.load(`500 20px ${FONT}`)]).catch(() => {}) : null)
     .then(() => { ok = !!(I.logo && I.oct && I.arch); });
   const bytes = (cv, jpg) => { try { const b = atob(cv.toDataURL(jpg ? "image/jpeg" : "image/png", 0.9).split(",")[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; } catch (e) { return null; } };
@@ -2402,7 +2402,7 @@ const ART = (() => {
     if (!ok || !I.octT) return null;
     const [c, g] = canvas(px, px); g.globalAlpha = op; g.drawImage(I.octT, 0, 0, px, px); return bytes(c);
   }
-  // a small faint flower of the programme for the end of a table header, cut at the top edge the way the banner motifs bleed
+  // a small faint motif for the end of a table header, cut at the top edge the way the banner motifs bleed
   const CM = {};
   function cell(hp) {
     if (!ok || !I.flw) return null; hp = Math.max(24, Math.round(hp)); if (CM[hp]) return CM[hp];
@@ -2410,12 +2410,13 @@ const ART = (() => {
     g.globalAlpha = .17; g.drawImage(I.flw, (w - S) / 2, -hp * .3, S, S); return (CM[hp] = bytes(c));
   }
   const ext = u8 => u8 && u8[0] === 0xFF ? "jpeg" : "png";
-  return { ready, banner, strip, motif, cell, ext, get ok() { return ok; } };
+  IDN.hook(o => load((o.p && o.p.img) || {}));
+  return { get ready() { return ready; }, banner, strip, motif, cell, ext, get ok() { return ok; } };
 })();
 
 const DX = (() => {
-  // programme palette, the same as the banner: teal 225453, teal 257973, gold C79B57, with a light rule and wash of the same teal
-  const C1 = "225453", C2 = "257973", GD = "C79B57", RL = "CFDFDD", WS = "EEF5F4", MU = "5C6F6D", INK = "16302E";
+  // palette of the documents
+  let C1, GD, RL, WS, MU, INK; const pal = () => { ({ C1, GD, RL, WS, MU, INK } = IDN.c); }; pal(); IDN.hook(pal);
   const AR = /[\u0600-\u06FF]/;
   const x = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
   // a run: the text is split by direction following the Unicode bidirectional rules (Arabic right to left; Latin words,
@@ -2474,11 +2475,11 @@ const DX = (() => {
   const cellPic = () => { const u8 = ART.ok ? ART.cell(120) : null; if (!u8) return ""; const cy = 240000, cx = Math.round(cy * 1.3), m = reg(u8, "doc");
     return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="2" behindDoc="0" locked="1" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>right</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>-22000</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="${m.n}" name="Picture ${m.n}" descr=""/><wp:cNvGraphicFramePr/>${graphic(m, cx, cy, "")}</wp:anchor></w:drawing></w:r>`; };
   const PW = 9638 * 635;
-  // the title band of the first page: the programme's banner as a picture when the identity art is ready, otherwise a teal block with a gold rule
+  // the title band of the first page: a banner picture when the art is ready, otherwise a teal block with a gold rule
   const band = (title, sub) => { MED = []; const b = ART.ok ? ART.banner(title, sub, BNW, BNH) : null;
     if (b) return `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="160"/><w:jc w:val="center"/></w:pPr>${inlinePic(b, PW, Math.round(PW * BNH / BNW), title + "، " + sub)}</w:p>`;
     return bandPlain(title, sub); };
-  const bandPlain = (title, sub) => `<w:tbl>${tblPr([9638], NB, 140)}<w:tr>${tc(para(title, { sz: 40, b: 1, c: "FFFFFF", jc: "right", after: 20 }) + para(sub, { sz: 20, c: "E6EFEE", jc: "right", after: 0 }), 9638, { fill: C1 })}</w:tr><w:tr><w:trPr><w:trHeight w:val="70" w:hRule="exact"/></w:trPr>${tc(para("", { sz: 2, after: 0 }), 9638, { fill: GD })}</w:tr></w:tbl>` + para("", { after: 120, sz: 8 });
+  const bandPlain = (title, sub) => `<w:tbl>${tblPr([9638], NB, 140)}<w:tr>${tc(para(title, { sz: 40, b: 1, c: "FFFFFF", jc: "right", after: 20 }) + para(sub, { sz: 20, c: "E9EAEC", jc: "right", after: 0 }), 9638, { fill: C1 })}</w:tr><w:tr><w:trPr><w:trHeight w:val="70" w:hRule="exact"/></w:trPr>${tc(para("", { sz: 2, after: 0 }), 9638, { fill: GD })}</w:tr></w:tbl>` + para("", { after: 120, sz: 8 });
   // key facts as two-column cards
   const facts = rows => `<w:tbl>${tblPr([3400, 6238], BD(RL), 70)}${rows.map(([a, b]) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(a, 3400, { fill: WS, b: 1, c: C1 })}${cell(b, 6238, {})}</w:tr>`).join("")}</w:tbl>` + para("", { after: 140, sz: 8 });
   const doc = (body, hdr) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NSD}><w:body>${body}<w:sectPr>${hdr ? '<w:headerReference w:type="default" r:id="rIdH"/>' : ""}<w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
@@ -2489,16 +2490,16 @@ const DX = (() => {
   const fpEn = inner => `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="left"/></w:pPr>${inner}</w:p>`;
   const rEn = (t, c, b) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b ? "<w:b/>" : ""}<w:color w:val="${c}"/><w:sz w:val="16"/><w:szCs w:val="16"/><w:lang w:val="en-US"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
   const fld = (k, v) => `<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="${k}"/></w:r>` + (v || "");
-  const pageNo = fld("begin", `<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>`) + fld("separate", rEn("1", C1, 1)) + fld("end");
+  const pageNo = () => fld("begin", `<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>`) + fld("separate", rEn("1", C1, 1)) + fld("end");
   const footer = (t, art) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NSD}>${art ? `<w:p><w:pPr><w:spacing w:before="0" w:after="60"/><w:jc w:val="center"/></w:pPr>${art}</w:p>` : ""}` +
     `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="${GD}"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:start w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:end w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="6138"/><w:gridCol w:w="3500"/></w:tblGrid>` +
-    (art ? `<w:tr>${fcell(fpAr("البرنامج السعودي لتنمية وإعمار اليمن", { b: 1, c: C1 }), 6138)}${fcell(fpEn(rEn("The Saudi Development and Reconstruction Program for Yemen", MU)), 3500)}</w:tr>` : "") +
-    `<w:tr>${fcell(fpAr(t, { c: MU }), 6138)}${fcell(fpEn(pageNo), 3500)}</w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p></w:ftr>`;
+    (art ? `<w:tr>${fcell(fpAr(IDN.org("ar"), { b: 1, c: C1 }), 6138)}${fcell(fpEn(rEn(IDN.org("the"), MU)), 3500)}</w:tr>` : "") +
+    `<w:tr>${fcell(fpAr(t, { c: MU }), 6138)}${fcell(fpEn(pageNo()), 3500)}</w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p></w:ftr>`;
   // bullets from a real list definition (gold square), not typed characters
-  const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#x25AA;"/><w:lvlJc w:val="left"/><w:pPr><w:bidi/><w:ind w:start="360" w:hanging="260"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${GD}"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
+  const numbering = () => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#x25AA;"/><w:lvlJc w:val="left"/><w:pPr><w:bidi/><w:ind w:start="360" w:hanging="260"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="${GD}"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
   function build(body, title, foot) {
     const enc = new TextEncoder(), H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-    // identity art of every page: the symbols strip in the footer and a faint motif at the bottom corner of the page
+    // art of every page: the symbols strip in the footer and a faint motif at the bottom corner of the page
     const st = ART.ok ? ART.strip(1740, 120) : null, mo = ART.ok ? ART.motif(600, 0.07) : null;
     const ftrArt = st ? inlinePic(st, PW, Math.round(PW * 120 / 1740), "", "ftr") : "";
     const hdr = mo ? `${H}<w:hdr ${NSD}><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${anchorPic(mo, 3200400, 3200400, -1100000, 10692000 - 2300000, "hdr")}</w:p></w:hdr>` : "";
@@ -2512,7 +2513,7 @@ const DX = (() => {
       "docProps/core.xml": `${H}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(title)}</dc:title><dc:creator>Project Cost Estimator</dc:creator></cp:coreProperties>`,
       "word/_rels/document.xml.rels": `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${hdr ? rel("rIdH", "header", "header1.xml") : ""}${relsOf("doc")}</Relationships>`,
       "word/footer1.xml": ftr,
-      "word/numbering.xml": numbering,
+      "word/numbering.xml": numbering(),
       "word/document.xml": docx
     };
     if (relsOf("ftr")) files["word/_rels/footer1.xml.rels"] = `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relsOf("ftr")}</Relationships>`;
@@ -2582,7 +2583,7 @@ const vehLoc = (o, R) => `${R.C.full || R.C.name}${ambGov(o) ? `، محافظة 
 // price evidence of the ambulance lines: the vehicle from a converter's published price list, the larger devices from the
 // equipment library, the rest team estimates until supplier quotations replace them
 const AMB_LIB = { amb_spl: 1, amb_bvm: 1, amb_vent: 1, amb_sucf: 1, amb_sucp: 1, amb_aed: 1, amb_mon: 1, amb_spo2: 1, amb_glu: 1 };
-// item numbers of the programme's supplier bill (AMB-V the vehicle, AMB-M01 to AMB-M31 the equipment, AMB-G05 livery, transport and delivery)
+// item numbers of the supplier bill (AMB-V the vehicle, AMB-M01 to AMB-M31 the equipment, AMB-G05 livery, transport and delivery)
 const AMB_CODE = (() => { const o = { amb_veh: "AMB-V", amb_del: "AMB-G05" };
   ["amb_str", "amb_scoop", "amb_spine", "amb_chair", "amb_vac", "amb_ked", "amb_coll", "amb_spl", "amb_o2f", "amb_o2p", "amb_mask", "amb_bvm", "amb_vent", "amb_airw", "amb_sucf", "amb_sucp",
    "amb_aed", "amb_mon", "amb_bp", "amb_spo2", "amb_glu", "amb_thr", "amb_bag", "amb_burn", "amb_deliv", "amb_blk", "amb_ppe", "amb_dis", "amb_cab", "amb_seat", "amb_iv"].forEach((k, i) => { o[k] = "AMB-M" + String(i + 1).padStart(2, "0"); });
@@ -2620,12 +2621,12 @@ function boeVehBlob(M) {
     ["القيمة التقديرية الإجمالية", `${fmt(M.grand)} ر.س`],
     ["عدد سيارات الإسعاف", vehCap(n)],
     ["تكلفة السيارة المجهزة الواحدة قبل الاحتياطي", `${fmt(n > 0 ? tot / n : 0)} ر.س`],
-    ["طريقة التقدير", "جدول كميات تفصيلي ببنود ومواصفات نموذج كراسة الإسعاف في البرنامج"],
+    ["طريقة التقدير", IDN.x("جدول كميات تفصيلي ببنود ومواصفات قياسية لسيارات الإسعاف")],
     ["المدى المتوقع", `من ${fmt(M.grand * M.RG[0])} إلى ${fmt(M.grand * M.RG[1])} ر.س`], ["نسبة المدى", rgWords(M.RG)],
     ["سنة التوريد المتوقعة", String(M.d.year || A.baseYear)]]));
   body.push(D.h2("2. من أين جاءت الكميات والأسعار"));
   body.push(D.p("أساس الكميات:", { b: 1, keep: 1, after: 40 }));
-  body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], [["نموذج كراسة الإسعاف في البرنامج: الكمية لكل سيارة × عدد السيارات", fmt(L.length), fmt(tot), "100.0%"]], [4438, 1400, 2200, 1600], [1, 2, 3]));
+  body.push(D.table(["أساس الكمية", "عدد البنود", "القيمة (ر.س)", "النسبة"], [[IDN.x("جدول كميات قياسي: الكمية لكل سيارة × عدد السيارات"), fmt(L.length), fmt(tot), "100.0%"]], [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.p("أساس الأسعار:", { b: 1, keep: 1, after: 40 }));
   body.push(D.table(["أساس السعر", "عدد البنود", "القيمة (ر.س)", "النسبة"], [...new Set(Object.values(AMB_PB))].map(b => { const ls = L.filter(l => AMB_PB[l.pb] === b), v = ls.reduce((a, l) => a + l.v, 0); return ls.length ? [b, fmt(ls.length), fmt(v), pc(v)] : null; }).filter(Boolean), [4438, 1400, 2200, 1600], [1, 2, 3]));
   body.push(D.note("السعر المعلن منشور في موقع البائع أو في دليل أسعار، والتقدير يؤكد بعرض مورد. لما يصل عرض المورد يدخل سعره من قالب الأسعار.", {}));
@@ -2647,7 +2648,7 @@ function boeVehBlob(M) {
     ["احتياطي التوريد", pct(S.cont[0]), "إعداد المالك، نفس احتياطي التجهيز"], ["قيمة الاحتياطي", `${fmt(ce)} ر.س`, "النسبة × قيمة جدول الكميات"],
     ["مستوى التسعير", R.lvl.name, "حسب المورد وفق قرار المالك"]], [3238, 2400, 4000]));
   body.push(D.h2("6. الافتراضات والاستثناءات"));
-  ["الكميات لكل سيارة من نموذج كراسة الإسعاف في البرنامج، والمواصفات في جدول الكميات والمواصفات المرفق بالكراسة.",
+  [IDN.x("الكميات لكل سيارة من جدول كميات قياسي لسيارات الإسعاف، والمواصفات في جدول الكميات والمواصفات."),
    "السعر يشمل المركبة جديدة مع التحويل الطبي والتجهيزات، والنقل والتأمين والتخليص حتى التسليم في المحافظة.",
    "الفحص والاختبارات والضمان وخدمات ما بعد البيع داخلة في أسعار البنود، وليس لها سعر منفصل."].forEach(s => body.push(D.li(s)));
   body.push(D.p("لا يشمل التقدير: تشغيل السيارات (السائقين والمسعفين والوقود)، والصيانة بعد فترة الضمان، والمستهلكات الدوائية.", { b: 1 }));
@@ -2656,7 +2657,7 @@ function boeVehBlob(M) {
   body.push(D.table(["البند", "القيمة (ر.س)", "النسبة", "أساس السعر"], L.slice().sort((a, b) => b.v - a.v).slice(0, 8).map(l => [l.ar, fmt(l.v), pc(l.v), AMB_PS[l.pb]]), [4838, 1700, 1300, 1800], [1, 2, 3]));
   body.push(D.h2("8. المراجع"));
   ["AACE International 34R-05 أساس التقدير",
-   "نموذج كراسة الشروط والمواصفات لتوريد سيارات الإسعاف في البرنامج السعودي لتنمية وإعمار اليمن",
+   IDN.x("جدول كميات ومواصفات قياسي لتوريد سيارات الإسعاف"),
    "Infinity Chassis، صفحة أسعار سيارات الإسعاف 2026",
    "UNICEF Supply Catalogue، سيارة إسعاف دفع رباعي S0008751"].forEach(s => body.push(D.li(s)));
   return { blob: DX.build(body.join(""), "أساس التقدير", `أساس التقدير، ${title}، ${outRef()}`), name: `أساس التقدير ${String(title).replace(/[\\/:*?"<>|]+/g, " ").trim()}.docx` };
@@ -2773,9 +2774,9 @@ function boeBlob() {
     body.push(D.li(`${R.eff === 1 ? "التقدير التفصيلي بجداول الكميات" : "التقدير المبدئي بسعر المتر المربع"} لنفس المشروع: ${fmt(at)} ر.س، بفرق ${sgnPct(d)} عن هذا التقدير.`)); }
   { const ac = typeof prjAcc === "function" ? prjAcc() : null;
     body.push(D.li(ac ? `الدقة المقاسة من ${ac.n} مشروع بسعر ترسية فعلي: متوسط الخطأ ${pct(ac.mape)}، والانحياز ${sgnPct(ac.bias)}، و${pct(ac.in15)} من المشاريع داخل ±15%.` : "لا توجد بعد مشاريع بسعر ترسية فعلي لقياس الدقة. تدخل من زر السعر الفعلي في مشاريعي.")); }
-  body.push(D.p("مقارنة بأرقام منشورة لمشاريع البرنامج، المصدر الرسمي أولا:", { b: 1, keep: 1, after: 40, before: 80 }));
+  body.push(D.p(IDN.x("مقارنة بأرقام منشورة في اليمن، المصدر الرسمي أولا:"), { b: 1, keep: 1, after: 40, before: 80 }));
   body.push(D.table(["المشروع", "المصدر الرسمي", "تحديث لاحق", "المعتمد للمقارنة"], [
-    ["مدينة الملك سلمان الطبية والتعليمية بالمهرة، المرحلة الأولى، مستشفى تعليمي 110 أسرة", "وكالة الأنباء السعودية (واس)، مارس 2021، عند انطلاق المشروع: 213 مليون ر.س", "جريدة الرياض بعد بدء التنفيذ في 2021: 225.6 مليون ر.س", "225.6 مليون ر.س، لأنه أحدث رقم للنطاق نفسه بعد بدء التنفيذ"]], [2638, 2600, 2300, 2100]));
+    [IDN.x("مدينة طبية وتعليمية في المهرة، المرحلة الأولى، مستشفى تعليمي 110 أسرة"), IDN.x("إعلان رسمي، مارس 2021، عند انطلاق المشروع: 213 مليون ر.س"), IDN.x("نشر صحفي بعد بدء التنفيذ في 2021: 225.6 مليون ر.س"), "225.6 مليون ر.س، لأنه أحدث رقم للنطاق نفسه بعد بدء التنفيذ"]], [2638, 2600, 2300, 2100]));
   // 10 references
   body.push(boePub(D, L.filter(l => l.id).sort((a, b) => b.v - a.v).map(l => ({ id: l.id, ar: l.ar, up: l.p }))));
   body.push(D.h2("10. المراجع"));
@@ -3200,9 +3201,9 @@ function renderOut() {
     if (veh) {
       const okA = !!(A.tpl && A.tpl.amb && A.tpl.amb.k), okX = !!(A.tpl && A.tpl.ambx && A.tpl.ambx.k), n = R.n > 0;
       b.disabled = !(okA && n); b.title = !okA ? "نموذج كراسة الإسعاف غير متاح" : !n ? "اكتب عدد سيارات الإسعاف" : ""; b.textContent = "كراسة الشروط والمواصفات لتوريد سيارات الإسعاف (Word)";
-      e.disabled = !(okX && n); e.title = !okX ? "نموذج جدول الإسعاف غير متاح" : !n ? "اكتب عدد سيارات الإسعاف" : ""; e.textContent = "جدول الكميات والمواصفات لسيارات الإسعاف بنموذج البرنامج (Excel)";
-    } else e.textContent = "جدول كميات ومواصفات التجهيز بنموذج البرنامج (Excel)";
-    $("out-tender-hint").textContent = veh ? "كراسة الإسعاف وجدول كمياتها بنموذج البرنامج: يتغير فيهما عدد السيارات والمحافظة، والكمية الإجمالية لكل بند تحسب من عدد السيارات. أرفق الجدول مع الكراسة فهو ملحقها الأول." : "الكراسة بنموذج البرنامج: الأجزاء الثابتة كما هي، ونطاق العمل والشروط الخاصة والمواصفات الفنية تتولد من بيانات المشروع. وكراسة التأهيل تبنى على نتيجة تقييم حالة المبنى إن وجدت."; }
+      e.disabled = !(okX && n); e.title = !okX ? "نموذج جدول الإسعاف غير متاح" : !n ? "اكتب عدد سيارات الإسعاف" : ""; e.textContent = IDN.x("جدول الكميات والمواصفات لسيارات الإسعاف (Excel)");
+    } else e.textContent = IDN.x("جدول كميات ومواصفات التجهيز (Excel)");
+    $("out-tender-hint").textContent = IDN.x(veh ? "يتغير في جدول سيارات الإسعاف عدد السيارات والمحافظة، والكمية الإجمالية لكل بند تحسب من عدد السيارات." : "جدول التجهيز يعبأ من بنود المشروع وكمياتها ومواصفاتها."); }
   $("out-brand").hidden = !(typeof isAdmin === "function" && isAdmin());
   { const B = A.brand || {}; [["out-org", B.org], ["out-unit", B.unit]].forEach(([id, v]) => { const el = $(id); if (el !== act && !el.dataset.t) { el.value = v || ""; } }); }
   cfRender();
@@ -3217,10 +3218,10 @@ function quoteHtml(M) {
   const money = v => `<span class="num">${fmt(v)}</span>`;
   let h = `<article class="q-sheet" id="q-sheet" dir="${bqEN() ? "ltr" : "rtl"}" lang="${bqEN() ? "en" : "ar"}">
   <header class="q-hero">
-    <img class="q-m m1" src="brand/m-oct-w.png" alt=""><img class="q-m m2" src="brand/m-flower-w.png" alt=""><img class="q-m m3" src="brand/m-dflower-w.png" alt="">
-    <div class="q-hero-top"><img class="q-logo" src="brand/logo-w.png" alt="البرنامج السعودي لتنمية وإعمار اليمن">${B.logo ? `<img class="q-logo2" src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div class="q-orgx">${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    ${IDN.h("m")}
+    <div class="q-hero-top">${IDN.h("logo")}${B.logo ? `<img class="q-logo2" src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div class="q-orgx">${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
     <h1>عرض سعر استرشادي</h1>
-    <div class="q-dia" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    ${IDN.h("dia")}
     <p>القيمة التقديرية للمشروع</p>
   </header>
   <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef())}</span>`)}${row("التاريخ", esc(dt))}${o.valid ? row("صلاحية التقدير", `${esc(o.valid)} يوما`) : ""}</div>
@@ -3281,13 +3282,13 @@ function quoteHtml(M) {
     ...(isVeh(t) ? [] : [`معامل موقع المشروع ${lf.toFixed(2)} (${R.loc.name}).`])
   ];
   if (M.works) basis.push(R.wk ? "قيمة الأعمال محسوبة من جدول كميات تفصيلي، كمياته مشتقة من البرنامج الوظيفي للمنشأة وفق كود البناء السعودي ومعايير FGI ومنظمة الصحة العالمية، وتستبدل بكميات المخططات المعتمدة عند توفرها." : "قيمة الأعمال محسوبة بسعر المتر المربع المرجعي لنوع المنشأة ومستوى التسعير.");
-  if (M.eq && isVeh(t)) basis.push("السعر يشمل سيارة جديدة مع التحويل الطبي والتجهيزات والنقل والتخليص والتسليم في المحافظة. كميات التجهيزات من كراسة الإسعاف في البرنامج.", "لا يشمل السعر تشغيل السيارة ولا الصيانة بعد الضمان ولا الأدوية.");
+  if (M.eq && isVeh(t)) basis.push("السعر يشمل سيارة جديدة مع التحويل الطبي والتجهيزات والنقل والتخليص والتسليم في المحافظة. " + IDN.x("كميات التجهيزات من جدول كميات قياسي."), "لا يشمل السعر تشغيل السيارة ولا الصيانة بعد الضمان ولا الأدوية.");
   else if (M.eq) basis.push(R.bq ? "قيمة التجهيز محسوبة من جدول كميات الأجهزة الطبية والأثاث وتقنية المعلومات، وكمياته وفق معايير وزارة الصحة السعودية." : "قيمة التجهيز محسوبة بمعدل مرجعي للوحدة حسب نوع المنشأة.");
   if (M.ops) basis.push(`تكلفة التشغيل محسوبة لمدة ${R.ops.years} ${R.ops.years > 2 && R.ops.years < 11 ? "سنوات" : "سنة"} وفق بنود التشغيل الأساسية${R.ops.adj ? `، بنسبة تعديل ${Math.round(R.ops.adj * 100)}%` + (R.ops.why ? ` (${R.ops.why})` : "") : ""}.`);
   basis.push("أي شيء غير مكتوب في البنود أعلاه غير محسوب في السعر.");
   h += `<section class="q-sec"><h2>ملاحظات على السعر</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
   <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
-  <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org">${bqEN() ? "" : `<span data-no-tr>البرنامج السعودي لتنمية وإعمار اليمن</span>`}<span lang="en" dir="ltr" data-no-tr>The Saudi Development and Reconstruction Program for Yemen</span></div></footer>
+  <footer class="q-foot">${IDN.h(bqEN() ? "foot_en" : "foot")}</footer>
   </article>`;
   return h;
 }
@@ -3361,7 +3362,7 @@ function outReport() {
   });
 })();
 
-// tender booklets (كراسات الشروط والمواصفات): the programme's own Word templates, kept on the server, filled with the project data.
+// tender booklets (كراسات الشروط والمواصفات): the Word templates, kept on the server, filled with the project data.
 // the filled fields are marked in the template only; the issued document carries no highlight.
 const TB_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function tbZip(files, mime) {          // files: [{ name, data: Uint8Array }], stored without compression
@@ -3479,7 +3480,7 @@ function tbConData(M) {
     if (W && W.lines.some(l => l.s === "الحماية الأمنية" && live(l))) EL.push("أعمال الحماية الأمنية.");
   }
   const SC = [], cs = (M.d.works && M.d.works.cs) || {}, CSL = [];
-  if (W && !rh) { let n = 4;   // new build: the systems after the earthworks, structure and architecture (items 2-1 to 2-3 stay as in the programme's text)
+  if (W && !rh) { let n = 4;   // new build: the systems after the earthworks, structure and architecture (items 2-1 to 2-3 stay as in the template text)
     ["plb", "hvac", "ff", "mgs", "ele", "lc", "vt", "img"].forEach(k => {
       const secs = [...new Set(W.lines.filter(l => l.d === k && live(l)).map(l => l.s))];
       if (secs.length) SC.push(`2-${n++} ${WK.DISC[k].ar}: وتشمل ${secs.join("، ")}، وفق المخططات وجداول الكميات والمواصفات.`);
@@ -3505,7 +3506,7 @@ function tbConData(M) {
     L: { EL, EL2: EL, SC, SPX: G.spx }, C: { IFEQP: eq, IFNEW: !rh }, X: { SPECX: G.spec }, name, rh
   };
 }
-// the equipping booklet (supply template of the programme) from the equipment bill of quantities
+// the equipping booklet (supply template) from the equipment bill of quantities
 const nItems = n => n === 1 ? "بند واحد" : n === 2 ? "بندان" : n <= 10 ? `${n} بنود` : `${n} بندا`;
 const arJoin = a => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join("، ") + " و" + a[a.length - 1];
 const arFor = n => (/^ال/.test(n) ? "لل" + n.slice(2) : "ل" + n);
@@ -3552,7 +3553,7 @@ async function tbEqdBooklet(btn) {
     st.textContent = String(e && e.message).includes("no_template") ? "نموذج كراسة التجهيز غير متاح حاليا." : "تعذر إعداد الكراسة، تحقق من الاتصال وأعد المحاولة.";
   } finally { btn.disabled = false; }
 }
-// ambulance supply: the programme's ambulance booklet and its supplier bill of quantities, with the number of vehicles
+// ambulance supply: the ambulance booklet and its supplier bill of quantities, with the number of vehicles
 // and the governorate of the project; the model was written for two vehicles, so its dual forms follow the number
 function ambText(t, n, rep) { if (n === 2) return t; (rep || []).forEach(([two, more, one]) => { t = t.split(two).join(n === 1 ? one : more); }); return t; }
 function ambGov(o) { return (o.gov || "").replace(/^محافظة\s+/, "").trim(); }
@@ -3570,7 +3571,7 @@ async function tbAmbBooklet(btn) {
 }
 // items deleted from the ambulance bill leave the supplier bill: their item sheets are hidden, their rows in the annex and
 // in the BOQ sheet are hidden with a zero quantity, and the item numbers of the remaining rows follow on without gaps.
-// The programme's form stays as it is. The vehicle (AMB-V) always stays.
+// The form stays as it is. The vehicle (AMB-V) always stays.
 function ambOffCodes(M) {
   const RB = M.R.bq ? M.R : computeProject(Object.assign({}, M.d, { cls: 2 }), A);
   return ((RB.bq && RB.bq.r.lines) || []).filter(l => l.off && AMB_CODE[l.id] && l.id !== "amb_veh").map(l => AMB_CODE[l.id]);
@@ -3630,7 +3631,7 @@ let TB_CACHE = {};
 async function tbGetTpl(key) {
   if (TB_CACHE[key]) return TB_CACHE[key];
   const K = A.tpl && A.tpl[key]; if (!K || !K.k || !(window.crypto && crypto.subtle) || typeof DecompressionStream !== "function") throw new Error("no_template");
-  const res = await fetch(`tpl/t-${key}.bin?v=${encodeURIComponent(K.v || 1)}`, { cache: "no-cache" }); if (!res.ok) throw new Error("no_template");
+  const res = await fetch(`tpl/t-${K.f || key}.bin?v=${encodeURIComponent(K.v || 1)}`, { cache: "no-cache" }); if (!res.ok) throw new Error("no_template");
   const buf = new Uint8Array(await res.arrayBuffer()), raw = Uint8Array.from(atob(K.k), c => c.charCodeAt(0));
   const ck = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
   const gz = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, ck, buf.slice(12));
@@ -3653,8 +3654,8 @@ async function tbConBooklet(btn) {
   } finally { btn.disabled = false; }
 }
 
-// equipment bill of quantities and specifications in the programme's workbook format (general and special conditions,
-// group codes, BOQ sheet, one specification sheet per line). Items that match the programme's specification library
+// equipment bill of quantities and specifications in the workbook format of the template (general and special conditions,
+// group codes, BOQ sheet, one specification sheet per line). Items that match the specification library
 // carry its specification; the rest carry the standard clauses and a line for the technical department to complete.
 const EQ_PRE = { lab: "LAB", labb: "LAB", bb: "LAB", img: "RAD", cssd: "CSD", cssds: "CSD" };
 function eqLines(M) {
@@ -3742,7 +3743,7 @@ async function eqBook(btn) {
     const fn = ("جدول الكميات والمواصفات للتجهيز - " + (M.o.name || M.R.t.ar)).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".xlsx";
     saveBlob(r.blob, fn);
     const rest = r.n - r.lib - r.cons;
-    st.textContent = `تم تنزيل الجدول: ${r.n} بندا، منها ${r.lib} بمواصفات تفصيلية من مكتبة البرنامج` + (r.cons ? `، و${r.cons} بمواصفات تفصيلية أعدها استشاري الجهة المالكة وتراجعها الجهة الفنية قبل الطرح` : "") + (rest ? `، و${rest} بالبنود العامة ويستكمل تفصيلها قبل الطرح.` : ".");
+    st.textContent = `تم تنزيل الجدول: ${r.n} بندا، منها ${r.lib} ${IDN.x("بمواصفات تفصيلية من مكتبة المواصفات")}` + (r.cons ? `، و${r.cons} بمواصفات تفصيلية أعدها استشاري الجهة المالكة وتراجعها الجهة الفنية قبل الطرح` : "") + (rest ? `، و${rest} بالبنود العامة ويستكمل تفصيلها قبل الطرح.` : ".");
   } catch (e) {
     if (window.console) console.warn("eq-book", e);
     st.textContent = String(e && e.message).includes("no_template") ? "نموذج جدول الكميات غير متاح حاليا." : "تعذر إعداد الجدول، تحقق من الاتصال وأعد المحاولة.";
@@ -3757,7 +3758,7 @@ const PARTS = [
   { name: "التصميم والإشراف", v: c => c.s },
   { name: "الاحتياطي والتصعيد", v: c => c.c + c.escv }
 ];
-const PART_COL = ["#5196BC", "#C79B57", "#8FA463", "#8A80C4", "#C26A4C"];   // identity supporting colours, lightened to read on white and on green
+const PART_COL = ["#5196BC", "#C79B57", "#8FA463", "#8A80C4", "#C26A4C"];
 const PART_INK = PART_COL.map(h => { const n = parseInt(h.slice(1), 16), ch = [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
   const L = .2126 * ch[0] + .7152 * ch[1] + .0722 * ch[2]; return (1.05 / (L + .05)) >= ((L + .05) / .0615) ? "#FFFFFF" : "#0E1411"; });
 const trD = s => (window.__trText ? window.__trText(s) : s);
@@ -4473,21 +4474,22 @@ function sheetBuilder(name, cols) {
   };
   return sh;
 }
-// programme identity on a sheet: the banner picture over a teal title row (the row alone shows if the art is not ready),
-// and the symbols strip with the programme name at the end
+// banner and strip on a sheet: the banner picture over a teal title row (the row alone shows if the art is not ready),
+// and the symbols strip at the end
 const xlPx = sh => sh.cols.reduce((a, w) => a + Math.round(w * 7 + 5), 0);
 function xlBrand(sh, title, sub) {
   const en = bqEN(), W = xlPx(sh), H = Math.round(W * BNH / BNW);
   const b = ART.ok ? ART.banner(title, sub, BNW, BNH, en) : null;
-  const r = sh.full(title, b ? "banner_u" : "banner", Math.round(H * 0.75));
+  const r = sh.full(title, b ? "banner_u" : "banner", b ? Math.round(H * 0.75) : 36);
   if (b) (sh.pics = sh.pics || []).push({ u8: b, row: r - 1, col: 0, cx: W * 9525, cy: H * 9525 });
   return r;
 }
 function xlFoot(sh) {
   const W = xlPx(sh), H = Math.round(W * 120 / 1740), st = ART.ok ? ART.strip(1740, 120) : null;
+  if (!IDN.on) return;
   sh.blank();
   if (st) { const r = sh.add([[null, "default"]], Math.round(H * 0.75)); (sh.pics = sh.pics || []).push({ u8: st, row: r - 1, col: 0, cx: W * 9525, cy: H * 9525 }); }
-  sh.full("البرنامج السعودي لتنمية وإعمار اليمن، The Saudi Development and Reconstruction Program for Yemen", "org", 20);
+  sh.full(`${IDN.org("ar")}، ${IDN.org("the")}`, "org", 20);
 }
 function buildReport() {
   const R = computeProject(inp, A), k = inp.scope, unit = R.t.unit, c = R.cols[k], date = todayISO();
@@ -4673,7 +4675,7 @@ const XL = (() => {
     num2: [0, 0, 1, 4, "center", 0], num2_b: [7, 5, 1, 4, "center", 0], num2_tot: [8, 8, 1, 4, "center", 0],
     qty1: [0, 0, 1, 168, "center", 0], lbl_en: [0, 0, 1, 0, "left", 1], sub: [13, 13, 1, 0, "right", 0], sub_c: [13, 13, 1, 0, "center", 0], code: [0, 0, 1, 0, "center", 0], cat_c: [8, 8, 1, 0, "center", 0], sec_c: [3, 2, 1, 0, "center", 0],
     sec_n: [3, 2, 1, 3, "center", 0], tot_b: [9, 6, 1, 0, "right", 1], tot_n: [10, 6, 1, 3, "center", 0], neg: [0, 0, 1, 169, "center", 0],
-    // programme colours for the comparison of two projects
+    // colours for the comparison of two projects
     c_title: [12, 0, 0, 0, "right", 0], c_sec: [3, 9, 1, 0, "right", 0], c_hdr: [4, 10, 1, 0, "center", 1], c_gold: [5, 11, 1, 0, "center", 1],
     c_lbl: [0, 0, 1, 0, "right", 1], c_txt: [0, 0, 1, 0, "right", 1], c_num: [0, 0, 1, 3, "center", 0], c_dif: [0, 0, 1, 166, "center", 0],
     c_pct: [0, 0, 1, 167, "center", 0], c_tl: [13, 12, 1, 0, "right", 1], c_tn: [13, 12, 1, 3, "center", 0], c_td: [13, 12, 1, 166, "center", 0],
@@ -4688,13 +4690,16 @@ const XL = (() => {
   const col = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  // black and grey, unless the account has a visual pack
+  const GREY = { "225453": "2B2F33", "257973": "4A4F55", "C79B57": "C4C8CC", "D9E2E0": "E1E3E6", "F3F7F6": "F4F5F6", "F6EEDF": "ECEDEF", "E8D3AE": "D5D8DB", "E6EFEE": "E6E8EA", "B7C6C3": "B4B8BD", "5C6F6D": "63686E", "16302E": "1F2225" };
+  const shade = s => IDN.on ? s : s.replace(/rgb="FF([0-9A-F]{6})"/g, (m, c) => GREY[c] ? `rgb="FF${GREY[c]}"` : m);
   function styles() {
     const xfs = order.map(n => { const [f, fl, b, nf, al, w, un] = defs[n];
       return `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"${un ? ' applyProtection="1"' : ""}><alignment horizontal="${al}" vertical="center"${w ? ' wrapText="1"' : ""}${al === "right" ? ' readingOrder="2"' : al === "left" ? ' readingOrder="1"' : ""}/>${un ? '<protection locked="0"/>' : ""}</xf>`; }).join("");
-    return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="6"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="167" formatCode="+0.0%;-0.0%;0.0%"/><numFmt numFmtId="168" formatCode="#,##0.0"/><numFmt numFmtId="169" formatCode="#,##0;(#,##0);0"/></numFmts>` +
+    return shade(`${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="6"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="167" formatCode="+0.0%;-0.0%;0.0%"/><numFmt numFmtId="168" formatCode="#,##0.0"/><numFmt numFmtId="169" formatCode="#,##0;(#,##0);0"/></numFmts>` +
       `<fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="2">${borders.join("")}</borders>` +
       `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${order.length}">${xfs}</cellXfs>` +
-      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>`;
+      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>`);
   }
   // font size of each style, to fit the row height to wrapped text
   const fsz = fonts.map(f => Number((f.match(/<sz val="(\d+)"/) || [0, 10])[1]));
@@ -4703,7 +4708,7 @@ const XL = (() => {
     const cap = Math.max(4, Math.floor(width * 1.12 * 10 / size));
     return String(text).split("\n").reduce((n, seg) => n + Math.max(1, Math.ceil(seg.length / cap)), 0);
   }
-  // teal header rows of a table get the programme's small flower at their outer end (left in a right-to-left sheet)
+  // teal header rows of a table get a small motif at their outer end (left in a right-to-left sheet)
   const XHDR = { hdr: 1, c_hdr: 1 };
   function sheet(sh, first) {
     sh.pics = (sh.pics || []).filter(p => !p.auto);
@@ -5265,7 +5270,7 @@ function prjExcel() {
     prjSay("تم حفظ ملف Excel للمقارنة.");
   } catch (e) { console.error("HFCE: comparison workbook failed", e); prjSay("تعذر إنشاء ملف Excel للمقارنة.", true); }
 }
-// print page: an A4 sheet in the programme colours, printed from the browser (Save as PDF)
+// print page: an A4 sheet in the output colours, printed from the browser (Save as PDF)
 function prjPrintHtml(M) {
   return `<div class="pp"><div class="pp-band"><div class="pp-h" role="heading" aria-level="1">مقارنة مشروعين</div><p>${esc(prjSub())}</p></div>
     <div class="pp-meta"><div><b data-no-tr>${esc(M.a.name)}</b><span data-no-tr>${esc(M.a.note)}</span></div><div><b data-no-tr>${esc(M.b.name)}</b><span data-no-tr>${esc(M.b.note)}</span></div></div>

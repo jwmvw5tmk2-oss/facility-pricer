@@ -36,9 +36,10 @@
     sbc501: ["الكود الميكانيكي السعودي SBC 501 وكود ترشيد الطاقة SBC 601", "SBC 501 and SBC 601"],
     sbc701: ["الكود الصحي السعودي SBC 701 والصرف الخاص SBC 702", "SBC 701 and SBC 702"],
     sbc801: ["كود الحماية من الحرائق SBC 801 مع NFPA 101 و72", "SBC 801 with NFPA 101 and 72"],
-    sdrpy: ["نموذج كراسة البرنامج لمدرسة ثانوية 24 فصلا (المبنى الرئيسي، الموقع العام والسور، غرفة حارس ومقصف، مظلة)", "Programme school tender model, 24 classrooms"],
+    std24: ["نموذج قياسي لمدرسة ثانوية 24 فصلا (المبنى الرئيسي، الموقع العام والسور، غرفة حارس ومقصف، مظلة)", "Standard secondary school model, 24 classrooms"],
     team: ["تقدير، يعدل من مخططات المشروع", "Estimate, to be replaced by project drawings"]
   };
+  IDN.hook(o => { REFS.std24 = REFS.std24.map(o.x); });
 
   // school stages: students per class (Yemen MoE: 40 for basic, 50 for secondary in towns) and m2 per student in the classroom
   const STAGE = {
@@ -273,7 +274,7 @@
   add("arc_plext", "arc", "اللياسة", "لياسة خارجية بالإسمنت مع شبك عند الالتقاء", "External cement render", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.35 : G.extWall - G.win, "الواجهات، والجزء غير المكسو بالحجر", "Facades, or the part not stone clad", "team");
   add("arc_pemul", "arc", "الدهانات", "دهان أكريليك للجدران الداخلية والأسقف", "Acrylic emulsion paint to walls and soffits", "م²", G => partL(G) * 0.85 * 2 + (G.extWall - G.win) - G.P.wc * 8 + G.gfa * (G.lv ? 0.3 : 0.9), "اللياسة الداخلية والأسقف غير المعلقة", "Internal plaster and exposed soffits", "team");
   add("arc_pext", "arc", "الدهانات", "دهان خارجي مقاوم للعوامل الجوية", "External weatherproof paint", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.35 : G.extWall - G.win, "اللياسة الخارجية", "External render", "team");
-  add("arc_stone", "arc", "الواجهات", "تكسية الواجهات بالحجر الطبيعي المحلي مع التثبيت", "Local natural stone facade cladding", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.65 : 0, "65% من الواجهات", "65% of the facades", "sdrpy");
+  add("arc_stone", "arc", "الواجهات", "تكسية الواجهات بالحجر الطبيعي المحلي مع التثبيت", "Local natural stone facade cladding", "م²", (G, S, O) => O.stone ? (G.extWall - G.win) * 0.65 : 0, "65% من الواجهات", "65% of the facades", "std24");
   add("arc_wtile", "arc", "التكسيات", "تكسية جدران دورات المياه بالسيراميك حتى ارتفاع 2.1 م", "Ceramic wall tiling to toilets", "م²", G => G.P.wc * 8 + G.P.labs * 6, "8 م² لكل مرحاض و6 م² لكل معمل", "8 m² per toilet and 6 m² per lab", "team");
   add("arc_porc", "arc", "الأرضيات", "بلاط بورسلين للفصول والممرات والإدارة", "Porcelain floor tiles", "م²", G => G.lv ? G.gfa * 0.9 - G.P.byCat("w") : 0, "مساحة الأدوار ناقص دورات المياه (المستوى المتوسط والأعلى)", "Floor area less toilets (medium and high)", "team");
   add("arc_cer", "arc", "الأرضيات", "بلاط سيراميك أو موزايكو مانع للانزلاق", "Non-slip ceramic or terrazzo floor tiles", "م²", G => G.lv ? G.P.byCat("w") * 1.1 : G.gfa * 0.95, "دورات المياه، وكامل الأرضيات في المستوى الأدنى", "Toilets, and all floors in the low tier", "team");
@@ -366,11 +367,11 @@
 
   // site and ancillary buildings: the guard room and canteen are priced at the main building rate per m2 (same specification)
   add("ex_clear", "ext", "تجهيز الموقع", "تنظيف الموقع وإزالة المخلفات والتسوية", "Site clearance and grading", "م²", G => ceil(G.site), "مساحة الموقع", "Site area", "team");
-  add("ex_fence", "ext", "السور والبوابات", "سور خارجي بارتفاع 2.4 م مع الأساسات والأعمدة", "Boundary wall 2.4 m complete", "م.ط", (G, S, O) => O.wall ? ceil(G.sitePer) : 0, "محيط الموقع", "Site perimeter", "sdrpy");
+  add("ex_fence", "ext", "السور والبوابات", "سور خارجي بارتفاع 2.4 م مع الأساسات والأعمدة", "Boundary wall 2.4 m complete", "م.ط", (G, S, O) => O.wall ? ceil(G.sitePer) : 0, "محيط الموقع", "Site perimeter", "std24");
   add("ex_gate", "ext", "السور والبوابات", "بوابات حديدية للمداخل", "Steel gates", "عدد", (G, S, O) => O.wall ? (isC(G) ? 3 : 2) : 0, "مدخل الطلاب ومدخل الخدمات", "Student and service entrances", "team");
-  add("ed_guardb", "ext", "المباني الملحقة", "غرفة حارس مع دورة مياه، بنفس مواصفة المبنى", "Guard room with toilet, same specification", "م²", (G, S, O) => O.guard ? (isC(G) ? 24 : 16) : 0, "16 م² للمدارس و24 م² للكليات", "16 m² for schools, 24 m² for colleges", "sdrpy", "@bld");
-  add("ed_canb", "ext", "المباني الملحقة", "مبنى المقصف مع المخزن والمغسلة", "Canteen building with store and sink", "م²", (G, S, O) => O.canteen && !isC(G) ? ceil(30 + G.S * 0.04) : 0, "30 م² و0.04 م² لكل طالب", "30 m² plus 0.04 m² per student", "sdrpy", "@bld");
-  add("ex_canopy", "ext", "الساحات والمظلات", "مظلة حديدية لساحة الطابور", "Steel shade for the assembly yard", "م²", (G, S, O) => O.shade ? ceil(min(900, G.S * 0.3)) : 0, "0.3 م² لكل طالب وبحد أعلى 900 م²", "0.3 m² per student up to 900 m²", "sdrpy");
+  add("ed_guardb", "ext", "المباني الملحقة", "غرفة حارس مع دورة مياه، بنفس مواصفة المبنى", "Guard room with toilet, same specification", "م²", (G, S, O) => O.guard ? (isC(G) ? 24 : 16) : 0, "16 م² للمدارس و24 م² للكليات", "16 m² for schools, 24 m² for colleges", "std24", "@bld");
+  add("ed_canb", "ext", "المباني الملحقة", "مبنى المقصف مع المخزن والمغسلة", "Canteen building with store and sink", "م²", (G, S, O) => O.canteen && !isC(G) ? ceil(30 + G.S * 0.04) : 0, "30 م² و0.04 م² لكل طالب", "30 m² plus 0.04 m² per student", "std24", "@bld");
+  add("ex_canopy", "ext", "الساحات والمظلات", "مظلة حديدية لساحة الطابور", "Steel shade for the assembly yard", "م²", (G, S, O) => O.shade ? ceil(min(900, G.S * 0.3)) : 0, "0.3 م² لكل طالب وبحد أعلى 900 م²", "0.3 m² per student up to 900 m²", "std24");
   add("ex_inter", "ext", "الساحات والمظلات", "بلاط متداخل للساحات والممرات", "Interlocking pavers to yards and paths", "م²", G => ceil(G.S * (isC(G) ? 1.2 : G.lv ? 2 : 0.5)), "ساحة 2 م² لكل طالب في المدارس و1.2 في الكليات، و0.5 للمدارس في المستوى الأدنى", "Yard 2 m² per student in schools and 1.2 in colleges, 0.5 in low tier schools", "inee");
   add("ed_court", "ext", "الساحات والمظلات", "ملعب متعدد الاستخدام بأرضية خرسانية ودهان أكريليك مع المرمى والسلال", "Multi-use court, concrete with acrylic coating and posts", "م²", (G, S, O) => O.court ? (isC(G) ? 2 : (G.P.classes >= 12 ? 1 : 0)) * 420 : 0, "ملعب 28 × 15 م، وملعبان للكليات", "Court 28 × 15 m, two for colleges", "team");
   add("ex_asph", "ext", "الطرق والمواقف", "طرق ومواقف أسفلتية", "Asphalt roads and parking", "م²", G => lowSch(G) ? 0 : ceil(G.park * 28 + 150), "عدد المواقف × 28 م² ومسار الخدمات (لا تشمل المدارس في المستوى الأدنى)", "Parking × 28 m² plus service road (not in low tier schools)", "team");
@@ -664,7 +665,7 @@
     return o;
   }
   const OF = [["name", "اسم المشروع", "text", 200], ["ref", "رقم المرجع", "text", 60], ["by", "اسم المعد", "text", 120], ["valid", "صلاحية التقدير بالأيام (اختياري)", "number", 365],
-    ["gov", "المحافظة", "text", 80, "مثال: حضرموت"], ["dist", "المديرية أو المدينة", "text", 80, "مثال: مديرية القطن"], ["dur", "مدة التنفيذ (شهر)", "number", 60, "للكراسة"]];
+    ["gov", "المحافظة", "text", 80, "مثال: حضرموت"], ["dist", "المديرية أو المدينة", "text", 80, "مثال: مديرية القطن"], ["dur", "مدة التنفيذ (شهر)", "number", 60, "للكراسة"]], OFs = () => IDN.on ? OF : OF.filter(a => a[0] !== "dur");
   const kindAr = () => E.kind === "college" ? "الكلية" : "المدرسة";
   function outRef(R) { const o = outO(); return o.ref || ("EDU-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + String(Math.round(R.total) % 9973).padStart(4, "0")); }
   function outM() {
@@ -740,16 +741,16 @@
     const M = outM(), o = M.o, act = document.activeElement;
     $("edu-out-pk").innerHTML = [["w", M.R.sk ? `إعادة تأهيل ${kindAr()}` : `إنشاء ${kindAr()}`, M.R.sk ? `${scName(M.R)} للمبنى القائم وأعمال الموقع` : "بناء جديد بكامل أعماله وأعمال الموقع"], ["f", `تأثيث وتجهيز ${kindAr()}`, "الأثاث التعليمي والمعامل وتقنية المعلومات"]].map(([k, lab, sub]) =>
       `<label class="out-pk ${o[k] ? "on" : ""}"><input type="checkbox" data-eo="${k}" ${o[k] ? "checked" : ""}><span><b>${esc(lab)}</b><small>${esc(sub)}</small></span></label>`).join("");
-    if (!$("edu-out-f").children.length) $("edu-out-f").innerHTML = OF.map(([k, lab, ty, mx, ph]) =>
+    if (!$("edu-out-f").children.length) $("edu-out-f").innerHTML = OFs().map(([k, lab, ty, mx, ph]) =>
       `<label class="field"><span>${esc(lab)}</span><input type="${ty}" data-eo="${k}" ${ty === "number" ? `min="1" max="${mx}" step="1"` : `maxlength="${mx}" autocomplete="off"`} ${ph ? `placeholder="${esc(ph)}"` : ""}></label>`).join("");
-    OF.forEach(([k]) => { const el = po.querySelector(`#edu-out-f [data-eo="${k}"]`); if (el && el !== act) el.value = o[k] || ""; });
+    OFs().forEach(([k]) => { const el = po.querySelector(`#edu-out-f [data-eo="${k}"]`); if (el && el !== act) el.value = o[k] || ""; });
     po.querySelector('#edu-out-f [data-eo="ref"]').placeholder = outRef(M.R);
     const tpl = !!(M.R.A.tpl && M.R.A.tpl.con && M.R.A.tpl.con.k);
     po.querySelectorAll("[data-eout]").forEach(b => { b.disabled = !M.any || (b.dataset.eout === "tender" && !(tpl && o.w)); });
     cfRender();
     const tb = po.querySelector('[data-eout="tender"]'); if (tb) tb.textContent = M.R.sk ? "كراسة الشروط والمواصفات للتأهيل (Word)" : "كراسة الشروط والمواصفات للإنشاء (Word)";
-    $("edu-out-hint").textContent = !tpl ? "نموذج كراسة الإنشاء غير متاح حاليا." : !o.w ? (M.R.sk ? "كراسة التأهيل تحتاج اختيار التأهيل." : "كراسة الإنشاء تحتاج اختيار الإنشاء.")
-      : M.R.sk ? `كراسة التأهيل بنموذج البرنامج، تعبأ من تقدير التأهيل وتقييم حالة ${kindAr() === "الكلية" ? "مبنى الكلية" : "مبنى المدرسة"} إن وجد.` : `كراسة الإنشاء بنموذج البرنامج، تعبأ من بيانات ${kindAr()} وعناصرها المختارة.`;
+    $("edu-out-hint").textContent = !IDN.on ? "" : !tpl ? "نموذج كراسة الإنشاء غير متاح حاليا." : !o.w ? (M.R.sk ? "كراسة التأهيل تحتاج اختيار التأهيل." : "كراسة الإنشاء تحتاج اختيار الإنشاء.")
+      : M.R.sk ? `كراسة التأهيل ${IDN.s("mod")}، تعبأ من تقدير التأهيل وتقييم حالة ${kindAr() === "الكلية" ? "مبنى الكلية" : "مبنى المدرسة"} إن وجد.` : `كراسة الإنشاء ${IDN.s("mod")}، تعبأ من بيانات ${kindAr()} وعناصرها المختارة.`;
     $("edu-q-wrap").innerHTML = M.any ? quoteHtml(M) : `<div class="card bq-none"><h2>اختر حزمة واحدة على الأقل</h2></div>`;
   }
   function quoteHtml(M) {
@@ -759,10 +760,10 @@
     const typ = sc ? `مدرسة ${(Lb.STAGE[E.stage] || Lb.STAGE.sec).ar}، ${(Lb.GENDER[E.gender] || {}).ar || ""}` : `كلية ${(Lb.CTYPE[E.ctype] || Lb.CTYPE.th).ar}`;
     let h = `<article class="q-sheet" id="edu-q-sheet" dir="rtl" lang="ar">
     <header class="q-hero">
-    <img class="q-m m1" src="brand/m-oct-w.png" alt=""><img class="q-m m2" src="brand/m-flower-w.png" alt=""><img class="q-m m3" src="brand/m-dflower-w.png" alt="">
-    <div class="q-hero-top"><img class="q-logo" src="brand/logo-w.png" alt="البرنامج السعودي لتنمية وإعمار اليمن">${B.logo ? `<img class="q-logo2" src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div class="q-orgx">${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
+    ${IDN.h("m")}
+    <div class="q-hero-top">${IDN.h("logo")}${B.logo ? `<img class="q-logo2" src="${esc(B.logo)}" alt="${esc(B.org || "")}">` : ""}${B.org || B.unit ? `<div class="q-orgx">${B.org ? `<b>${esc(B.org)}</b>` : ""}${B.unit ? `<span>${esc(B.unit)}</span>` : ""}</div>` : ""}</div>
     <h1>عرض سعر استرشادي</h1>
-    <div class="q-dia" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    ${IDN.h("dia")}
     <p>القيمة التقديرية للمشروع</p>
   </header>
     <div class="q-meta">${row("رقم المرجع", `<span class="num">${esc(outRef(R))}</span>`)}${row("التاريخ", esc(dt))}${o.valid ? row("صلاحية التقدير", `${esc(o.valid)} يوما`) : ""}</div>
@@ -803,7 +804,7 @@
     basis.push("أي شيء غير مكتوب في البنود أعلاه غير محسوب في السعر.");
     h += `<section class="q-sec"><h2>ملاحظات على السعر</h2><ol class="q-basis">${basis.map(b => `<li>${esc(b)}</li>`).join("")}</ol></section>
     <footer class="q-sign"><div><span>إعداد</span><b>${o.by ? esc(o.by) : ""}</b><i></i></div><div><span>مراجعة</span><b></b><i></i></div><div><span>اعتماد</span><b></b><i></i></div></footer>
-    <footer class="q-foot"><div class="q-icons" aria-hidden="true"><img src="brand/f-arch.png" alt=""><i></i><img src="brand/f-star.png" alt=""><i></i><img src="brand/f-najdi.png" alt=""><i></i><img src="brand/f-sadu.png" alt=""><i></i><img src="brand/f-grid.png" alt=""></div><div class="q-org"><span>البرنامج السعودي لتنمية وإعمار اليمن</span><span lang="en" dir="ltr">The Saudi Development and Reconstruction Program for Yemen</span></div></footer></article>`;
+    <footer class="q-foot">${IDN.h("foot")}</footer></article>`;
     return h;
   }
   function printQuote() {
@@ -824,7 +825,7 @@
     } catch (e) { st.textContent = "تعذر إعداد مستند أساس التقدير"; }
     finally { btn.disabled = false; setTimeout(() => { st.textContent = ""; }, 5000); }
   }
-  // construction booklet: the programme's template (the school model), filled from the education estimate
+  // construction booklet: the template (the school model), filled from the education estimate
   async function booklet(btn) {
     const h = H(), M = outM(), o = M.o, R = M.R, W = R.W, Lb = L(), st = $("edu-out-st"), sc = E.kind === "school";
     btn.disabled = true; st.textContent = "جار إعداد الكراسة…";

@@ -39,7 +39,7 @@ async function routeTemplate(page, body) {
 }
 
 async function openOut(page, c) {
-  const errors = await openApp(page, c ? { cfg: c, works: true } : { works: true });
+  const errors = await openApp(page, c ? { cfg: c, works: true, ident: true } : { works: true, ident: true });
   await expect(page.locator("#k-total")).not.toBeEmpty();
   await page.click("#t-out");
   await expect(page.locator("#p-out")).toBeVisible();
@@ -130,7 +130,7 @@ test("indicative quotation totals match the calculator summary", async ({ page }
 test("quotation equals the calculator total for every package and scope", async ({ page }) => {
   const c = JSON.parse(JSON.stringify(cfg));
   c.packages = c.packages.concat([{ name: "تجهيز وتأثيث فقط", w: 0, e: 1, f: 1 }]);
-  const errors = await openApp(page, { cfg: c, works: true });
+  const errors = await openApp(page, { cfg: c, works: true, ident: true });
   const total = page.locator("#k-total");
   await expect(total).not.toBeEmpty();
   const calcTotal = async () => { let v = -1, n = 0; await expect.poll(async () => { const t = num(await total.textContent()); n = t === v ? n + 1 : 0; v = t; return n; }).toBeGreaterThanOrEqual(2); return v; };
@@ -397,7 +397,7 @@ test("equipped ambulances: a project type with its bill, its booklet and its sup
   await page.route(/\/tpl\/t-ambx\.bin/, r => r.fulfill({ status: 200, contentType: "application/octet-stream", body: T.ambx.bin }));
   const c = Object.assign({}, cfg, { types: cfg.types.concat([{ ar: "سيارات إسعاف مجهزة", en: "Equipped Ambulances", unit: "سيارة", cat: 6, cap: "سعة تجريبية", cf: 0, gfa: 0, eq: 1000 }]),
     tpl: { amb: { k: T.amb.key, v: "test" }, ambx: { k: T.ambx.key, v: "test" } } });
-  const errors = await openApp(page, { cfg: c, works: true });
+  const errors = await openApp(page, { cfg: c, works: true, ident: true });
   await expect(page.locator("#in-type optgroup").first()).toHaveAttribute("label", "سيارات الإسعاف");
   await page.selectOption("#in-type", { label: "سيارات إسعاف مجهزة" });
   await expect(page.locator("#in-units")).toHaveValue("2");
@@ -452,7 +452,7 @@ test("a deleted ambulance item is hidden in the supplier bill and the item numbe
   await page.route(/\/tpl\/t-ambx\.bin/, r => r.fulfill({ status: 200, contentType: "application/octet-stream", body: T.ambx.bin }));
   const cf = Object.assign({}, cfg, { types: cfg.types.concat([{ ar: "سيارات إسعاف مجهزة", en: "Equipped Ambulances", unit: "سيارة", cat: 6, cap: "سعة تجريبية", cf: 0, gfa: 0, eq: 1000 }]),
     tpl: { amb: { k: T.amb.key, v: "test" }, ambx: { k: T.ambx.key, v: "test" } } });
-  const errors = await openApp(page, { cfg: cf, works: true });
+  const errors = await openApp(page, { cfg: cf, works: true, ident: true });
   await page.selectOption("#in-type", { label: "سيارات إسعاف مجهزة" });
   await page.click("#t-boq");
   await page.locator('#p-boq button[data-act="off"][data-key$="amb_vent"]').first().click();

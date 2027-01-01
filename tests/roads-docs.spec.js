@@ -23,7 +23,7 @@ test("the indicative quotation carries the document data and equals the calculat
   expect(Math.abs(rows.map(num).reduce((a, b) => a + b, 0) - total)).toBeLessThanOrEqual(rows.length);
   // the reference number is generated until one is entered, and the entered one is kept
   await expect(q.locator(".q-meta")).toContainText(/RD-\d{8}-\d{4}/);
-  await setD(page, "ref", "SDRPY-RD-7"); await expect(q.locator(".q-meta")).toContainText("SDRPY-RD-7");
+  await setD(page, "ref", "REF-RD-7"); await expect(q.locator(".q-meta")).toContainText("REF-RD-7");
   // the data stays with the draft
   await page.click('#roads [data-rtab="calc"]'); await docTab(page);
   await expect(page.locator('#rd-doc-f [data-rdo="by"]')).toHaveValue("مهندس تجريبي");

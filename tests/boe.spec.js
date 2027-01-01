@@ -26,7 +26,7 @@ test("the basis of estimate comes with each level and names its evidence", async
     expect(t).toContain("أساس الكميات");
     expect(t).toContain("أساس الأسعار");
     expect(t).toContain("أكبر البنود قيمة");
-    expect(t).toContain("وكالة الأنباء السعودية");
+    expect(t).toContain("إعلان رسمي");
     expect(t).toContain("طريقة معامل تجريبية");
     expect(t).toContain("دليل تجريبي 2024: 30 ر.س في السعودية × معامل اليمن");
     expect(t).toContain("سعر معلن"); expect(t).not.toMatch(/قائمة أسعار التطبيق|دليل تكلفة منشور ومؤرخ|تكلفة الأنظمة الكهروميكانيكية في دليل منشور موزعة/);

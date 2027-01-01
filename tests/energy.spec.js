@@ -81,7 +81,7 @@ test("Excel, quotation and basis of estimate are produced in both languages", as
   for (const en of [false, true]) {
     const errors = await open(page, { en }); await page.click('#egp [data-gtab="doc"]'); await page.locator('#eg-doc-f [data-ego="name"]').fill("Test 1"); await page.locator('#eg-doc-f [data-ego="name"]').dispatchEvent("change");
     await expect(page.locator("#eg-q-sheet .q-table").first()).toBeVisible(); const t = await page.locator("#eg-q-sheet").innerText(); expect(t).toContain("Test 1"); expect(t).not.toMatch(/undefined|NaN|\[object/);
-    if (en) expect(t.replace(/البرنامج السعودي لتنمية وإعمار اليمن/g, "")).not.toMatch(/[\u0600-\u06FF]/);
+    if (en) expect(t).not.toMatch(/[\u0600-\u06FF]/);
     for (const k of ["boq", "boe"]) { const [d] = await Promise.all([page.waitForEvent("download"), page.click(`#egp [data-gout="${k}"]`)]); expect(readFileSync(await d.path()).length).toBeGreaterThan(3000); }
     for (const k of ["calc", "boq", "pub", "out"]) { await page.click(`#egp [data-gtab="${k}"]`); const x = await page.locator(`#eg-p-${k}`).innerText(); expect(x, k).not.toMatch(/undefined|NaN/); if (en) expect(x, k).not.toMatch(/[\u0600-\u06FF]/); }
     expect(errors).toEqual([]);

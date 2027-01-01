@@ -66,9 +66,9 @@ test("every item of every section has a price at the three levels and an English
   expect(r.n).toBeGreaterThan(200); expect(r.k).toBe(r.n); expect(r.sec).toEqual(expect.arrayContaining(["eq", "wk", "dv"])); expect(r.bad).toEqual([]); expect(r.ar).toEqual([]); expect(r.hid).toEqual([]);
 });
 
-test("the quotation carries the programme logo, the items and what the prices cover, and prints on one page", async ({ page, browserName }) => {
+test("the quotation carries no logo by default, the items and what the prices cover, and prints on one page", async ({ page, browserName }) => {
   await openItems(page); await add(page, "طاولة عمليات", "eq:ortab"); await add(page, "كشاف عمليات", "eq:orlight"); await line(page, 0, "x", "سطح شفاف للأشعة");
-  await page.click("#it-go"); const q = page.locator("#it-q-sheet"); await expect(q.locator("img.q-logo")).toHaveAttribute("src", "brand/logo-w.png");
+  await page.click("#it-go"); const q = page.locator("#it-q-sheet"); await expect(q.locator("img.q-logo")).toHaveCount(0);
   for (const [k, v] of [["name", "طلب تجريبي"], ["to", "جهة تجريبية"], ["valid", "30"]]) { const e = page.locator(`[data-ito="${k}"]`); await e.fill(v); await e.dispatchEvent("change"); }
   for (const t of ["عرض سعر استرشادي", "طلب تجريبي", "جهة تجريبية", "سطح شفاف للأشعة", "231,500", "الشحن والتأمين والتوصيل", "سعر الوحدة ثابت", "بدون ضرائب"]) await expect(q).toContainText(t);
   await page.click('#itp [data-itab="calc"]'); await page.locator('[data-itop="ins"]').uncheck(); await page.click('#itp [data-itab="doc"]'); await expect(q).toContainText("ولا تشمل التركيب");
@@ -77,7 +77,7 @@ test("the quotation carries the programme logo, the items and what the prices co
 
 test("a quotation of a few items is one full page, and a longer one never leaves the symbol strip alone on the last page", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "PDF output is Chromium only");
-  await openItems(page); const K = await page.evaluate(() => window.__itemsState().CT.filter(c => c.s === "eq" && c.k !== "eq:amb_veh").map(c => c.k));
+  await openItems(page, { ident: true }); const K = await page.evaluate(() => window.__itemsState().CT.filter(c => c.s === "eq" && c.k !== "eq:amb_veh").map(c => c.k));
   const fill = async n => { await page.click('#itp [data-itab="calc"]'); await page.evaluate(L => { window.__itemsState().E.L = L; }, [...Array(n)].map((_, i) => ({ k: K[(i * 7) % K.length], q: 2 }))); await page.click('#itp [data-itab="doc"]'); };
   const q = page.locator("#it-q-sheet");
   for (const n of [1, 4]) { await fill(n); expect(await pages(page), `${n} items`).toBe(1); }

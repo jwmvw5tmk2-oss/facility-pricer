@@ -43,13 +43,13 @@ test("light theme result card uses the darker panel", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("green theme keeps the green header row in the white quotation", async ({ page }) => {
+test("green theme keeps the plain header row in the white quotation", async ({ page }) => {
   const errors = await openApp(page);
   await page.evaluate(() => window.__setTheme("dark"));
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.click("#t-out");
   const th = page.locator("#q-sheet .q-table thead th").first();
-  await expect(th).toHaveCSS("background-color", "rgb(37, 121, 115)");
+  await expect(th).toHaveCSS("background-color", "rgb(74, 79, 85)");
   expect(errors).toEqual([]);
 });
 
